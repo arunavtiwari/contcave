@@ -24,7 +24,7 @@ export default async function ChatPage(props: {
     redirect("/");
   }
 
-  // Redirect owners/admins to guest reservations list, and guests to bookings list where they can access their chats.
+  // Redirect owners/admins to customer reservations list, and guests to bookings list where they can access their chats.
   if (currentUser.role === UserRole.OWNER || currentUser.role === UserRole.ADMIN) {
     redirect("/dashboard/reservations");
   } else {

@@ -60,7 +60,7 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
                 <DropdownMenuItem href="/dashboard/favorites" label="My Favorites" icon={FiHeart} size="lg" />
                 {isOwner(currentUser.role) && (
                   <>
-                    <DropdownMenuItem href="/dashboard/reservations" label="Guest Reservations" icon={FiUserCheck} size="lg" />
+                    <DropdownMenuItem href="/dashboard/reservations" label="Customer Reservations" icon={FiUserCheck} size="lg" />
                     <DropdownMenuItem href="/dashboard/properties" label="My Properties" icon={MdApartment} size="lg" />
                     <DropdownMenuItem onSelect={() => uiStore.onOpen("rent")} label="List your space" icon={FiPlusCircle} size="lg" />
                   </>
