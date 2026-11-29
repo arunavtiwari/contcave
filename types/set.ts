@@ -44,25 +44,6 @@ export interface PricingBreakdown {
     subtotal: number;
 }
 
-export interface PricingSnapshot {
-    calculatedAt: string;
-    baseHourlyRate: number;
-    hours: number;
-    roundingRule: 'ceil';
-    selectedSetIds: string[];
-    includedSetId: string | null;
-    pricingType: AdditionalSetPricingType | null;
-    additionalSetsCost: number;
-    packageId: string | null;
-    packageAddOn: number;
-    subtotal: number;
-    addonsTotal: number;
-    platformFee: number;
-    gstRate: number;
-    gstAmount: number;
-    total: number;
-}
-
 import type { Package } from "@/types/package";
 
 export interface SetPricingParams {

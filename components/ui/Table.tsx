@@ -133,9 +133,9 @@ const TableRow = React.forwardRef<
 ));
 TableRow.displayName = "TableRow";
 
-export type SortDirection = "asc" | "desc" | false | null;
+type SortDirection = "asc" | "desc" | false | null;
 
-export interface TableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
+interface TableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
   sortable?: boolean;
   sortDirection?: SortDirection;
   onSort?: (direction: "asc" | "desc") => void;
@@ -246,7 +246,7 @@ const TableCaption = React.forwardRef<
 ));
 TableCaption.displayName = "TableCaption";
 
-export interface TablePaginationProps {
+interface TablePaginationProps {
   page: number;
   pageSize: number;
   total: number;
@@ -427,9 +427,7 @@ export {
   EmptyTable,
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TablePagination,

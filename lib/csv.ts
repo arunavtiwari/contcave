@@ -3,7 +3,7 @@
  * Handles cell escaping, sanitization, and browser blob downloading.
  */
 
-export function csvEscape(value: unknown): string {
+function csvEscape(value: unknown): string {
   return `"${String(value ?? "").replace(/"/g, '""')}"`;
 }
 

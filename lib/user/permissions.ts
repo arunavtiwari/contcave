@@ -11,7 +11,8 @@ export type Permission =
     | "documents.view"
     | "owners.manage"
     | "logs.view"
-    | "users.manage";
+    | "users.manage"
+    | "spot.manage";
 
 const FINANCE_PERMISSIONS: ReadonlySet<Permission> = new Set(["bookings.view", "documents.view"]);
 

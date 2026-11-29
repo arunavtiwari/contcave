@@ -91,7 +91,7 @@ export function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
   );
 }
 
-export function AdminListingsTableSkeleton({ count = 10 }: { count?: number }) {
+function AdminListingsTableSkeleton({ count = 10 }: { count?: number }) {
   return (
     <Table
       footer={

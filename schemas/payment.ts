@@ -106,5 +106,4 @@ export type PaymentDetailsFormValues = z.infer<typeof paymentDetailsFormSchema>;
 
 export const paymentDetailsUpdateSchema = paymentDetailsSchema.partial();
 
-export type PaymentDetailsInput = z.infer<typeof paymentDetailsSchema>;
 

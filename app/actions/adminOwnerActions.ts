@@ -14,7 +14,7 @@ import { UserRole } from "@/types/user";
 
 export type AdminOwnerTab = "all" | "verified" | "pending" | "withListings" | "gstRegistered";
 
-export interface AdminOwnerListingSummary {
+interface AdminOwnerListingSummary {
   id: string;
   title: string;
   status: string;
@@ -63,7 +63,7 @@ export interface AdminOwnerRow {
   googleCalendarConnected: boolean;
 }
 
-export interface AdminOwnersSummary {
+interface AdminOwnersSummary {
   totalOwners: number;
   verifiedOwners: number;
   pendingOwners: number;

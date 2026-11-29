@@ -23,7 +23,7 @@ export interface SelectOption {
   [key: string]: unknown;
 }
 
-export interface CustomSelectProps<
+interface CustomSelectProps<
   Option = SelectOption,
   IsMulti extends boolean = false,
   Group extends GroupBase<Option> = GroupBase<Option>
@@ -131,7 +131,7 @@ const getSelectDimensions = (size: "xs" | "sm" | "md" | "lg") => {
   }
 };
 
-export function getSelectStyles<
+function getSelectStyles<
   Option = SelectOption,
   IsMulti extends boolean = false,
   Group extends GroupBase<Option> = GroupBase<Option>

@@ -10,8 +10,8 @@
  *                  What-if only until the bill-of-supply invoice is built.
  */
 
-export const CONTCAVE_STATE_CODE = "09"; // UP
-export const DEFAULT_COMMISSION_PCT = 0.12;
+const CONTCAVE_STATE_CODE = "09"; // UP
+const DEFAULT_COMMISSION_PCT = 0.12;
 
 const GST = 0.18;
 const ECOM_TCS_RATE = 0.005; // GST e-commerce TCS
@@ -22,8 +22,8 @@ const CONTRACT_TDS_ANNUAL_THRESHOLD = 100_000; // 194C aggregate in the FY
 const NO_PAN_TDS_RATE = 0.2;
 
 export type PayoutModel = "A_AGENT" | "B_PRINCIPAL" | "C_PASSTHROUGH";
-export type NonGstModel = "principal" | "passthrough";
-export type GstTaxKind = "CGST_SGST" | "IGST" | "NONE";
+type NonGstModel = "principal" | "passthrough";
+type GstTaxKind = "CGST_SGST" | "IGST" | "NONE";
 
 export type PayoutBreakdownInput = {
     baseValue: number; // ex-GST booking value
@@ -72,7 +72,7 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-export function normalizePan(pan: string | null | undefined): string | null {
+function normalizePan(pan: string | null | undefined): string | null {
     const value = pan?.trim().toUpperCase();
     return value && PAN_REGEX.test(value) ? value : null;
 }
@@ -84,7 +84,7 @@ export function panFromGstin(gstin: string | null | undefined): string | null {
 }
 
 /** The PAN's 4th letter: P individual, H HUF, F firm/LLP, C company, A AOP, T trust, … */
-export function panEntityType(pan: string | null | undefined): string | null {
+function panEntityType(pan: string | null | undefined): string | null {
     return normalizePan(pan)?.charAt(3) ?? null;
 }
 
@@ -103,7 +103,7 @@ const ENTITY_LABELS: Record<string, string> = {
 
 export const panEntityLabel = (type: string | null) => (type ? ENTITY_LABELS[type] ?? type : "Unknown");
 
-export function payoutModelFor(studioGstin: string | null | undefined, nonGstModel: NonGstModel = "principal"): PayoutModel {
+function payoutModelFor(studioGstin: string | null | undefined, nonGstModel: NonGstModel = "principal"): PayoutModel {
     if (studioGstin?.trim()) return "A_AGENT";
     return nonGstModel === "passthrough" ? "C_PASSTHROUGH" : "B_PRINCIPAL";
 }
@@ -114,7 +114,7 @@ export const PAYOUT_MODEL_LABELS: Record<PayoutModel, string> = {
     C_PASSTHROUGH: "C · Non-GST studio (pass-through)",
 };
 
-export const PASSTHROUGH_BLOCKED_REASON =
+const PASSTHROUGH_BLOCKED_REASON =
     "Pass-through bookings need a bill of supply, which isn't built yet. Use this to check the numbers only; record the booking as principal (B) for now.";
 
 export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreakdown {

@@ -17,7 +17,7 @@ type CalendarListItem = {
     [key: string]: unknown;
 };
 
-export async function createCalendarEventForUser(params: {
+async function createCalendarEventForUser(params: {
     userId: string;
     title: string;
     startIso: string;

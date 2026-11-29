@@ -16,14 +16,14 @@ import { generateBookingId } from "@/lib/utils";
 import { CreateAdminOfflineBookingInput } from "@/schemas/offlineBooking";
 import { SafeUser, UserRole } from "@/types/user";
 
-export interface AdminStudioSetOption {
+interface AdminStudioSetOption {
   id: string;
   name: string;
   price: number;
   position: number;
 }
 
-export interface AdminStudioPackageOption {
+interface AdminStudioPackageOption {
   id: string;
   title: string;
   durationHours: number;
@@ -249,7 +249,7 @@ export async function getAdminStudioForOfflineBooking(
  * Ex-GST value of paid bookings (and extensions) at this owner's studios since 1 April. Used for
  * the TDS thresholds, which are per studio owner, not per listing. Amounts are stored GST-inclusive.
  */
-export async function getOwnerFyGrossSoFar(ownerId: string): Promise<number> {
+async function getOwnerFyGrossSoFar(ownerId: string): Promise<number> {
   if (!ownerId) return 0;
   const listings = await prisma.listing.findMany({ where: { userId: ownerId }, select: { id: true } });
   if (listings.length === 0) return 0;

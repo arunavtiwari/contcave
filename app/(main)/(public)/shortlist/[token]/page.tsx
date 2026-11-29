@@ -27,7 +27,7 @@ const prettyDate = (dateKey: string) =>
 
 async function loadShortlist(token: string) {
     if (!TOKEN.test(token)) return null;
-    const shortlist = await prisma.conciergeShortlist.findUnique({ where: { token } });
+    const shortlist = await prisma.spotShortlist.findUnique({ where: { token } });
     if (!shortlist || shortlist.expiresAt < new Date()) return null;
 
     const publicIds = await ListingService.getPublicListingIds(shortlist.listingIds);

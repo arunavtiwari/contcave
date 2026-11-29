@@ -3,7 +3,7 @@ import { cache } from "react";
 import { auth } from "@/auth";
 import { UserService } from "@/lib/user/service";
 
-export async function getSession() {
+async function getSession() {
   return await auth();
 }
 

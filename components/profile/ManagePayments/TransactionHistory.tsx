@@ -179,11 +179,11 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
     );
 };
 
-export interface TransactionHistorySkeletonProps {
+interface TransactionHistorySkeletonProps {
     count?: number;
 }
 
-export function TransactionHistorySkeleton({ count = 3 }: TransactionHistorySkeletonProps) {
+function TransactionHistorySkeleton({ count = 3 }: TransactionHistorySkeletonProps) {
     return (
         <div className="flex flex-col w-full gap-5">
             {/* Header */}

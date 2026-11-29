@@ -218,22 +218,6 @@ export const FACILITY_AMENITIES: TaxonomyItem[] = [
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Resolve a label to its TaxonomyItem from any axis. Returns undefined if not found. */
-export function findByLabel(
-  items: TaxonomyItem[],
-  label: string,
-): TaxonomyItem | undefined {
-  return items.find((i) => i.label === label);
-}
-
-/** Resolve a slug to its TaxonomyItem from any axis. */
-export function findBySlug(
-  items: TaxonomyItem[],
-  slug: string,
-): TaxonomyItem | undefined {
-  return items.find((i) => i.slug === slug);
-}
-
 /**
  * Normalise a raw Listing.type value to the current axis-1 label.
  * Returns null if the value is deprecated / should be dropped.

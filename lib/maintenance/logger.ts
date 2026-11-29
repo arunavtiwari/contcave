@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prismadb";
 
-export interface NormalizedItem {
+interface NormalizedItem {
   id: string;
   status: string;
   ok?: boolean;

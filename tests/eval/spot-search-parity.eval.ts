@@ -6,9 +6,9 @@ vi.mock("next/cache", () => ({
     revalidatePath: () => undefined,
 }));
 
-import { type StudioSearchInput, toParsedQuery } from "@/lib/concierge/tools";
 import type { AiSearchOutcome } from "@/lib/search/service";
 import { resolveQuery, runAiSearch, type SearchContext, searchWithParsedQuery } from "@/lib/search/service";
+import { type StudioSearchInput, toParsedQuery } from "@/lib/spot/tools";
 import type { ParsedQuery } from "@/schemas/search";
 
 const QUERIES = ["studio in pitampura", "podcast near sector 62 noida", "kolkata", "under 2000 in gurgaon", "for 10 people in delhi"];

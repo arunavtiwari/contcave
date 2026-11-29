@@ -42,6 +42,7 @@ function factsFor(parsed: ParsedQuery, { candidate, facts }: ExplainableResult):
 
 async function writeWithAi(payload: string): Promise<Record<string, string[]>> {
     const written = await generateClaudeObject({
+        feature: "search.reasons",
         label: "search reasons",
         maxTokens: SEARCH_CONFIG.ai.maxTokens.reasons,
         system: REASONS_INSTRUCTIONS,

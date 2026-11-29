@@ -14,6 +14,7 @@ const ALL: Permission[] = [
     "owners.manage",
     "logs.view",
     "users.manage",
+    "spot.manage",
 ];
 
 describe("can", () => {
@@ -49,7 +50,7 @@ describe("admin navigation", () => {
     });
 
     it("shows admins every page, including users", () => {
-        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Owners", "Users", "Job Logs"]);
+        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Owners", "Users", "Spot", "Job Logs"]);
         expect(adminHomeFor(UserRole.ADMIN)).toBe("/admin/dashboard/listings");
     });
 

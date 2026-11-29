@@ -17,7 +17,7 @@ export type CreateOrderSplitInput = {
     disable_split?: boolean;
 };
 
-export class CashfreeEasySplitAPIError extends Error {
+class CashfreeEasySplitAPIError extends Error {
     constructor(message: string, public status: number, public responseContext?: Record<string, unknown>) {
         super(`Cashfree Easy Split API Error: ${message}`);
         this.name = "CashfreeEasySplitAPIError";

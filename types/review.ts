@@ -1,4 +1,4 @@
-export type ReviewSource = "PLATFORM" | "WHATSAPP";
+type ReviewSource = "PLATFORM" | "WHATSAPP";
 
 export type SafeReview = {
   id: string;

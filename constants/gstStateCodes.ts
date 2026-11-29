@@ -1,4 +1,4 @@
-export const GST_STATE_CODES: Record<string, string> = {
+const GST_STATE_CODES: Record<string, string> = {
   "Jammu and Kashmir": "01",
   "Himachal Pradesh": "02",
   Punjab: "03",

@@ -6,7 +6,7 @@ import { FieldErrors } from "react-hook-form";
 import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
-export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
     label?: string;
     description?: string;
     id: string;

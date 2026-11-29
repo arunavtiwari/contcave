@@ -13,7 +13,7 @@ export const locationState = (location: unknown) => {
 /**
  * Clamps a number between a minimum and maximum value.
  */
-export const clamp = (value: number, min: number, max: number): number =>
+const clamp = (value: number, min: number, max: number): number =>
     Math.min(Math.max(value, min), max);
 
 /**
