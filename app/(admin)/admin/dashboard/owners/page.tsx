@@ -1,9 +1,8 @@
 import React, { Suspense } from "react";
 
 import { type AdminOwnerTab, getAdminOwnersOperations } from "@/app/actions/adminOwnerActions";
-import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
 import AdminOwnersClient from "@/components/admin/AdminOwnersClient";
-import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
+import { AdminPageSkeleton } from "@/components/admin/AdminPage";
 import {
   Table,
   TableBody,
@@ -31,14 +30,11 @@ const ADMIN_OWNER_TABS = new Set<AdminOwnerTab>([
 
 function OwnersSkeleton() {
   return (
-    <div className="w-full space-y-6" aria-label="Loading space owners">
-      <StatGrid columns={6}>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <StatCardSkeleton key={i} />
-        ))}
-      </StatGrid>
-
-      <AdminFilterBarSkeleton tabs={5} controls={["w-full sm:w-72", "w-32"]} />
+    <AdminPageSkeleton
+      label="Loading space owners"
+      stats={{ count: 6, columns: 6 }}
+      toolbar={{ tabs: 5, controls: ["w-full sm:w-72", "w-32"] }}
+    >
 
       <Table
         footer={
@@ -66,7 +62,7 @@ function OwnersSkeleton() {
           <TableSkeletonRows rows={10} columns={7} />
         </TableBody>
       </Table>
-    </div>
+    </AdminPageSkeleton>
   );
 }
 

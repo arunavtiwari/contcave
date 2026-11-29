@@ -29,22 +29,23 @@ export interface StatCardProps extends VariantProps<typeof iconTile> {
 
 const CARD = "rounded-xl border border-border bg-white p-4";
 
-export function StatCardSkeleton({ className }: { className?: string }) {
+/** Same box as StatCard: a 36px header row, a 24px value and, only when the card has one, a 16px supporting line. */
+export function StatCardSkeleton({ subtext = false, className }: { subtext?: boolean; className?: string }) {
   return (
     <div className={cn(CARD, "select-none", className)}>
       <div className="flex items-start justify-between gap-3">
-        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-5 w-24 rounded-md" />
         <Skeleton className="size-9 rounded-lg" />
       </div>
-      <Skeleton className="mt-3 h-7 w-16 rounded-md" />
-      <Skeleton className="mt-2 h-3 w-28 rounded-md" />
+      <Skeleton className="mt-2 h-6 w-16 rounded-md" />
+      {subtext && <Skeleton className="mt-2 h-4 w-28 rounded-md" />}
     </div>
   );
 }
 
 export default function StatCard({ label, value, subtext, icon: Icon, tone, isLoading = false, className }: StatCardProps) {
   if (isLoading || value === undefined || value === null) {
-    return <StatCardSkeleton className={className} />;
+    return <StatCardSkeleton subtext={Boolean(subtext)} className={className} />;
   }
 
   return (

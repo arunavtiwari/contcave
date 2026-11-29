@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { type AdminUserRow, type AdminUsersPageData, changeUserRoleAction, resendStaffInviteAction } from "@/app/actions/adminUserActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import InviteStaffModal from "@/components/admin/InviteStaffModal";
 import Modal from "@/components/modals/Modal";
@@ -66,7 +67,8 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
     });
 
   return (
-    <div className="space-y-6">
+    <AdminPage
+      toolbar={(
       <AdminFilterBar
         tabs={(
           <AdminTabs
@@ -93,6 +95,8 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
         </form>
         <Button label="Add staff" icon={FiUserPlus} fit size="sm" onClick={() => setIsInviteOpen(true)} />
       </AdminFilterBar>
+      )}
+    >
 
       <Table
         footer={(
@@ -191,6 +195,6 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
           </p>
         ) : undefined}
       />
-    </div>
+    </AdminPage>
   );
 }

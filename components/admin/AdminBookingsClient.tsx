@@ -18,6 +18,7 @@ import {
   retryAdminVoucherEmailAction,
 } from "@/app/actions/adminBookingActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import AuditTable from "@/components/admin/bookings/AuditTable";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
@@ -281,8 +282,8 @@ export default function AdminBookingsClient({
   );
 
   return (
-    <div className="space-y-6">
-
+    <AdminPage
+      stats={(
       <StatGrid columns={tabs.length > 1 ? 6 : 3}>
         <StatCard icon={FiCalendar} tone="info" label="Bookings" value={data.tabCounts.bookings ?? 0} />
         <StatCard icon={FiFileText} tone="success" label="Customer invoices" value={data.customerInvoiceTotal} />
@@ -291,7 +292,8 @@ export default function AdminBookingsClient({
         {allows("vouchers") && <StatCard icon={FiRepeat} tone="neutral" label="Receipts & refunds" value={data.tabCounts.vouchers ?? 0} />}
         {allows("payouts") && <StatCard icon={FiSend} tone="success" label="Payouts" value={data.tabCounts.payouts ?? 0} />}
       </StatGrid>
-
+      )}
+      toolbar={(
       <AdminFilterBar
         tabs={tabs.length > 1 && (
           <AdminTabs
@@ -326,7 +328,8 @@ export default function AdminBookingsClient({
           />
         )}
       </AdminFilterBar>
-
+      )}
+    >
       {optimisticTab === "bookings" && (
         <BookingsTable
           rows={data.bookings}
@@ -439,6 +442,6 @@ export default function AdminBookingsClient({
           router.refresh();
         }}
       />
-    </div>
+    </AdminPage>
   );
 }
