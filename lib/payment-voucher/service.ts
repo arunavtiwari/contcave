@@ -5,7 +5,7 @@ import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import prisma from "@/lib/prismadb";
-import { readPrivateDocument, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
+import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
@@ -149,10 +149,6 @@ async function downloadVoucherAttachment(voucher: PaymentVoucher): Promise<Attac
 }
 
 async function uploadVoucherPdf(params: { voucher: PaymentVoucher; pdfBuffer: Buffer }) {
-  if (isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) {
-    return `https://assets.contcave.com/e2e/vouchers/${params.voucher.id}/${params.voucher.voucherNumber}.pdf`;
-  }
-
   const key = [
     "users",
     params.voucher.userId,
@@ -164,6 +160,7 @@ async function uploadVoucherPdf(params: { voucher: PaymentVoucher; pdfBuffer: Bu
     `${params.voucher.voucherNumber}.pdf`,
   ].join("/");
 
+  if (isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) return toPrivateDocumentRef(key);
   return uploadPrivateDocument({ key, body: params.pdfBuffer, contentType: "application/pdf" });
 }
 

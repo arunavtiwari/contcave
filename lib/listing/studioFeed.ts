@@ -21,12 +21,6 @@ export const feedFiltersOf = (searchParams: SearchParams) => studioFeedSearchPar
 export const placeLabelOf = (searchParams: SearchParams) =>
     typeof searchParams.place === "string" ? parsePlaceLabelParam(searchParams.place) : undefined;
 
-/**
- * The location the visitor actually chose: a place searched in the URL (`near`) first, then one
- * they picked earlier (cookie, then their profile). An IP city is deliberately not a choice -
- * Indian ISP gateways resolve to the wrong locality, so IP only ever picks a metro region for
- * ordering and must never show up in the location control as something the visitor set.
- */
 export async function pickedBrowseLocation(
     filters: StudioFeedFilters,
     placeLabel?: string
@@ -49,13 +43,6 @@ export async function pickedBrowseLocation(
     );
 }
 
-/**
- * Where the visitor is, in priority order:
- *   1. a location they picked (see `pickedBrowseLocation`),
- *   2. the IP location, only to pick a metro region (the one it falls in, else the nearest
- *      served one); IP is never used for distance,
- *   3. nothing: default verified-first order.
- */
 async function resolveFeedSort(
     filters: StudioFeedFilters,
     placeLabel: string | undefined,
@@ -77,7 +64,6 @@ export async function loadStudioFeed(
     filters: StudioFeedFilters,
     { page = 1, placeLabel, order = DEFAULT_BROWSE_SORT }: { page?: number; placeLabel?: string; order?: BrowseSort } = {}
 ) {
-    // Nearest-first needs somewhere to measure from; without a location it is the default order.
     const sort = await resolveFeedSort(filters, placeLabel, order);
     const appliedOrder = order === "distance" && !sort.origin ? DEFAULT_BROWSE_SORT : order;
 

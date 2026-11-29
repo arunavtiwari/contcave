@@ -10,19 +10,19 @@ import ProductionConcierge from "@/components/landing/ProductionConcierge";
 import SocialProof from "@/components/landing/SocialProof";
 import StudioShowcase from "@/components/landing/StudioShowcase";
 import JsonLd from "@/components/seo/JsonLd";
-import { coveredCityNames } from "@/lib/listing/cities";
+import { coveredCityNames, getFeaturedStudios } from "@/lib/listing/cities";
 import { coverageArea } from "@/lib/listing/cityPaths";
-import { getFeaturedStudios } from "@/lib/listing/studioCards";
 import { truncateText } from "@/lib/richText";
 import {
-  absoluteUrl,
   BRAND_NAME,
   BRAND_TITLE,
+  brandSocialImage,
   DEFAULT_KEYWORDS,
   META_DESCRIPTION_LENGTH,
   OG_IMAGE,
   ORGANIZATION_ID,
   SITE_URL,
+  socialMetadata,
   WEBSITE_ID,
 } from "@/lib/seo";
 
@@ -87,23 +87,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: [...DEFAULT_KEYWORDS],
     alternates: { canonical: "/" },
-    openGraph: {
-      title: BRAND_TITLE,
-      description,
-      type: "website",
-      url: SITE_URL,
-      siteName: BRAND_NAME,
-      images: [{ url: absoluteUrl(OG_IMAGE), width: 1200, height: 630, alt: BRAND_NAME }],
-      locale: "en_IN",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: BRAND_TITLE,
-      description,
-      site: "@ContCave",
-      creator: "@ContCave",
-      images: [absoluteUrl(OG_IMAGE)],
-    },
+    ...socialMetadata({ title: BRAND_TITLE, description, path: "/", image: brandSocialImage(BRAND_NAME) }),
     robots: {
       index: true,
       follow: true,
@@ -130,7 +114,6 @@ export default async function Home() {
     <main>
       <JsonLd id="home-jsonld" data={[homeJsonLd(homeDescription(liveIn)), serviceJsonLd]} />
 
-      {/* 1. Hero —  full-viewport, city search */}
       <Hero />
 
       {/* 1b. Brands that have shot at ContCave spaces */}
@@ -139,16 +122,12 @@ export default async function Home() {
       {/* 2. Social Proof —  video + 2-row reviews, trust right after seeing the product */}
       <SocialProof />
 
-      {/* 3. How It Works —  3-step flow, orients first-time visitors before showing product */}
       <HowItWorks />
 
-      {/* 4. Studio Showcase —  3-card grid with live data */}
       <StudioShowcase listings={listings} />
 
-      {/* 5. Production Concierge —  dark feature card + WhatsApp CTA */}
       <ProductionConcierge />
 
-      {/* 6. FAQ —  objection handling before the final ask */}
       <FAQ
         items={homeFaqs(liveIn)}
         title={<>Questions? We have <span className="text-muted-foreground italic">Answers</span></>}

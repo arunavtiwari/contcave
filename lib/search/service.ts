@@ -1,17 +1,18 @@
 import "server-only";
 
 import { INDIAN_CITIES } from "@/hooks/useCities";
-import { loadDayAvailabilities } from "@/lib/availability";
+import { loadDayAvailabilitiesByDate } from "@/lib/availability";
 import { type DayAvailability, istDateKey, MINUTES_PER_DAY } from "@/lib/booking/dayAvailability";
 import { distanceKm, type LatLng, type Nearby } from "@/lib/geo";
 import { bookingPrefillQuery } from "@/lib/listing/bookingPrefill";
 import { getCityDirectory } from "@/lib/listing/cities";
 import { citySlug } from "@/lib/listing/cityPaths";
 import { ANOTHER_CITY_KM, NEARBY_REGION_KM } from "@/lib/listing/regions";
-import { ListingService, type SearchCandidateRecord } from "@/lib/listing/service";
+import type { SearchCandidateRecord } from "@/lib/listing/service";
 import { labelToMinutes } from "@/lib/scheduling";
 import { locateArea } from "@/lib/search/area";
 import { summarizeAvailability } from "@/lib/search/availability";
+import { getSearchCandidates } from "@/lib/search/candidates";
 import { SEARCH_CONFIG } from "@/lib/search/config";
 import { availabilityLabel, caveats, offerLabel, templateReasons } from "@/lib/search/explain";
 import { matchCandidate } from "@/lib/search/match";
@@ -58,6 +59,7 @@ function toSearchCandidate(record: SearchCandidateRecord): SearchCandidate {
         slug: record.slug,
         title: record.title,
         imageSrc: record.imageSrc,
+        photoCount: record.photoCount,
         locationValue: record.locationValue,
         listingType: record.listingType,
         category: record.category,
@@ -133,13 +135,11 @@ function toView(result: ScoredCandidate, parsed: ParsedQuery, fallback: boolean)
 }
 
 async function loadDays(listingIds: string[], dates: string[], now: Date) {
-    const byListing = new Map<string, DayAvailability[]>();
-    if (!listingIds.length || !dates.length) return byListing;
-    const perDate = await Promise.all(dates.map((date) => loadDayAvailabilities({ listingIds, date, now })));
-    for (const days of perDate) {
-        for (const [listingId, day] of days) byListing.set(listingId, [...(byListing.get(listingId) ?? []), day]);
-    }
-    return byListing;
+    const byDate = await loadDayAvailabilitiesByDate({ listingIds, dates, now });
+    return new Map(listingIds.map((listingId) => [
+        listingId,
+        dates.flatMap((date) => byDate.get(date)?.get(listingId) ?? []),
+    ]));
 }
 
 function featureScores(evaluated: Evaluated[], parsed: ParsedQuery, text: string, docs: Map<string, string>) {
@@ -193,6 +193,9 @@ function coveredCitiesNear(point: LatLng, covered: string[], maxKm: number) {
         .map((city) => city.name);
 }
 
+const centreOf = (city: string) =>
+    INDIAN_CITIES.find((entry) => entry.name === expandCities(city)[0])?.latlng as LatLng | undefined;
+
 const nearestCoveredCity = (visitor: Nearby | null, covered: string[]) =>
     (visitor ? coveredCitiesNear(visitor.latlng, covered, NEARBY_REGION_KM)[0] ?? null : null);
 
@@ -232,11 +235,6 @@ export async function resolveQuery(request: SearchRequest, context: SearchContex
     };
 }
 
-/**
- * Searches with a query that is already worked out, such as the fields Spot's model reads from a
- * chat. Runs the same ranking, area lookup, notices and fallbacks as the search box; `text` is the
- * customer's own words, used for keyword matching exactly as the box uses its query.
- */
 export function searchWithParsedQuery(parsed: ParsedQuery, text: string, context: SearchContext): Promise<AiSearchOutcome> {
     const query = prepareQueryText(text);
     return runAiSearch({ parsed, source: "ai", text: query, parseMs: 0 }, { query, overrides: {}, areaPoint: null }, context);
@@ -267,21 +265,23 @@ export async function runAiSearch(
 
     if (parsed.intent === "other") return finish({ ...common, state: "help" });
 
-    const directory = await getCityDirectory();
-    const cityOptions = directory.map((entry) => entry.city);
     const namedCity = parsed.city ? resolveCityName(parsed.city) ?? parsed.city : null;
-    const areaAlone = !namedCity && parsed.area && !request.areaPoint ? await locateArea(parsed.area, null, null) : null;
-    const cityName = namedCity ?? (areaAlone ? coveredCitiesNear(areaAlone, cityOptions, ANOTHER_CITY_KM)[0] ?? null : null);
+    const [directory, foundArea] = await Promise.all([
+        getCityDirectory(),
+        parsed.area && !request.areaPoint
+            ? locateArea(parsed.area, namedCity, namedCity ? centreOf(namedCity) ?? null : null)
+            : null,
+    ]);
+    const cityOptions = directory.map((entry) => entry.city);
+    const cityName = namedCity ?? (foundArea ? coveredCitiesNear(foundArea, cityOptions, ANOTHER_CITY_KM)[0] ?? null : null);
     if (!cityName) {
         return finish({ ...common, state: "needCity", cityOptions, suggestedCity: nearestCoveredCity(context.visitor, cityOptions) });
     }
 
     const cities = expandCities(cityName);
-    const cityCentre = INDIAN_CITIES.find((city) => city.name === cities[0])?.latlng as LatLng | undefined;
-    const areaPoint = request.areaPoint
-        ?? areaAlone
-        ?? (parsed.area ? await locateArea(parsed.area, cityName, cityCentre ?? null) : null);
-    const candidatesIn = (names: string[]) => ListingService.getSearchCandidates({
+    const cityCentre = centreOf(cityName);
+    const areaPoint = request.areaPoint ?? foundArea;
+    const candidatesIn = (names: string[]) => getSearchCandidates({
         locationValues: unique(names.flatMap((city) => directory.find((entry) => entry.slug === citySlug(city))?.locationValues ?? [city])),
         origin: areaPoint ?? cityCentre ?? null,
         limit: SEARCH_CONFIG.maxCandidates,

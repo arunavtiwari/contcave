@@ -8,6 +8,7 @@ import { FiCheck, FiCopy, FiMail, FiShare2 } from "react-icons/fi";
 import { toast } from "sonner";
 
 import Modal from "@/components/modals/Modal";
+import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -32,8 +33,7 @@ const COPIED_RESET_MS = 2500;
 const subscribe = () => () => {};
 const canShareNatively = () => typeof navigator.share === "function";
 
-const CHANNEL_CLASS =
-  "flex items-center gap-2.5 rounded-xl border border-border/70 p-3 text-left transition-all cursor-pointer hover:border-border active:scale-[0.98]";
+const CHANNEL_CLASS = "h-auto justify-start gap-2.5 border-border/70 p-3 text-left hover:border-border";
 
 export default function ShareModal({ isOpen, onClose, url, title, location, image }: Props) {
   const [copied, setCopied] = useState(false);
@@ -74,7 +74,7 @@ export default function ShareModal({ isOpen, onClose, url, title, location, imag
       id: "whatsapp",
       label: "WhatsApp",
       icon: FaWhatsapp,
-      iconClass: "text-[#25D366]",
+      iconClass: "text-whatsapp",
       bgClass: "hover:bg-emerald-500/10",
       href: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${message}: ${url}`)}`,
     },
@@ -150,19 +150,18 @@ export default function ShareModal({ isOpen, onClose, url, title, location, imag
                 <span className="truncate text-xs font-medium text-foreground">{channel.label}</span>
               </>
             );
-            return "href" in channel ? (
-              <a
+            const isLink = "href" in channel;
+            return (
+              <Button
                 key={channel.id}
-                href={channel.href}
-                {...(channel.href.startsWith("http") && { target: "_blank", rel: "noopener noreferrer" })}
+                variant="outline"
+                href={isLink ? channel.href : undefined}
+                target={isLink && channel.href.startsWith("http") ? "_blank" : undefined}
+                onClick={isLink ? undefined : channel.onClick}
                 className={cn(CHANNEL_CLASS, channel.bgClass)}
               >
                 {content}
-              </a>
-            ) : (
-              <button key={channel.id} type="button" onClick={channel.onClick} className={cn(CHANNEL_CLASS, channel.bgClass)}>
-                {content}
-              </button>
+              </Button>
             );
           })}
         </div>

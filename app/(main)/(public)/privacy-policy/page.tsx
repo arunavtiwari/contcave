@@ -11,29 +11,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: DESCRIPTION,
   alternates: { canonical: "/privacy-policy" },
-  openGraph: {
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    url: `${SITE_URL}/privacy-policy`,
-    siteName: BRAND_NAME,
-    type: "article",
-    images: [
-      {
-        url: `${SITE_URL}${OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "Privacy Policy",
-      },
-    ],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
+  ...socialMetadata({ title: "Privacy Policy", description: DESCRIPTION, path: "/privacy-policy", article: {} }),
   robots: {
     index: true,
     follow: true,
@@ -135,7 +113,6 @@ const PrivacyPolicy = () => {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="border-t border-border pt-4 mt-6">
               <p className="text-xs text-muted-foreground text-center">
                 Your privacy is important to us. These policies describe how your data is handled.

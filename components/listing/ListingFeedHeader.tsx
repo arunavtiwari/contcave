@@ -9,7 +9,6 @@ import { useBrowseLocation } from "@/hooks/useBrowseLocation";
 import { useFeedSummary } from "@/hooks/useFeedSummary";
 import { cn } from "@/lib/utils";
 
-/** `title: null` is for pages whose hero already carries the heading; the controls still render. */
 export default function ListingFeedHeader({ title = "Explore studios" }: { title?: string | null }) {
     const { nearLabel } = useFeedSummary();
     const { location } = useBrowseLocation();

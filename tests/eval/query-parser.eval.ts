@@ -10,7 +10,6 @@ import { FIXTURE_TODAY,QUERY_FIXTURES, type QueryFixture } from "./queries.fixtu
 const TARGET = 0.9;
 const HEADLINE_FIELDS = ["city", "dates", "crew", "budget"] as const;
 const AI_LIMIT = Number(process.env.SEARCH_EVAL_AI_LIMIT || 20);
-const AI_SPACING_MS = 7_500;
 
 type FieldScore = { correct: number; total: number; misses: string[] };
 
@@ -60,8 +59,6 @@ function report(label: string, scores: Record<string, FieldScore>) {
     return Math.min(...HEADLINE_FIELDS.map((field) => (scores[field].total ? scores[field].correct / scores[field].total : 1)));
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 function latencySummary(latencies: number[]) {
     const sorted = [...latencies].sort((a, b) => a - b);
     const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.ceil(share * sorted.length) - 1)];
@@ -89,7 +86,6 @@ describe("query parser evaluation", () => {
             });
             latencies.push(Date.now() - startedAt);
             results.push({ fixture, parsed });
-            await sleep(AI_SPACING_MS);
         }
         const label = `Claude reader on ${results.length} queries (${latencySummary(latencies)}; ${fallbacks} fell back to rules)`;
         const headline = report(label, evaluate(results));

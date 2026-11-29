@@ -11,7 +11,6 @@ import { loadAmenityNames } from "@/lib/listing/amenityNames";
 import { studioChanged } from "@/lib/listing/changes";
 import {
     type EquipmentItem,
-    hasLightsIncluded,
     type ListingAccess,
     normalizeAccessInput,
     normalizeEquipmentInput,
@@ -19,11 +18,11 @@ import {
     validPackageEquipment,
 } from "@/lib/listing/equipment";
 import { findShootPurpose } from "@/lib/listing/shootPurposes";
+import { loadStudioCards } from "@/lib/listing/studioCards";
 import prisma from "@/lib/prismadb";
 import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { isRichTextEmpty } from "@/lib/richText";
-import { shuffleCopy } from "@/lib/shuffle";
-import { generateUniqueSlug } from "@/lib/slug";
+import { generateUniqueSlug, isSlugTaken } from "@/lib/slug";
 import { dispatchMediaDeletion } from "@/lib/storage/mediaDeletion";
 import { slugify } from "@/lib/strings";
 import { sanitizeStringList } from "@/lib/strings";
@@ -45,6 +44,8 @@ import { DEFAULT_BROWSE_SORT } from "./browseSort";
 import {
     buildFeedPagePipeline,
     buildFeedPipeline,
+    COVER_FIELDS,
+    coversOf,
     distanceKmOf,
     FEED_PAGE_SIZE,
     feedCandidatePipeline,
@@ -52,10 +53,12 @@ import {
     type FeedRow,
     type FeedSortContext,
     hydratableListingFilter,
-    nearestKmOf,
+    type ListingCover,
+    nearestStudio,
+    PUBLIC_STUDIO,
+    publicCoverPipeline,
     readRawId,
     readRawNumber,
-    toStudioFeedItem,
     UNLOCATED_SORT,
 } from "./feedQuery";
 import { resolveListingLocation } from "./location";
@@ -79,7 +82,6 @@ const SEARCH_CANDIDATE_SELECT = {
     id: true,
     slug: true,
     title: true,
-    imageSrc: true,
     locationValue: true,
     listingType: true,
     category: true,
@@ -102,27 +104,45 @@ const SEARCH_CANDIDATE_SELECT = {
     priceRangeMin: true,
     priceRangeMax: true,
     mediaPurgedAt: true,
-    sets: {
-        select: { id: true, name: true, price: true, position: true, aesthetics: true, setFeatures: true },
-        orderBy: [{ price: "asc" }, { position: "asc" }],
-    },
-    packages: {
-        where: { isActive: true },
-        select: {
-            id: true,
-            title: true,
-            description: true,
-            originalPrice: true,
-            offeredPrice: true,
-            features: true,
-            durationHours: true,
-            requiredSetCount: true,
-            fixedAddOn: true,
-            eligibleSetIds: true,
-            isActive: true,
-        },
-    },
 } satisfies Prisma.ListingSelect;
+
+const SEARCH_CANDIDATE_SET_SELECT = {
+    listingId: true,
+    id: true,
+    name: true,
+    price: true,
+    position: true,
+    aesthetics: true,
+    setFeatures: true,
+} satisfies Prisma.ListingSetSelect;
+
+const SEARCH_CANDIDATE_PACKAGE_SELECT = {
+    listingId: true,
+    id: true,
+    title: true,
+    description: true,
+    originalPrice: true,
+    offeredPrice: true,
+    features: true,
+    durationHours: true,
+    requiredSetCount: true,
+    fixedAddOn: true,
+    eligibleSetIds: true,
+    isActive: true,
+} satisfies Prisma.PackageSelect;
+
+const STUDIO_SUMMARY_SELECT = {
+    id: true,
+    slug: true,
+    title: true,
+    locationValue: true,
+    category: true,
+    venueTypes: true,
+    avgReviewRating: true,
+    user: { select: { id: true } },
+} satisfies Prisma.ListingSelect;
+
+const withoutListingId = <T extends { listingId: string }>({ listingId: _listingId, ...row }: T) => row;
 
 export type SearchCandidateRecord = Awaited<ReturnType<typeof ListingService.getSearchCandidates>>[number];
 
@@ -397,6 +417,29 @@ function sanitizePublicLocation(value: unknown): ActualLocation | null {
 }
 
 export class ListingService {
+    static getPublicListingIds(ids?: string[]) {
+        return this.getHydratableListingIds(PUBLIC_STUDIO, ids);
+    }
+
+    static async getPublicStudioSummaries() {
+        const covers = coversOf(await this.runFeedPipeline(
+            buildFeedPipeline({ filters: {}, sort: UNLOCATED_SORT, fields: COVER_FIELDS })
+        ));
+        if (covers.size === 0) return [];
+        const listings = await prisma.listing.findMany({ where: { id: { in: [...covers.keys()] } }, select: STUDIO_SUMMARY_SELECT });
+        const byId = new Map(listings.map((listing) => [listing.id, listing]));
+        return [...covers].flatMap(([id, cover]) => {
+            const listing = byId.get(id);
+            if (!listing?.user) return [];
+            const { user: _user, ...fields } = listing;
+            return [{ ...fields, imageSrc: cover.imageSrc }];
+        });
+    }
+
+    static async getPublicListingCovers(): Promise<Map<string, ListingCover>> {
+        return coversOf(await this.runFeedPipeline(publicCoverPipeline()));
+    }
+
     static async getHydratableListingIds(
         params: { active?: boolean; status?: string; listingType?: "STANDARD" | "CURATED" } = { active: true },
         ids?: string[],
@@ -412,20 +455,12 @@ export class ListingService {
             .filter((id): id is string => !!id);
     }
 
-    /**
-     * The admin review screen needs one page of ids plus the per-status tallies for *both*
-     * listing types, to label the Verified/Curated tabs. Running that as three separate
-     * aggregations meant scanning the collection three times per request; a single grouped
-     * pass over the same match produces every tally, with the page rows alongside it.
-     */
     static async getHydratableListingReviewFacets(params: {
         page: number;
         pageSize: number;
         status?: string;
         listingType: "STANDARD" | "CURATED";
-        /** Matches the listing name, or the owner's name or email. */
         search?: string;
-        /** Exact city (Listing.locationValue), case-insensitive. */
         city?: string;
     }): Promise<{
         ids: string[];
@@ -442,10 +477,8 @@ export class ListingService {
             ...(params.status ? { status: params.status } : {}),
             listingType: params.listingType,
         });
-        // Same hydratability rules, but across both listing types so one pass can tally both.
         const baseCountFilter = hydratableListingFilter({});
 
-        // Search and city narrow both the rows and the tab counts, so the counts match what's shown.
         const narrowing: Record<string, unknown>[] = [];
         const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const city = params.city?.trim();
@@ -454,8 +487,6 @@ export class ListingService {
         }
         const search = params.search?.trim().slice(0, 100);
         if (search) {
-            // Raw query with an escaped pattern: Prisma's `contains` on MongoDB passes the text
-            // through as a regex, so input like "([" would fail the query.
             const pattern = { $regex: escapeRegex(search), $options: "i" };
             const owners = await prisma.user.findRaw({
                 filter: { $or: [{ name: pattern }, { email: pattern }] },
@@ -572,7 +603,6 @@ export class ListingService {
         const trimmedTitle = title.trim();
         const trimmedDescription = description.trim();
 
-        // 2. Normalization
         const priceValue = Math.round(Number(price) || 0);
         const location = resolveListingLocation(actualLocation ?? null);
         const newSlug = await generateUniqueSlug(slug || trimmedTitle);
@@ -584,7 +614,6 @@ export class ListingService {
         if (listingType === "STANDARD") assertCompletePrivateVerification(verifications);
         const finalVerifications = toNullableJson(verifications);
 
-        // 3. Atomic Transaction
         const createdListing = await prisma.$transaction(async (tx) => {
             const listing = await tx.listing.create({
                 data: {
@@ -645,7 +674,6 @@ export class ListingService {
                 },
             });
 
-            // Handle Sets
             if (hasSets && Array.isArray(sets) && sets.length > 0) {
                 const setData = sets.map((s: unknown, index: number) => {
                     const set = s as { name?: string; description?: string; images?: string[]; price?: number; position?: number; id?: string; aesthetics?: string[]; setFeatures?: string[] };
@@ -664,7 +692,6 @@ export class ListingService {
                 await tx.listingSet.createMany({ data: setData });
             }
 
-            // Handle Packages
             if (Array.isArray(packages) && packages.length > 0) {
                 const createdSets = await tx.listingSet.findMany({
                     where: { listingId: listing.id },
@@ -740,7 +767,6 @@ export class ListingService {
         const { packages, sets: validatedSets, ...listingData } = validated;
         let sets = validatedSets;
 
-        // 1. Fetch listing for permission and comparison
         const existingListing = await prisma.listing.findUnique({
             where: { id: listingId },
         });
@@ -774,14 +800,18 @@ export class ListingService {
             sets = [];
         }
 
-        // 2. Normalization
         if (listingData.description && isRichTextEmpty(listingData.description as string)) throw new UserFacingError("Description cannot be empty");
 
         if (listingData.unifiedSetPrice != null) listingData.unifiedSetPrice = Math.round(Number(listingData.unifiedSetPrice));
         if (listingData.price != null) listingData.price = Math.round(Number(listingData.price));
         if (listingData.slug) listingData.slug = slugify(String(listingData.slug));
-        if (listingData.slug && existingListing.slug && listingData.slug !== existingListing.slug) {
-            listingData.previousSlugs = slugHistory(existingListing.previousSlugs, existingListing.slug, String(listingData.slug));
+        if (listingData.slug && listingData.slug !== existingListing.slug) {
+            if (await isSlugTaken(String(listingData.slug), existingListing.id)) {
+                throw new UserFacingError("This link is already used by another studio. Choose a different one.", 409);
+            }
+            if (existingListing.slug) {
+                listingData.previousSlugs = slugHistory(existingListing.previousSlugs, existingListing.slug, String(listingData.slug));
+            }
         }
         if ("amenities" in listingData) {
             listingData.amenities = await assertDefaultAmenitiesExist(listingData.amenities);
@@ -790,7 +820,6 @@ export class ListingService {
             listingData.otherAmenities = sanitizeStringList(listingData.otherAmenities);
         }
 
-        // 3. Normalized Location (Privacy Jitter)
         if ("actualLocation" in listingData && !isJsonEqual(listingData.actualLocation, existingListing.actualLocation)) {
             const location = resolveListingLocation(
                 listingData.actualLocation as Record<string, unknown> | null,
@@ -816,7 +845,6 @@ export class ListingService {
             sanitizedListingData.access = { set: normalizeAccessInput(listingData.access as ListingAccess | null | undefined) };
         }
         if (touchesEquipment || touchesAccess) {
-            // Saving these fields through the listing form confirms them: by the owner, or by ops when an admin edits.
             const previousStatus = existingListing.detailsStatus;
             const confirmedBy = existingListing.userId === userId ? "owner" : "ops";
             sanitizedListingData.detailsStatus = {
@@ -829,7 +857,6 @@ export class ListingService {
             };
         }
 
-        // Check if main listing actually has changes
         const hasMainListingChanges = Object.keys(sanitizedListingData).some(key => {
             const val = (sanitizedListingData as Record<string, unknown>)[key];
             const existingVal = (existingListing as unknown as Record<string, unknown>)[key];
@@ -920,11 +947,9 @@ export class ListingService {
         };
         const orphanedRefs = orphanedListingMediaRefs(previousMedia, nextMedia);
 
-        // 4. Atomic Transaction
         const hasChanges = await prisma.$transaction(async (tx) => {
             let hasChanges = false;
 
-            // Update Main Listing if changed
             if (hasMainListingChanges && Object.keys(sanitizedListingData).length > 0) {
                 hasChanges = true;
                 await tx.listing.update({
@@ -935,7 +960,6 @@ export class ListingService {
                 });
             }
 
-            // Sync Packages
             if (listingData.hasSets === false && existingListing.hasSets) {
                 hasChanges = true;
                 await tx.package.updateMany({
@@ -1027,7 +1051,6 @@ export class ListingService {
                 }
             }
 
-            // Sync Sets
             if (Array.isArray(sets)) {
                 const incomingIds = new Set(sets.map((s: { id?: string }) => s.id).filter(Boolean));
                 const toDelete = existingSets.filter(s => !incomingIds.has(s.id)).map(s => s.id);
@@ -1149,9 +1172,6 @@ export class ListingService {
         }
     }
 
-    /**
-     * User-initiated Listing Deletion
-     */
     static async deleteListing(userId: string, listingId: string, allowAdmin = false): Promise<void> {
         const listing = await prisma.listing.findUnique({
             where: { id: listingId },
@@ -1171,9 +1191,6 @@ export class ListingService {
         });
     }
 
-    /**
-     * Administrative Status Update (Approve/Reject)
-     */
     static async updateStatus(
         listingId: string,
         status: "VERIFIED" | "REJECTED" | "PENDING",
@@ -1212,9 +1229,6 @@ export class ListingService {
         await studioChanged(listingId);
     }
 
-    /**
-     * Calendar Blocking Logic
-     */
     static async getBlocks(listingId: string) {
         const blocks = await prisma.listingBlock.findMany({
             where: { listingId },
@@ -1254,9 +1268,6 @@ export class ListingService {
         });
     }
 
-    /**
-     * Data Retrieval: Fetches a list of listings based on filters.
-     */
     static async getListings(params: {
         userId?: string;
         locationValue?: string;
@@ -1327,8 +1338,6 @@ export class ListingService {
         const pageRows = result?.rows ?? [];
         const total = readRawNumber(result?.total?.[0]?.total ?? 0);
 
-        // Distance comes off the pipeline rows, not the listing documents, so it has to be
-        // carried across to the items the cards are built from.
         const distances = new Map<string, number>();
         for (const row of pageRows) {
             const id = readRawId(row);
@@ -1336,21 +1345,17 @@ export class ListingService {
             if (id && km !== null) distances.set(id, km);
         }
 
+        const items = await this.loadFeedItems(pageRows.map(readRawId).filter((id): id is string => !!id), distances);
         return {
-            items: await this.loadFeedItems(pageRows.map(readRawId).filter((id): id is string => !!id), distances),
+            items,
             total,
             totalPages: Math.max(1, Math.ceil(total / size)),
-            nearestKm: page === 1 ? nearestKmOf(pageRows) : null,
+            nearest: page === 1 ? nearestStudio(items) : null,
             origin: appliedSort.origin,
             region: appliedSort.region,
         };
     }
 
-    /**
-     * Set-level tags live on ListingSet, a separate collection, so listings whose *sets* match the
-     * purpose, aesthetics or set features are looked up first. These ids always come from here,
-     * never from the request.
-     */
     private static async withSetMatches(filters: StudioFeedFilters): Promise<StudioFeedFilters> {
         const listingIdsWithSets = async (where: Prisma.ListingSetWhereInput) =>
             Array.from(new Set((await prisma.listingSet.findMany({ where, select: { listingId: true } })).map((set) => set.listingId)));
@@ -1386,9 +1391,6 @@ export class ListingService {
         try {
             return { rows: await this.runFeedPipeline<Row>(build(sort)), sort };
         } catch (error) {
-            // Distance sorting failed: keep the region grouping, drop distance. "Nearest first"
-            // can't survive that, so it falls back to the relevance order rather than to an
-            // arbitrary one - every studio would otherwise report the same distance of zero.
             console.error("[ListingService] Location-sorted feed failed; serving region-only order.", error);
             const regionOnly: FeedSortContext = {
                 region: sort.region,
@@ -1406,41 +1408,8 @@ export class ListingService {
     }
 
     private static async loadFeedItems(ids: string[], distances?: Map<string, number>): Promise<StudioFeedItem[]> {
-        if (ids.length === 0) return [];
-        const listings = await prisma.listing.findMany({
-            where: { id: { in: ids } },
-            select: {
-                id: true,
-                slug: true,
-                title: true,
-                imageSrc: true,
-                price: true,
-                locationValue: true,
-                category: true,
-                venueTypes: true,
-                avgReviewRating: true,
-                status: true,
-                hasSets: true,
-                carpetArea: true,
-                maximumPax: true,
-                listingType: true,
-                priceRangeMin: true,
-                priceRangeMax: true,
-                actualLocation: true,
-                equipmentPolicy: true,
-                equipment: true,
-                detailsStatus: true,
-            },
-        });
-        const byId = new Map(listings.map((listing) => [listing.id, listing]));
-        return ids
-            .map((id) => byId.get(id))
-            .filter((listing): listing is NonNullable<typeof listing> => Boolean(listing))
-            .map((listing) => ({
-                ...toStudioFeedItem(listing),
-                lightsIncluded: hasLightsIncluded(listing),
-                distanceKm: distances?.get(listing.id) ?? null,
-            }));
+        const cards = await loadStudioCards(ids);
+        return cards.map((card) => ({ ...card, distanceKm: distances?.get(card.id) ?? null }));
     }
 
     static async getSearchCandidates({
@@ -1453,70 +1422,49 @@ export class ListingService {
         limit: number;
     }) {
         const { rows } = await this.queryFeed<FeedRow>({ region: null, origin, order: "distance" }, (feedSort) =>
-            buildFeedPipeline({ filters: { locationValues }, sort: feedSort, limit, excludeIds: [] }));
-        const ids = rows.map(readRawId).filter((id): id is string => !!id);
+            buildFeedPipeline({ filters: { locationValues }, sort: feedSort, limit, excludeIds: [], fields: COVER_FIELDS }));
+        const covers = coversOf(rows);
+        const ids = [...covers.keys()];
         if (ids.length === 0) return [];
 
-        const listings = await prisma.listing.findMany({ where: { id: { in: ids } }, select: SEARCH_CANDIDATE_SELECT });
-        const amenityNamesOf = await loadAmenityNames(listings);
+        const [listings, sets, packages, amenityNamesOf] = await Promise.all([
+            prisma.listing.findMany({ where: { id: { in: ids } }, select: SEARCH_CANDIDATE_SELECT }),
+            prisma.listingSet.findMany({
+                where: { listingId: { in: ids } },
+                select: SEARCH_CANDIDATE_SET_SELECT,
+                orderBy: [{ price: "asc" }, { position: "asc" }],
+            }),
+            prisma.package.findMany({ where: { listingId: { in: ids }, isActive: true }, select: SEARCH_CANDIDATE_PACKAGE_SELECT }),
+            loadAmenityNames(),
+        ]);
         const byId = new Map(listings.map((listing) => [listing.id, listing]));
+        const setsOf = Map.groupBy(sets, (set) => set.listingId);
+        const packagesOf = Map.groupBy(packages, (pkg) => pkg.listingId);
 
-        return ids
-            .map((id) => byId.get(id))
-            .filter((listing): listing is NonNullable<typeof listing> => Boolean(listing))
-            .filter((listing) => !(listing.listingType === "CURATED" && listing.mediaPurgedAt))
-            .map((listing) => ({
-                ...listing,
+        return [...covers].flatMap(([id, cover]) => {
+            const listing = byId.get(id);
+            if (!listing || (listing.listingType === "CURATED" && listing.mediaPurgedAt)) return [];
+            const { mediaPurgedAt: _mediaPurgedAt, ...fields } = listing;
+            return [{
+                ...fields,
+                ...cover,
+                sets: (setsOf.get(id) ?? []).map(withoutListingId),
+                packages: (packagesOf.get(id) ?? []).map(withoutListingId),
                 amenityNames: amenityNamesOf(listing.amenities),
                 reviewCount: listing.reviewCount ?? 0,
-            }));
-    }
-
-    static async getRandomListings(limit: number = 3): Promise<FullListing[]> {
-        limit = Number.isFinite(limit)
-            ? Math.min(12, Math.max(1, Math.floor(limit)))
-            : 3;
-        // Featured picks must be bookable: curated listings are enquiry-only, so they're left out.
-        const hydratableIds = await this.getHydratableListingIds({ active: true, status: "VERIFIED", listingType: "STANDARD" });
-        const count = hydratableIds.length;
-
-        if (count === 0) return [];
-
-        if (count <= limit) {
-            const listings = await prisma.listing.findMany({
-                where: { id: { in: hydratableIds } },
-                include: { packages: true, sets: { orderBy: [{ price: "asc" }, { position: "asc" }] }, user: true },
-            });
-            return shuffleCopy(listings)
-                .map(l => this.normalizeListingWithRelations(l as ListingWithRelations))
-                .filter((item): item is FullListing => item !== null);
-        }
-
-        const shuffledIds = shuffleCopy(hydratableIds).slice(0, limit);
-
-        const listings = await prisma.listing.findMany({
-            where: { id: { in: shuffledIds } },
-            include: { packages: true, sets: { orderBy: [{ price: "asc" }, { position: "asc" }] }, user: true },
+            }];
         });
-
-        return shuffledIds
-            .map(id => listings.find(l => l.id === id))
-            .filter((l): l is NonNullable<typeof l> => !!l)
-            .map(l => this.normalizeListingWithRelations(l as ListingWithRelations))
-            .filter((item): item is FullListing => item !== null);
     }
 
     static async getFavoriteListings(listingIds: string[]): Promise<FullListing[]> {
         const uniqueIds = Array.from(new Set(listingIds.filter((id) => /^[a-f\d]{24}$/i.test(id)))).slice(0, 500);
         if (uniqueIds.length === 0) return [];
 
+        const publicIds = await this.getPublicListingIds(uniqueIds);
+        if (publicIds.length === 0) return [];
+
         const listings = await prisma.listing.findMany({
-            where: {
-                id: { in: uniqueIds },
-                active: true,
-                status: "VERIFIED",
-                OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-            },
+            where: { id: { in: publicIds } },
             include: {
                 packages: true,
                 sets: { orderBy: [{ price: "asc" }, { position: "asc" }] },
@@ -1536,7 +1484,12 @@ export class ListingService {
         viewer?: { id: string; role: UserRole }
     ): Promise<FullListing | null> {
         const byId = isObjectId(listingId);
-        const include = { user: true, packages: true, sets: { orderBy: [{ price: "asc" as const }, { position: "asc" as const }] }, blocks: true };
+        const include = {
+            user: true,
+            packages: true,
+            sets: { orderBy: [{ price: "asc" as const }, { position: "asc" as const }] },
+            blocks: true,
+        };
 
         const listing = byId
             ? await prisma.listing.findFirst({ where: { id: listingId }, include })

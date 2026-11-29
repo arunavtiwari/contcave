@@ -2,21 +2,21 @@ import { compareStudios, distanceStep } from "@/lib/listing/ranking";
 import { SEARCH_CONFIG } from "@/lib/search/config";
 import type { ScoredCandidate } from "@/lib/search/types";
 
-export type Exclusion = "crew" | "date" | "budget";
+type Exclusion = "crew" | "date" | "budget";
 
 export type Evaluated = ScoredCandidate & { excludedBy: Exclusion | null };
 
 const ranked = ({ candidate, facts }: Evaluated) => ({
     distanceKm: facts.distanceKm,
     listingType: candidate.listingType,
-    photoCount: candidate.imageSrc.length,
+    photoCount: candidate.photoCount,
     avgReviewRating: candidate.avgReviewRating,
     reviewCount: candidate.reviewCount,
 });
 
 const fitsRequest = (entry: Evaluated) => (entry.score >= SEARCH_CONFIG.goodScore ? 0 : 1);
 
-export const byRank = (a: Evaluated, b: Evaluated) =>
+const byRank = (a: Evaluated, b: Evaluated) =>
     fitsRequest(a) - fitsRequest(b)
     || distanceStep(a.facts.distanceKm) - distanceStep(b.facts.distanceKm)
     || b.score - a.score

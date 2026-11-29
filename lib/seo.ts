@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { getPlainTextFromHTML } from "@/lib/richText";
 import type { Faq } from "@/types/faq";
 
@@ -54,6 +56,35 @@ export const META_DESCRIPTION_LENGTH = 160;
 export function absoluteUrl(path: string): string {
   if (path.startsWith("http")) return path;
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+const TWITTER_HANDLE = "@ContCave";
+
+export type SocialImage = { url: string; width?: number; height?: number; alt: string };
+
+export const brandSocialImage = (alt: string): SocialImage => ({ url: absoluteUrl(OG_IMAGE), width: 1200, height: 630, alt });
+
+type SocialInput = {
+  title: string;
+  description: string;
+  path: string;
+  image?: SocialImage;
+  article?: { publishedTime?: string; modifiedTime?: string };
+};
+
+export function socialMetadata({ title, description, path, image = brandSocialImage(title), article }: SocialInput): Pick<Metadata, "openGraph" | "twitter"> {
+  const shared = { title, description, url: absoluteUrl(path), siteName: BRAND_NAME, locale: "en_IN", images: [image] };
+  return {
+    openGraph: article ? { ...shared, type: "article", ...article } : { ...shared, type: "website" },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
+      images: [image.url],
+    },
+  };
 }
 
 export const toPlainText = (value: string | string[] | undefined | null): string | undefined => {

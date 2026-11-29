@@ -7,9 +7,11 @@ import { LuArrowUpRight, LuBadgeCheck, LuCalendarDays, LuMapPin, LuMaximize2, Lu
 import Container from "@/components/layout/Container";
 import PublicPageShell from "@/components/layout/PublicPageShell";
 import { listingPath } from "@/lib/listing/seo";
+import { ListingService } from "@/lib/listing/service";
 import prisma from "@/lib/prismadb";
+import { pluralize } from "@/lib/strings";
+import { formatINR, formatNumber } from "@/lib/utils";
 
-/** A private share link: never indexed, never cached across visitors. */
 export const metadata: Metadata = {
     title: "Your studio shortlist",
     description: "Studios picked for your shoot by ContCave.",
@@ -20,8 +22,6 @@ export const dynamic = "force-dynamic";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,32}$/;
 
-const inr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
-
 const prettyDate = (dateKey: string) =>
     new Date(`${dateKey}T00:00:00.000Z`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -30,15 +30,9 @@ async function loadShortlist(token: string) {
     const shortlist = await prisma.conciergeShortlist.findUnique({ where: { token } });
     if (!shortlist || shortlist.expiresAt < new Date()) return null;
 
+    const publicIds = await ListingService.getPublicListingIds(shortlist.listingIds);
     const listings = await prisma.listing.findMany({
-        // A studio taken down since the link was made simply drops off the page.
-        where: {
-            id: { in: shortlist.listingIds },
-            active: true,
-            status: "VERIFIED",
-            // A field that was never set is not equal to null in MongoDB, so match both.
-            OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-        },
+        where: { id: { in: publicIds } },
         select: {
             id: true,
             slug: true,
@@ -70,7 +64,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                 <header className="max-w-2xl py-10 md:py-14">
                     <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Shortlist</p>
                     <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-                        {listings.length} {listings.length === 1 ? "studio" : "studios"} picked for your shoot
+                        {pluralize(listings.length, "studio")} picked for your shoot
                     </h1>
                     {shortlist.note && <p className="mt-3 text-base leading-7 text-muted-foreground">{shortlist.note}</p>}
                     {shortlist.date && (
@@ -88,9 +82,9 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                         {listings.map((listing, index) => {
                             const curated = listing.listingType === "CURATED";
                             const price = listing.price
-                                ? inr(listing.price)
+                                ? formatINR(listing.price)
                                 : listing.priceRangeMin && listing.priceRangeMax
-                                    ? `${inr(listing.priceRangeMin)}–${inr(listing.priceRangeMax)}`
+                                    ? `${formatINR(listing.priceRangeMin)}–${formatINR(listing.priceRangeMax)}`
                                     : null;
                             return (
                                 <li key={listing.id}>
@@ -105,7 +99,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                                                     alt={listing.title}
                                                     fill
                                                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
+                                                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                                                     priority={index < 3}
                                                 />
                                             ) : null}
@@ -132,7 +126,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                                                         <li className="flex items-center gap-1.5"><LuUsers size={12} aria-hidden />Up to {listing.maximumPax}</li>
                                                     ) : null}
                                                     {listing.carpetArea ? (
-                                                        <li className="flex items-center gap-1.5"><LuMaximize2 size={12} aria-hidden />{listing.carpetArea.toLocaleString("en-IN")} sq ft</li>
+                                                        <li className="flex items-center gap-1.5"><LuMaximize2 size={12} aria-hidden />{formatNumber(listing.carpetArea)} sq ft</li>
                                                     ) : null}
                                                 </ul>
                                                 {price && (

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { FiEye, FiRefreshCw } from "react-icons/fi";
+import { FiRefreshCw } from "react-icons/fi";
 
 import type { AdminInvoiceRow } from "@/app/actions/adminBookingActions";
-import { CompactPill, documentDelivery, DownloadPdfButton, MutedDash } from "@/components/admin/bookings/shared";
+import { CompactPill, documentDelivery, MutedDash, PdfActions } from "@/components/admin/bookings/shared";
 import Button from "@/components/ui/Button";
 import {
   EmptyTable,
@@ -86,18 +86,7 @@ export default function InvoicesTable({ rows, footer, isLoading, pageSize, canMa
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      {invoice.invoiceUrl ? (
-                        <Button
-                          href={invoice.invoiceUrl}
-                          target="_blank"
-                          icon={FiEye}
-                          isIconOnly
-                          outline
-                          aria-label="View invoice PDF"
-                          tooltip="View PDF"
-                        />
-                      ) : null}
-                      {invoice.invoiceUrl ? <DownloadPdfButton href={invoice.invoiceUrl} label="invoice" /> : null}
+                      {invoice.invoiceUrl ? <PdfActions href={invoice.invoiceUrl} label="invoice" /> : null}
                       {canManage && <Button
                         icon={FiRefreshCw}
                         isIconOnly

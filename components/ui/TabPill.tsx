@@ -11,11 +11,10 @@ export const tabListClass = "inline-flex w-fit max-w-full overflow-x-auto [scrol
 
 export const tabItemClass = (isActive: boolean) =>
   cn(
-    "relative inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:border-foreground disabled:pointer-events-none disabled:opacity-50 active:transform-none!",
+    "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-8 focus-visible:outline-none focus-visible:border-foreground disabled:pointer-events-none disabled:opacity-50 active:transform-none!",
     isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
   );
 
-/** The inside of one tab: the sliding active pill, then icon, label and count. Shared by Tabs and NavTabs. */
 export function TabPill({
   isActive,
   layoutId,

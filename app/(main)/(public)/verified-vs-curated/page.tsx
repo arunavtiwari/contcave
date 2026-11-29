@@ -10,7 +10,7 @@ import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import PageBanner from "@/components/ui/PageBanner";
 import Pill from "@/components/ui/Pill";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
 const TITLE = "Verified vs Curated Studios";
@@ -21,22 +21,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/verified-vs-curated" },
-  openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
-    url: `${SITE_URL}/verified-vs-curated`,
-    siteName: BRAND_NAME,
-    type: "article",
-    images: [{ url: `${SITE_URL}${OG_IMAGE}`, width: 1200, height: 630, alt: TITLE }],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
+  ...socialMetadata({ title: TITLE, description: DESCRIPTION, path: "/verified-vs-curated", article: {} }),
   robots: { index: true, follow: true },
 };
 
@@ -100,7 +85,7 @@ export default async function VerifiedVsCuratedPage() {
                 <article
                   key={tier.key}
                   className={cn(
-                    "flex flex-col gap-4 rounded-2xl border bg-background p-6 shadow-sm lg:p-8",
+                    "flex flex-col gap-4 rounded-2xl border bg-background p-6 lg:p-8",
                     tier.key === "verified" ? "border-success/30" : "border-border"
                   )}
                 >
@@ -118,7 +103,7 @@ export default async function VerifiedVsCuratedPage() {
               ))}
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+            <div className="overflow-hidden rounded-2xl border border-border bg-background ">
               <div className="border-b border-border px-6 py-4">
                 <Heading title="Side by side" variant="h5" />
               </div>

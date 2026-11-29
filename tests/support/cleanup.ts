@@ -1,5 +1,5 @@
-import { isE2eEffectDisabled } from "../../../lib/e2e-guards";
-import { deleteStoredMedia } from "../../../lib/storage/mediaCleanup";
+import { isE2eEffectDisabled } from "../../lib/e2e-guards";
+import { deleteStoredMedia } from "../../lib/storage/mediaCleanup";
 import { prisma } from "./db";
 import { getE2EEnv } from "./env";
 import { RunState } from "./run-state";
@@ -48,9 +48,6 @@ export async function cleanupE2ERun(state: RunState) {
         { userId: { in: userIds } },
         { title: { contains: runId } },
         { slug: { contains: runId.toLowerCase() } },
-        // UI-created Rent Modal listings can be persisted before their ID is
-        // returned to the test and therefore before run-state tracking. The
-        // description is an explicit QA-only fixture marker for recovery.
         { description: { contains: "QA staging listing created by enterprise E2E validation" } },
       ],
     },
@@ -167,17 +164,17 @@ export async function cleanupE2ERun(state: RunState) {
   await prisma.customAmenities.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.account.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.listing.deleteMany({ where: { id: { in: listingIds } } });
-  // A delayed QStash delivery can create a voucher after the first collection
-  // pass above. Remove user-owned documents again immediately before users.
   await prisma.paymentVoucher.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-  await deleteStoredMedia(publicRefs, userIds);
-  if (!isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) {
-    await deleteStoredMedia(privateRefs, userIds);
-  }
+  const publicMedia = await deleteStoredMedia(publicRefs, userIds);
+  const privateMedia = isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")
+    ? { deleted: 0, failed: 0 }
+    : await deleteStoredMedia(privateRefs, userIds);
   await prisma.$disconnect();
 
   console.warn(
-    `[e2e] Cleaned ${userIds.length} users, ${listingIds.length} listings, ${reservationIds.length} reservations for ${env.baseUrl}`
+    `[e2e] Cleaned run ${runId} on ${env.baseUrl}: ${userIds.length} users, ${listingIds.length} listings, ${reservationIds.length} reservations, ` +
+      `${transactionIds.length} transactions, ${invoiceIds.length} invoices, ${voucherIds.length} vouchers, ` +
+      `${publicMedia.deleted + privateMedia.deleted} stored files (${publicMedia.failed + privateMedia.failed} failed)`
   );
 }

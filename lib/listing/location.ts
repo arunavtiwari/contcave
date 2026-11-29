@@ -3,6 +3,7 @@ import { INDIAN_CITIES } from "@/hooks/useCities";
 import { distanceKm, isLatLng, type LatLng } from "@/lib/geo";
 import type { LocationSchema } from "@/schemas/listing";
 
+import { ANOTHER_CITY_KM } from "./regions";
 import { jitterLatLng } from "./utils";
 
 export type GeoPoint = { type: "Point"; coordinates: [number, number] };
@@ -31,9 +32,9 @@ const sameLatLng = (a: LatLng, b: LatLng) => a[0] === b[0] && a[1] === b[1];
 
 export type LocationDraft = Omit<Partial<LocationSchema>, "latlng"> & { latlng?: LatLng };
 
-export type CityChoice = { value: string; label: string; state: string; region?: string };
+type CityChoice = { value: string; label: string; state: string; region?: string };
 
-export type PlaceChoice = { display_name: string; latlng?: LatLng; placeId?: string };
+type PlaceChoice = { display_name: string; latlng?: LatLng; placeId?: string };
 
 export function applyCityChoice(current: LocationDraft | null | undefined, city: CityChoice & { latlng?: unknown }): LocationDraft {
     const { value, label, state, region } = city;
@@ -72,9 +73,6 @@ export function resolveListingLocation(incoming: LocationInput | null, stored?: 
     };
 }
 
-/** How far from a city's centre an address can be and still count as that city (suburbs included). */
-export const CITY_MATCH_RADIUS_KM = 60;
-
 type PickedLocation = { value?: string; label?: string; display_name?: string; latlng?: unknown } | null | undefined;
 
 export const listingLocationValue = (location: PickedLocation) =>
@@ -87,7 +85,7 @@ export function listingLocationIssues(location: PickedLocation): { city?: string
         return { address: "Please select a valid location using autocomplete to fetch map coordinates" };
     }
     const cityCentre = INDIAN_CITIES.find((city) => city.value === location.value)?.latlng;
-    if (isLatLng(cityCentre) && distanceKm(location.latlng, cityCentre) > CITY_MATCH_RADIUS_KM) {
+    if (isLatLng(cityCentre) && distanceKm(location.latlng, cityCentre) > ANOTHER_CITY_KM) {
         return { address: `This address isn't in ${location.label || location.value}. Pick the matching city or address.` };
     }
     return {};

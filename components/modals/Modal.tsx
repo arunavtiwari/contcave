@@ -12,7 +12,7 @@ type Props = {
   isOpen?: boolean;
   onCloseAction: () => void;
   onSubmitAction?: () => void;
-  title?: string;
+  title: string;
   body?: React.ReactElement;
   footer?: React.ReactElement;
   actionLabel?: string;
@@ -29,10 +29,6 @@ type Props = {
   bodyRef?: React.RefObject<HTMLDivElement | null>;
 };
 
-/**
- * The app's dialog (Radix: focus trap, focus return, Escape, scroll lock, stacking). It never
- * closes on an outside click, and Escape and the close button do nothing while `disabled`.
- */
 function Modal({
   isOpen = false,
   onCloseAction,
@@ -89,7 +85,7 @@ function Modal({
                 rounded
                 size="lg"
                 aria-label="Close dialog"
-                className="h-fit! w-fit! p-0! opacity-80 hover:opacity-100"
+                className="-my-2.5 -mr-2.5 size-11 opacity-80 hover:opacity-100 sm:-my-1.5 sm:-mr-1.5 sm:size-9"
               />
             </div>
 

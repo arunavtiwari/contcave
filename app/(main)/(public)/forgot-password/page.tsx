@@ -54,6 +54,8 @@ const ForgotPasswordPage = () => {
                         <Input
                             id="email"
                             label="Email Address"
+                            type="email"
+                            autoComplete="email"
                             disabled={isLoading}
                             register={register("email", {
                                 required: "Email is required",

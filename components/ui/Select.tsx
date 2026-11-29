@@ -286,7 +286,8 @@ function Select<
   description?: string;
   required?: boolean;
 }) {
-  const reactSelectId = React.useId();
+  const generatedId = React.useId();
+  const reactSelectId = props.inputId ?? generatedId;
   const customStyles = getSelectStyles<Option, IsMulti, Group>(size, error);
   const [isMounted, setIsMounted] = React.useState(false);
 
@@ -369,6 +370,7 @@ function Select<
         {isAsync ? (
           <AsyncSelect
             instanceId={reactSelectId}
+            inputId={reactSelectId}
             styles={customStyles}
             components={mergedComponents}
             isSearchable={isSearchable}
@@ -384,6 +386,7 @@ function Select<
         ) : (
           <ReactSelect
             instanceId={reactSelectId}
+            inputId={reactSelectId}
             styles={customStyles}
             components={mergedComponents}
             isSearchable={isSearchable}

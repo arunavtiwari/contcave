@@ -6,7 +6,6 @@ import type { ComponentProps } from "react";
 import { MENU_OFFSET, menuSurface, type MenuSurfaceProps } from "@/components/ui/menuSurface";
 import { cn } from "@/lib/utils";
 
-/** Accessible popover (Radix) for panels of content rather than a list of actions. */
 export const Popover = Radix.Root;
 export const PopoverTrigger = Radix.Trigger;
 export const PopoverAnchor = Radix.Anchor;

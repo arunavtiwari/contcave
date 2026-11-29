@@ -17,10 +17,16 @@ import { hasValidGST } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { isInvoiceEligible } from "@/lib/reservation/status";
-import { readPrivateDocument, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
+import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
+import {
+  monthlyBillableReservationWhere,
+  monthlyBillableTransactionWhere,
+  monthlyInvoiceTypeFor,
+  OWNER_MONTHLY_INVOICE_TYPES,
+} from "./monthlyOwnerScope";
 import { generateInvoicePDFBlob, InvoiceLineItem, InvoiceParty, InvoicePDFData, InvoiceTaxBreakup } from "./pdfBlob";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
@@ -403,10 +409,6 @@ async function uploadInvoicePdf(params: {
   invoice: Invoice;
   pdfBuffer: Buffer;
 }) {
-  if (isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) {
-    return `https://assets.contcave.com/e2e/invoices/${params.invoice.id}/${params.invoice.invoiceNumber}.pdf`;
-  }
-
   const key = [
     "users",
     params.invoice.userId,
@@ -418,6 +420,7 @@ async function uploadInvoicePdf(params: {
     `${params.invoice.invoiceNumber}.pdf`,
   ].join("/");
 
+  if (isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) return toPrivateDocumentRef(key);
   return uploadPrivateDocument({ key, body: params.pdfBuffer, contentType: "application/pdf" });
 }
 
@@ -832,14 +835,11 @@ export class InvoiceService {
 
     const txns = await prisma.transaction.findMany({
       where: {
-        status: "SUCCESS",
+        ...monthlyBillableTransactionWhere,
         reservationId: { not: null },
         reservation: {
-            is: {
-            markedForDeletion: false,
-            status: "COMPLETED",
-            checkedInAt: { not: null },
-            startDate: { gte: params.periodStart, lte: params.periodEnd },
+          is: {
+            ...monthlyBillableReservationWhere(params),
             listing: { userId: ownerId },
           },
         },
@@ -857,14 +857,10 @@ export class InvoiceService {
 
     if (txns.length === 0) return null;
 
-    const hasGstTransactions = txns.some((txn) => txn.gstOwnedBy === "STUDIO");
+    const hasGstTransactions = txns.some((txn) => monthlyInvoiceTypeFor(txn.gstOwnedBy) === "OWNER_MONTHLY_COMMISSION_INVOICE");
     const documentType: InvoiceDocumentType =
       params.documentType || (hasGstTransactions ? "OWNER_MONTHLY_COMMISSION_INVOICE" : "OWNER_MONTHLY_BILL_OF_SUPPLY");
-    const relevantTxns = txns.filter((txn) =>
-      documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
-        ? txn.gstOwnedBy === "STUDIO"
-        : txn.gstOwnedBy !== "STUDIO"
-    );
+    const relevantTxns = txns.filter((txn) => monthlyInvoiceTypeFor(txn.gstOwnedBy) === documentType);
 
     if (relevantTxns.length === 0) return null;
 
@@ -1268,11 +1264,8 @@ export class InvoiceService {
           some: {
             reservations: {
               some: {
-                markedForDeletion: false,
-                status: "COMPLETED",
-                checkedInAt: { not: null },
-                startDate: { gte: params.periodStart, lte: params.periodEnd },
-                Transaction: { some: { status: "SUCCESS" } },
+                ...monthlyBillableReservationWhere(params),
+                Transaction: { some: monthlyBillableTransactionWhere },
               },
             },
           },
@@ -1284,7 +1277,7 @@ export class InvoiceService {
     const results: Array<{ ownerId: string; invoiceId?: string; documentType?: string; status: string; error?: string }> = [];
 
     for (const owner of owners) {
-      for (const documentType of ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"] as const) {
+      for (const documentType of OWNER_MONTHLY_INVOICE_TYPES) {
         try {
           const result = await this.ensureMonthlyOwnerInvoice({
             ownerId: owner.id,

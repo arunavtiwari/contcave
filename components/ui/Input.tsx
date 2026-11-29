@@ -5,7 +5,7 @@ import * as React from "react";
 import { FieldErrors, UseFormRegisterReturn } from "react-hook-form";
 import { FaIndianRupeeSign } from "react-icons/fa6";
 
-import FormField from "@/components/ui/FormField";
+import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
 const inputVariants = cva(
@@ -85,7 +85,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         };
 
         const renderedType = type === "number" ? "text" : type;
-        const inputMode = type === "number" ? "numeric" : props.inputMode;
+        const inputMode = type === "number" ? "numeric" : props.inputMode ?? (type === "email" ? "email" : undefined);
 
         return (
             <FormField
@@ -118,6 +118,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
                     <input
                         id={id}
+                        aria-describedby={fieldDescribedBy(id, { description, error: errorMsg })}
+                        aria-invalid={hasError || undefined}
                         type={renderedType}
                         inputMode={inputMode}
                         className={cn(

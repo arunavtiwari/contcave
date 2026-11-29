@@ -4,7 +4,7 @@ import { LuCalendarCheck, LuLayers, LuScrollText, LuUserCog, LuUsers } from "rea
 import { can, type Permission } from "@/lib/user/permissions";
 import type { UserRole } from "@/types/user";
 
-export const NAV_ITEMS = [
+const NAV_ITEMS = [
     {
         name: "Listings",
         href: "/admin/dashboard/listings",
@@ -37,11 +37,8 @@ export const NAV_ITEMS = [
     },
 ] as const satisfies ReadonlyArray<{ name: string; href: string; icon: IconType; permission: Permission }>;
 
-export type NavItem = (typeof NAV_ITEMS)[number];
-
 export const navItemsFor = (role: UserRole) => NAV_ITEMS.filter((item) => can(role, item.permission));
 
-/** The first admin page a staff role can open; "/" for anyone else. */
 export const adminHomeFor = (role: UserRole) => navItemsFor(role)[0]?.href ?? "/";
 
 export function adminEditListingHref(listingId: string) {

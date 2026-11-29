@@ -1,8 +1,8 @@
 import { z } from "zod";
 
+import { USER_ROLE_TABS } from "@/lib/admin/userRoles";
 import { STAFF_ROLES } from "@/lib/user/permissions";
-
-const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid user ID");
+import { userIdSchema } from "@/schemas/common";
 
 export const inviteStaffSchema = z.object({
     name: z.string().trim().min(2, "Enter a name").max(80),
@@ -12,8 +12,16 @@ export const inviteStaffSchema = z.object({
 export type InviteStaffInput = z.infer<typeof inviteStaffSchema>;
 
 export const changeUserRoleSchema = z.object({
-    userId: objectId,
+    userId: userIdSchema,
     change: z.enum([...STAFF_ROLES, "revoke"]),
 });
 
-export const userIdSchema = z.object({ userId: objectId });
+export const staffUserSchema = z.object({ userId: userIdSchema });
+
+export const adminUsersQuerySchema = z.object({
+    tab: z.enum(USER_ROLE_TABS).catch("all"),
+    page: z.coerce.number().int().min(1).catch(1),
+    pageSize: z.coerce.number().int().min(10).max(100).catch(20),
+    search: z.string().trim().max(100).optional().catch(undefined),
+});
+export type AdminUsersQuery = Partial<Record<keyof z.output<typeof adminUsersQuerySchema>, unknown>>;

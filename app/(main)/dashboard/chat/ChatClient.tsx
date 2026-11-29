@@ -6,6 +6,7 @@ import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { IoSend } from "react-icons/io5";
 
+import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
@@ -382,8 +383,9 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
                 disabled={isSending || initialBooking.readOnly}
                 maxLength={MAX_MESSAGE_LENGTH}
                 data-testid="chat-input"
-                customRightContent={<button
-                className="flex items-center justify-center w-8 h-8 rounded-lg bg-foreground text-background transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground shrink-0 cursor-pointer"
+                customRightContent={<Button
+                isIconOnly
+                className="size-8 shrink-0 rounded-lg hover:opacity-90 sm:size-8 disabled:border-muted disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                 onClick={() => {
                   void handleSend();
                 }}
@@ -392,7 +394,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
                 data-testid="chat-send-button"
               >
                 <IoSend size={14} />
-              </button>} />
+              </Button>} />
           </div>
         </div>
 

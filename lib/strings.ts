@@ -6,6 +6,8 @@ export const pluralize = (count: number, noun: string) => `${count} ${pluralWord
 
 export const isAre = (count: number) => (count === 1 ? "is" : "are");
 
+export const verbFor = (count: number, verb: string) => (count === 1 ? `${verb}s` : verb);
+
 export const joinList = (items: string[]) =>
   items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 

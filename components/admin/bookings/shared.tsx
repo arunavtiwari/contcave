@@ -1,26 +1,37 @@
-import { FiDownload } from "react-icons/fi";
+import { FiDownload, FiEye } from "react-icons/fi";
 
 import type { AdminBookingRow, AdminVoucherRow } from "@/app/actions/adminBookingActions";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import Tooltip from "@/components/ui/Tooltip";
 
-export function DownloadPdfButton({ href, label, size }: { href: string; label: string; size?: "sm" }) {
+export function PdfActions({ href, label, size }: { href: string; label: string; size?: "sm" }) {
   return (
-    <Button
-      href={`${href}?download=1`}
-      icon={FiDownload}
-      isIconOnly
-      outline
-      size={size}
-      aria-label={`Download ${label} PDF`}
-      tooltip={`Download ${label} PDF`}
-    />
+    <>
+      <Button
+        href={href}
+        target="_blank"
+        icon={FiEye}
+        isIconOnly
+        outline
+        size={size}
+        aria-label={`View ${label} PDF`}
+        tooltip={`View ${label} PDF`}
+      />
+      <Button
+        href={`${href}?download=1`}
+        icon={FiDownload}
+        isIconOnly
+        outline
+        size={size}
+        aria-label={`Download ${label} PDF`}
+        tooltip={`Download ${label} PDF`}
+      />
+    </>
   );
 }
 
 export function bookingStatus(booking: AdminBookingRow) {
-  // 1. Check reservation lifecycle status
   if (booking.lifecycleStatus === "CONFIRMED") {
     return { label: "Confirmed", variant: "success" as const };
   }
@@ -43,7 +54,6 @@ export function bookingStatus(booking: AdminBookingRow) {
     return { label: "No Show", variant: "destructive" as const };
   }
 
-  // 2. Pending approval states
   if (booking.lifecycleStatus === "PENDING_APPROVAL") {
     if (booking.paymentStatus === "SUCCESS") {
       return { label: "Paid Pending Approval", variant: "warning" as const };
@@ -57,7 +67,6 @@ export function bookingStatus(booking: AdminBookingRow) {
     return { label: "Payment Pending", variant: "warning" as const };
   }
 
-  // 3. Fallback based on payment status
   if (booking.paymentStatus === "FAILED") return { label: "Payment Failed", variant: "destructive" as const };
   if (booking.paymentStatus === "SUCCESS") return { label: "Paid", variant: "success" as const };
   if (booking.paymentStatus === "NO_PAYMENT") return { label: "Payment Missing", variant: "secondary" as const };

@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 
+import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
 import { type CityEntry, getCityDirectory } from "@/lib/listing/cities";
 import { listingPath } from "@/lib/listing/seo";
 import { ListingService } from "@/lib/listing/service";
@@ -40,7 +41,7 @@ type StudioRow = BlogStudio & { haystack: string; rating: number; cityKey: strin
 
 const loadStudioRows = unstable_cache(
   async (): Promise<StudioRow[]> => {
-    const listings = await ListingService.getListings({});
+    const listings = await ListingService.getPublicStudioSummaries();
     return listings.map((listing) => ({
       id: listing.id,
       title: listing.title.trim(),
@@ -54,7 +55,7 @@ const loadStudioRows = unstable_cache(
     }));
   },
   ["blog-studio-rows"],
-  { revalidate: 3600 }
+  { revalidate: 3600, tags: [STUDIOS_TAG] }
 );
 
 const postText = (post: BlogPost) =>

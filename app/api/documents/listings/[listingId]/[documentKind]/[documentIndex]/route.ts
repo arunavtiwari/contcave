@@ -2,7 +2,7 @@ import getCurrentUser from "@/app/actions/getCurrentUser";
 import { createErrorResponse, handleRouteError } from "@/lib/api-utils";
 import prisma from "@/lib/prismadb";
 import { createPrivateDocumentDownloadUrl } from "@/lib/storage/privateDocuments";
-import { UserRole } from "@/types/user";
+import { can } from "@/lib/user/permissions";
 
 type Params = {
   listingId?: string;
@@ -31,7 +31,7 @@ export async function GET(_request: Request, props: { params: Promise<Params> })
       where: { id: listingId },
       select: { userId: true, verifications: true },
     });
-    if (!listing || (listing.userId !== currentUser.id && currentUser.role !== UserRole.ADMIN)) {
+    if (!listing || (listing.userId !== currentUser.id && !can(currentUser.role, "listings.manage"))) {
       return createErrorResponse("Document not found", 404);
     }
 

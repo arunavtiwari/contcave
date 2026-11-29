@@ -210,13 +210,11 @@ export default function RentModal({
 
   const bodyRef = useRef<HTMLDivElement>(null);
 
-
   useEffect(() => {
     if (bodyRef.current) {
       bodyRef.current.scrollTop = 0;
     }
   }, [step]);
-
 
   const termsRef = useRef<TermsRef>(null);
 
@@ -308,7 +306,6 @@ export default function RentModal({
   const otherAmenities = watch("otherAmenities");
   const equipmentPolicy = watch("equipmentPolicy") ?? null;
   const watchedPrice = watch("price");
-  // Extra hour rate starts as the hourly price; once the owner edits it, it's theirs.
   useEffect(() => {
     if (getFieldState("extraHourPrice").isDirty) return;
     const price = Number(watchedPrice);
@@ -346,10 +343,6 @@ export default function RentModal({
   const [imageError, setImageError] = useState<string>("");
   const [setsError, setSetsError] = useState<string>("");
   const [verificationError, setVerificationError] = useState<string>("");
-
-
-
-
 
   useEffect(() => {
     if (actualLocation?.value) {
@@ -1006,14 +999,6 @@ export default function RentModal({
     }
   }, [uiStore.modals.rent, isSubmitting, showSuccessModal, resetFormStates]);
 
-  // Lock body scroll while the spinner overlay is visible
-  useEffect(() => {
-    if (isSubmitting) {
-      document.body.style.overflow = "hidden";
-      return () => { document.body.style.overflow = ""; };
-    }
-  }, [isSubmitting]);
-
   const onSubmit: SubmitHandler<RentModalFormValues> = async (data) => {
     const isLastStep = currentStepIndex === activeSteps.length - 1;
     if (!isLastStep) {
@@ -1202,8 +1187,6 @@ export default function RentModal({
     }
   };
 
-
-
   const isLastStep = currentStepIndex === activeSteps.length - 1;
   const actionLabel = isLastStep
     ? (isCurated ? "Publish Curated Space" : "Create Listing")
@@ -1211,11 +1194,9 @@ export default function RentModal({
 
   const secondActionLabel = currentStepIndex <= 0 ? undefined : "Back";
 
-
   const progress = activeSteps.length > 0
     ? ((currentStepIndex + 1) / activeSteps.length) * 100
     : 0;
-
 
   const bodyContent = currentStepDefinition.render();
 
@@ -1244,7 +1225,6 @@ export default function RentModal({
         secondaryActionLabel={secondActionLabel}
         secondaryActionAction={currentStepIndex <= 0 ? undefined : onBack}
         onCloseAction={() => uiStore.onClose("rent")}
-
 
         body={
           <>

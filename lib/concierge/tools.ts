@@ -2,7 +2,6 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { checkBookingSlot, loadDayAvailability } from "@/lib/availability";
@@ -17,10 +16,13 @@ import {
 } from "@/lib/booking/dayAvailability";
 import { OBJECT_ID_PATTERN } from "@/lib/db/objectId";
 import { listingPath } from "@/lib/listing/seo";
+import { ListingService } from "@/lib/listing/service";
+import { loadStudioCards } from "@/lib/listing/studioCards";
 import { addGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { searchWithParsedQuery } from "@/lib/search/service";
-import type { ResultView } from "@/lib/search/types";
+import { pluralize } from "@/lib/strings";
+import { DAY_MS } from "@/lib/time";
 import { buildWhatsAppUrl } from "@/lib/whatsapp/urls";
 import { EMPTY_QUERY, type ParsedQuery, parsedQuerySchema } from "@/schemas/search";
 
@@ -30,35 +32,16 @@ import { maskContactDetails } from "./guardrails";
 import { searchHelp } from "./help";
 import { draftPlan } from "./planner";
 import type { ConversationState } from "./store";
-import type { ConciergeEvent, StudioCardItem, StudioRef } from "./types";
-
-/**
- * The concierge's tools. One library, two callers: the chat runtime calls
- * these in-process, and the same handlers are what a ContCave MCP server
- * will expose later (PRD, "MCP tools").
- *
- * Rules every handler follows:
- *  - Who is asking comes from the verified session in `ctx`, never from the
- *    model's arguments.
- *  - Inputs are validated here with Zod; the model's JSON is untrusted.
- *  - Results are small and factual. Money is computed with lib/pricing.
- *  - Only public listings (active, verified, not archived) are ever returned.
- *  - Nothing here takes payment or creates a reservation. The customer does
- *    that on the studio page, under the existing checkout and its checks.
- */
+import type { ConciergeEvent, StudioPick, StudioRef } from "./types";
 
 export type ToolContext = {
     state: ConversationState;
     emit: (event: ConciergeEvent) => void;
-    /** e.g. https://contcave.com — for links that leave the site (shortlist, WhatsApp). */
-    baseUrl: string;
-    channel: "web" | "whatsapp";
-    /** The customer's latest message, used for keyword matching exactly as the search box uses its query. */
     customerText: string;
+    signal: AbortSignal;
 };
 
-export type ToolOutcome = {
-    /** What the model is told. Kept compact: every byte here is paid for on each later turn. */
+type ToolOutcome = {
     result: Record<string, unknown>;
     handedOff?: string;
 };
@@ -70,17 +53,6 @@ class ToolInputError extends Error {}
 const objectId = z.string().regex(OBJECT_ID_PATTERN, "Use the studio id from a search result");
 const dateKey = z.string().refine(isDateKey, "Use YYYY-MM-DD");
 const clock = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM");
-
-
-/**
- * What the public may see. `archivedAt` has to be matched both ways: in MongoDB
- * a field that was never set is not equal to null, and most listings never had one.
- */
-const PUBLIC_LISTING = {
-    active: true,
-    status: "VERIFIED",
-    OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-} satisfies Prisma.ListingWhereInput;
 
 const toMinutes = (hhmm: string) => {
     const [hours, minutes] = hhmm.split(":").map(Number);
@@ -100,8 +72,6 @@ const studioRef = (listing: { id: string; slug?: string | null; title: string })
     title: listing.title,
     url: listingPath(listing),
 });
-
-// ─── search_studios ───────────────────────────────────────────────────────────
 
 const optionalList = <T extends z.ZodType>(item: T) => z.array(item).optional().default([]);
 
@@ -124,7 +94,6 @@ const searchSchema = z.object({
 
 export type StudioSearchInput = z.input<typeof searchSchema>;
 
-/** The model's search fields as the search box's query. Validated by the box's own schema, so both accept the same values. */
 export function toParsedQuery(raw: unknown): { parsed: ParsedQuery; limit: number } {
     const input = searchSchema.parse(raw);
     for (const date of input.dates) assertBookableDate(date);
@@ -147,19 +116,6 @@ export function toParsedQuery(raw: unknown): { parsed: ParsedQuery; limit: numbe
     return { parsed, limit: input.limit ?? 4 };
 }
 
-const toCard = (view: ResultView): StudioCardItem => ({
-    id: view.id,
-    title: view.title,
-    url: view.href,
-    image: view.image,
-    location: view.location,
-    estimate: view.estimate,
-    availability: view.availability,
-    rating: view.rating,
-    bookable: view.listingType !== "CURATED",
-    fallback: view.fallback,
-});
-
 const searchStudios: Handler = async (raw, ctx) => {
     const { parsed, limit } = toParsedQuery(raw);
     const { view } = await searchWithParsedQuery(parsed, ctx.customerText, { now: new Date(), allowAi: false, visitor: null });
@@ -172,14 +128,27 @@ const searchStudios: Handler = async (raw, ctx) => {
     }
     if (view.state !== "results") return { result: { studios: [], note: "Not a studio search. Ask what they are shooting and where." } };
 
-    const cards = view.results.slice(0, limit).map(toCard);
-    ctx.emit({ type: "card", card: { type: "studios", items: cards, notices: view.notices } });
+    const top = view.results.slice(0, limit);
+    const studios = new Map((await loadStudioCards(top.map((result) => result.id))).map((studio) => [studio.id, studio]));
+    const shown = top.flatMap((result) => {
+        const studio = studios.get(result.id);
+        return studio ? [{ result, studio }] : [];
+    });
+    const picks = shown.map(({ result, studio }): StudioPick => ({
+        studio,
+        href: result.href,
+        estimate: result.estimate,
+        availability: result.availability,
+        fallback: result.fallback,
+    }));
+    if (picks.length) ctx.emit({ type: "card", card: { type: "studios", items: picks, notices: view.notices } });
 
     return {
         result: {
             city: view.cityLabel,
             notices: view.notices,
-            studios: view.results.slice(0, limit).map((result) => ({
+            studios: shown.map(({ result }, index) => ({
+                card_position: index + 1,
                 id: result.id,
                 name: result.title,
                 location: result.location,
@@ -189,17 +158,18 @@ const searchStudios: Handler = async (raw, ctx) => {
                 closest_alternative: result.fallback,
                 why: result.reasons,
                 caveats: result.caveats,
-                ...(ctx.channel === "whatsapp" ? { link: `${ctx.baseUrl}${result.href}` } : {}),
             })),
         },
     };
 };
 
-// ─── get_studio ───────────────────────────────────────────────────────────────
+const STUDIO_GONE = "That studio is not available. Search again to get current studios.";
 
 async function loadPublicListing(id: string) {
+    const [publicId] = await ListingService.getPublicListingIds([id]);
+    if (!publicId) throw new ToolInputError(STUDIO_GONE);
     const listing = await prisma.listing.findFirst({
-        where: { id, ...PUBLIC_LISTING },
+        where: { id: publicId },
         select: {
             id: true,
             slug: true,
@@ -234,7 +204,7 @@ async function loadPublicListing(id: string) {
             },
         },
     });
-    if (!listing) throw new ToolInputError("That studio is not available. Search again to get current studios.");
+    if (!listing) throw new ToolInputError(STUDIO_GONE);
     return listing;
 }
 
@@ -251,7 +221,6 @@ const getStudio: Handler = async (raw) => {
             name: listing.title,
             city: listing.locationValue,
             online_booking: !curated,
-            // Listing text is written by hosts: mask ways to reach them directly before the model sees it.
             description: maskContactDetails(listing.description).replace(/\s+/g, " ").slice(0, 700),
             price_per_hour: listing.price,
             price_range: curated && listing.priceRangeMin && listing.priceRangeMax ? { min: listing.priceRangeMin, max: listing.priceRangeMax } : null,
@@ -279,9 +248,6 @@ const getStudio: Handler = async (raw) => {
     };
 };
 
-// ─── check_availability ───────────────────────────────────────────────────────
-
-/** Free stretches of the day: what is left of the opening hours once every busy range is taken out. */
 function freeWindows(busy: MinuteRange[], minimumMinutes: number): MinuteRange[] {
     const sorted = [...busy].sort((a, b) => a.start - b.start);
     const windows: MinuteRange[] = [];
@@ -316,12 +282,10 @@ const checkAvailability: Handler = async (raw, ctx) => {
         };
     }
 
-    // The host's connected calendar counts as busy time too. If it can't be read, fall back to
-    // bookings and blocks; the checkout re-checks everything before taking payment.
     const day =
         (await loadDayAvailability({ listingId: listing.id, date: input.date, includeCalendar: true }).catch(() => null)) ??
         (await loadDayAvailability({ listingId: listing.id, date: input.date }));
-    if (!day) throw new ToolInputError("That studio is not available. Search again to get current studios.");
+    if (!day) throw new ToolInputError(STUDIO_GONE);
 
     const minimumHours = day.minimumMinutes / 60;
     if (!day.hours) {
@@ -366,8 +330,6 @@ const checkAvailability: Handler = async (raw, ctx) => {
     };
 };
 
-// ─── quote_booking ────────────────────────────────────────────────────────────
-
 const quoteSchema = z.object({
     studio_id: objectId,
     date: dateKey,
@@ -406,10 +368,9 @@ const quoteBooking: Handler = async (raw, ctx) => {
         return { result: { studio: listing.title, date: input.date, from, to, available: false, reason: conflict } };
     }
 
-    // Same sum the checkout does: hourly rate × hours, then GST on top (lib/pricing).
     const subtotal = Math.round(listing.price * input.hours);
     const { gstAmount, total } = addGst(subtotal);
-    const hoursLabel = `${input.hours} ${input.hours === 1 ? "hour" : "hours"}`;
+    const hoursLabel = pluralize(input.hours, "hour");
     const note = "Add-ons and paid equipment, if you pick any, are added on the studio page.";
 
     ctx.emit({
@@ -445,8 +406,6 @@ const quoteBooking: Handler = async (raw, ctx) => {
     };
 };
 
-// ─── start_booking ────────────────────────────────────────────────────────────
-
 const startSchema = z.object({
     studio_id: objectId,
     date: dateKey.optional(),
@@ -477,13 +436,10 @@ const startBooking: Handler = async (raw, ctx) => {
         result: {
             studio: listing.title,
             booking_page_shown: true,
-            ...(ctx.channel === "whatsapp" ? { link: `${ctx.baseUrl}${studio.url}` } : {}),
             note: "The customer chooses the slot and pays on the studio page. Nothing is booked yet.",
         },
     };
 };
-
-// ─── create_shortlist_link ────────────────────────────────────────────────────
 
 const shortlistSchema = z.object({
     studio_ids: z.array(objectId).min(2).max(6),
@@ -494,7 +450,7 @@ const shortlistSchema = z.object({
 const createShortlistLink: Handler = async (raw, ctx) => {
     const input = shortlistSchema.parse(raw);
     const ids = Array.from(new Set(input.studio_ids));
-    const listings = await prisma.listing.findMany({ where: { id: { in: ids }, ...PUBLIC_LISTING }, select: { id: true } });
+    const listings = await ListingService.getPublicListingIds(ids);
     if (listings.length < 2) throw new ToolInputError("A shortlist needs at least two current studios. Search again.");
 
     const token = randomBytes(9).toString("base64url");
@@ -502,11 +458,10 @@ const createShortlistLink: Handler = async (raw, ctx) => {
         data: {
             token,
             conversationId: ctx.state.id,
-            // Keep the order the concierge chose.
-            listingIds: ids.filter((id) => listings.some((listing) => listing.id === id)),
+            listingIds: ids.filter((id) => listings.includes(id)),
             date: input.date ?? null,
             note: input.note ? maskContactDetails(input.note) : null,
-            expiresAt: new Date(Date.now() + SHORTLIST_TTL_DAYS * 86_400_000),
+            expiresAt: new Date(Date.now() + SHORTLIST_TTL_DAYS * DAY_MS),
         },
     });
     const path = `/shortlist/${token}`;
@@ -516,19 +471,16 @@ const createShortlistLink: Handler = async (raw, ctx) => {
             created: true,
             studios: listings.length,
             valid_days: SHORTLIST_TTL_DAYS,
-            ...(ctx.channel === "whatsapp" ? { link: `${ctx.baseUrl}${path}` } : {}),
         },
     };
 };
-
-// ─── draft_plan ───────────────────────────────────────────────────────────────
 
 const draftPlanTool: Handler = async (_raw, ctx) => {
     const made = ctx.state.transcript.reduce((count, message) => count + message.cards.filter((card) => card.type === "plan").length, 0);
     if (made >= MAX_PLANS_PER_CONVERSATION) {
         return { result: { created: false, note: "Plan limit reached for this conversation. Refine the existing plan in words instead." } };
     }
-    const card = await draftPlan(ctx.state.brief);
+    const card = await draftPlan(ctx.state.brief, ctx.signal);
     ctx.emit({ type: "card", card });
     return {
         result: {
@@ -542,8 +494,6 @@ const draftPlanTool: Handler = async (_raw, ctx) => {
     };
 };
 
-// ─── search_help ──────────────────────────────────────────────────────────────
-
 const searchHelpTool: Handler = async (raw) => {
     const { query } = z.object({ query: z.string().trim().min(2).max(200) }).parse(raw);
     const articles = searchHelp(query);
@@ -554,16 +504,12 @@ const searchHelpTool: Handler = async (raw) => {
     };
 };
 
-// ─── update_brief ─────────────────────────────────────────────────────────────
-
 const updateBrief: Handler = async (raw, ctx) => {
     const patch = briefPatchSchema.parse(raw);
     ctx.state.brief = mergeBrief(ctx.state.brief, patch);
     ctx.emit({ type: "brief", brief: ctx.state.brief });
     return { result: { saved: true } };
 };
-
-// ─── handoff_to_human ─────────────────────────────────────────────────────────
 
 const handoffSchema = z.object({
     reason: z.string().trim().min(3).max(160),
@@ -583,8 +529,6 @@ const handoffToHuman: Handler = async (raw, ctx) => {
     };
 };
 
-// ─── Registry ─────────────────────────────────────────────────────────────────
-
 const HANDLERS: Record<string, Handler> = {
     update_brief: updateBrief,
     search_studios: searchStudios,
@@ -602,7 +546,6 @@ export { TOOL_DEFINITIONS, TOOL_STATUS } from "./toolSpecs";
 
 export type ToolRun = { result: Record<string, unknown>; ok: boolean; error?: string; handedOff?: string; ms: number };
 
-/** Run one tool call. Never throws: a failure becomes a result the model can read and recover from. */
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolRun> {
     const started = performance.now();
     const handler = HANDLERS[name];

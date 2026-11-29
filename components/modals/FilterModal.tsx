@@ -21,11 +21,6 @@ const TAG_FILTERS = [
   { key: "aesthetics", label: "Aesthetics", vocab: AESTHETICS },
 ] as const;
 
-const SET_FEATURE_GROUPS = Array.from(new Set(SET_FEATURES.map((feature) => feature.group ?? "Other"))).map((group) => ({
-  group,
-  vocab: SET_FEATURES.filter((feature) => (feature.group ?? "Other") === group),
-}));
-
 type TagKey = (typeof TAG_FILTERS)[number]["key"] | "setFeatures";
 
 type Draft = {
@@ -135,18 +130,7 @@ const FilterModalContent = ({ city }: Props) => {
         <TaxonomyPillSelect key={key} label={label} vocab={vocab} value={draft.tags[key]} onChange={(values) => updateTags(key, values)} />
       ))}
 
-      {SET_FEATURE_GROUPS.map(({ group, vocab }) => (
-        <TaxonomyPillSelect
-          key={group}
-          label={group}
-          vocab={vocab}
-          value={draft.tags.setFeatures.filter((label) => vocab.some((item) => item.label === label))}
-          onChange={(values) => updateTags("setFeatures", [
-            ...draft.tags.setFeatures.filter((label) => !vocab.some((item) => item.label === label)),
-            ...values,
-          ])}
-        />
-      ))}
+      <TaxonomyPillSelect label="Set features" vocab={SET_FEATURES} value={draft.tags.setFeatures} onChange={(values) => updateTags("setFeatures", values)} />
     </div>
   );
 
@@ -159,7 +143,7 @@ const FilterModalContent = ({ city }: Props) => {
         size="sm"
         fit
         onClick={() => setIsOpen(true)}
-        className="bg-muted border border-border hover:bg-muted/80 h-9 px-3 gap-1.5 font-medium"
+        className="bg-muted border border-border hover:bg-muted/80 h-11 sm:h-9 px-3 gap-1.5 font-medium"
       >
         {activeFilterCount > 0 && (
           <span className="ml-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-foreground text-background text-[10px] font-bold leading-none">
@@ -193,7 +177,7 @@ const FilterModal = ({ city }: Props) => {
           variant="ghost"
           size="sm"
           fit
-          className="bg-muted border border-border opacity-50 h-9 px-3 gap-1.5 font-medium"
+          className="bg-muted border border-border opacity-50 h-11 sm:h-9 px-3 gap-1.5 font-medium"
           disabled
         />
       </div>

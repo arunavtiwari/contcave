@@ -1,17 +1,17 @@
 import crypto from "node:crypto";
 
-import { addDaysToDateKey, istDateKey } from "../../lib/booking/dayAvailability";
-import type { LatLng } from "../../lib/geo";
-import type { BrowseSort } from "../../lib/listing/browseSort";
-import { matchesCategory, STUDIO_CATEGORIES } from "../../lib/listing/categories";
-import { toGeoPoint } from "../../lib/listing/location";
-import type { StudioFeedFilters } from "../../schemas/listing";
-import { createUserFixture, prisma } from "./support/db";
-import { readRunState, trackCreated } from "./support/run-state";
-import { installServerOnlyStub } from "./support/server-only-stub";
-import { expect, test } from "./support/test";
+import { describe, expect, it } from "vitest";
 
-installServerOnlyStub();
+import { addDaysToDateKey, istDateKey } from "@/lib/booking/dayAvailability";
+import type { LatLng } from "@/lib/geo";
+import type { BrowseSort } from "@/lib/listing/browseSort";
+import { matchesCategory, STUDIO_CATEGORIES } from "@/lib/listing/categories";
+import { toGeoPoint } from "@/lib/listing/location";
+import { ListingService } from "@/lib/listing/service";
+import type { StudioFeedFilters } from "@/schemas/listing";
+
+import { createUserFixture, prisma } from "../support/db";
+import { readRunState, trackCreated } from "../support/run-state";
 
 type FixtureInput = {
   name: string;
@@ -32,11 +32,6 @@ type FixtureInput = {
 };
 
 const ORIGIN: LatLng = [28.6315, 77.2167];
-
-async function getListingService() {
-  const module = require("../../lib/listing/service") as typeof import("../../lib/listing/service");
-  return module.ListingService;
-}
 
 function offsetNorth([lat, lng]: LatLng, km: number): LatLng {
   return [lat + km / 111.32, lng];
@@ -104,7 +99,6 @@ async function pageAll(
   size: number,
   order: BrowseSort = "recommended"
 ) {
-  const ListingService = await getListingService();
   const ids: string[] = [];
   let totalPages = 1;
   for (let page = 1; page <= totalPages; page += 1) {
@@ -117,10 +111,10 @@ async function pageAll(
   return ids;
 }
 
-test.describe("studio feed service", () => {
-  test("pages nearest-first by page number without duplicates or gaps", async ({}, testInfo) => {
-    const suffix = `feed-geo-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Geo ${testInfo.retry}`;
+describe("studio feed service", () => {
+  it("pages nearest-first by page number without duplicates or gaps", async () => {
+    const suffix = `feed-geo-${Date.now()}`;
+    const city = `${readRunState().runId} Geo`;
     const { user } = await createUserFixture({ role: "OWNER", verified: true, suffix });
     const near = await createFeedListing(user.id, city, { name: "Near", latlng: offsetNorth(ORIGIN, 1), createdAt: "2026-01-01" });
     const mid = await createFeedListing(user.id, city, { name: "Mid", latlng: offsetNorth(ORIGIN, 5), createdAt: "2026-01-02" });
@@ -133,26 +127,22 @@ test.describe("studio feed service", () => {
     for (const size of [1, 2, 3, 12]) {
       expect(await pageAll(filters, ORIGIN, size)).toEqual(expected);
     }
-
-    const ListingService = await getListingService();
     const first = await ListingService.getListingFeedPage({ filters, sort: { region: null, origin: ORIGIN, order: "recommended" }, size: 2 });
-    expect(first.nearestKm).toBeGreaterThan(0.9);
-    expect(first.nearestKm).toBeLessThan(1.1);
+    expect(first.nearest?.city).toBe(city);
+    expect(first.nearest?.km).toBeGreaterThan(0.9);
+    expect(first.nearest?.km).toBeLessThan(1.1);
 
-    expect(await pageAll(filters, null, 2)).toEqual([unlocated.id, far.id, mid.id, near.id, midCurated.id]);
+    expect(await pageAll(filters, null, 2)).toEqual([near.id, mid.id, far.id, unlocated.id, midCurated.id]);
   });
 
-  test("pages each order by page number, with absent values last", async ({}, testInfo) => {
-    const suffix = `feed-order-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Order ${testInfo.retry}`;
+  it("pages each order by page number, with absent values last", async () => {
+    const suffix = `feed-order-${Date.now()}`;
+    const city = `${readRunState().runId} Order`;
     const { user } = await createUserFixture({ role: "OWNER", verified: true, suffix });
 
-    // Deliberately created in an order that matches none of the sorts, so a sort that silently
-    // did nothing would not accidentally pass.
     const far = await createFeedListing(user.id, city, { name: "Far cheap top", latlng: offsetNorth(ORIGIN, 30), price: 500, avgReviewRating: 4.9, createdAt: "2026-03-01" });
     const near = await createFeedListing(user.id, city, { name: "Near dear mid", latlng: offsetNorth(ORIGIN, 2), price: 9000, avgReviewRating: 3.1, createdAt: "2026-03-02" });
     const mid = await createFeedListing(user.id, city, { name: "Mid mid low", latlng: offsetNorth(ORIGIN, 10), price: 2500, avgReviewRating: 1.5, createdAt: "2026-03-03" });
-    // No coordinates, no price and no rating: last under every explicit order.
     const bare = await createFeedListing(user.id, city, { name: "Bare", price: null, createdAt: "2026-03-04" });
     const filters = { locationValues: [city] };
 
@@ -164,25 +154,21 @@ test.describe("studio feed service", () => {
       rating: [far.id, near.id, mid.id, bare.id],
     };
 
-    // Every page size puts a different page boundary between the sort keys.
     for (const [order, ids] of Object.entries(expected) as [BrowseSort, string[]][]) {
       for (const size of [1, 2, 3, 12]) {
         expect(await pageAll(filters, ORIGIN, size, order), `${order} at size ${size}`).toEqual(ids);
       }
     }
-
-    const ListingService = await getListingService();
     const page = await ListingService.getListingFeedPage({ filters, sort: { region: null, origin: ORIGIN, order: "price_asc" }, size: 12 });
     const byId = new Map(page.items.map((item) => [item.id, item]));
-    // Distance rides along even when the list is ordered by something else, because the cards show it.
     expect(byId.get(near.id)?.distanceKm).toBeGreaterThan(1.9);
     expect(byId.get(near.id)?.distanceKm).toBeLessThan(2.1);
     expect(byId.get(bare.id)?.distanceKm).toBeNull();
   });
 
-  test("sorts by listed price both ways with unpriced studios last", async ({}, testInfo) => {
-    const suffix = `feed-price-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Price ${testInfo.retry}`;
+  it("sorts by listed price both ways with unpriced studios last", async () => {
+    const suffix = `feed-price-${Date.now()}`;
+    const city = `${readRunState().runId} Price`;
     const { user } = await createUserFixture({ role: "OWNER", verified: true, suffix });
     const cheap = await createFeedListing(user.id, city, { name: "Cheap", price: 800, latlng: offsetNorth(ORIGIN, 30), createdAt: "2026-06-01" });
     const mid = await createFeedListing(user.id, city, { name: "Mid", price: 1500, latlng: offsetNorth(ORIGIN, 1), createdAt: "2026-06-02" });
@@ -196,9 +182,9 @@ test.describe("studio feed service", () => {
       .toEqual([pricey.id, mid.id, estimated.id, cheap.id, onDemand.id]);
   });
 
-  test("category filter matches matchesCategory for every category", async ({}, testInfo) => {
-    const suffix = `feed-category-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Category ${testInfo.retry}`;
+  it("category filter matches matchesCategory for every category", async () => {
+    const suffix = `feed-category-${Date.now()}`;
+    const city = `${readRunState().runId} Category`;
     const { user } = await createUserFixture({ role: "OWNER", verified: true, suffix });
     const fixtures: FixtureInput[] = [
       { name: "Legacy podcast", type: ["Podcast Recording"], createdAt: "2026-03-01" },
@@ -221,9 +207,9 @@ test.describe("studio feed service", () => {
     }
   });
 
-  test("place search keeps only studios within the radius, nearest first", async ({}, testInfo) => {
-    const suffix = `feed-radius-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Radius ${testInfo.retry}`;
+  it("place search keeps only studios within the radius, nearest first", async () => {
+    const suffix = `feed-radius-${Date.now()}`;
+    const city = `${readRunState().runId} Radius`;
     const { user } = await createUserFixture({ role: "OWNER", verified: true, suffix });
     const near = await createFeedListing(user.id, city, { name: "5km", latlng: offsetNorth(ORIGIN, 5), createdAt: "2026-05-01" });
     const edge = await createFeedListing(user.id, city, { name: "14km", latlng: offsetNorth(ORIGIN, 14), createdAt: "2026-05-02" });
@@ -233,9 +219,9 @@ test.describe("studio feed service", () => {
     expect(await pageAll({ locationValues: [city], near: ORIGIN, radiusKm: 15 }, ORIGIN, 1)).toEqual([near.id, edge.id]);
   });
 
-  test("date filter keeps only studios with a bookable slot that day", async ({}, testInfo) => {
-    const suffix = `feed-date-r${testInfo.retry}`;
-    const city = `${readRunState().runId} Date ${testInfo.retry}`;
+  it("date filter keeps only studios with a bookable slot that day", async () => {
+    const suffix = `feed-date-${Date.now()}`;
+    const city = `${readRunState().runId} Date`;
     const { user: owner } = await createUserFixture({ role: "OWNER", verified: true, suffix });
     const { user: customer } = await createUserFixture({ role: "CUSTOMER", suffix });
     const date = addDaysToDateKey(istDateKey(new Date()), 7);

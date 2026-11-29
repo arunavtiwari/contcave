@@ -15,6 +15,7 @@ import {
 import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
+import Button from "@/components/ui/Button";
 import { openWhatsAppSupport } from "@/lib/whatsapp/whatsappSupport";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
@@ -131,14 +132,14 @@ function BookingClient({ reservations, currentUser }: Props) {
         {reservations.map((reservation) => (
           <div key={reservation.id} className="space-y-3">
             {(reservation.pendingExtensions?.length || 0) > 0 && (
-              <button className="w-full rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-left text-sm font-medium text-foreground" onClick={() => openExtensionPayment(reservation.pendingExtensions![0].id)}>
+              <Button variant="outline" className="h-auto min-h-11 justify-start rounded-lg border-warning/30 bg-warning/10 px-3 py-2 text-left hover:bg-warning/20" onClick={() => openExtensionPayment(reservation.pendingExtensions![0].id)}>
                 Pending extension payment: Rs. {reservation.pendingExtensions![0].extraAmount}
-              </button>
+              </Button>
             )}
             {(reservation.pendingCharges?.length || 0) > 0 && (
-              <button className="w-full rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-left text-sm font-medium text-foreground" onClick={() => openChargePayment(reservation.pendingCharges![0].id)}>
+              <Button variant="outline" className="h-auto min-h-11 justify-start rounded-lg border-warning/30 bg-warning/10 px-3 py-2 text-left hover:bg-warning/20" onClick={() => openChargePayment(reservation.pendingCharges![0].id)}>
                 Pending {reservation.pendingCharges![0].type === "DAMAGE" ? "damage" : "service"} charge: Rs. {reservation.pendingCharges![0].totalAmount}
-              </button>
+              </Button>
             )}
             <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onCancel={handleCancelModal} onChat={onChat} onDelete={handleDeleteModal} onShowInfo={handleShowInfo} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost={false} />
           </div>

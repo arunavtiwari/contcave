@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { draftPlan } from "@/lib/concierge/planner";
 
-const { generateClaudeJson } = vi.hoisted(() => ({ generateClaudeJson: vi.fn() }));
-vi.mock("@/lib/ai/claude", () => ({ generateClaudeJson }));
+const { generateClaudeObject } = vi.hoisted(() => ({ generateClaudeObject: vi.fn() }));
+vi.mock("@/lib/ai/claude", () => ({ generateClaudeObject }));
 
 const validPlan = {
     title: "Podcast shoot plan",
@@ -21,10 +21,10 @@ const validPlan = {
 };
 
 describe("draftPlan", () => {
-    beforeEach(() => generateClaudeJson.mockReset());
+    beforeEach(() => generateClaudeObject.mockReset());
 
     it("turns Claude's plan into a card, with the rupee split worked out in code", async () => {
-        generateClaudeJson.mockResolvedValue(validPlan);
+        generateClaudeObject.mockResolvedValue(validPlan);
         const card = await draftPlan({ shootType: "Podcast", hours: 2, budgetTotal: 10_000 });
         expect(card).toMatchObject({ type: "plan", title: "Podcast shoot plan", budgetTotal: 10_000 });
         expect(card.budget).toEqual([
@@ -33,13 +33,16 @@ describe("draftPlan", () => {
         ]);
     });
 
-    it("throws instead of inventing a plan when the reply is invalid", async () => {
-        generateClaudeJson.mockResolvedValue({ ...validPlan, shots: [] });
-        await expect(draftPlan({ hours: 2 })).rejects.toThrow();
+    it("asks for a strictly validated reply, so a thin plan is rejected rather than shown", async () => {
+        generateClaudeObject.mockResolvedValue(validPlan);
+        await draftPlan({ hours: 2 });
+        const { schema } = generateClaudeObject.mock.calls[0][0] as { schema: { safeParse: (value: unknown) => { success: boolean } } };
+        expect(schema.safeParse(validPlan).success).toBe(true);
+        expect(schema.safeParse({ ...validPlan, shots: [] }).success).toBe(false);
     });
 
     it("throws when Claude can't be reached", async () => {
-        generateClaudeJson.mockRejectedValueOnce(new Error("overloaded"));
+        generateClaudeObject.mockRejectedValueOnce(new Error("overloaded"));
         await expect(draftPlan({ hours: 2 })).rejects.toThrow("overloaded");
     });
 });

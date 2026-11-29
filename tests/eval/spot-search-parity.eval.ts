@@ -19,7 +19,6 @@ const resultIds = ({ view }: AiSearchOutcome) => (view.state === "results" ? vie
 
 const orNothing = <T>(value: T | null) => value ?? undefined;
 
-/** The fields Spot's model would send for this query, so the test exercises Spot's own mapping. */
 const spotArgs = (parsed: ParsedQuery): StudioSearchInput => ({
     city: orNothing(parsed.city),
     area: orNothing(parsed.area),

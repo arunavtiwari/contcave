@@ -12,14 +12,10 @@ type DialogProps = Omit<ComponentPropsWithoutRef<typeof Radix.Content>, "childre
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   overlayClassName?: string;
-  /** Keep the dialog open on outside clicks (forms, where a stray click would lose input). */
   modalOnly?: boolean;
+  modal?: boolean;
 };
 
-/**
- * The base every dialog in the app is built on (Radix: focus trap and return, Escape, scroll lock,
- * stacking). It owns only the overlay and behaviour; callers style the panel and render a DialogTitle.
- */
 export default function Dialog({
   open,
   onOpenChange,
@@ -27,6 +23,7 @@ export default function Dialog({
   className,
   overlayClassName,
   modalOnly,
+  modal = true,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
@@ -34,7 +31,7 @@ export default function Dialog({
   const returnFocus = useRef<HTMLElement | null>(null);
   const keepOpen = modalOnly ? (event: Event) => event.preventDefault() : undefined;
   return (
-    <Radix.Root open={open} onOpenChange={onOpenChange}>
+    <Radix.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <Radix.Portal>
         <Radix.Overlay
           className={cn(

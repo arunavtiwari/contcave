@@ -5,7 +5,7 @@ import Flag from "react-world-flags";
 import Select from "@/components/ui/Select";
 import useIndianCities from "@/hooks/useCities";
 
-export type CitySelectValue = {
+type CitySelectValue = {
   value: string;
   label: string;
   state: string;
@@ -22,9 +22,10 @@ type Props = {
   required?: boolean;
   variant?: "vertical" | "horizontal";
   error?: string;
+  placeholder?: string;
 };
 
-function CitySelect({ value, locationValue, onChange, size = "sm", label, required, variant = "vertical", error }: Props) {
+function CitySelect({ value, locationValue, onChange, size = "sm", label, required, variant = "vertical", error, placeholder = "Select a city" }: Props) {
   const { getAll } = useIndianCities();
 
   const options = getAll();
@@ -36,7 +37,7 @@ function CitySelect({ value, locationValue, onChange, size = "sm", label, requir
   return (
     <Select
       inputId="city-select"
-      placeholder="Anywhere"
+      placeholder={placeholder}
       isClearable={false}
       options={options}
       value={selectedValue}

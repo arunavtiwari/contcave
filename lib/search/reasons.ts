@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { z } from "zod";
 
-import { AiUnavailableError, claudeConfigured, generateClaudeJson } from "@/lib/ai/claude";
+import { aiCacheKey, AiUnavailableError, claudeConfigured, generateClaudeObject } from "@/lib/ai/claude";
 import { SEARCH_CONFIG } from "@/lib/search/config";
 import { distanceReason, isGroundedReason } from "@/lib/search/explain";
 import type { ExplainableResult } from "@/lib/search/service";
@@ -13,12 +13,8 @@ const MAX_REASONS = 2;
 const MAX_REASON_LENGTH = 70;
 
 const reasonsSchema = z.object({
-    results: z.array(z.object({
-        id: z.string(),
-        reasons: z.array(z.string().max(MAX_REASON_LENGTH)).max(MAX_REASONS),
-    })),
+    results: z.array(z.object({ id: z.string(), reasons: z.array(z.string()) })),
 });
-
 
 const REASONS_INSTRUCTIONS = [
     "You write one or two short reasons (at most eight words each) why each studio suits a customer's shoot.",
@@ -45,7 +41,7 @@ function factsFor(parsed: ParsedQuery, { candidate, facts }: ExplainableResult):
 }
 
 async function writeWithAi(payload: string): Promise<Record<string, string[]>> {
-    const raw = await generateClaudeJson({
+    const written = await generateClaudeObject({
         label: "search reasons",
         maxTokens: SEARCH_CONFIG.ai.maxTokens.reasons,
         system: REASONS_INSTRUCTIONS,
@@ -53,23 +49,32 @@ async function writeWithAi(payload: string): Promise<Record<string, string[]>> {
         schema: reasonsSchema,
         timeoutMs: SEARCH_CONFIG.timeoutsMs.reasons,
     });
-    const parsed = reasonsSchema.safeParse(raw);
-    if (!parsed.success) throw new Error("Reasons response did not match the schema");
-    return Object.fromEntries(parsed.data.results.map((result) => [result.id, result.reasons]));
+    return Object.fromEntries(written.results.map((result) => [result.id, result.reasons]));
 }
 
-const cachedReasons = unstable_cache(writeWithAi, [SEARCH_CONFIG.cacheVersion, "search-reasons"], { revalidate: SEARCH_CONFIG.cacheSeconds });
+const cachedReasons = unstable_cache(writeWithAi, [SEARCH_CONFIG.cacheVersion, "search-reasons", aiCacheKey(REASONS_INSTRUCTIONS)], {
+    revalidate: SEARCH_CONFIG.cacheSeconds,
+});
+
+const tidyReason = (reason: string) => reason.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+
+export function usableReasons(written: string[], result: ExplainableResult, parsed: ParsedQuery): string[] {
+    const distance = distanceReason(parsed, result.facts);
+    const grounded = written
+        .map(tidyReason)
+        .filter((reason) => reason.length > 0 && reason.length <= MAX_REASON_LENGTH)
+        .filter((reason) => isGroundedReason(reason, result.candidate, parsed, result.facts))
+        .filter((reason) => !distance || !/\bkm\b/i.test(reason));
+    return grounded.length ? (distance ? [distance, ...grounded] : grounded).slice(0, MAX_REASONS) : [];
+}
 
 export async function writeAiReasons(parsed: ParsedQuery, results: ExplainableResult[], allowAi: boolean): Promise<Record<string, string[]>> {
     if (!allowAi || !results.length || !claudeConfigured()) return {};
     try {
         const written = await cachedReasons(JSON.stringify(results.map((result) => factsFor(parsed, result))));
         return Object.fromEntries(results.flatMap((result) => {
-            const distance = distanceReason(parsed, result.facts);
-            const grounded = (written[result.id] ?? [])
-                .filter((reason) => isGroundedReason(reason, result.candidate, parsed, result.facts))
-                .filter((reason) => !distance || !/\bkm\b/i.test(reason));
-            return grounded.length ? [[result.id, (distance ? [distance, ...grounded] : grounded).slice(0, MAX_REASONS)]] : [];
+            const reasons = usableReasons(written[result.id] ?? [], result, parsed);
+            return reasons.length ? [[result.id, reasons]] : [];
         }));
     } catch (error) {
         if (!(error instanceof AiUnavailableError)) console.error("[ai-search] AI reasons failed; keeping templates.", error);

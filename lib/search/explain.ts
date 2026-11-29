@@ -1,9 +1,10 @@
 import { minutesToLabel } from "@/lib/booking/dayAvailability";
 import { labelToMinutes } from "@/lib/scheduling";
 import { SEARCH_CONFIG } from "@/lib/search/config";
+import { pluralWord } from "@/lib/strings";
 import { AESTHETIC_LABELS } from "@/lib/taxonomy";
 import { formatINR, formatISTDate } from "@/lib/utils";
-import { NEED_LABELS,type ParsedQuery, QUERY_FIELDS, type QueryField } from "@/schemas/search";
+import { NEED_LABELS, type ParsedQuery, QUERY_FIELDS, type QueryField } from "@/schemas/search";
 
 import type { AvailabilityFacts, ResultFacts, SearchCandidate } from "./types";
 
@@ -19,7 +20,7 @@ const formatDateList = (dateKeys: string[]) => dateKeys.map(formatDateKey).join(
 
 const formatKm = (km: number) => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
 
-const formatHours = (hours: number) => `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hrs`;
+const formatHours = (hours: number) => `${Number.isInteger(hours) ? hours : hours.toFixed(1)} ${pluralWord(hours, "hr")}`;
 
 export function distanceReason(parsed: ParsedQuery, { distanceKm }: ResultFacts): string | null {
     return parsed.area && distanceKm !== null && distanceKm <= SEARCH_CONFIG.areaCaveatKm

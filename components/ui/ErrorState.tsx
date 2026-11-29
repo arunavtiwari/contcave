@@ -50,12 +50,10 @@ export default function ErrorState({
         className
       )}
     >
-      {/* Alert Emblem */}
       <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive">
         <FiAlertTriangle className="h-7 w-7 stroke-[2.25]" />
       </div>
 
-      {/* Typography */}
       <div className="max-w-md space-y-2 mb-6">
         <Heading
           center
@@ -82,7 +80,6 @@ export default function ErrorState({
         )}
       </div>
 
-      {/* Action Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-3">
         {reset && (
           <Button
@@ -102,7 +99,6 @@ export default function ErrorState({
         </Link>
       </div>
 
-      {/* Expandable Technical Details (Dev / Diagnostic) */}
       {error?.message && process.env.NODE_ENV !== "production" && (
         <div className="mt-8 max-w-lg w-full text-left">
           <button

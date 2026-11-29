@@ -2,10 +2,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { useState } from "react";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { toast } from "sonner";
 
@@ -14,6 +12,7 @@ import Button from "@/components/ui/Button";
 import Divider from "@/components/ui/Divider";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 import useUIStore from "@/hooks/useUIStore";
 import { trackLogin } from "@/lib/analytics/tracking";
 import { getAuthErrorMessage } from "@/lib/errors";
@@ -23,7 +22,6 @@ function LoginModal() {
   const router = useRouter();
   const uiStore = useUIStore();
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -85,41 +83,32 @@ function LoginModal() {
           <Input
             id="email"
             label="Email Address"
+            type="email"
+            autoComplete="email"
             placeholder="Enter your email"
             disabled={isLoading}
             register={register("email")}
             errors={errors}
           />
 
-
-          <Input
+          <PasswordInput
             id="password"
             label="Password"
             placeholder="Enter your password"
             disabled={isLoading}
             register={register("password")}
             errors={errors}
-            type={showPassword ? "text" : "password"}
-            customRightContent={
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
-              >
-                {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
-              </button>
-            }
+            autoComplete="current-password"
           />
 
           <div className="flex justify-end">
             <Button
               variant="link"
+              tone="muted"
+              href="/forgot-password"
               label="Forgot password?"
-              onClick={() => {
-                uiStore.onClose("login");
-                router.push("/forgot-password");
-              }}
-              className="text-sm font-normal text-muted-foreground"
+              onClick={() => uiStore.onClose("login")}
+              className="font-normal"
             />
           </div>
         </div>

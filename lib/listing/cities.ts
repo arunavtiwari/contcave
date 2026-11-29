@@ -7,11 +7,14 @@ import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
 import { categoriesOf, MIN_CATEGORY_LISTINGS, STUDIO_CATEGORIES, type StudioCategory } from "@/lib/listing/categories";
 import { hourlyPrice } from "@/lib/listing/seo";
 import { ListingService } from "@/lib/listing/service";
+import { loadStudioCards } from "@/lib/listing/studioCards";
 import prisma from "@/lib/prismadb";
-import { CITY_GROUPS } from "@/lib/search/vocabulary";
 import type { BreadcrumbItem } from "@/lib/seo";
+import { shuffleCopy } from "@/lib/shuffle";
+import type { StudioFeedItem } from "@/types/listing";
 
 import { cityCategoryPath, cityPath, citySlug } from "./cityPaths";
+import { METRO_REGIONS } from "./regions";
 import { locationState } from "./utils";
 
 export const STUDIOS_TRAIL: BreadcrumbItem[] = [
@@ -24,11 +27,11 @@ export const cityTrail = (city: string): BreadcrumbItem[] => [...STUDIOS_TRAIL, 
 const MIN_CITY_LISTINGS = 2;
 
 async function queryPublishedListings() {
-  const ids = await ListingService.getHydratableListingIds({ active: true, status: "VERIFIED" });
-  if (ids.length === 0) return [];
+  const covers = await ListingService.getPublicListingCovers();
+  if (covers.size === 0) return [];
 
   const listings = await prisma.listing.findMany({
-    where: { id: { in: ids } },
+    where: { id: { in: [...covers.keys()] } },
     select: {
       id: true,
       title: true,
@@ -37,7 +40,6 @@ async function queryPublishedListings() {
       venueTypes: true,
       setFeatures: true,
       locationValue: true,
-      imageSrc: true,
       price: true,
       listingType: true,
       carpetArea: true,
@@ -51,10 +53,10 @@ async function queryPublishedListings() {
     },
   });
 
-  return listings.map(({ actualLocation, imageSrc, title, createdAt, updatedAt, ...listing }) => ({
+  return listings.map(({ actualLocation, title, createdAt, updatedAt, ...listing }) => ({
     ...listing,
     title: title.trim(),
-    imageSrc: imageSrc.slice(0, 1),
+    imageSrc: covers.get(listing.id)?.imageSrc ?? [],
     state: locationState(actualLocation),
     modified: (updatedAt ?? createdAt).toISOString(),
   }));
@@ -81,7 +83,7 @@ export type CityEntry = {
 const lowerPrice = (current: number | undefined, candidate: number | undefined) =>
   candidate && (!current || candidate < current) ? candidate : current;
 
-function buildCityDirectory(listings: PublishedListing[]): CityEntry[] {
+export function buildCityDirectory(listings: PublishedListing[]): CityEntry[] {
   const bySlug = new Map<string, CityEntry>();
   for (const listing of listings) {
     const city = listing.locationValue?.trim();
@@ -123,25 +125,26 @@ const mergeMetro = (name: string, members: CityEntry[]): CityEntry => ({
   cities: members.map((member) => member.city),
 });
 
-const metrosOf = (directory: CityEntry[]) =>
-  Object.entries(CITY_GROUPS).flatMap(([group, names]) => {
-    const slugs = new Set(names.map(citySlug));
+export const metrosOf = (directory: CityEntry[]) =>
+  METRO_REGIONS.flatMap(({ name, cities }) => {
+    const slugs = new Set(cities.map(citySlug));
     const members = directory.filter((entry) => slugs.has(entry.slug));
     const count = members.reduce((total, member) => total + member.count, 0);
-    return members.length > 1 && count >= MIN_CITY_LISTINGS ? [mergeMetro(group, members)] : [];
+    return members.length > 1 && count >= MIN_CITY_LISTINGS ? [mergeMetro(name, members)] : [];
   });
 
-export const getPlaces = cache(async () => {
-  const listings = await getPublishedListings();
+export function placesOf(listings: PublishedListing[]) {
   const directory = buildCityDirectory(listings);
   return {
     listings,
     cities: directory.filter((entry) => entry.count >= MIN_CITY_LISTINGS),
     metros: metrosOf(directory),
   };
-});
+}
 
-type Places = Awaited<ReturnType<typeof getPlaces>>;
+export type Places = ReturnType<typeof placesOf>;
+
+export const getPlaces = cache(async () => placesOf(await getPublishedListings()));
 
 export const allPlaces = ({ metros, cities }: Places) => [...metros, ...cities];
 
@@ -207,4 +210,9 @@ export function popularSearches(places: CityEntry[], limit: number) {
   )
     .flat()
     .slice(0, limit);
+}
+
+export async function getFeaturedStudios(limit: number): Promise<StudioFeedItem[]> {
+  const bookable = (await getPublishedListings()).filter((listing) => listing.listingType === "STANDARD");
+  return loadStudioCards(shuffleCopy(bookable).slice(0, limit).map((listing) => listing.id));
 }

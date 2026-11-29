@@ -1,12 +1,19 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 
 import { signIn } from "@/auth";
 import { adminHomeFor } from "@/constants/adminNav";
+import { getClientIp } from "@/lib/http/requestMeta";
 import prisma from "@/lib/prismadb";
+import { verifyPassword } from "@/lib/security/password";
+import { rateLimit } from "@/lib/security/rateLimit";
 import { isStaff } from "@/lib/user/permissions";
+
+const INVALID = { error: "Invalid email or password." };
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export async function loginAdmin(prevState: unknown, formData: FormData) {
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -16,13 +23,21 @@ export async function loginAdmin(prevState: unknown, formData: FormData) {
         return { error: "Email and password are required." };
     }
 
+    const ip = getClientIp(await headers());
+    const ipLimit = rateLimit({ key: `admin-login:ip:${ip}`, limit: 20, windowMs: LOGIN_WINDOW_MS });
+    const identityLimit = rateLimit({ key: `admin-login:identity:${ip}:${email}`, limit: 8, windowMs: LOGIN_WINDOW_MS });
+    if (!ipLimit.allowed || !identityLimit.allowed) {
+        return { error: "Too many sign-in attempts. Try again in a few minutes." };
+    }
+
     const dbUser = await prisma.user.findUnique({
         where: { email },
-        select: { role: true },
+        select: { role: true, hashedPassword: true },
     });
 
-    if (!dbUser || !isStaff(dbUser.role)) {
-        return { error: "Invalid email or password." };
+    if (!dbUser?.hashedPassword || !isStaff(dbUser.role)) {
+        await verifyPassword(password, null);
+        return INVALID;
     }
 
     try {
@@ -33,19 +48,8 @@ export async function loginAdmin(prevState: unknown, formData: FormData) {
         });
     } catch (error) {
         if (error instanceof AuthError) {
-            const causeMessage =
-                error.cause && typeof error.cause === "object" && "err" in error.cause
-                    ? (error.cause as { err?: Error }).err?.message
-                    : undefined;
-
-            if (
-                error.type === "CredentialsSignin" ||
-                error.type === "CallbackRouteError"
-            ) {
-                return { error: causeMessage || "Invalid email or password." };
-            }
-
-            return { error: causeMessage || "Authentication failed. Please try again." };
+            if (error.type === "CredentialsSignin" || error.type === "CallbackRouteError") return INVALID;
+            return { error: "Authentication failed. Please try again." };
         }
         throw error;
     }

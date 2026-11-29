@@ -28,7 +28,6 @@ import { extraHourRate } from "@/lib/pricing";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
 
-/** Suggested extension price: the extra hour rate, pro-rated by minute. The host can still edit it. */
 const extensionPriceFor = (hourlyRate: number, minutes: number) => Math.max(1, Math.ceil((hourlyRate * minutes) / 60));
 
 const rejectReasonOptions: SelectOption[] = [
@@ -222,7 +221,7 @@ function ReservationsClient({ reservations, currentUser }: Props) {
     </div>} actionLabel="Send Payment Link" actionDisabled={Boolean(extensionAvailability && (extensionAvailability.maxDurationMinutes <= 0 || extensionDuration > extensionAvailability.maxDurationMinutes)) || extensionDuration < 1 || extensionAmount < 1} />}
 
     {chargeReservation && <Modal isOpen onCloseAction={() => { if (!deletingId) { setChargeReservation(null); setEditingChargeId(null); } }} onSubmitAction={submitCharge} title={editingChargeId ? "Edit Charge" : chargeType === "DAMAGE" ? "Damage Charge" : "Add Services"} body={<div className="space-y-4">
-      {listingAddonItems.length > 0 && <div><div className="mb-2 text-sm font-medium">Listing services</div><div className="flex flex-wrap gap-2">{listingAddonItems.map((addon) => <button key={addon.id} type="button" className="rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setChargeName(addon.name); setChargeQty(addon.qty); setChargeUnitPrice(addon.price); }} disabled={!!deletingId}><span className="block font-medium">{addon.name}</span><span className="block text-xs text-muted-foreground">Rs. {addon.price}</span></button>)}</div></div>}
+      {listingAddonItems.length > 0 && <div><div className="mb-2 text-sm font-medium">Listing services</div><div className="flex flex-wrap gap-2">{listingAddonItems.map((addon) => <Button key={addon.id} variant="outline" fit className="h-auto flex-col items-start gap-0 rounded-md px-3 py-2 text-left font-normal" onClick={() => { setChargeName(addon.name); setChargeQty(addon.qty); setChargeUnitPrice(addon.price); }} disabled={!!deletingId}><span className="block font-medium">{addon.name}</span><span className="block text-xs text-muted-foreground">Rs. {addon.price}</span></Button>)}</div></div>}
       <Input id="charge-name" label="Item name" value={chargeName} onChange={(event) => setChargeName(event.target.value)} disabled={!!deletingId} />
       <div className="grid grid-cols-2 gap-3"><Input id="charge-qty" label="Qty" type="number" min={1} value={chargeQty} onChange={(event) => setChargeQty(Number(event.target.value))} disabled={!!deletingId} /><Input id="charge-unit-price" label="Unit price" type="number" min={1} value={chargeUnitPrice} onChange={(event) => setChargeUnitPrice(Number(event.target.value))} disabled={!!deletingId} /></div>
       <Textarea id="charge-note" label="Note" rows={3} value={chargeNote} onChange={(event) => setChargeNote(event.target.value)} disabled={!!deletingId} />

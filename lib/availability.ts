@@ -89,67 +89,75 @@ export async function findActiveReservations(params: {
     }));
 }
 
-export async function loadDayAvailabilities(params: {
+type AvailabilityParams = {
     listingIds: string[];
-    date: string;
     db?: Db;
     excludeReservationId?: string;
     includeCalendar?: boolean;
     now?: Date;
-}): Promise<Map<string, DayAvailability>> {
-    const { listingIds, date, db = prisma, excludeReservationId, includeCalendar = false, now = new Date() } = params;
-    const result = new Map<string, DayAvailability>();
-    if (listingIds.length === 0 || !isDateKey(date)) return result;
+};
 
-    const bounds = dayBounds(date);
-    const [listings, dayStatuses, blocks, bookings] = await Promise.all([
+export async function loadDayAvailabilitiesByDate(
+    params: AvailabilityParams & { dates: string[] }
+): Promise<Map<string, Map<string, DayAvailability>>> {
+    const { listingIds, db = prisma, excludeReservationId, includeCalendar = false, now = new Date() } = params;
+    const dates = Array.from(new Set(params.dates.filter(isDateKey))).sort();
+    const result = new Map(dates.map((date) => [date, new Map<string, DayAvailability>()]));
+    if (listingIds.length === 0 || dates.length === 0) return result;
+
+    const from = dayBounds(dates[0]).start;
+    const to = dayBounds(dates[dates.length - 1]).end;
+    const [listings, sets, dayStatuses, blocks, bookings] = await Promise.all([
         db.listing.findMany({
             where: { id: { in: listingIds } },
-            select: {
-                id: true,
-                operationalDays: true,
-                operationalHours: true,
-                minimumBookingHours: true,
-                hasSets: true,
-                sets: { select: { id: true } },
-            },
+            select: { id: true, operationalDays: true, operationalHours: true, minimumBookingHours: true, hasSets: true },
         }),
+        db.listingSet.findMany({ where: { listingId: { in: listingIds } }, select: { id: true, listingId: true } }),
         db.dayStatus.findMany({
-            where: { listingId: { in: listingIds }, date: bounds.start },
-            select: { listingId: true, listingActive: true, startTime: true, endTime: true },
+            where: { listingId: { in: listingIds }, date: { in: dates.map((date) => dayBounds(date).start) } },
+            select: { listingId: true, date: true, listingActive: true, startTime: true, endTime: true },
         }),
         db.listingBlock.findMany({
-            where: { listingId: { in: listingIds }, date: { gte: bounds.start, lt: bounds.end } },
-            select: { listingId: true, startTime: true, endTime: true, setIds: true },
+            where: { listingId: { in: listingIds }, date: { gte: from, lt: to } },
+            select: { listingId: true, date: true, startTime: true, endTime: true, setIds: true },
         }),
-        findActiveReservations({ listingIds, from: bounds.start, to: bounds.end, db, excludeReservationId }),
+        findActiveReservations({ listingIds, from, to, db, excludeReservationId }),
     ]);
 
-    const byListing = <T extends { listingId: string }>(rows: T[], listingId: string) =>
-        rows.filter((row) => row.listingId === listingId);
+    const byListing = <T extends { listingId: string }>(rows: T[]) => Map.groupBy(rows, (row) => row.listingId);
+    const [setsOf, statusesOf, blocksOf, bookingsOf] = [byListing(sets), byListing(dayStatuses), byListing(blocks), byListing(bookings)];
     const calendarEvents = includeCalendar
         ? await Promise.all(listings.map((listing) => fetchListingCalendarEvents(listing.id)))
         : [];
 
-    listings.forEach((listing, index) => {
-        result.set(listing.id, dayAvailabilityFromRecords({
-            date,
-            listing: {
-                operationalDays: listing.operationalDays,
-                operationalHours: listing.operationalHours,
-                minimumBookingHours: listing.minimumBookingHours,
-                hasSets: listing.hasSets,
-                setIds: listing.sets.map((set) => set.id),
-            },
-            dayStatuses: byListing(dayStatuses, listing.id).map((status) => ({ ...status, date })),
-            reservations: byListing(bookings, listing.id),
-            blocks: byListing(blocks, listing.id).map((block) => ({ ...block, date })),
-            calendarEvents: calendarEvents[index] ?? [],
-            now,
-        }));
-    });
+    for (const [date, days] of result) {
+        listings.forEach((listing, index) => {
+            days.set(listing.id, dayAvailabilityFromRecords({
+                date,
+                listing: {
+                    operationalDays: listing.operationalDays,
+                    operationalHours: listing.operationalHours,
+                    minimumBookingHours: listing.minimumBookingHours,
+                    hasSets: listing.hasSets,
+                    setIds: (setsOf.get(listing.id) ?? []).map((set) => set.id),
+                },
+                dayStatuses: statusesOf.get(listing.id) ?? [],
+                reservations: bookingsOf.get(listing.id) ?? [],
+                blocks: blocksOf.get(listing.id) ?? [],
+                calendarEvents: calendarEvents[index] ?? [],
+                now,
+            }));
+        });
+    }
 
     return result;
+}
+
+export async function loadDayAvailabilities(
+    params: AvailabilityParams & { date: string }
+): Promise<Map<string, DayAvailability>> {
+    const { date, ...rest } = params;
+    return (await loadDayAvailabilitiesByDate({ ...rest, dates: [date] })).get(date) ?? new Map();
 }
 
 export async function loadDayAvailability(params: {

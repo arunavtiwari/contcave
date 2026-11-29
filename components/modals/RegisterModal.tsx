@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useCallback, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { toast } from "sonner";
 
@@ -15,6 +14,7 @@ import Button from "@/components/ui/Button";
 import Divider from "@/components/ui/Divider";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 import useUIStore from "@/hooks/useUIStore";
 import { trackSignup } from "@/lib/analytics/tracking";
 import { getAuthErrorMessage } from "@/lib/errors";
@@ -24,7 +24,6 @@ function RegisterModal() {
   const router = useRouter();
   const uiStore = useUIStore();
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register: formRegister,
@@ -102,16 +101,16 @@ function RegisterModal() {
         <div className="flex flex-col gap-6">
           <Heading title="Welcome to ContCave" subtitle="Create an Account!" center />
 
-
           <Input
             id="email"
             label="Email"
+            type="email"
+            autoComplete="email"
             placeholder="Enter your email"
             disabled={isLoading}
             register={formRegister("email")}
             errors={errors}
           />
-
 
           <Input
             id="name"
@@ -122,24 +121,14 @@ function RegisterModal() {
             errors={errors}
           />
 
-
-          <Input
+          <PasswordInput
             id="password"
             label="Password"
             placeholder="Create a password"
-            type={showPassword ? "text" : "password"}
             disabled={isLoading}
             register={formRegister("password")}
             errors={errors}
-            customRightContent={
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
-              >
-                {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
-              </button>
-            }
+            autoComplete="new-password"
           />
         </div>
       }

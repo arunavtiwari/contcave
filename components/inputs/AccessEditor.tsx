@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import Input from "@/components/ui/Input";
+import RadioGroup from "@/components/ui/RadioGroup";
 import ToggleChip from "@/components/ui/ToggleChip";
 import { floorLabel, type ListingAccess, PARKING_LABELS, PARKING_TYPES } from "@/lib/listing/equipment";
 
@@ -25,26 +26,11 @@ function Choice({
     onChange: (value: string | null) => void;
     label: string;
 }) {
+    const labelId = useId();
     return (
         <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-foreground">{label}</p>
-            <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-                {options.map((option) => {
-                    const selected = value === option.value;
-                    return (
-                        <ToggleChip
-                            key={option.value}
-                            role="radio"
-                            aria-checked={selected}
-                            selected={selected}
-                            // Tapping the selected option again clears it back to "unknown".
-                            onClick={() => onChange(selected ? null : option.value)}
-                        >
-                            {option.label}
-                        </ToggleChip>
-                    );
-                })}
-            </div>
+            <p id={labelId} className="text-sm font-semibold text-foreground">{label}</p>
+            <RadioGroup layout="chips" allowDeselect aria-labelledby={labelId} options={options} value={value ?? null} onChange={onChange} />
         </div>
     );
 }

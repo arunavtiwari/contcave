@@ -1,11 +1,11 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import bcrypt from "bcryptjs";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
 import { getClientIp } from "@/lib/http/requestMeta";
 import prisma from "@/lib/prismadb";
+import { verifyPassword } from "@/lib/security/password";
 import { rateLimit } from "@/lib/security/rateLimit";
 
 import { authConfig } from "./auth.config";
@@ -67,18 +67,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 const user = await prisma.user.findUnique({
                     where: { email },
                 });
-
-                if (!user || !user.hashedPassword) {
-                    // Use the same message regardless of whether the user exists
-                    // to prevent email enumeration attacks.
-                    throw new Error("Invalid credentials");
-                }
-
-                const isCorrectPassword = await bcrypt.compare(
-                    String(credentials?.password || ""),
-                    user.hashedPassword
-                );
-                if (!isCorrectPassword) {
+                const isCorrectPassword = await verifyPassword(String(credentials.password), user?.hashedPassword);
+                if (!user || !isCorrectPassword) {
                     throw new Error("Invalid credentials");
                 }
                 return user;

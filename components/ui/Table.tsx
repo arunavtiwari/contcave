@@ -253,7 +253,6 @@ export interface TablePaginationProps {
   pageSizeOptions?: number[];
   onPageSizeChange?: (size: number) => void;
   hrefForPage?: (page: number, pageSize?: number) => string;
-  /** For server pages, which can't pass functions: links go to `${pagePath}?page=N`. */
   pagePath?: string;
   onPageChange?: (page: number) => void;
   className?: string;
@@ -285,7 +284,7 @@ function TablePagination({
   const isNextDisabled = currentPage >= pageCount;
 
   const buttonBaseClass =
-    "inline-flex items-center justify-center size-8 rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:border-foreground disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none active:transform-none!";
+    "inline-flex items-center justify-center size-11 sm:size-8 rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:border-foreground disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none active:transform-none!";
 
   const renderButton = (
     _direction: "prev" | "next",

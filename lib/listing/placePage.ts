@@ -17,15 +17,16 @@ import {
   listingsIn,
   metroIn,
   placeIn,
+  type Places,
   publishedCategories,
   type PublishedListing,
 } from "@/lib/listing/cities";
-import { cityCategoryPath, cityPath, cityWithState } from "@/lib/listing/cityPaths";
+import { cityCategoryPath, cityPath, citySlug, cityWithState } from "@/lib/listing/cityPaths";
 import { collectionMetadata, hourlyPrice, UNPUBLISHED_COLLECTION_METADATA, withCityAlias } from "@/lib/listing/seo";
 import { pagePath, pageTitle } from "@/lib/pagination";
 import { truncateText } from "@/lib/richText";
 import { type BreadcrumbItem, META_DESCRIPTION_LENGTH } from "@/lib/seo";
-import { isAre, joinList, plural, pluralize, pluralWord } from "@/lib/strings";
+import { isAre, joinList, plural, pluralize, pluralWord, verbFor } from "@/lib/strings";
 import { formatINR, formatNumber } from "@/lib/utils";
 import type { StudioFeedFilters } from "@/schemas/listing";
 import type { Faq } from "@/types/faq";
@@ -40,8 +41,6 @@ type PlaceLink = { label: string; href: string };
 type PlaceLinkGroup = { title: string; links: PlaceLink[] };
 
 type PlaceFact = { value: string; label: string };
-
-type Places = Awaited<ReturnType<typeof getPlaces>>;
 
 const scopeOf = (category?: StudioCategory): Scope =>
   category ? { name: category.name, noun: category.noun } : { name: "Studios", noun: "studio" };
@@ -126,7 +125,7 @@ function pageCopy(entry: CityEntry, category: StudioCategory | undefined, { name
       verificationSentence(stats),
     ].filter(Boolean).join(" "),
     instantNote: stats.instant
-      ? `${pluralize(stats.instant, noun)} here confirm the moment you pay; the rest confirm once the host accepts.`
+      ? `${pluralize(stats.instant, noun)} here ${verbFor(stats.instant, "confirm")} the moment you pay; the rest confirm once the host accepts.`
       : "Pick a slot and pay online; the host confirms your request.",
   };
 }
@@ -144,7 +143,7 @@ function factsOf(stats: PlaceStats): PlaceFact[] {
 
 function confirmationSentence({ verified, instant }: PlaceStats) {
   if (!instant) return "Each booking is confirmed once the host accepts your request.";
-  if (instant < verified) return `${instant} of them confirm instantly; the rest confirm once the host accepts your request.`;
+  if (instant < verified) return `${instant} of them ${verbFor(instant, "confirm")} instantly; the rest confirm once the host accepts your request.`;
   return verified === 1 ? "It confirms instantly." : "All of them confirm instantly.";
 }
 
@@ -242,6 +241,9 @@ const heroStudios = (studios: PublishedListing[]) =>
     .sort((a, b) => Number(!isVerified(a)) - Number(!isVerified(b)) || (b.avgReviewRating ?? 0) - (a.avgReviewRating ?? 0))
     .slice(0, HERO_IMAGES);
 
+const placePath = (entry: CityEntry, category?: StudioCategory) =>
+  category ? cityCategoryPath(entry.city, category) : cityPath(entry.city);
+
 function buildPlacePage(places: Places, entry: CityEntry, category?: StudioCategory) {
   const scope = scopeOf(category);
   const inPlace = listingsIn(places, entry);
@@ -252,7 +254,7 @@ function buildPlacePage(places: Places, entry: CityEntry, category?: StudioCateg
   return {
     entry,
     category,
-    path: category ? cityCategoryPath(entry.city, category) : cityPath(entry.city),
+    path: placePath(entry, category),
     trail,
     copy: pageCopy(entry, category, scope, stats),
     facts: factsOf(stats),
@@ -271,19 +273,25 @@ export const placeFeedFilters = ({ entry, category }: PlacePage): StudioFeedFilt
 
 type PlaceRoute = { page: PlacePage } | { redirect: string } | null;
 
-export const loadPlaceRoute = cache(async (slug: string, categorySlug: string | null): Promise<PlaceRoute> => {
+export function resolvePlaceRoute(places: Places, requestedSlug: string, categorySlug: string | null): PlaceRoute {
   const category = categorySlug ? findCategory(categorySlug) : undefined;
   if (categorySlug && !category) return null;
 
-  const places = await getPlaces();
+  const slug = citySlug(requestedSlug);
   const place = placeIn(places, slug);
-  if (place && (!category || isCategoryPublished(place, category))) return { page: buildPlacePage(places, place, category) };
+  if (place && (!category || isCategoryPublished(place, category))) {
+    return slug === requestedSlug ? { page: buildPlacePage(places, place, category) } : { redirect: placePath(place, category) };
+  }
 
   const metro = metroIn(places, slug);
-  if (category && metro && isCategoryPublished(metro, category)) return { redirect: cityCategoryPath(metro.city, category) };
-  if (category && place) return { redirect: cityPath(place.city) };
-  return metro ? { redirect: cityPath(metro.city) } : null;
-});
+  if (category && metro && isCategoryPublished(metro, category)) return { redirect: placePath(metro, category) };
+  if (category && place) return { redirect: placePath(place) };
+  return metro ? { redirect: placePath(metro) } : null;
+}
+
+export const loadPlaceRoute = cache(async (slug: string, categorySlug: string | null): Promise<PlaceRoute> =>
+  resolvePlaceRoute(await getPlaces(), slug, categorySlug)
+);
 
 export async function placeMetadata(slug: string, categorySlug: string | null, pageNumber: number): Promise<Metadata> {
   const route = await loadPlaceRoute(slug, categorySlug);

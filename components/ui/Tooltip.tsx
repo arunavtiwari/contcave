@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const DEFAULT_DELAY_MS = 150;
 
-export type TooltipProps = {
+type TooltipProps = {
   children: ReactNode;
   content?: ReactNode;
   side?: "top" | "right" | "bottom" | "left";
@@ -18,11 +18,6 @@ export type TooltipProps = {
   disabled?: boolean;
 };
 
-/**
- * A short hint shown on hover and keyboard focus (Radix: positioning, collision handling,
- * Escape, and an aria-describedby link to the trigger). Renders the child alone when there is
- * no content or the tooltip is disabled.
- */
 export default function Tooltip({
   children,
   content,

@@ -17,6 +17,5 @@ type Props = {
 };
 
 export default function PagedFeed(props: Props) {
-  // A new filter, sort or starting page is a new feed: remount so scroll state starts fresh.
   return <InfiniteFeed key={pagePath(props.path, props.page, props.searchParams)} {...props} />;
 }

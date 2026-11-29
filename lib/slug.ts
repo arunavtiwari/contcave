@@ -1,21 +1,21 @@
 import prisma from "@/lib/prismadb";
 import { slugify } from "@/lib/strings";
 
+export async function isSlugTaken(slug: string, exceptListingId?: string): Promise<boolean> {
+    const holder = await prisma.listing.findFirst({
+        where: {
+            OR: [{ slug }, { previousSlugs: { has: slug } }],
+            ...(exceptListingId ? { id: { not: exceptListingId } } : {}),
+        },
+        select: { id: true },
+    });
+    return holder !== null;
+}
+
 export async function generateUniqueSlug(title: string): Promise<string> {
-    // `slugify` intentionally keeps URL-safe ASCII only. Titles made entirely
-    // from other scripts or punctuation still need a non-empty route segment.
     const baseSlug = slugify(title) || "listing";
-    let slug = baseSlug;
-    let counter = 1;
-
-    while (true) {
-        const existing = await prisma.listing.findUnique({
-            where: { slug }
-        });
-
-        if (!existing) return slug;
-
-        slug = `${baseSlug}-${counter}`;
-        counter++;
+    for (let counter = 0; ; counter++) {
+        const slug = counter ? `${baseSlug}-${counter}` : baseSlug;
+        if (!(await isSlugTaken(slug))) return slug;
     }
 }

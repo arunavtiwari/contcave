@@ -10,9 +10,6 @@ interface SafeHtmlProps {
     className?: string;
 }
 
-/**
- * A reusable component for safely rendering HTML content with consistent typography.
- */
 const SafeHtml: React.FC<SafeHtmlProps> = ({
     html,
     className,

@@ -25,12 +25,11 @@ import RadioGroup from "@/components/ui/RadioGroup";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
 import Textarea from "@/components/ui/Textarea";
-import ToggleChip from "@/components/ui/ToggleChip";
 import { TIME_SLOTS } from "@/constants/timeSlots";
 import type { EquipmentItem, EquipmentPolicy, ListingAccess } from "@/lib/listing/equipment";
 import { listingLocationValue } from "@/lib/listing/location";
 import { slugify } from "@/lib/strings";
-import { AESTHETICS, SET_FEATURES, USE_CASE_LABELS, VENUE_TYPES } from "@/lib/taxonomy";
+import { AESTHETICS, SET_FEATURES, USE_CASE_LABELS, USE_CASES, VENUE_TYPES } from "@/lib/taxonomy";
 import { CONTCAVE_NOTE_MAX_LENGTH } from "@/schemas/listing";
 import { Addon } from "@/types/addon";
 import type { SafeAmenity } from "@/types/amenity";
@@ -172,23 +171,14 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
         </>
       )}
 
-      <FormField label="Listed Services" description="Select all services available in this space" variant="horizontal" align="start">
-        <div className="w-full flex flex-wrap gap-2">
-          {Array.from(new Set([...USE_CASE_LABELS, ...(initialListing.type || [])])).map((t) => (
-            <ToggleChip
-              key={t}
-              selected={(initialListing.type || []).includes(t)}
-              onClick={() => {
-                const currentType = initialListing.type || [];
-                const newType = currentType.includes(t) ? currentType.filter((x) => x !== t) : [...currentType, t];
-                handleInputChange("type", newType);
-              }}
-            >
-              {t}
-            </ToggleChip>
-          ))}
-        </div>
-      </FormField>
+      <TaxonomyPillSelect
+        label="Listed Services"
+        description="Select all services available in this space"
+        variant="horizontal"
+        vocab={[...USE_CASES, ...(initialListing.type || []).filter((label) => !USE_CASE_LABELS.includes(label)).map((label) => ({ slug: label, label }))]}
+        value={initialListing.type || []}
+        onChange={(next) => handleInputChange("type", next)}
+      />
 
       {isCurated ? (
         <>

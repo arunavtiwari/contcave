@@ -8,11 +8,9 @@ type EmptyStateProps = {
   title?: string;
   subtitle?: string;
   icon?: IconType;
-  /** Optional next step, such as a button. */
   action?: ReactNode;
 };
 
-/** Centred message for an empty list or an unavailable page section. */
 export default function EmptyState({
   title = "Nothing here yet",
   subtitle,

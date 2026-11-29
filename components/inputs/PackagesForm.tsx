@@ -20,9 +20,7 @@ interface PackagesFormProps {
   value: Package[];
   onChange: (packages: Package[]) => void;
   availableSets?: ListingSet[];
-  /** This listing's equipment, so a package can include specific items. */
   equipmentItems?: EquipmentItem[];
-  /** The listing's equipment policy; under "every booking", included gear is in every package already. */
   equipmentPolicy?: string | null;
   label?: string;
   description?: string;
@@ -79,7 +77,6 @@ export default function PackagesForm({
   };
 
   const namedEquipment = equipmentItems.filter((item) => item.name.trim());
-  // Under "every booking", included gear is in every package automatically; only other items are picked.
   const autoIncludedEquipment = equipmentPolicy === "all_bookings"
     ? namedEquipment.filter((item) => item.pricing === "included")
     : [];
@@ -120,7 +117,7 @@ export default function PackagesForm({
                 variant="ghost"
                 rounded
                 onClick={() => removePackage(idx)}
-                className="h-9 w-9 bg-background text-destructive shadow-xs hover:shadow-sm"
+                className="border-border bg-background text-destructive"
                 icon={IoTrashOutline}
                 aria-label={`Remove package ${idx + 1}`}
                 title="Remove package"
@@ -137,7 +134,6 @@ export default function PackagesForm({
                 required
               />
 
-              {/* Duration, Original Price, Offered Price */}
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 <Input
                   id={`duration-${idx}`}
@@ -205,8 +201,9 @@ export default function PackagesForm({
                           <p className="text-xs font-medium text-muted-foreground">
                             {autoIncludedEquipment.length > 0 ? "Add extras to this package" : `${refs.length} of ${pickableEquipment.length} selected`}
                           </p>
-                          <button
-                            type="button"
+                          <Button
+                            variant="link"
+                            label={allSelected ? "Clear" : "Select all"}
                             onClick={() => setIncludedEquipment(
                               idx,
                               allSelected
@@ -218,10 +215,8 @@ export default function PackagesForm({
                                     .map((item) => ({ equipmentId: item.id, quantity: Math.max(1, item.quantity || 1) })),
                                 ]
                             )}
-                            className="text-xs font-semibold underline underline-offset-4"
-                          >
-                            {allSelected ? "Clear" : "Select all"}
-                          </button>
+                            className="text-xs"
+                          />
                         </div>
                         <div className="flex flex-col gap-2">
                           {pickableEquipment.map((item) => {
@@ -287,7 +282,7 @@ export default function PackagesForm({
                   <Input
                     id={`new-feature-${idx}`}
                     placeholder="Type and press Enter..."
-                    className="h-8 border-none bg-transparent shadow-none focus-within:border-transparent [&_input]:px-2"
+                    className="h-8 border-none bg-transparent focus-within:border-transparent [&_input]:px-2"
                     aria-label={`Add feature to package ${idx + 1}`}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && e.currentTarget.value.trim() !== "") {

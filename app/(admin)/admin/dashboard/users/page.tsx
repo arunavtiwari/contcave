@@ -1,7 +1,6 @@
 import { getAdminUsers } from "@/app/actions/adminUserActions";
 import AdminUsersClient from "@/components/admin/AdminUsersClient";
 import { requireAdminPage } from "@/lib/admin/guard";
-import { userRoleTabOf } from "@/lib/admin/userRoles";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +15,7 @@ export default async function AdminUsersPage({
 }) {
   const currentUser = await requireAdminPage("users.manage");
   const { tab, page, pageSize, q } = await searchParams;
-  const data = await getAdminUsers({ tab: userRoleTabOf(tab), page: Number(page), pageSize: Number(pageSize), search: q });
+  const data = await getAdminUsers({ tab, page, pageSize, search: q });
 
   return <AdminUsersClient {...data} search={q?.trim() ?? ""} currentUserId={currentUser.id} />;
 }

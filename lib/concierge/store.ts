@@ -4,7 +4,9 @@ import type { Prisma } from "@prisma/client";
 
 import { isObjectId } from "@/lib/db/objectId";
 import prisma from "@/lib/prismadb";
+import { DAY_MS } from "@/lib/time";
 
+import { CONVERSATION_RESUME_DAYS } from "./config";
 import type { ChatMessage } from "./model";
 import { readTranscript } from "./transcript";
 import type { ConciergeBrief, TranscriptMessage } from "./types";
@@ -41,11 +43,6 @@ const toState = (row: Row): ConversationState => ({
     crmEnquiryId: row.crmEnquiryId,
 });
 
-/**
- * A conversation belongs to the visitor cookie that started it (and to the
- * signed-in user, once there is one). An id from the browser is only honoured
- * when it belongs to this visitor, so one person can never read another's chat.
- */
 export async function loadConversation(params: {
     conversationId?: string | null;
     visitorId: string;
@@ -60,9 +57,8 @@ export async function loadConversation(params: {
         const row = await prisma.conciergeConversation.findFirst({ where: { id: params.conversationId, ...owner } });
         return row ? toState(row) : null;
     }
-    // No id: pick up the visitor's most recent conversation from the last week.
     const row = await prisma.conciergeConversation.findFirst({
-        where: { ...owner, channel: "WEB", lastMessageAt: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+        where: { ...owner, channel: "WEB", lastMessageAt: { gte: new Date(Date.now() - CONVERSATION_RESUME_DAYS * DAY_MS) } },
         orderBy: { lastMessageAt: "desc" },
     });
     return row ? toState(row) : null;
@@ -77,11 +73,6 @@ export async function createConversation(params: { visitorId: string; userId?: s
 
 export type TurnUsage = { input: number; output: number; cacheRead: number };
 
-/**
- * Save a finished turn. The write only lands if no other turn was saved in the
- * meantime (the turn count still matches), so two requests racing on one
- * conversation can never interleave their histories. Returns false when it lost.
- */
 export async function saveTurn(state: ConversationState, usage: TurnUsage, handoffReason?: string | null): Promise<boolean> {
     const result = await prisma.conciergeConversation.updateMany({
         where: { id: state.id, turnCount: state.turnCount - 1 },
@@ -92,9 +83,6 @@ export async function saveTurn(state: ConversationState, usage: TurnUsage, hando
             history: asJson(state.history),
             transcript: asJson(state.transcript),
             turnCount: state.turnCount,
-            // crmContactId / crmEnquiryId are deliberately not written here. Only the CRM sync
-            // sets them, after the reply has gone out; a turn that loaded the conversation a moment
-            // earlier would otherwise write stale nulls back over them.
             lastMessageAt: new Date(),
             inputTokens: { increment: usage.input },
             outputTokens: { increment: usage.output },
@@ -118,7 +106,6 @@ export async function logToolCall(entry: { conversationId: string; tool: string;
             },
         });
     } catch (error) {
-        // The audit row must never break a customer's turn.
         console.error("[concierge] tool log failed", error instanceof Error ? error.message : error);
     }
 }

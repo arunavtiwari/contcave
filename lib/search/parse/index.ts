@@ -2,14 +2,13 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 
-import { AiUnavailableError, claudeConfigured, generateClaudeJson } from "@/lib/ai/claude";
+import { aiCacheKey, AiUnavailableError, claudeConfigured, generateClaudeJson } from "@/lib/ai/claude";
 import { SEARCH_CONFIG } from "@/lib/search/config";
 import { formatDateKey } from "@/lib/search/explain";
 import { parseQueryRules, unparsedWords } from "@/lib/search/parse/rules";
 import { redactPersonalData } from "@/lib/search/redact";
 import { normalizeText } from "@/lib/search/vocabulary";
 import { OVERRIDE_FIELD_MAP, type ParsedQuery, parsedQuerySchema, QUERY_FIELDS, type QueryField, sanitizeQuery, TAG_FIELDS } from "@/schemas/search";
-
 
 const PARSE_INSTRUCTIONS = [
     "You turn a customer's free-text studio search from India into JSON that matches the schema exactly.",
@@ -38,7 +37,9 @@ export async function parseQueryWithAi(text: string, today: string): Promise<Par
     return sanitizeQuery(raw);
 }
 
-const cachedAiParse = unstable_cache(parseQueryWithAi, [SEARCH_CONFIG.cacheVersion, "query-parse"], { revalidate: SEARCH_CONFIG.cacheSeconds });
+const cachedAiParse = unstable_cache(parseQueryWithAi, [SEARCH_CONFIG.cacheVersion, "query-parse", aiCacheKey(PARSE_INSTRUCTIONS)], {
+    revalidate: SEARCH_CONFIG.cacheSeconds,
+});
 
 const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0);
 

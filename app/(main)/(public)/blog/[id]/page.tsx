@@ -21,6 +21,7 @@ import {
   OG_IMAGE,
   ORGANIZATION_ID,
   SITE_URL,
+  socialMetadata,
   toPlainText,
   WEBSITE_ID,
 } from "@/lib/seo";
@@ -48,7 +49,6 @@ const authorsJsonLd = (post: BlogPost) => {
 const INLINE_LINK = /\[([^\]]+)\]\(((?:\/|https?:\/\/)[^\s)]+)\)/g;
 const LINK_CLASS = "font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition hover:decoration-foreground";
 
-// Renders `[text](url)` inside block content as links; internal paths stay client-side.
 const renderInline = (content?: string) => {
   if (!content) return content;
   const parts: React.ReactNode[] = [];
@@ -103,32 +103,13 @@ export async function generateMetadata({
       description,
       keywords: post.tags?.length ? post.tags : undefined,
       alternates: { canonical },
-      openGraph: {
-        type: "article",
+      ...socialMetadata({
         title,
         description,
-        url: `${SITE_URL}${canonical}`,
-        siteName: BRAND_NAME,
-        images: [
-          {
-            url: image,
-            width: 1200,
-            height: 630,
-            alt: post.title,
-          },
-        ],
-        publishedTime: published,
-        modifiedTime: updated,
-        locale: "en_IN",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        description,
-        site: "@ContCave",
-        creator: "@ContCave",
-        images: [image],
-      },
+        path: canonical,
+        image: { url: image, width: 1200, height: 630, alt: post.title },
+        article: { publishedTime: published, modifiedTime: updated },
+      }),
       robots: {
         index: true,
         follow: true,

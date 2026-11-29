@@ -2,9 +2,8 @@
 
 import { Prisma } from "@prisma/client";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
+import { requirePermission } from "@/lib/admin/guard";
 import prisma from "@/lib/prismadb";
-import { isAdmin } from "@/lib/user/permissions";
 
 export type AdminJobLogRow = {
   id: string;
@@ -39,11 +38,6 @@ type JobLogOverview = {
   stats: AdminJobLogStats;
 };
 
-/**
- * The filter dropdown and the four stat cards used to cost five separate queries, one of
- * which asked Prisma for `distinct` job names — which MongoDB answers by loading every log
- * row and de-duplicating in memory. A single grouped aggregation replaces all of them.
- */
 async function getJobLogOverview(): Promise<JobLogOverview> {
   const result = (await prisma.maintenanceJobLog.aggregateRaw({
     pipeline: [
@@ -95,10 +89,7 @@ export async function getAdminJobLogs({
   jobName,
   status,
 }: GetAdminJobLogsParams = {}) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser || !isAdmin(currentUser.role)) {
-    throw new Error("Unauthorized");
-  }
+  await requirePermission("logs.view");
 
   const safePage = Math.max(1, page);
   const skip = (safePage - 1) * pageSize;

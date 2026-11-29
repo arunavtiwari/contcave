@@ -15,7 +15,7 @@ export interface NavTabItem {
   icon?: TabIcon;
 }
 
-export interface NavTabsProps extends Omit<React.HTMLAttributes<HTMLElement>, "onSelect"> {
+interface NavTabsProps extends Omit<React.HTMLAttributes<HTMLElement>, "onSelect"> {
   activeId: string;
   items: NavTabItem[];
   ariaLabel?: string;
@@ -23,7 +23,6 @@ export interface NavTabsProps extends Omit<React.HTMLAttributes<HTMLElement>, "o
   onSelect?: (id: string) => void;
 }
 
-/** Tabs that are links between pages (a <nav> with aria-current), styled like Tabs. */
 export function NavTabs({ activeId, items, ariaLabel = "Navigation tabs", layoutId, className, onSelect, ...props }: NavTabsProps) {
   const router = useRouter();
   const [, startTransition] = React.useTransition();

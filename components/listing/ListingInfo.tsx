@@ -77,7 +77,6 @@ type Props = {
   services: string[];
   onPackageSelect?: (pkg: Package | null) => void;
 
-
   selectedSetIds?: string[];
   onSetToggle?: (setId: string) => void;
   wholeStudioSuggestion?: WholeStudioSuggestion | null;
@@ -93,9 +92,7 @@ type Props = {
   processedTerms?: string | null;
   descriptionShouldTruncate?: boolean;
 
-  /** Structured equipment visible to this viewer; null keeps the legacy Add-ons block. */
   equipment?: { policy: EquipmentPolicy | null; items: EquipmentItem[] } | null;
-  /** Structured access details visible to this viewer; null shows nothing extra. */
   access?: ListingAccess | null;
   equipmentIncludedLabel?: string;
   equipmentNote?: string | null;
@@ -142,7 +139,6 @@ function ListingInfo({
     return [location?.latlng, exact, coordinates].find(isLatLng);
   }, [fullListing.actualLocation, coordinates]);
 
-  // Paid equipment and add-ons are picked in separate blocks; the booking gets both selections.
   const equipmentSelection = useRef<Addon[]>([]);
   const addonSelection = useRef<Addon[]>([]);
   const relayEquipment = useCallback((selected: Addon[]) => {
@@ -154,7 +150,6 @@ function ListingInfo({
     onAddonChange([...equipmentSelection.current, ...selected]);
   }, [onAddonChange]);
 
-  // Add-ons already migrated into Equipment are shown there, not twice.
   const listingAddons = useMemo(() => {
     const list = Array.isArray(fullListing.addons) ? (fullListing.addons as Addon[]) : [];
     if (!equipment) return list;
@@ -166,8 +161,7 @@ function ListingInfo({
   const hasPackages = packages.length > 0;
   const packagesRef = useRef<HTMLElement>(null);
   const scrollToPackages = useCallback(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    packagesRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    packagesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
   const [addonList, setAddonList] = useState<Addon[]>([]);
@@ -281,7 +275,6 @@ function ListingInfo({
     () => normalizeSelectedAmenityKeys(fullListing?.amenities ?? []),
     [fullListing?.amenities, normalizeSelectedAmenityKeys]
   );
-
 
   const transformedAmenityDefs = useMemo(() => {
     return amenityDefs.map((amenity) => ({
@@ -659,10 +652,10 @@ function ListingInfo({
         <Modal
           isOpen={isHostAboutOpen}
           onCloseAction={() => setIsHostAboutOpen(false)}
+          title="About the host"
           customWidth="md:w-4/6 lg:w-3/6 xl:w-2/6"
           body={
             <div className="flex flex-col items-center gap-4 text-center">
-              <p className="text-lg font-semibold text-foreground">About the host</p>
               <Avatar src={hostAvatar} size={88} />
               <div className="flex flex-col gap-1">
                 <p className="text-lg font-semibold text-foreground">{user?.name}</p>

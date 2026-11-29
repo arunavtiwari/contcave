@@ -1,4 +1,5 @@
 import { INDIAN_CITIES } from "@/hooks/useCities";
+import { METRO_REGIONS } from "@/lib/listing/regions";
 
 type TermCategory = "shootTypes" | "needs" | "vibes" | "venueTypes";
 
@@ -91,10 +92,7 @@ export const SHOOT_TYPE_VENUES: Record<string, string[]> = {
     "Events & Pop-Ups": ["Event Space", "Outdoor / Rooftop", "Café / Restaurant", "Co-working"],
 };
 
-export const CITY_GROUPS: Record<string, string[]> = {
-    "Delhi NCR": ["Delhi", "Noida", "Gurugram", "Faridabad", "Ghaziabad"],
-    "Chandigarh Tricity": ["Chandigarh", "Mohali"],
-};
+export const CITY_GROUPS: Record<string, string[]> = Object.fromEntries(METRO_REGIONS.map((region) => [region.name, region.cities]));
 
 const CITY_ALIASES: Record<string, string> = {
     lko: "Lucknow",

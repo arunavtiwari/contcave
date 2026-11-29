@@ -2,9 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
-import { generateClaudeJson } from "@/lib/ai/claude";
+import { generateClaudeObject } from "@/lib/ai/claude";
 
-import { CONCIERGE_TIMEOUT_MS, PLANNER_MAX_TOKENS } from "./config";
+import { PLANNER_MAX_TOKENS, PLANNER_TIMEOUT_MS } from "./config";
 import { PLANNER_SYSTEM } from "./prompts";
 import type { ConciergeBrief, ConciergeCard } from "./types";
 
@@ -20,11 +20,6 @@ const planSchema = z.object({
     budget_split: z.array(z.object({ label: z.string().trim().min(1).max(40), percent: z.number().min(0).max(100) })).max(8),
 });
 
-/**
- * Rupee amounts for a percentage split, worked out here rather than by the
- * model: whole rupees, rounded to the nearest ₹100, with the remainder put on
- * the last line so the lines always add up to the total exactly.
- */
 export function splitBudget(total: number, split: { label: string; percent: number }[]): { label: string; amount: number }[] {
     const lines = split.filter((entry) => entry.percent > 0);
     const weight = lines.reduce((sum, entry) => sum + entry.percent, 0);
@@ -38,21 +33,16 @@ export function splitBudget(total: number, split: { label: string; percent: numb
     });
 }
 
-/**
- * The one tier-2 call. The planner gets the brief and nothing else: no chat history, no tools, no
- * studio data. A failed call or an invalid reply throws, so Spot tells the customer it couldn't
- * draft the plan instead of showing a generic one.
- */
-export async function draftPlan(brief: ConciergeBrief): Promise<PlanCard> {
-    const value = await generateClaudeJson({
+export async function draftPlan(brief: ConciergeBrief, signal?: AbortSignal): Promise<PlanCard> {
+    const plan = await generateClaudeObject({
         label: "concierge plan",
         system: PLANNER_SYSTEM,
         input: JSON.stringify(brief),
         schema: planSchema,
-        timeoutMs: CONCIERGE_TIMEOUT_MS,
+        timeoutMs: PLANNER_TIMEOUT_MS,
         maxTokens: PLANNER_MAX_TOKENS,
+        signal,
     });
-    const plan = planSchema.parse(value);
 
     return {
         type: "plan",

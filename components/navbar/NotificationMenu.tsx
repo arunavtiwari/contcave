@@ -6,6 +6,7 @@ import { memo, useState } from "react";
 import { FiBell, FiMessageSquare } from "react-icons/fi";
 
 import Avatar from "@/components/ui/Avatar";
+import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import Pill from "@/components/ui/Pill";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -27,12 +28,12 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
     return (
         <Popover open={isOpen} onOpenChange={setIsOpen}>
             <PopoverTrigger asChild>
-                <button
-                    type="button"
-                    className={cn(
-                        "relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 hover:bg-muted cursor-pointer",
-                        isOpen && "bg-foreground/5"
-                    )}
+                <Button
+                    variant="ghost"
+                    rounded
+                    isIconOnly
+                    size="md"
+                    className={cn("rounded-full sm:size-10", isOpen && "bg-foreground/5")}
                     aria-label="Notifications"
                 >
                     <FiBell size={20} className="text-foreground" />
@@ -41,13 +42,13 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                             label={totalUnreadCount > 99 ? "99+" : totalUnreadCount}
                             variant="destructive"
                             size="xs"
-                            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center ring-2 ring-background p-0 rounded-full"
+                            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center border-2 border-background p-0 rounded-full"
                         />
                     )}
-                </button>
+                </Button>
             </PopoverTrigger>
 
-            <PopoverContent aria-label="Notifications" className="min-w-[320px] sm:min-w-[360px] max-w-100">
+            <PopoverContent aria-label="Notifications" className="w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[360px] max-w-100">
                 <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                     <Heading title="Notifications" variant="h5" />
                     {totalUnreadCount > 0 && (
@@ -94,7 +95,7 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                                 >
                                     <div className="relative shrink-0 mt-1">
                                         <Avatar src={notification.image} />
-                                        <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-foreground text-background rounded-full flex items-center justify-center ring-2 ring-background text-[10px]">
+                                        <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-foreground text-background rounded-full flex items-center justify-center border-2 border-background text-[10px]">
                                             <FiMessageSquare size={10} />
                                         </span>
                                     </div>

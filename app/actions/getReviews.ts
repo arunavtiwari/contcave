@@ -34,7 +34,6 @@ const loadReviews = unstable_cache(
     { revalidate: REVIEWS_CACHE_SECONDS, tags: [STUDIOS_TAG] }
 );
 
-/** A studio's latest reviews. Cached; any review write drops the cache (see lib/prismadb.ts). */
 export default async function getReviews(listingId: string): Promise<PublicReview[]> {
     try {
         if (typeof listingId !== "string" || !/^[a-f\d]{24}$/i.test(listingId)) {

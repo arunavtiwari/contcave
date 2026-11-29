@@ -1,10 +1,10 @@
 import { expect, Page } from "@playwright/test";
 
-import { QAAccount } from "./db";
-import { getE2EConnectionEnv, getE2EEnv } from "./env";
+import type { QAAccount } from "../../support/db";
+import { getE2EConnectionEnv, getE2EEnv } from "../../support/env";
 import { sampleImage, samplePdf, sampleSignature } from "./files";
 
-export async function seedCookieConsent(page: Page) {
+async function seedCookieConsent(page: Page) {
   const consent = { necessary: true, analytics: true, marketing: true };
   await page.context().addCookies([
     {
@@ -31,8 +31,6 @@ async function waitForAppToSettle(page: Page) {
 }
 
 export async function gotoApp(page: Page, url: string) {
-  // Next App Router responses can keep streaming while external media/fonts fail.
-  // Commit verifies the HTTP response; each flow then waits for its actual UI landmark.
   const response = await page.goto(url, { waitUntil: "commit" });
   if (response) {
     expect(response.status(), `Navigation to ${url} should succeed`).toBeLessThan(400);
@@ -72,7 +70,7 @@ async function waitForRentStep(page: Page, step: string) {
   return stepLocator;
 }
 
-export async function chooseStandardListingTypeIfPresent(page: Page) {
+async function chooseStandardListingTypeIfPresent(page: Page) {
   const standardListing = page.getByRole("button", { name: /standard listing/i });
   if (await standardListing.isVisible({ timeout: 2_000 }).catch(() => false)) {
     await standardListing.click();
@@ -86,7 +84,7 @@ function cashfreeExpiryForInput(expiry: string) {
   return `${match[1]}/${match[2].slice(-2)}`;
 }
 
-export async function openUserMenu(page: Page) {
+async function openUserMenu(page: Page) {
   await dismissCookieBanner(page);
 
   const labelledMenuButton = page.getByRole("button", { name: "Open user menu" });
@@ -117,40 +115,7 @@ export async function loginViaUi(page: Page, account: Pick<QAAccount, "email" | 
   await waitForAppToSettle(page);
 }
 
-export async function registerOwnerViaUi(page: Page, account: QAAccount) {
-  await seedCookieConsent(page);
-  await gotoApp(page, "/");
-  await openUserMenu(page);
-  await page.getByRole("menuitem", { name: /sign up/i }).click();
-  const registerModal = await modalByTestIdOrDialog(page, "register-modal", /^register$/i);
-  await page.getByText("Register here").click();
-  await expect(registerModal).toBeHidden({ timeout: 15_000 });
-
-  const ownerModal = await modalByTestIdOrDialog(page, "owner-register-modal", /register as owner/i);
-  await ownerModal.getByLabel(/email address/i).fill(account.email);
-  await ownerModal.getByLabel(/full name/i).fill(account.name);
-  await ownerModal.getByLabel(/phone number/i).fill(account.phone);
-  await ownerModal.getByLabel(/password/i).fill(account.password);
-  await clickModalAction(ownerModal, "owner-register-modal-primary-action", /register/i);
-  await expect(ownerModal).toBeHidden({ timeout: 45_000 });
-  await waitForAppToSettle(page);
-}
-
-export async function registerCustomerViaUi(page: Page, account: QAAccount) {
-  await seedCookieConsent(page);
-  await gotoApp(page, "/");
-  await openUserMenu(page);
-  await page.getByRole("menuitem", { name: /sign up/i }).click();
-  const modal = await modalByTestIdOrDialog(page, "register-modal", /^register$/i);
-  await modal.getByLabel(/^email$/i).fill(account.email);
-  await modal.getByLabel(/user name/i).fill(account.name);
-  await modal.getByLabel(/password/i).fill(account.password);
-  await clickModalAction(modal, "register-modal-primary-action", /continue/i);
-  await expect(modal).toBeHidden({ timeout: 45_000 });
-  await waitForAppToSettle(page);
-}
-
-export async function selectReactOption(page: Page, inputSelector: string, search: string, optionName = search) {
+async function selectReactOption(page: Page, inputSelector: string, search: string, optionName = search) {
   const input = page.locator(inputSelector).first();
   const dialog = page.getByRole("dialog").filter({ has: input }).first();
   const scope = (await dialog.isVisible({ timeout: 1_000 }).catch(() => false)) ? dialog : page;
@@ -167,7 +132,7 @@ export async function selectReactOption(page: Page, inputSelector: string, searc
   await option.click();
 }
 
-export async function selectAddressOption(page: Page, search: string, optionName: RegExp | string = search) {
+async function selectAddressOption(page: Page, search: string, optionName: RegExp | string = search) {
   const rentModal = page.getByTestId("rent-modal");
   const scope = (await rentModal.isVisible({ timeout: 1_000 }).catch(() => false)) ? rentModal : page;
   const addressInput = scope.getByRole("combobox").nth(1);
@@ -181,14 +146,10 @@ export async function selectAddressOption(page: Page, search: string, optionName
   await expect(option).toBeVisible({ timeout: 20_000 });
   await option.click();
 
-  // Allow async Google Places details fetch and React/form state update to complete
   await page.waitForTimeout(1500);
 }
 
-export async function fillRichText(page: Page, testId: string, value: string) {
-  // Lexical can replace the contenteditable during the initial form-state
-  // update. Resolve a fresh locator for each attempt so a transient detach
-  // does not fail an otherwise valid flow.
+async function fillRichText(page: Page, testId: string, value: string) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const editor = page.getByTestId(testId);
     await expect(editor).toBeVisible();
@@ -201,38 +162,6 @@ export async function fillRichText(page: Page, testId: string, value: string) {
     }
   }
   await page.keyboard.insertText(value);
-}
-
-export async function completeOwnerVerification(page: Page, account: QAAccount) {
-  await seedCookieConsent(page);
-  await gotoApp(page, "/dashboard/profile");
-  await dismissCookieBanner(page);
-  await page.getByRole("button", { name: /start verification/i }).click();
-  const modal = page.getByTestId("verification-modal");
-  await expect(modal).toBeVisible();
-
-  await modal.locator("#email").fill(account.email);
-  await modal.getByRole("button", { name: /^send code$/i }).click();
-  await modal.locator("#emailVerificationCode").fill(process.env.E2E_EMAIL_VERIFICATION_CODE || "000000");
-  await modal.getByRole("button", { name: /^confirm$/i }).click();
-  await expect(modal.getByRole("button", { name: /^verified$/i }).first()).toBeVisible({ timeout: 60_000 });
-
-  await dismissCookieBanner(page);
-  await modal.locator("#phone").fill(account.phone);
-  await modal.getByTestId("verification-modal-primary-action").click();
-  await expect(page.getByTestId("verification-step-2")).toBeVisible();
-
-  await modal.locator("#aadhaar-ocr-upload").setInputFiles([sampleImage("qa-aadhaar.png")]);
-  await modal.getByTestId("verification-modal-primary-action").click();
-  await expect(page.getByTestId("verification-step-3")).toBeVisible({ timeout: 60_000 });
-
-  const env = getE2EEnv();
-  await modal.locator("#accountHolderName").fill(env.bankHolder);
-  await modal.locator("#accountNumber").fill(env.bankAccountNumber);
-  await modal.locator("#ifscCode").fill(env.bankIfsc);
-  await modal.locator("#bankName").fill(env.bankName);
-  await modal.getByTestId("verification-modal-primary-action").click();
-  await expect(modal).toBeHidden({ timeout: 90_000 });
 }
 
 export async function createListingViaRentModal(page: Page, title: string) {
@@ -318,19 +247,12 @@ export async function completeCashfreeCheckout(page: Page) {
     name: /^(?:your )?reservation (?:has been confirmed|request has been sent)/i,
   });
 
-  // The guarded local simulator completes payment before performing a full
-  // document navigation to the normal Cashfree return route. In dev mode that
-  // route can need a first-time compile, so use the same allowance as a real
-  // Cashfree redirect instead of treating it as an external checkout page.
   if (process.env.NEXT_PUBLIC_E2E_BYPASS_CASHFREE_CHECKOUT === "true") {
     await page.waitForURL(/\/payments\/cashfree\/return(?:\?|$)/i, { timeout: 180_000 });
     await expect(completedBooking).toBeVisible({ timeout: 60_000 });
     return;
   }
 
-  // The local simulator can complete and render the return page before this
-  // helper resumes after the summary-modal click. Do not wait for a navigation
-  // event that has already happened.
   if (
     /payments\/cashfree\/return/i.test(page.url())
     || await completedBooking.isVisible().catch(() => false)
@@ -407,7 +329,6 @@ export async function completeCashfreeCheckout(page: Page) {
   }
 }
 
-/** The admin panel lives on the admin. subdomain of whichever environment the suite targets. */
 export function adminBaseUrl() {
   const base = new URL(getE2EConnectionEnv().baseUrl);
   if (base.hostname === "localhost" || base.hostname === "127.0.0.1") {

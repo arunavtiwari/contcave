@@ -92,12 +92,10 @@ type Props = {
 
   selectedPackage?: Package | null;
 
-
   hasSets?: boolean;
   sets?: ListingSet[];
 
   additionalSetPricingType?: AdditionalSetPricingType | null;
-
 
   selectedSetIds?: string[];
   pricingResult?: SetPricingResult | null;
@@ -108,9 +106,7 @@ type Props = {
   contcaveNote?: string | null;
   maximumPax?: number | null;
   trackingStudio?: TrackedStudio;
-  /** e.g. "Lighting kit (3 lights)" when this booking comes with included gear. */
   includedEquipmentLabel?: string | null;
-  /** Rate per hour if the shoot runs over. */
   extraHourPrice?: number;
 };
 
@@ -125,7 +121,6 @@ function getCashfree(mode: "sandbox" | "production") {
 const clampRound = (n: number) => Math.max(0, Math.round(n || 0));
 const isValidDate = (d: unknown): d is Date =>
   d instanceof Date && !Number.isNaN(d.getTime());
-
 
 const parseLabel = (label: string) => {
   const m = label.match(/^\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i);
@@ -519,9 +514,7 @@ export default function ListingReservation({
         bookingType: instantBooking ? "instant" : "approval",
       });
     }
-    // Guests enter name, phone and email in the summary step instead of logging in.
     if (isAuthenticated && !ensurePhone()) {
-      // Only customers without a saved phone number see the personal-details step.
       if (trackingStudio) trackCheckoutStep({ step: "personal_details", studio: trackingStudio });
       return;
     }
@@ -554,7 +547,7 @@ export default function ListingReservation({
   }, [startPayment, trackingStudio, computedTotal, gstAmount, instantBooking]);
 
   return (
-    <section className="bg-background rounded-xl shadow-sm border border-border/10 overflow-hidden">
+    <section className="bg-background rounded-xl border border-border/10 overflow-hidden">
       <div className="flex items-center justify-between p-4">
         <div className="flex flex-col gap-0.5">
           <p

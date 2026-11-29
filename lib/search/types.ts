@@ -17,6 +17,7 @@ export type SearchCandidate = {
     slug: string | null;
     title: string;
     imageSrc: string[];
+    photoCount: number;
     locationValue: string;
     listingType: "STANDARD" | "CURATED";
     category: string;

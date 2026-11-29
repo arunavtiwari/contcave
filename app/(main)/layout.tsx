@@ -29,11 +29,12 @@ import {
   BRAND_LOGO,
   BRAND_NAME,
   BRAND_TITLE,
+  brandSocialImage,
   DEFAULT_KEYWORDS,
   FOUNDERS,
-  OG_IMAGE,
   ORGANIZATION_ID,
   SITE_URL,
+  socialMetadata,
   TITLE_SUFFIX,
   WEBSITE_ID,
 } from "@/lib/seo";
@@ -56,29 +57,7 @@ export const metadata: Metadata = {
         shortcut: "/favicon.ico",
         apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
     },
-    openGraph: {
-        type: "website",
-        siteName: BRAND_NAME,
-        url: SITE_URL,
-        title: BRAND_TITLE,
-        description: BRAND_DESCRIPTION,
-        locale: "en_IN",
-        images: [
-            {
-                url: `${SITE_URL}${OG_IMAGE}`,
-                width: 1200,
-                height: 630,
-                alt: BRAND_NAME,
-            },
-        ],
-    },
-    twitter: {
-        card: "summary_large_image",
-        site: "@ContCave",
-        title: BRAND_TITLE,
-        description: BRAND_DESCRIPTION,
-        images: [OG_IMAGE],
-    },
+    ...socialMetadata({ title: BRAND_TITLE, description: BRAND_DESCRIPTION, path: "/", image: brandSocialImage(BRAND_NAME) }),
     robots: {
         index: true,
         follow: true,
@@ -170,9 +149,6 @@ export default async function RootLayout({
                     id="organization-jsonld"
                     data={[organizationJsonLd, webSiteJsonLd]}
                 />
-                {/* Consent Mode v2: visitors are opted in unless they switched a category off in the
-                    cookie banner, and that saved choice is applied before the container starts.
-                    ConsentAwareTracking sends an update whenever the choice changes. */}
                 {GTM_ID && (
                     <Script
                         id="gtm-base"

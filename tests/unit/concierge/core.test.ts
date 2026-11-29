@@ -90,13 +90,12 @@ describe("brief", () => {
 
 describe("prompt and tools are stable", () => {
     it("produces identical bytes on every call", () => {
-        assert.equal(conciergeSystemPrompt("web"), conciergeSystemPrompt("web"));
-        assert.notEqual(conciergeSystemPrompt("web"), conciergeSystemPrompt("whatsapp"));
-        assert.ok(conciergeSystemPrompt("web", { host: true }).length > conciergeSystemPrompt("web").length);
+        assert.equal(conciergeSystemPrompt(), conciergeSystemPrompt());
+        assert.ok(conciergeSystemPrompt({ host: true }).length > conciergeSystemPrompt().length);
     });
 
     it("contains nothing that varies between requests", () => {
-        const prompt = conciergeSystemPrompt("web");
+        const prompt = conciergeSystemPrompt();
         assert.ok(!/\b20\d\d-\d\d-\d\d\b/.test(prompt), "no dates in the system prompt");
     });
 
@@ -107,6 +106,16 @@ describe("prompt and tools are stable", () => {
             assert.match(tool.name, /^[a-z_]+$/);
             assert.ok(tool.description.length > 40, tool.name);
             assert.equal(tool.parameters.type, "object");
+            assert.equal(tool.parameters.additionalProperties, false);
         }
+    });
+
+    it("keeps strict tools within the API's 24 optional parameter budget", () => {
+        const optional = TOOL_DEFINITIONS.filter((tool) => tool.strict).reduce((total, tool) => {
+            const properties = Object.keys((tool.parameters.properties ?? {}) as Record<string, unknown>);
+            const required = new Set((tool.parameters.required ?? []) as string[]);
+            return total + properties.filter((name) => !required.has(name)).length;
+        }, 0);
+        assert.ok(optional <= 24, `${optional} optional parameters`);
     });
 });

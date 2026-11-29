@@ -1,9 +1,11 @@
 "use client";
 
+import { useId } from "react";
 import { IoAdd, IoCopyOutline, IoTrashOutline } from "react-icons/io5";
 
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import RadioGroup from "@/components/ui/RadioGroup";
 import Select from "@/components/ui/Select";
 import ToggleChip from "@/components/ui/ToggleChip";
 import {
@@ -14,7 +16,6 @@ import {
     type EquipmentPolicy,
     type EquipmentPricing,
 } from "@/lib/listing/equipment";
-import { cn } from "@/lib/utils";
 
 export type EquipmentEditorValue = {
     policy: EquipmentPolicy | null;
@@ -33,7 +34,6 @@ const PRICING_OPTIONS: Array<{ value: EquipmentPricing; label: string }> = [
     { value: "on_request", label: "On request" },
 ];
 
-/** Common gear an owner can tick to pre-fill rows. */
 const STARTER_ITEMS: Array<{ name: string; category: EquipmentCategory }> = [
     { name: "LED light", category: "lighting" },
     { name: "Strobe / flash", category: "lighting" },
@@ -76,38 +76,6 @@ const CATEGORY_OPTIONS: Array<{ value: EquipmentCategory; label: string }> = EQU
     label: EQUIPMENT_CATEGORY_LABELS[category],
 }));
 
-function Segmented<T extends string>({
-    options,
-    value,
-    onChange,
-    name,
-}: {
-    options: Array<{ value: T; label: string }>;
-    value: T | null;
-    onChange: (value: T) => void;
-    name: string;
-}) {
-    return (
-        <div role="radiogroup" aria-label={name} className="inline-flex flex-wrap gap-1 rounded-lg border border-border p-1">
-            {options.map((option) => (
-                <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={value === option.value}
-                    onClick={() => onChange(option.value)}
-                    className={cn(
-                        "rounded-md px-3 py-1.5 text-xs font-medium transition",
-                        value === option.value ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted"
-                    )}
-                >
-                    {option.label}
-                </button>
-            ))}
-        </div>
-    );
-}
-
 export default function EquipmentEditor({
     value,
     onChange,
@@ -118,6 +86,7 @@ export default function EquipmentEditor({
     error?: string;
 }) {
     const { policy, items } = value;
+    const policyLabelId = useId();
     const setItems = (next: EquipmentItem[]) => onChange({ policy, items: next.map((item, index) => ({ ...item, sortOrder: index })) });
     const updateItem = (id: string, patch: Partial<EquipmentItem>) =>
         setItems(items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -134,25 +103,15 @@ export default function EquipmentEditor({
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
-                <p className="text-sm font-semibold text-foreground">When does included equipment come with a booking?</p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {POLICY_OPTIONS.map((option) => (
-                        <button
-                            key={option.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={policy === option.value}
-                            onClick={() => onChange({ policy: option.value, items })}
-                            className={cn(
-                                "rounded-xl border p-3 text-left transition",
-                                policy === option.value ? "border-foreground bg-foreground/5" : "border-border hover:bg-muted/50"
-                            )}
-                        >
-                            <span className="block text-sm font-semibold text-foreground">{option.label}</span>
-                            <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint}</span>
-                        </button>
-                    ))}
-                </div>
+                <p id={policyLabelId} className="text-sm font-semibold text-foreground">When does included equipment come with a booking?</p>
+                <RadioGroup
+                    layout="tiles"
+                    aria-labelledby={policyLabelId}
+                    options={POLICY_OPTIONS}
+                    value={policy}
+                    onChange={(next) => onChange({ policy: next, items })}
+                    className="sm:grid-cols-3"
+                />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -208,8 +167,11 @@ export default function EquipmentEditor({
                         </div>
 
                         <div className="flex flex-wrap items-end gap-3">
-                            <Segmented
-                                name={`Pricing for ${item.name || `item ${index + 1}`}`}
+                            <RadioGroup
+                                layout="segmented"
+                                className="inline-flex w-auto flex-wrap gap-1 rounded-lg border border-border bg-transparent p-1"
+                                itemClassName={() => "min-h-11 flex-none rounded-md px-3 py-1.5 text-xs text-muted-foreground data-[state=unchecked]:hover:bg-muted data-[state=checked]:bg-foreground data-[state=checked]:text-background data-[state=checked]:focus-visible:border-neutral-500 sm:min-h-0"}
+                                aria-label={`Pricing for ${item.name || `item ${index + 1}`}`}
                                 options={PRICING_OPTIONS}
                                 value={item.pricing as EquipmentPricing}
                                 onChange={(pricing) => updateItem(item.id, {

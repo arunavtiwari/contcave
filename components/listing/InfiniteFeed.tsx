@@ -7,7 +7,7 @@ import ListingFeed from "@/components/listing/ListingFeed";
 import Button from "@/components/ui/Button";
 import { type BrowseSort } from "@/lib/listing/browseSort";
 import { appendUnique, type FeedLanding, feedRequestPath, pageAtLine } from "@/lib/listing/feedRequest";
-import { type FeedAnchor, readFeedSnapshot, writeFeedSnapshot } from "@/lib/listing/feedSnapshot";
+import { type FeedAnchor, type FeedSnapshot, readFeedSnapshot, writeFeedSnapshot } from "@/lib/listing/feedSnapshot";
 import { pagePath, type SearchParams } from "@/lib/pagination";
 import type { StudioFeedItem, StudioFeedPage } from "@/types/listing";
 import type { SafeUser } from "@/types/user";
@@ -23,16 +23,14 @@ type Props = {
   nearLabel?: string;
 };
 
-type LoadedPage = { page: number; firstId: string };
+type LoadedPage = FeedSnapshot<StudioFeedItem>["loaded"][number];
 type Status = "idle" | "loading" | "error";
 
 const PREFETCH_MARGIN = "800px 0px";
 const SAVE_EVERY_MS = 250;
-/** Frames to keep re-applying a restored position while images and late layout settle. */
 const RESTORE_FRAMES = 30;
 const RESTORE_GIVE_UP_MS = 2_000;
 
-/** The first card still on screen, and its distance from the top of the viewport. */
 function topCard(grid: HTMLElement | null): FeedAnchor | null {
   for (const card of grid?.querySelectorAll<HTMLElement>("[data-feed-id]") ?? []) {
     const { top, bottom } = card.getBoundingClientRect();
@@ -41,7 +39,6 @@ function topCard(grid: HTMLElement | null): FeedAnchor | null {
   return null;
 }
 
-/** Scrolls so the anchor card sits where it was; false while the card isn't rendered yet. */
 function scrollToAnchor(grid: HTMLElement | null, anchor: FeedAnchor) {
   const card = grid?.querySelector(`[data-feed-id="${CSS.escape(anchor.id)}"]`);
   if (!card) return false;
@@ -60,11 +57,9 @@ async function fetchFeedPage(href: string) {
   const response = await fetch(href, { cache: "no-store" });
   if (!response.ok) throw new Error(`Feed request failed: ${response.status}`);
   const { data } = feedResponseSchema.parse(await response.json());
-  // The schema checks the envelope and ids; the items come from our own toStudioFeedItem.
   return { items: data.items as StudioFeedItem[], totalPages: data.totalPages };
 }
 
-/** Calls `onVisible` while the element is within `margin` of the viewport. */
 function useInView(onVisible: () => void, enabled: boolean, margin = PREFETCH_MARGIN) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -77,12 +72,6 @@ function useInView(onVisible: () => void, enabled: boolean, margin = PREFETCH_MA
   return ref;
 }
 
-/**
- * More studios load as the visitor scrolls down, and the address bar follows the page in view.
- * Loading is forward-only: nothing is ever inserted above what the visitor is reading, so the page
- * never jumps. A visitor who opens ?page=3 starts there; earlier pages stay one rel=prev link away
- * for crawlers, and Back restores the full list from the saved snapshot.
- */
 export default function InfiniteFeed({ feed, page, path, searchParams, landing, order, currentUser, nearLabel }: Props) {
   const [items, setItems] = useState(feed.items);
   const [loaded, setLoaded] = useState<LoadedPage[]>(() => (feed.items[0] ? [{ page, firstId: feed.items[0].id }] : []));
@@ -105,10 +94,11 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
     setStatus("loading");
     try {
       const next = await fetchFeedPage(feedRequestPath(target, searchParams, landing));
-      const first = next.items[0];
+      const shownIds = new Set(items.map((item) => item.id));
+      const firstNew = next.items.find((item) => !shownIds.has(item.id));
       setItems((shown) => appendUnique(shown, next.items));
-      if (first) setLoaded((pages) => [...pages, { page: target, firstId: first.id }]);
-      setTotalPages(first ? next.totalPages : lastPage);
+      if (next.items.length) setLoaded((pages) => [...pages, { page: target, firstId: firstNew?.id }]);
+      setTotalPages(next.items.length ? next.totalPages : lastPage);
       setStatus("idle");
     } catch (error) {
       console.error("Failed to load studios", error);
@@ -116,11 +106,10 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
     } finally {
       loadingRef.current = false;
     }
-  }, [lastPage, totalPages, searchParams, landing]);
+  }, [items, lastPage, totalPages, searchParams, landing]);
 
   const bottomRef = useInView(loadLater, status === "idle" && !isRestoring && hasLater);
 
-  // Coming back from a studio: show the studios that were loaded and return to the same spot, once.
   useEffect(() => {
     const snapshot = readFeedSnapshot<StudioFeedItem>(window.sessionStorage, feedKey, currentUrl());
     if (!snapshot) return;
@@ -131,9 +120,6 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
     setTotalPages(snapshot.totalPages);
   }, [feedKey]);
 
-  // Returning to the saved card: wait until it's rendered, then hold it in place for a few frames
-  // (the browser's own scroll restoration and late layout can move the page), and let go the
-  // moment the visitor scrolls.
   useLayoutEffect(() => {
     if (!restoreAnchor || !scrollToAnchor(gridRef.current, restoreAnchor)) return;
     let frames = 0;
@@ -151,15 +137,12 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
     };
   }, [restoreAnchor, items]);
 
-  // If the saved card never renders (it was unpublished meanwhile), stop waiting and carry on.
   useEffect(() => {
     if (!restoreAnchor) return;
     const timer = window.setTimeout(() => setRestoreAnchor(null), RESTORE_GIVE_UP_MS);
     return () => window.clearTimeout(timer);
   }, [restoreAnchor]);
 
-  // The latest feed state and position, kept in refs so the save on leaving doesn't read the next
-  // page's URL or scroll (the feed unmounts after navigation has already moved on).
   const stateRef = useRef({ items, loaded, totalPages });
   const positionRef = useRef<{ url: string; anchor: FeedAnchor | null }>({ url: "", anchor: null });
   const leavingToStudioRef = useRef(false);
@@ -180,7 +163,6 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
       });
     };
     const onScroll = () => {
-      // During navigation away, the next page's scrolling can arrive before the feed unmounts.
       if (window.location.pathname !== path) return;
       positionRef.current = { url: currentUrl(), anchor: topCard(gridRef.current) };
       if (Date.now() - lastSavedAt > SAVE_EVERY_MS) save();
@@ -201,7 +183,7 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
       const grid = gridRef.current;
       if (!grid || loaded.length < 2) return;
       const starts = loaded.flatMap(({ page: number, firstId }) => {
-        const card = grid.querySelector(`[data-feed-id="${firstId}"]`);
+        const card = firstId ? grid.querySelector(`[data-feed-id="${CSS.escape(firstId)}"]`) : null;
         return card ? [{ page: number, top: card.getBoundingClientRect().top }] : [];
       });
       const current = pageAtLine(starts, window.innerHeight / 2);

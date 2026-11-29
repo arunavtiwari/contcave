@@ -7,7 +7,6 @@ import type { ConciergeBrief, ConciergeCard, ConciergeEvent, TranscriptMessage }
 export type PendingReply = {
     text: string;
     cards: ConciergeCard[];
-    /** What the assistant is doing right now, e.g. "Searching studios". */
     status: string | null;
 };
 
@@ -35,16 +34,11 @@ const INITIAL: State = {
 
 const localId = () => `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-/**
- * Chat state for the concierge widget: restores the visitor's conversation,
- * sends a turn, and applies the reply as it streams in.
- */
 export function useConcierge() {
     const [state, setState] = useState<State>(INITIAL);
     const abortRef = useRef<AbortController | null>(null);
     const restoringRef = useRef(false);
     const startNewRef = useRef(false);
-    // Read by send() at call time; state updaters run later, during render, so they can't supply it.
     const conversationIdRef = useRef<string | null>(null);
 
     const restore = useCallback(async () => {
@@ -58,7 +52,6 @@ export function useConcierge() {
             const conversation = json.data?.conversation;
             if (conversation && !conversationIdRef.current) conversationIdRef.current = conversation.id;
             setState((current) =>
-                // Don't overwrite a chat the visitor has already started typing into.
                 current.messages.length > 0 || !conversation
                     ? { ...current, restored: true }
                     : {
@@ -162,7 +155,6 @@ export function useConcierge() {
                             if (event.type === "done" || event.type === "error") finished = true;
                             apply(event);
                         } catch {
-                            // A malformed line is skipped; the rest of the reply still renders.
                         }
                     }
                 }
