@@ -88,7 +88,7 @@ export async function saveTurn(state: ConversationState, handoffReason?: string 
     return result.count === 1;
 }
 
-export async function logToolCall(entry: { conversationId: string; tool: string; input: unknown; ok: boolean; error?: string; ms: number }) {
+export async function logToolCall(entry: { conversationId: string; tool: string; input: unknown; ok: boolean; rejected?: boolean; error?: string; ms: number }) {
     try {
         await prisma.spotToolCall.create({
             data: {
@@ -96,6 +96,7 @@ export async function logToolCall(entry: { conversationId: string; tool: string;
                 tool: entry.tool,
                 input: asJson(entry.input ?? {}),
                 ok: entry.ok,
+                rejected: entry.rejected ?? false,
                 error: entry.error?.slice(0, 300) ?? null,
                 ms: Math.round(entry.ms),
             },

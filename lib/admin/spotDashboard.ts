@@ -30,7 +30,7 @@ export type SpotDashboard = {
     recentHandoffs: Array<{ at: string; reason: string | null; channel: string; turns: number }>;
 };
 
-type ToolGroup = { _id: string; calls: number; failures: number; totalMs: number };
+type ToolGroup = { _id: string; calls: number; rejections: number; failures: number; totalMs: number };
 type UsageGroup = { _id: { feature: string; model: string } } & TokenUsage;
 
 const since = (days: SpotRange) => new Date(Date.now() - days * DAY_MS);
@@ -65,7 +65,15 @@ export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> 
         prisma.spotToolCall.aggregateRaw({
             pipeline: [
                 { $match: { createdAt: { $gte: mongoDate(from) } } },
-                { $group: { _id: "$tool", calls: { $sum: 1 }, failures: { $sum: { $cond: ["$ok", 0, 1] } }, totalMs: { $sum: "$ms" } } },
+                {
+                    $group: {
+                        _id: "$tool",
+                        calls: { $sum: 1 },
+                        rejections: { $sum: { $cond: [{ $eq: ["$rejected", true] }, 1, 0] } },
+                        failures: { $sum: { $cond: [{ $or: ["$ok", { $eq: ["$rejected", true] }] }, 0, 1] } },
+                        totalMs: { $sum: "$ms" },
+                    },
+                },
             ],
         }),
         prisma.aiUsageEvent.aggregateRaw({
@@ -91,7 +99,7 @@ export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> 
         }),
     ]);
 
-    const tools = toolStats((toolGroups as unknown as ToolGroup[]).map((group) => ({ tool: group._id, calls: group.calls, failures: group.failures, totalMs: group.totalMs })));
+    const tools = toolStats((toolGroups as unknown as ToolGroup[]).map((group) => ({ tool: group._id, calls: group.calls, rejections: group.rejections, failures: group.failures, totalMs: group.totalMs })));
     const spend = spendByFeature(usageGroups as unknown as UsageGroup[]);
     const spotSpend = spend.filter((row) => isSpotFeature(row.feature));
     const spotTokens = spotSpend.reduce((total, row) => addUsage(total, row.tokens), emptyUsage());
