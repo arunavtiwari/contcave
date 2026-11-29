@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import { type ReactNode, useState } from "react";
-import { HiArrowRight } from "react-icons/hi";
+import { FaWhatsapp } from "react-icons/fa";
 
 import FAQItem from "@/components/landing/FAQItem";
 import Container from "@/components/layout/Container";
@@ -53,12 +53,10 @@ const FAQ = ({ items, title, description }: Props) => {
                 label="Still have questions? Message us"
                 href={buildWhatsAppUrl()}
                 target="_blank"
-                variant="ghost"
-                rounded
+                variant="outline"
                 fit
-                className="mt-2"
-                icon={HiArrowRight}
-
+                icon={FaWhatsapp}
+                className="whitespace-nowrap"
               />
             </motion.div>
 
