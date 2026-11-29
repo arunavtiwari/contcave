@@ -28,9 +28,7 @@ function useFavorite({ listingId, currentUser }: Props) {
   );
 
   const toggleFavorite = useCallback(
-    async (e: React.MouseEvent<HTMLDivElement>) => {
-      e.stopPropagation();
-
+    async () => {
       if (!currentUser) {
         return uiStore.onOpen("login");
       }

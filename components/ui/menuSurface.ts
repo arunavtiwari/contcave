@@ -9,7 +9,6 @@ export const menuSurface = cva(
       surface: {
         glass: "rounded-2xl border border-neutral-300 bg-background/70 backdrop-blur-lg",
         solid: "rounded-2xl border border-border bg-background py-1",
-        card: "flex flex-col gap-0.5 rounded-xl border border-border bg-background/95 p-1 backdrop-blur-xl",
       },
     },
     defaultVariants: { surface: "glass" },
