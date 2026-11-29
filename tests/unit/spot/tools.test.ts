@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResultView } from "@/lib/search/types";
 import type { ConversationState } from "@/lib/spot/store";
-import { runTool } from "@/lib/spot/tools";
+import { resolveStudioId, runTool } from "@/lib/spot/tools";
 import type { SpotEvent } from "@/lib/spot/types";
 import type { StudioFeedItem } from "@/types/listing";
 
@@ -85,5 +85,51 @@ describe("search_studios", () => {
             { card_position: 1, id: "v1" },
             { card_position: 2, id: "c1" },
         ]);
+    });
+});
+
+const ID_A = "aaaaaaaaaaaaaaaaaaaaaaaa";
+const ID_B = "bbbbbbbbbbbbbbbbbbbbbbbb";
+
+const contextWithSearch = () => ({
+    state: {
+        brief: {},
+        history: [
+            { role: "tool", tool_call_id: "t1", content: JSON.stringify({ studios: [{ card_position: 1, id: ID_A }, { card_position: 2, id: ID_B }] }) },
+            { role: "tool", tool_call_id: "t2", content: JSON.stringify({ saved: true }) },
+        ],
+    } as unknown as ConversationState,
+    customerText: "",
+    signal: new AbortController().signal,
+    emit: () => undefined,
+});
+
+describe("resolveStudioId", () => {
+    it("turns a card number from the latest search into that studio's id", () => {
+        const ctx = contextWithSearch();
+        expect(resolveStudioId("2", ctx)).toBe(ID_B);
+        expect(resolveStudioId("#1", ctx)).toBe(ID_A);
+    });
+
+    it("passes a real id through unchanged", () => {
+        expect(resolveStudioId(ID_A, contextWithSearch())).toBe(ID_A);
+    });
+
+    it("rejects a mistyped id or a card that wasn't shown, so Spot can correct itself", async () => {
+        const ctx = contextWithSearch();
+        const mistyped = await runTool("get_studio", { studio_id: "cbe755c22208b7dc769gib6d" }, ctx);
+        expect(mistyped).toMatchObject({ ok: false, rejected: true });
+        const missingCard = await runTool("get_studio", { studio_id: "5" }, ctx);
+        expect(missingCard).toMatchObject({ ok: false, rejected: true, error: "There is no card 5 in the latest search. Search again." });
+    });
+});
+
+describe("update_brief", () => {
+    it("refuses a date that has passed instead of saving it, and marks the call as bad input", async () => {
+        const ctx = contextWithSearch();
+        const run = await runTool("update_brief", { city: "Delhi", date: "2020-01-05" }, ctx);
+        expect(run).toMatchObject({ ok: false, rejected: true });
+        expect(run.error).toMatch(/That date has passed/);
+        expect(ctx.state.brief).toEqual({});
     });
 });
