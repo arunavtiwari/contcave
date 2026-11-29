@@ -39,6 +39,7 @@ function CitySelect({ value, locationValue, onChange, size = "sm", label, requir
       inputId="city-select"
       placeholder={placeholder}
       isClearable={false}
+      isSearchable
       options={options}
       value={selectedValue}
       onChange={(value) => onChange(value as CitySelectValue)}

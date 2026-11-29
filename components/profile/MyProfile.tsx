@@ -417,7 +417,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                                     errors={errors}
                                                     placeholder="99xxxxxx21"
                                                     maxLength={10}
-                                                    className="w-28 h-9 p-0 border-none focus:ring-0 bg-transparent"
+                                                    className="w-36 h-9 p-0 border-none focus:ring-0 bg-transparent"
                                                     size="sm"
                                                 />
                                             </motion.div>
