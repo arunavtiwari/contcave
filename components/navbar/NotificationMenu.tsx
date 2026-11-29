@@ -2,15 +2,14 @@
 
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useState } from "react";
 import { FiBell, FiMessageSquare } from "react-icons/fi";
 
-import MenuPanel from "@/components/navbar/MenuPanel";
 import Avatar from "@/components/ui/Avatar";
 import Heading from "@/components/ui/Heading";
 import Pill from "@/components/ui/Pill";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import Skeleton from "@/components/ui/Skeleton";
-import { useDismiss } from "@/hooks/useDismiss";
 import { useNotifications } from "@/hooks/useNotifications";
 import { cn } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
@@ -21,44 +20,34 @@ type Props = {
 
 const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) {
     const [isOpen, setIsOpen] = useState(false);
-    const menuRef = useRef<HTMLDivElement | null>(null);
-
     const { notifications, totalUnreadCount, loading } = useNotifications(currentUser?.id);
-
-    const toggleOpen = useCallback(() => {
-        setIsOpen((prev) => !prev);
-    }, []);
-
-    const closeMenu = useCallback(() => {
-        setIsOpen(false);
-    }, []);
-
-    useDismiss(menuRef, isOpen, closeMenu);
 
     if (!currentUser) return null;
 
     return (
-        <div ref={menuRef} className="relative">
-            <button
-                onClick={toggleOpen}
-                className={cn(
-                    "relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 hover:bg-muted cursor-pointer",
-                    isOpen && "bg-foreground/5"
-                )}
-                aria-label="Notifications"
-            >
-                <FiBell size={20} className="text-foreground" />
-                {totalUnreadCount > 0 && (
-                    <Pill
-                        label={totalUnreadCount > 99 ? "99+" : totalUnreadCount}
-                        variant="destructive"
-                        size="xs"
-                        className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center ring-2 ring-background p-0 rounded-full"
-                    />
-                )}
-            </button>
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+            <PopoverTrigger asChild>
+                <button
+                    type="button"
+                    className={cn(
+                        "relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 hover:bg-muted cursor-pointer",
+                        isOpen && "bg-foreground/5"
+                    )}
+                    aria-label="Notifications"
+                >
+                    <FiBell size={20} className="text-foreground" />
+                    {totalUnreadCount > 0 && (
+                        <Pill
+                            label={totalUnreadCount > 99 ? "99+" : totalUnreadCount}
+                            variant="destructive"
+                            size="xs"
+                            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center ring-2 ring-background p-0 rounded-full"
+                        />
+                    )}
+                </button>
+            </PopoverTrigger>
 
-            <MenuPanel open={isOpen} className="min-w-[320px] sm:min-w-[360px] max-w-100">
+            <PopoverContent aria-label="Notifications" className="min-w-[320px] sm:min-w-[360px] max-w-100">
                 <div className="px-4 py-3 border-b border-border flex items-center justify-between">
                     <Heading title="Notifications" variant="h5" />
                     {totalUnreadCount > 0 && (
@@ -100,7 +89,7 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                                 <Link
                                     key={notification.id}
                                     href={`/dashboard/chat/${notification.id}`}
-                                    onClick={closeMenu}
+                                    onClick={() => setIsOpen(false)}
                                     className="flex items-start gap-4 p-4 hover:bg-foreground/5 transition-colors group"
                                 >
                                     <div className="relative shrink-0 mt-1">
@@ -136,8 +125,8 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                         </div>
                     )}
                 </div>
-            </MenuPanel>
-        </div>
+            </PopoverContent>
+        </Popover>
     );
 });
 
