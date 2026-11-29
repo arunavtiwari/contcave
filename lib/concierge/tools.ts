@@ -124,7 +124,7 @@ const searchSchema = z.object({
 
 export type StudioSearchInput = z.input<typeof searchSchema>;
 
-/** Gemini's search fields as the search box's query. Validated by the box's own schema, so both accept the same values. */
+/** The model's search fields as the search box's query. Validated by the box's own schema, so both accept the same values. */
 export function toParsedQuery(raw: unknown): { parsed: ParsedQuery; limit: number } {
     const input = searchSchema.parse(raw);
     for (const date of input.dates) assertBookableDate(date);
@@ -528,7 +528,7 @@ const draftPlanTool: Handler = async (_raw, ctx) => {
     if (made >= MAX_PLANS_PER_CONVERSATION) {
         return { result: { created: false, note: "Plan limit reached for this conversation. Refine the existing plan in words instead." } };
     }
-    const { card } = await draftPlan(ctx.state.brief);
+    const card = await draftPlan(ctx.state.brief);
     ctx.emit({ type: "card", card });
     return {
         result: {
