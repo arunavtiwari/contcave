@@ -148,7 +148,6 @@ export default function DatePicker({
         </PopoverTrigger>
 
         <PopoverContent
-          surface="solid"
           align="start"
           sideOffset={6}
           aria-label={label ?? "Choose a date"}
