@@ -3,12 +3,14 @@ import type { IconType } from "react-icons";
 import { FiSearch } from "react-icons/fi";
 
 import Heading from "@/components/ui/Heading";
+import { cn } from "@/lib/utils";
 
 type EmptyStateProps = {
   title?: string;
   subtitle?: string;
   icon?: IconType;
   action?: ReactNode;
+  size?: "page" | "panel";
 };
 
 export default function EmptyState({
@@ -16,13 +18,32 @@ export default function EmptyState({
   subtitle,
   icon: Icon = FiSearch,
   action,
+  size = "page",
 }: EmptyStateProps) {
+  const isPanel = size === "panel";
+
   return (
-    <div className="flex h-[60vh] animate-menu-in flex-col items-center justify-center px-6 text-center">
-      <div className="mb-6 flex size-16 items-center justify-center rounded-2xl border border-border bg-background">
-        <Icon aria-hidden="true" className="size-8 text-muted-foreground" />
+    <div
+      className={cn(
+        "flex animate-menu-in flex-col items-center justify-center px-6 text-center",
+        isPanel ? "h-full py-10" : "h-[60vh]"
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center justify-center rounded-2xl border border-border bg-background",
+          isPanel ? "mb-4 size-12" : "mb-6 size-16"
+        )}
+      >
+        <Icon aria-hidden="true" className={cn("text-muted-foreground", isPanel ? "size-6" : "size-8")} />
       </div>
-      <Heading center title={title} subtitle={subtitle} variant="h3" />
+      <Heading
+        center
+        title={title}
+        subtitle={subtitle}
+        variant={isPanel ? "h5" : "h3"}
+        subtitleClassName={isPanel ? "max-w-xs text-sm" : undefined}
+      />
       {action && <div className="mt-8">{action}</div>}
     </div>
   );
