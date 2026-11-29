@@ -1,9 +1,10 @@
 "use server";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import { isListingPublic, previewTokenStatus } from "@/lib/listing/preview";
+import { previewTokenStatus } from "@/lib/listing/preview";
 import { getPublicListing } from "@/lib/listing/publicListing";
 import { ListingService } from "@/lib/listing/service";
+import { isListingPublic } from "@/lib/listing/visibility";
 import { FullListing } from "@/types/listing";
 
 interface IParams {

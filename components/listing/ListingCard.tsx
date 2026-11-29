@@ -37,6 +37,8 @@ export interface ListingCardData {
   reviewCount?: number | null;
   verified?: boolean;
   status?: string;
+  active?: boolean;
+  userId?: string;
   hasSets?: boolean;
   carpetArea?: number | null;
   maximumPax?: number | null;
@@ -126,7 +128,7 @@ const ListingCard: React.FC<ListingCardProps> = ({
   const images = useMemo(() => normalizeImages(data?.imageSrc || data?.image), [data?.imageSrc, data?.image]);
   const formattedPrice = useMemo(() => formatPrice(data?.price ?? undefined, reservation), [reservation, data?.price]);
   const ratingValue = useMemo(() => data?.avgReviewRating || data?.rating, [data?.avgReviewRating, data?.rating]);
-  const cardHref = useMemo(() => getListingHref(data, onEdit), [data, onEdit]);
+  const cardHref = useMemo(() => getListingHref(data, onEdit, currentUser), [data, onEdit, currentUser]);
 
   const reservationDate = useMemo(() =>
     reservation?.startDate ? formatISTDate(reservation.startDate, { day: "numeric", month: "short" }) : undefined
@@ -169,7 +171,7 @@ const ListingCard: React.FC<ListingCardProps> = ({
   return (
     <div
       style={{ perspective: "1200px" }}
-      className={`group cursor-pointer select-none ${className}`}
+      className={`group select-none ${cardHref ? "cursor-pointer" : ""} ${className}`}
     >
       <motion.div
         onMouseMove={handleMouseMove}

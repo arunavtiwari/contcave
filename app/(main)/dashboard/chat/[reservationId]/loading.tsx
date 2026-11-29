@@ -45,6 +45,7 @@ export default function ChatLoading() {
                             <Skeleton className="h-6 w-20 rounded-md" />
                         </div>
                     </div>
+                    <Skeleton className="mt-4 h-10 w-full rounded-xl" />
                 </div>
             </div>
         </div>

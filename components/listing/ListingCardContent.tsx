@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import React from "react";
 import { AiFillStar } from "react-icons/ai";
 import { FiMapPin } from "react-icons/fi";
 
+import CardLink from "@/components/listing/CardLink";
 import Heading from "@/components/ui/Heading";
 import Pill from "@/components/ui/Pill";
 
 interface ListingCardContentProps {
     displayTitle: string;
-    cardHref: string;
+    cardHref: string | null;
     locationLabel: string;
     carpetArea?: number;
     maximumPax?: number;
@@ -98,14 +98,14 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
                 )}
             </div>
 
-            <Link href={cardHref} target={linkTarget} rel={linkTarget ? "noopener" : undefined} className="block mt-2">
+            <CardLink href={cardHref} target={linkTarget} className="block mt-2">
                 <Heading
                     as="h3"
                     title={displayTitle}
                     variant="h6"
                     className="text-[13px] leading-snug line-clamp-2 min-h-9"
                 />
-            </Link>
+            </CardLink>
 
             {distanceLabel && locality && (
                 <p className="mt-1 hidden truncate text-[13px] text-muted-foreground md:block">{locality}</p>
