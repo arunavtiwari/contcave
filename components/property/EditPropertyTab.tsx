@@ -25,7 +25,7 @@ import RadioGroup from "@/components/ui/RadioGroup";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
 import Textarea from "@/components/ui/Textarea";
-import { TIME_SLOTS } from "@/constants/timeSlots";
+import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
 import type { EquipmentItem, EquipmentPolicy, ListingAccess } from "@/lib/listing/equipment";
 import { listingLocationValue } from "@/lib/listing/location";
 import { slugify } from "@/lib/strings";
@@ -395,16 +395,16 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
             <div className="flex items-center gap-3 w-full">
               <Select
                 className="w-full"
-                options={timeOptionsPrepared}
-                value={timeOptionsPrepared.find((t) => t.value === initialListing.operationalHours?.start)}
+                options={TIME_SLOT_OPTIONS}
+                value={TIME_SLOT_OPTIONS.find((t) => t.value === initialListing.operationalHours?.start)}
                 onChange={(sel) => handleInputChange("operationalHours.start", (sel as SelectOption).value)}
                 placeholder="Start Time"
               />
               <div className={propertyFieldSeparatorClassName}>to</div>
               <Select
                 className="w-full"
-                options={timeOptionsPrepared}
-                value={timeOptionsPrepared.find((t) => t.value === initialListing.operationalHours?.end)}
+                options={TIME_SLOT_OPTIONS}
+                value={TIME_SLOT_OPTIONS.find((t) => t.value === initialListing.operationalHours?.end)}
                 onChange={(sel) => handleInputChange("operationalHours.end", (sel as SelectOption).value)}
                 placeholder="End Time"
               />
@@ -498,7 +498,6 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
 const dayOptions = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const dayOptionsPrepared: SelectOption[] = dayOptions.map((d) => ({ value: d, label: d }));
-const timeOptionsPrepared: SelectOption[] = TIME_SLOTS.map((t) => ({ value: t, label: t }));
 const propertyFieldSeparatorClassName = "flex items-center justify-center self-stretch px-1 text-sm font-medium leading-none text-muted-foreground";
 
 export default EditPropertyTab;

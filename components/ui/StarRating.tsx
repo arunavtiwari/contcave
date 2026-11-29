@@ -30,39 +30,41 @@ const StarRating: React.FC<StarRatingProps> = ({
 
     const displayRating = hoverRating !== null ? hoverRating : rating;
 
-    const stars = [];
-    for (let i = 1; i <= maxRating; i++) {
+    const icons = Array.from({ length: maxRating }, (_, index) => {
+        const i = index + 1;
         const isFull = i <= Math.floor(displayRating);
         const isHalf = !isFull && i <= Math.ceil(displayRating) && displayRating % 1 !== 0;
+        if (isFull) return <FaStar aria-hidden="true" size={size} className={cn(activeColor, className)} />;
+        if (isHalf) return <FaStarHalfStroke aria-hidden="true" size={size} className={cn(activeColor, className)} />;
+        return <FaRegStar aria-hidden="true" size={size} className={cn(inactiveColor, className)} />;
+    });
 
-        stars.push(
-            <button
-                key={i}
-                type="button"
-                disabled={!interactive}
-                onClick={() => interactive && onRate?.(i)}
-                onMouseEnter={() => interactive && setHoverRating(i)}
-                onMouseLeave={() => interactive && setHoverRating(null)}
-                className={cn(
-                    interactive ? "cursor-pointer transition-transform hover:scale-110" : "cursor-default",
-                    "focus:outline-none"
-                )}
-                aria-label={`Rate ${i} out of ${maxRating}`}
-            >
-                {isFull ? (
-                    <FaStar size={size} className={cn(activeColor, className)} />
-                ) : isHalf ? (
-                    <FaStarHalfStroke size={size} className={cn(activeColor, className)} />
-                ) : (
-                    <FaRegStar size={size} className={cn(inactiveColor, className)} />
-                )}
-            </button>
-        );
-    }
+    const stars = interactive ? (
+        <div role="radiogroup" aria-label="Rating" className="flex" onMouseLeave={() => setHoverRating(null)}>
+            {icons.map((icon, index) => (
+                <button
+                    key={index}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === index + 1}
+                    aria-label={`${index + 1} out of ${maxRating}`}
+                    onClick={() => onRate?.(index + 1)}
+                    onMouseEnter={() => setHoverRating(index + 1)}
+                    className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-md border border-transparent transition-transform outline-none hover:scale-110 focus-visible:border-foreground"
+                >
+                    {icon}
+                </button>
+            ))}
+        </div>
+    ) : (
+        <span role="img" aria-label={`Rated ${rating} out of ${maxRating}`} className="flex gap-0.5">
+            {icons.map((icon, index) => <React.Fragment key={index}>{icon}</React.Fragment>)}
+        </span>
+    );
 
     return (
         <div className="flex items-center gap-1.5">
-            <div className="flex gap-0.5">{stars}</div>
+            {stars}
             {showText && (
                 <span className="text-sm font-semibold text-foreground leading-none pt-0.5">
                     {rating.toFixed(1)}

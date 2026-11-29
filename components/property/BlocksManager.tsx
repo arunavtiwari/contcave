@@ -1,12 +1,13 @@
 "use client";
 
-import { format } from "date-fns";
+import { format, startOfToday } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
-import { IoAdd, IoCalendarOutline, IoTimeOutline, IoTrashOutline } from "react-icons/io5";
+import { IoCalendarOutline, IoTimeOutline, IoTrashOutline } from "react-icons/io5";
 import { toast } from "sonner";
 
 import { createBlockAction, deleteBlockAction, getBlocksAction } from "@/app/actions/listingActions";
 import Button from "@/components/ui/Button";
+import DatePicker from "@/components/ui/DatePicker";
 import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
 export interface ListingBlock {
@@ -20,7 +21,7 @@ export interface ListingBlock {
     createdAt?: string | Date;
 }
 
-import { TIME_SLOTS } from "@/constants/timeSlots";
+import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
 import { ListingSet } from "@/types/set";
 
 interface BlocksManagerProps {
@@ -28,7 +29,6 @@ interface BlocksManagerProps {
     sets: ListingSet[];
 }
 
-const timeOptionsPrepared: SelectOption[] = TIME_SLOTS.map((t) => ({ value: t, label: t }));
 
 export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
     const [blocks, setBlocks] = useState<ListingBlock[]>([]);
@@ -119,52 +119,41 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
     return (
         <div className="space-y-8">
             <div className="bg-muted/30 p-6 rounded-2xl border border-border">
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                    <IoAdd size={20} />
-                    Create New Block
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                        <Input
-                            id="blockDate"
-                            label="Date"
-                            type="date"
-                            value={newBlock.date}
-                            onChange={(e) => setNewBlock({ ...newBlock, date: e.target.value })}
+                <h3 className="mb-4 text-lg font-semibold">Create a block</h3>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <DatePicker
+                        id="blockDate"
+                        label="Date"
+                        value={newBlock.date}
+                        onChange={(date) => setNewBlock({ ...newBlock, date })}
+                        minDate={startOfToday()}
+                        size="sm"
+                    />
+
+                    <div className="grid grid-cols-2 gap-2">
+                        <Select
+                            inputId="blockStart"
+                            label="Start"
+                            value={TIME_SLOT_OPTIONS.find(t => t.value === newBlock.startTime) || null}
+                            onChange={(sel) => setNewBlock({ ...newBlock, startTime: sel?.value || "" })}
+                            options={TIME_SLOT_OPTIONS}
+                            size="sm"
+                        />
+                        <Select
+                            inputId="blockEnd"
+                            label="End"
+                            value={TIME_SLOT_OPTIONS.find(t => t.value === newBlock.endTime) || null}
+                            onChange={(sel) => setNewBlock({ ...newBlock, endTime: sel?.value || "" })}
+                            options={TIME_SLOT_OPTIONS}
                             size="sm"
                         />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                            <label className="text-sm font-medium flex items-center gap-2">
-                                <IoTimeOutline size={14} />
-                                Start
-                            </label>
-                            <Select
-                                value={timeOptionsPrepared.find(t => t.value === newBlock.startTime) || null}
-                                onChange={(sel) => setNewBlock({ ...newBlock, startTime: sel?.value || "" })}
-                                options={timeOptionsPrepared}
-                                size="sm"
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-sm font-medium flex items-center gap-2">
-                                <IoTimeOutline size={14} />
-                                End
-                            </label>
-                            <Select
-                                value={timeOptionsPrepared.find(t => t.value === newBlock.endTime) || null}
-                                onChange={(sel) => setNewBlock({ ...newBlock, endTime: sel?.value || "" })}
-                                options={timeOptionsPrepared}
-                                size="sm"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="space-y-1 md:col-span-2">
-                        <label className="text-sm font-medium">Affected Sets (Optional)</label>
+                    <div className="md:col-span-2">
                         <Select
+                            inputId="blockSets"
+                            label="Sets"
+                            description="Leave empty to block the whole studio"
                             isMulti
                             options={setOptions}
                             value={setOptions.filter((opt) => newBlock.setIds.includes(opt.value))}
@@ -174,30 +163,29 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                                     setIds: selected ? (selected as SelectOption[]).map((opt) => opt.value) : [],
                                 })
                             }
-                            placeholder="Block entire listing if none selected"
+                            placeholder="All sets"
                             size="sm"
                         />
                     </div>
 
-                    <div className="space-y-1 md:col-span-2">
+                    <div className="md:col-span-2">
                         <Input
                             id="blockReason"
-                            label="Reason (Optional)"
+                            label="Reason"
                             type="text"
                             value={newBlock.reason}
                             onChange={(e) => setNewBlock({ ...newBlock, reason: e.target.value })}
-                            placeholder="e.g., Maintenance, Personal Use"
+                            placeholder="e.g. maintenance, personal use"
                             size="sm"
                         />
                     </div>
                 </div>
                 <Button
-                    label={isCreating ? "Creating..." : "Create Block"}
+                    label="Create block"
                     onClick={handleCreateBlock}
                     disabled={isCreating}
                     loading={isCreating}
-                    rounded
-                    className="mt-6 w-full font-bold text-base py-4"
+                    className="mt-6 w-full"
                 />
             </div>
 
