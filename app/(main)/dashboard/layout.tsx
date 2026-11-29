@@ -13,7 +13,7 @@ export default async function AppLayout({
   if (!currentUser) redirect("/");
 
   return (
-    <div className="min-h-screen bg-background flex flex-col pt-20">
+    <div className="flex min-h-screen flex-col bg-background pt-20 lg:has-[[data-fill-viewport]]:h-dvh">
       <DashboardSidebarWrapper isOwner={isOwner(currentUser?.role)}>
         {children}
       </DashboardSidebarWrapper>
