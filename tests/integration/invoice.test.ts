@@ -522,6 +522,32 @@ describe("enterprise invoice service", () => {
     })).toBe(1);
   });
 
+  it("monthly commission covers a no-show booking that was paid out without a check-in", async () => {
+    const monthStart = new Date("2026-08-31T18:30:00.000Z");
+    const monthEnd = new Date("2026-09-30T18:20:00.000Z");
+    const fixture = await createInvoiceFixture({
+      suffix: `month-noshow-${Date.now()}`,
+      ownerHasGst: true,
+      bookingDate: new Date("2026-09-12T05:30:00.000Z"),
+    });
+    await prisma.reservation.update({
+      where: { id: fixture.reservation.id },
+      data: { status: "NO_SHOW", noShowAt: new Date("2026-09-12T06:30:00.000Z") },
+    });
+
+    const monthly = await InvoiceService.ensureMonthlyOwnerInvoice({
+      ownerId: fixture.owner.id,
+      periodStart: monthStart,
+      periodEnd: monthEnd,
+      documentType: "OWNER_MONTHLY_COMMISSION_INVOICE",
+    });
+
+    expect(monthly).not.toBeNull();
+    trackCreated("invoice", monthly!.invoice.id);
+    expect(monthly!.invoice.amount).toBe(120);
+    expect((monthly!.invoice.totals as { bookingCount: number }).bookingCount).toBe(1);
+  });
+
   it("monthly commission leaves out a payment still under review", async () => {
     const bookingDate = new Date("2026-08-12T05:30:00.000Z");
     const fixture = await createInvoiceFixture({ suffix: `month-review-${Date.now()}`, ownerHasGst: true, bookingDate });

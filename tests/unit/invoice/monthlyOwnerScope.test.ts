@@ -9,12 +9,11 @@ describe("monthly owner scope", () => {
         expect(monthlyInvoiceTypeFor(null)).toBe("OWNER_MONTHLY_BILL_OF_SUPPLY");
     });
 
-    it("bills completed, checked-in, live bookings that started in the period", () => {
+    it("bills every live booking that was paid out (completed or no-show) and started in the period", () => {
         const period = { periodStart: new Date("2026-10-01T00:00:00Z"), periodEnd: new Date("2026-10-31T23:59:59Z") };
         expect(monthlyBillableReservationWhere(period)).toEqual({
             markedForDeletion: false,
-            status: "COMPLETED",
-            checkedInAt: { not: null },
+            status: { in: ["COMPLETED", "NO_SHOW"] },
             startDate: { gte: period.periodStart, lte: period.periodEnd },
         });
     });
