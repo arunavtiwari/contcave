@@ -6,6 +6,7 @@ import { PostBookingService } from "@/lib/post-booking/service";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
+  title: "Pay for your session extension",
   robots: { index: false, follow: false, noarchive: true },
 };
 
@@ -29,6 +30,11 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
       title="Session Extension"
       subtitle={`${extension.reservation.listing.title} extension until ${extension.requestedEndTime}`}
       amount={extension.extraAmount}
+      lines={[{
+        name: "Extra time",
+        detail: `${extension.durationMinutes} min, ${extension.oldEndTime} to ${extension.requestedEndTime}`,
+        amount: extension.extraAmount,
+      }]}
       paymentSessionId={txn?.cfPaymentSessionId}
       mode={(process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox"}
       status={extension.status}

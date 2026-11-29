@@ -13,10 +13,10 @@ function getCashfree(mode: "sandbox" | "production") {
   return cashfreePromise;
 }
 
-type LineItem = {
+export type PaymentLine = {
   name: string;
-  qty: number;
-  unitPrice: number;
+  detail: string;
+  amount: number;
 };
 
 type Props = {
@@ -26,7 +26,7 @@ type Props = {
   paymentSessionId?: string | null;
   mode: "sandbox" | "production";
   status: string;
-  items?: LineItem[];
+  lines: PaymentLine[];
   rejectUrl?: string;
 };
 
@@ -37,7 +37,7 @@ export default function PostBookingPaymentClient({
   paymentSessionId,
   mode,
   status,
-  items = [],
+  lines,
   rejectUrl,
 }: Props) {
   const [loading, setLoading] = useState(false);
@@ -81,21 +81,17 @@ export default function PostBookingPaymentClient({
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
-        <div className="mt-6 rounded-lg border border-border bg-muted/40 p-4">
-          {items.length > 0 ? (
-            <div className="space-y-3">
-              {items.map((item, index) => (
-                <div key={`${item.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 text-sm">
-                  <div>
-                    <div className="font-medium text-foreground">{item.name}</div>
-                    <div className="text-muted-foreground">{item.qty} x {formatINR(item.unitPrice)}</div>
-                  </div>
-                  <div className="font-semibold text-foreground">{formatINR(item.qty * item.unitPrice)}</div>
-                </div>
-              ))}
+        <div className="mt-6 space-y-3 rounded-lg border border-border bg-muted/40 p-4">
+          {lines.map((line, index) => (
+            <div key={`${line.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 text-sm">
+              <div>
+                <div className="font-medium text-foreground">{line.name}</div>
+                <div className="text-muted-foreground">{line.detail}</div>
+              </div>
+              <div className="font-semibold text-foreground">{formatINR(line.amount)}</div>
             </div>
-          ) : null}
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+          ))}
+          <div className="flex items-center justify-between border-t border-border pt-4">
             <span className="font-semibold text-foreground">Total</span>
             <span className="text-xl font-semibold text-foreground">{formatINR(amount)}</span>
           </div>
