@@ -10,7 +10,7 @@ const BUBBLES = [
 
 export default function ChatLoading() {
     return (
-        <div data-fill-viewport className="flex min-h-0 flex-1 flex-col gap-8">
+        <div data-fill-viewport className="flex min-h-0 flex-1 flex-col gap-6">
             <Skeleton className="h-9 w-72 max-w-full rounded-lg" />
             <div className="flex w-full flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
                 <div className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background lg:h-auto lg:min-h-112 lg:flex-1">
