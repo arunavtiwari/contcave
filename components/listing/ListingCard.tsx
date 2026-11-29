@@ -174,17 +174,13 @@ const ListingCard: React.FC<ListingCardProps> = ({
 
   return (
     <div
-      style={{ perspective: "1200px" }}
+      style={useTilt ? { perspective: "1200px" } : undefined}
       className={`group select-none ${cardHref ? "cursor-pointer" : ""} ${className}`}
     >
       <motion.div
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        style={{
-          rotateY: useTilt ? rotateY : 0,
-          rotateX: useTilt ? rotateX : 0,
-          transformStyle: "preserve-3d",
-        }}
+        style={useTilt ? { rotateY, rotateX } : undefined}
         className="flex flex-col w-full relative"
       >
         <ListingCardMedia
