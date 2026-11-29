@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
+import { loadHostReservationsPageAction } from "@/app/actions/dashboardListActions";
 import {
   cancelAdditionalChargeAction,
   cancelExtensionRequestAction,
@@ -21,10 +22,14 @@ import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
+import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { extraHourRate } from "@/lib/pricing";
+import { formatINR } from "@/lib/utils";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
 
@@ -38,7 +43,9 @@ const rejectReasonOptions: SelectOption[] = [
   { value: "Other (please specify)", label: "Other (please specify)" },
 ];
 
-type Props = { reservations: SafeReservation[]; currentUser?: SafeUser | null };
+type Props = { firstPage: ListPage<SafeReservation>; currentUser?: SafeUser | null };
+
+const loadReservationsPage = pageLoader(loadHostReservationsPageAction);
 type ListingAddonItem = { id: string; name: string; price: number; qty: number };
 
 function getListingAddonItems(reservation: SafeReservation | null): ListingAddonItem[] {
@@ -55,8 +62,10 @@ function getListingAddonItems(reservation: SafeReservation | null): ListingAddon
   }).filter((addon): addon is ListingAddonItem => Boolean(addon));
 }
 
-function ReservationsClient({ reservations, currentUser }: Props) {
+function ReservationsClient({ firstPage, currentUser }: Props) {
   const router = useRouter();
+  const hostReservations = useInfiniteList({ initial: firstPage, loadPage: loadReservationsPage, followInitial: true });
+  const reservations = hostReservations.list.items;
   const [deletingId, setDeletingId] = useState("");
   const [isModalOpen, setModalOpen] = useState(false);
   const [modalAction, setModalAction] = useState<"delete" | "reject" | "">("");
@@ -195,16 +204,17 @@ function ReservationsClient({ reservations, currentUser }: Props) {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
       {reservations.map((reservation) => <div key={reservation.id} className="space-y-3">
         {(reservation.pendingExtensions || []).map((extension) => <div key={extension.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
-          <div className="font-medium text-foreground">Extension pending payment: Rs. {extension.extraAmount}, until {extension.requestedEndTime}</div>
+          <div className="font-medium text-foreground">Extension pending payment: {formatINR(extension.extraAmount)}, until {extension.requestedEndTime}</div>
           <Button variant="link" size="sm" className="mt-2 text-xs font-semibold" onClick={() => cancelPendingExtension(extension.id)} label="Cancel request" />
         </div>)}
         {(reservation.pendingCharges || []).map((charge) => <div key={charge.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
-          <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: Rs. {charge.totalAmount}</div>
+          <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: {formatINR(charge.totalAmount)}</div>
           <div className="mt-2 flex gap-3 text-xs font-semibold"><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => handleEditCharge(reservation, charge.id)} label="Edit" /><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => cancelPendingCharge(charge.id)} label="Cancel" /></div>
         </div>)}
         <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onDelete={handleDeleteModal} onApprove={onApprove} onReject={onReject} onCheckIn={(id) => runReservationAction(id, checkInReservationAction, "Reservation checked in")} onComplete={(id) => runReservationAction(id, completeReservationAction, "Reservation completed")} onNoShow={(id) => runReservationAction(id, markNoShowReservationAction, "Reservation marked no-show")} onExtend={handleExtend} onAddCharge={handleAddCharge} onChat={onChat} onShowInfo={handleShowInfo} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost />
       </div>)}
     </div>
+    <InfiniteListFooter sentinelRef={hostReservations.sentinelRef} status={hostReservations.status} onRetry={hostReservations.retry} noun="reservations" />
 
     <ReservationDetailModal isOpen={isInfoModalOpen} onCloseAction={() => setInfoModalOpen(false)} reservation={infoReservation} showClient />
 
@@ -221,7 +231,7 @@ function ReservationsClient({ reservations, currentUser }: Props) {
     </div>} actionLabel="Send Payment Link" actionDisabled={Boolean(extensionAvailability && (extensionAvailability.maxDurationMinutes <= 0 || extensionDuration > extensionAvailability.maxDurationMinutes)) || extensionDuration < 1 || extensionAmount < 1} />}
 
     {chargeReservation && <Modal isOpen onCloseAction={() => { if (!deletingId) { setChargeReservation(null); setEditingChargeId(null); } }} onSubmitAction={submitCharge} title={editingChargeId ? "Edit Charge" : chargeType === "DAMAGE" ? "Damage Charge" : "Add Services"} body={<div className="space-y-4">
-      {listingAddonItems.length > 0 && <div><div className="mb-2 text-sm font-medium">Listing services</div><div className="flex flex-wrap gap-2">{listingAddonItems.map((addon) => <Button key={addon.id} variant="outline" fit className="h-auto flex-col items-start gap-0 rounded-md px-3 py-2 text-left font-normal" onClick={() => { setChargeName(addon.name); setChargeQty(addon.qty); setChargeUnitPrice(addon.price); }} disabled={!!deletingId}><span className="block font-medium">{addon.name}</span><span className="block text-xs text-muted-foreground">Rs. {addon.price}</span></Button>)}</div></div>}
+      {listingAddonItems.length > 0 && <div><div className="mb-2 text-sm font-medium">Listing services</div><div className="flex flex-wrap gap-2">{listingAddonItems.map((addon) => <Button key={addon.id} variant="outline" fit className="h-auto flex-col items-start gap-0 rounded-md px-3 py-2 text-left font-normal" onClick={() => { setChargeName(addon.name); setChargeQty(addon.qty); setChargeUnitPrice(addon.price); }} disabled={!!deletingId}><span className="block font-medium">{addon.name}</span><span className="block text-xs text-muted-foreground">{formatINR(addon.price)}</span></Button>)}</div></div>}
       <Input id="charge-name" label="Item name" value={chargeName} onChange={(event) => setChargeName(event.target.value)} disabled={!!deletingId} />
       <div className="grid grid-cols-2 gap-3"><Input id="charge-qty" label="Qty" type="number" min={1} value={chargeQty} onChange={(event) => setChargeQty(Number(event.target.value))} disabled={!!deletingId} /><Input id="charge-unit-price" label="Unit price" type="number" min={1} value={chargeUnitPrice} onChange={(event) => setChargeUnitPrice(Number(event.target.value))} disabled={!!deletingId} /></div>
       <Textarea id="charge-note" label="Note" rows={3} value={chargeNote} onChange={(event) => setChargeNote(event.target.value)} disabled={!!deletingId} />

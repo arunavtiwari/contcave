@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appendUnique, feedRequestPath, landingOf, pageAtLine } from "@/lib/listing/feedRequest";
+import { feedRequestPath, landingOf, pageAtLine } from "@/lib/listing/feedRequest";
 import { searchParamsOf } from "@/lib/pagination";
 
 describe("feedRequestPath", () => {
@@ -27,12 +27,6 @@ describe("landingOf", () => {
         expect(landingOf({ sort: "rating" })).toBeNull();
         expect(landingOf({ landing: "" })).toBeNull();
         expect(landingOf({ landing: ["a", "b"] })).toBeNull();
-    });
-});
-
-describe("appendUnique", () => {
-    it("adds the next page without repeating studios already shown", () => {
-        expect(appendUnique([{ id: "a" }, { id: "b" }], [{ id: "b" }, { id: "c" }])).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }]);
     });
 });
 

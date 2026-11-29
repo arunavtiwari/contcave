@@ -22,11 +22,6 @@ export function landingOf(searchParams: SearchParams): FeedLanding | null {
     return { place, category: typeof category === "string" && category ? category : null };
 }
 
-export function appendUnique<T extends { id: string }>(shown: T[], next: T[]): T[] {
-    const seen = new Set(shown.map((item) => item.id));
-    return [...shown, ...next.filter((item) => !seen.has(item.id))];
-}
-
 export function pageAtLine(starts: { page: number; top: number }[], line: number): number | null {
     let current: number | null = null;
     for (const start of starts) {

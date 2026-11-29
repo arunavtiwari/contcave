@@ -3,11 +3,10 @@ import { Suspense } from "react";
 
 import PropertiesClient from "@/app/(main)/dashboard/properties/PropertiesClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import getListings from "@/app/actions/getListings";
 import ListingGridSkeleton from "@/components/listing/ListingGridSkeleton";
 import ListYourSpaceButton from "@/components/listing/ListYourSpaceButton";
 import EmptyState from "@/components/ui/EmptyState";
-import { safeListing } from "@/types/listing";
+import { getPropertiesPage } from "@/lib/dashboard/lists";
 
 export const metadata: Metadata = {
   title: "My Properties",
@@ -39,9 +38,9 @@ async function PropertiesContent() {
     return <EmptyState title="Unauthorized" subtitle="Please login" />;
   }
 
-  const listings = await getListings({ userId: currentUser.id });
+  const firstPage = await getPropertiesPage(currentUser.id);
 
-  if (listings.length === 0) {
+  if (firstPage.items.length === 0) {
     return (
       <EmptyState
         title="No Properties found"
@@ -51,7 +50,7 @@ async function PropertiesContent() {
     );
   }
 
-  return <PropertiesClient listings={listings as unknown as safeListing[]} currentUser={currentUser} />;
+  return <PropertiesClient firstPage={firstPage} currentUser={currentUser} />;
 }
 
 export default PropertiesPage;
