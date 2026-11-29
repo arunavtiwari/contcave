@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { FiMapPin } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
 
+import CardLink from "@/components/listing/CardLink";
 import HeartButton from "@/components/listing/HeartButton";
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
 import MediaButton from "@/components/ui/MediaButton";
@@ -16,7 +16,7 @@ import { SafeUser } from "@/types/user";
 interface ListingCardMediaProps {
     images: string[];
     displayTitle: string;
-    cardHref: string;
+    cardHref: string | null;
     isVerified?: boolean;
     listingType?: "STANDARD" | "CURATED";
     priceRangeMin?: number;
@@ -153,7 +153,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                 )}
             />
 
-            <Link href={cardHref} target={linkTarget} rel={linkTarget ? "noopener" : undefined} className="block h-full w-full relative">
+            <CardLink href={cardHref} target={linkTarget} className="block h-full w-full relative">
                 <div
                     className={cn(
                         "absolute inset-0 transition-transform duration-400 ease-out",
@@ -179,7 +179,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                 </div>
 
                 <div className="absolute inset-0 bg-linear-to-b from-foreground/15 via-transparent to-foreground/20 opacity-60 pointer-events-none z-10" />
-            </Link>
+            </CardLink>
 
             {images.length > 1 && (
                 <>

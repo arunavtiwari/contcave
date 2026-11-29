@@ -27,6 +27,7 @@ import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { extraHourRate } from "@/lib/pricing";
 import { formatINR } from "@/lib/utils";
@@ -43,7 +44,7 @@ const rejectReasonOptions: SelectOption[] = [
   { value: "Other (please specify)", label: "Other (please specify)" },
 ];
 
-type Props = { firstPage: ListPage<SafeReservation>; currentUser?: SafeUser | null };
+type Props = { firstPage: ListPage<SafeReservation>; currentUser?: SafeUser | null; linkedReservation: SafeReservation | null };
 
 const loadReservationsPage = pageLoader(loadHostReservationsPageAction);
 type ListingAddonItem = { id: string; name: string; price: number; qty: number };
@@ -62,7 +63,7 @@ function getListingAddonItems(reservation: SafeReservation | null): ListingAddon
   }).filter((addon): addon is ListingAddonItem => Boolean(addon));
 }
 
-function ReservationsClient({ firstPage, currentUser }: Props) {
+function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props) {
   const router = useRouter();
   const hostReservations = useInfiniteList({ initial: firstPage, loadPage: loadReservationsPage, followInitial: true });
   const reservations = hostReservations.list.items;
@@ -70,8 +71,8 @@ function ReservationsClient({ firstPage, currentUser }: Props) {
   const [isModalOpen, setModalOpen] = useState(false);
   const [modalAction, setModalAction] = useState<"delete" | "reject" | "">("");
   const [selectedId, setSelectedId] = useState("");
-  const [isInfoModalOpen, setInfoModalOpen] = useState(false);
-  const [infoReservation, setInfoReservation] = useState<SafeReservation | null>(null);
+  const bookingDetail = useReservationDetail(linkedReservation);
+  const closeBookingDetail = bookingDetail.close;
   const [rejectReasonOption, setRejectReasonOption] = useState("");
   const [rejectReasonText, setRejectReasonText] = useState("");
   const [extensionReservation, setExtensionReservation] = useState<SafeReservation | null>(null);
@@ -88,9 +89,8 @@ function ReservationsClient({ firstPage, currentUser }: Props) {
 
   const resetModal = useCallback(() => {
     setModalOpen(false); setModalAction(""); setRejectReasonOption(""); setRejectReasonText("");
-    setSelectedId(""); setInfoModalOpen(false); setInfoReservation(null);
-  }, []);
-  const handleShowInfo = useCallback((reservation: SafeReservation) => { setInfoReservation(reservation); setInfoModalOpen(true); }, []);
+    setSelectedId(""); closeBookingDetail();
+  }, [closeBookingDetail]);
   const handleDeleteModal = useCallback((id: string) => { setSelectedId(id); setModalAction("delete"); setModalOpen(true); }, []);
   const handleRejectModal = useCallback((id: string) => { setSelectedId(id); setRejectReasonOption(""); setRejectReasonText(""); setModalAction("reject"); setModalOpen(true); }, []);
 
@@ -211,12 +211,12 @@ function ReservationsClient({ firstPage, currentUser }: Props) {
           <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: {formatINR(charge.totalAmount)}</div>
           <div className="mt-2 flex gap-3 text-xs font-semibold"><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => handleEditCharge(reservation, charge.id)} label="Edit" /><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => cancelPendingCharge(charge.id)} label="Cancel" /></div>
         </div>)}
-        <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onDelete={handleDeleteModal} onApprove={onApprove} onReject={onReject} onCheckIn={(id) => runReservationAction(id, checkInReservationAction, "Reservation checked in")} onComplete={(id) => runReservationAction(id, completeReservationAction, "Reservation completed")} onNoShow={(id) => runReservationAction(id, markNoShowReservationAction, "Reservation marked no-show")} onExtend={handleExtend} onAddCharge={handleAddCharge} onChat={onChat} onShowInfo={handleShowInfo} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost />
+        <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onDelete={handleDeleteModal} onApprove={onApprove} onReject={onReject} onCheckIn={(id) => runReservationAction(id, checkInReservationAction, "Reservation checked in")} onComplete={(id) => runReservationAction(id, completeReservationAction, "Reservation completed")} onNoShow={(id) => runReservationAction(id, markNoShowReservationAction, "Reservation marked no-show")} onExtend={handleExtend} onAddCharge={handleAddCharge} onChat={onChat} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost />
       </div>)}
     </div>
     <InfiniteListFooter sentinelRef={hostReservations.sentinelRef} status={hostReservations.status} onRetry={hostReservations.retry} noun="reservations" />
 
-    <ReservationDetailModal isOpen={isInfoModalOpen} onCloseAction={() => setInfoModalOpen(false)} reservation={infoReservation} showClient />
+    <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} showClient />
 
     {isModalOpen && <Modal isOpen={isModalOpen} onCloseAction={() => !deletingId && setModalOpen(false)} onSubmitAction={handleConfirmAction} title={modalAction === "reject" ? "Reason for Rejecting This Booking" : "Delete Reservation"} body={modalAction === "reject" ? <div className="space-y-4"><p>Please select or specify a reason. This will be shared with the customer.</p><Select options={rejectReasonOptions} value={rejectReasonOptions.find((option) => option.value === rejectReasonOption) || null} onChange={(selection) => setRejectReasonOption((selection as SelectOption | null)?.value || "")} isDisabled={!!deletingId} placeholder="Select a reason" />{rejectReasonOption === "Other (please specify)" && <Textarea id="reject-reason-text" aria-label="Rejection reason" rows={4} placeholder="Enter a short reason (min. 10 characters)" value={rejectReasonText} onChange={(event) => setRejectReasonText(event.target.value)} disabled={!!deletingId} />}</div> : <p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel={modalAction === "reject" ? "Reject Booking" : "Delete Reservation"} />}
 

@@ -20,9 +20,10 @@ import {
   STUDIOS_TRAIL,
 } from "@/lib/listing/cities";
 import { cityPath } from "@/lib/listing/cityPaths";
-import { isListingPublic, LISTING_PREVIEW_PARAM } from "@/lib/listing/preview";
+import { LISTING_PREVIEW_PARAM } from "@/lib/listing/preview";
 import { getRelatedStudios } from "@/lib/listing/related";
 import { buildListingJsonLd, buildListingMetadata, listingPath } from "@/lib/listing/seo";
+import { isListingPublic } from "@/lib/listing/visibility";
 import { type SearchParams, toQueryString } from "@/lib/pagination";
 import { getPlainTextFromHTML } from "@/lib/richText";
 import type { BreadcrumbItem } from "@/lib/seo";

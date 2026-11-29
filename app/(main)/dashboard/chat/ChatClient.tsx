@@ -509,6 +509,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
               <dd className="tabular-nums">{formatINR(initialBooking.totalPrice)}</dd>
             </div>
           </dl>
+          <Button variant="outline" href={initialBooking.bookingHref} label="View booking" className="mt-4 w-full" />
         </aside>
       </div>
     </div>
