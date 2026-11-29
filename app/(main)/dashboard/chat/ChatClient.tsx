@@ -9,6 +9,7 @@ import { IoSend } from "react-icons/io5";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
+import Tooltip from "@/components/ui/Tooltip";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
 import {
   calculateDurationHours,
@@ -112,7 +113,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   const [error, setError] = useState<string | null>(null);
   const ablyRef = useRef<Ably.Realtime | null>(null);
   const channelRef = useRef<Ably.RealtimeChannel | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const userId = profile?.id ?? null;
 
   if (initialBooking.messages !== seededMessages) {
@@ -126,7 +127,8 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   );
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = messagesRef.current;
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
   useEffect(() => {
@@ -305,26 +307,27 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-8">
       <div className="flex items-center justify-between gap-3">
         <Heading title={`Chat with ${initialBooking.counterpartName}`} />
         {initialBooking.counterpartWhatsAppUrl && (
-          <a
-            href={initialBooking.counterpartWhatsAppUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`WhatsApp ${initialBooking.counterpartName}`}
-            title={`WhatsApp ${initialBooking.counterpartName}`}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground transition hover:bg-muted"
-          >
-            <FaWhatsapp size={18} className="text-[#25D366]" />
-            <span className="hidden sm:inline">WhatsApp</span>
-          </a>
+          <Tooltip content={`WhatsApp ${initialBooking.counterpartName}`}>
+            <a
+              href={initialBooking.counterpartWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`WhatsApp ${initialBooking.counterpartName}`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground transition hover:bg-muted"
+            >
+              <FaWhatsapp size={18} className="text-whatsapp" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          </Tooltip>
         )}
       </div>
-      <div className="flex h-[calc(100vh-180px)] w-full grow flex-col gap-5 lg:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-muted">
-          <div className="grow overflow-y-auto p-4">
+      <div className="flex w-full flex-col gap-5 lg:min-h-0 lg:flex-1 lg:flex-row">
+        <div className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-muted lg:h-auto lg:min-h-112 lg:flex-1">
+          <div ref={messagesRef} className="grow overflow-y-auto p-4">
             <div className="flex flex-col space-y-4">
               {error && (
                 <div className="rounded-xl border border-destructive/10 bg-destructive/5 px-4 py-3 text-sm text-danger-text font-medium">
@@ -355,7 +358,6 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
                   </div>
                 ))
               )}
-              <div ref={messagesEndRef} />
             </div>
           </div>
 
@@ -398,7 +400,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
           </div>
         </div>
 
-        <div className="w-full shrink-0 rounded-xl border border-border bg-background p-5 lg:w-85">
+        <div className="w-full shrink-0 rounded-xl border border-border bg-background p-5 lg:w-85 lg:overflow-y-auto">
           {propertyImage ? (
             <Image
               src={propertyImage}
