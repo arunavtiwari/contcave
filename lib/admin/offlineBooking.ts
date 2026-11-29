@@ -5,7 +5,7 @@ import { PaymentDetails, Prisma } from "@prisma/client";
 import { getGstStateCodeFromStateName, isValidGstStateCode } from "@/constants/gstStateCodes";
 import { offlinePlaceholderEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
-import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
 import { computePayoutBreakdown, financialYearStart, type PayoutBreakdown } from "@/lib/payout/breakdown";
 import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
 import { addGst } from "@/lib/pricing";
@@ -95,15 +95,6 @@ function studioAddress(listing: { actualLocation: unknown; locationValue: string
     : listing.locationValue || "Studio Address";
 }
 
-/** Undecryptable details count as absent, matching how invoicing treats them. */
-function decryptOwnerPayment(paymentDetails: unknown) {
-  if (!paymentDetails) return null;
-  try {
-    return decryptPaymentDetailsInternal(paymentDetails as PaymentDetails);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Labels for the studio dropdown. Deliberately scalar-only: no sets, no packages, no host
@@ -207,7 +198,7 @@ export async function getAdminStudioForOfflineBooking(
 
   if (!l) return null;
 
-  const payment = decryptOwnerPayment(l.user?.paymentDetails);
+  const payment = decryptOwnerPaymentDetails(l.user?.paymentDetails as PaymentDetails | null);
   const ownerFyGrossSoFar = await getOwnerFyGrossSoFar(l.user?.id || "").catch(() => 0);
   const decryptedGstin = payment?.gstin || "";
   const bankIfsc = payment?.ifscCode || "";
@@ -299,7 +290,7 @@ export async function createOfflineBooking(
     throw new UserFacingError("Selected studio was not found on the platform. Please select a valid studio.");
   }
 
-  const ownerPayment = decryptOwnerPayment(listing.user?.paymentDetails);
+  const ownerPayment = decryptOwnerPaymentDetails(listing.user?.paymentDetails as PaymentDetails | null);
   const gstOwnedBy = gstOwnerFor(ownerPayment);
 
   const actualLoc = listing.actualLocation as Record<string, unknown> | null;
