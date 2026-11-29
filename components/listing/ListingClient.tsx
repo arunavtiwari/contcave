@@ -27,6 +27,7 @@ import {
   minutesToClock,
   minutesToLabel,
 } from "@/lib/booking/dayAvailability";
+import { FLOATING_OBSTACLE_ATTRIBUTE } from "@/lib/layout/floatingActions";
 import { includedEquipmentSummary, packageEquipmentFor, visibleAccess, visibleEquipment } from "@/lib/listing/equipment";
 import { extraHourRate } from "@/lib/pricing";
 import {
@@ -490,7 +491,7 @@ function ListingClient({
                 equipmentDisabled={isPreview || isCuratedListing}
               />
               <div className="order-first mb-10 md:order-last md:col-span-5 lg:col-span-5 xl:col-span-4">
-                <div ref={panelRef} className="md:sticky" style={{ top: panelTop }}>
+                <div ref={panelRef} {...{ [FLOATING_OBSTACLE_ATTRIBUTE]: "" }} className="md:sticky" style={{ top: panelTop }}>
                   {isOwnListing ? (
                     <div className="rounded-xl border border-border bg-muted/30 p-6 text-sm text-muted-foreground">
                       This is your listing. Owners cannot book or enquire on their own studio.

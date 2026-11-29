@@ -5,8 +5,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
-import { getBookingDownloads } from "@/lib/admin/bookingDownloadsQuery";
+import type { BookingDownload } from "@/lib/admin/bookingDownloads";
+import { getBookingDownloads, getOwnerMonthlyInvoices } from "@/lib/admin/bookingDownloadsQuery";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
+import { financeMonthOptions, isMonthClosed, monthLabel, referenceInFollowingMonth, resolveFinanceMonth } from "@/lib/admin/financeMonth";
+import {
+  groupBookingsByOwner,
+  GST_STATUS_LABELS,
+  type MonthlyDocumentState,
+  monthlyDocumentState,
+  type OwnerGstStatus,
+  ownerGstStatus,
+  pageOwnerGroups,
+} from "@/lib/admin/financeOwnerGroups";
 import { requirePermission } from "@/lib/admin/guard";
 import {
   createOfflineBooking,
@@ -15,9 +26,10 @@ import {
 } from "@/lib/admin/offlineBooking";
 import { UserFacingError } from "@/lib/errors";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
-import { InvoiceService } from "@/lib/invoice/service";
+import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { PayoutService } from "@/lib/payout/service";
+import { hasValidGST } from "@/lib/payout/utils";
 import prisma from "@/lib/prismadb";
 import { rolesWith } from "@/lib/user/permissions";
 import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
@@ -148,6 +160,51 @@ export type AdminAuditRow = {
   metadata?: unknown;
 };
 
+const bookingRowSelect = {
+  id: true,
+  bookingId: true,
+  totalPrice: true,
+  startDate: true,
+  startTime: true,
+  endTime: true,
+  status: true,
+  user: { select: { name: true, email: true } },
+  listing: {
+    select: {
+      title: true,
+      locationValue: true,
+      user: { select: { name: true, email: true } },
+    },
+  },
+  Transaction: {
+    where: { purpose: "BASE_BOOKING" },
+    orderBy: { createdAt: "desc" },
+    take: 1,
+    select: { status: true, gstOwnedBy: true },
+  },
+} satisfies Prisma.ReservationSelect;
+
+type BookingRowSource = Prisma.ReservationGetPayload<{ select: typeof bookingRowSelect }>;
+
+const ownerNameOf = (owner: { name: string | null; email: string | null }) => owner.name || owner.email || "Owner";
+
+function toBookingRow(reservation: BookingRowSource): AdminBookingRow {
+  return {
+    id: reservation.id,
+    bookingId: reservation.bookingId,
+    customerName: reservation.user.name || reservation.user.email || "Customer",
+    ownerName: ownerNameOf(reservation.listing.user),
+    studioName: reservation.listing.title,
+    studioLocation: reservation.listing.locationValue,
+    amount: reservation.totalPrice,
+    startDate: reservation.startDate.toISOString(),
+    startTime: reservation.startTime,
+    endTime: reservation.endTime,
+    lifecycleStatus: reservation.status,
+    paymentStatus: reservation.Transaction[0]?.status || "NO_PAYMENT",
+  };
+}
+
 function iso(value?: Date | null) {
   return value ? value.toISOString() : null;
 }
@@ -247,7 +304,6 @@ export async function getAdminBookingOperations(
   const allowedTabs = bookingTabsFor(currentUser.role);
   const allows = (key: AdminBookingTab) => allowedTabs.some((allowed) => allowed.key === key);
   const tab = bookingTabFor(currentUser.role, params.tab);
-  const withDownloads = showsBookingDownloads(currentUser.role);
   const invoiceWhere = tab === "ownerInvoices" ? ownerInvoiceWhere : visibleFailureWhere;
   const skip = (page - 1) * pageSize;
 
@@ -265,27 +321,7 @@ export async function getAdminBookingOperations(
   ] = await Promise.all([
     tab === "bookings" ? prisma.reservation.findMany({
       select: {
-        id: true,
-        bookingId: true,
-        totalPrice: true,
-        startDate: true,
-        startTime: true,
-        endTime: true,
-        status: true,
-        user: { select: { name: true, email: true } },
-        listing: {
-          select: {
-            title: true,
-            locationValue: true,
-            user: { select: { name: true, email: true } },
-          },
-        },
-        Transaction: {
-          where: { purpose: "BASE_BOOKING" },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: { status: true },
-        },
+        ...bookingRowSelect,
         invoices: {
           where: {
             documentType: {
@@ -400,25 +436,11 @@ export async function getAdminBookingOperations(
     allows("audit") ? prisma.auditLog.count({ where: auditWhere }) : Promise.resolve(0),
   ]);
 
-  const downloadsByBooking = withDownloads ? await getBookingDownloads(reservations.map((reservation) => reservation.id)) : null;
-
   const bookingRows: AdminBookingRow[] = reservations.map((reservation) => {
-    const transaction = reservation.Transaction[0];
     const customerInvoice = reservation.invoices[0];
 
     return {
-      id: reservation.id,
-      bookingId: reservation.bookingId,
-      customerName: reservation.user.name || reservation.user.email || "Customer",
-      ownerName: reservation.listing.user.name || reservation.listing.user.email || "Owner",
-      studioName: reservation.listing.title,
-      studioLocation: reservation.listing.locationValue,
-      amount: reservation.totalPrice,
-      startDate: reservation.startDate.toISOString(),
-      startTime: reservation.startTime,
-      endTime: reservation.endTime,
-      lifecycleStatus: reservation.status,
-      paymentStatus: transaction?.status || "NO_PAYMENT",
+      ...toBookingRow(reservation),
       customerInvoiceId: customerInvoice?.id,
       customerInvoiceNumber: customerInvoice?.invoiceNumber,
       customerInvoiceStatus: customerInvoice?.status,
@@ -513,12 +535,123 @@ export async function getAdminBookingOperations(
     customerInvoiceTotal: invoiceCounts.customerInvoices,
     pendingCustomerInvoiceTotal: invoiceCounts.pendingCustomerInvoices,
     bookings: bookingRows,
-    downloadsByBooking,
     ownerInvoices: ownerInvoiceRows,
     vouchers: voucherRows.filter((voucher) => voucher.reservationMarkedForDeletion !== true),
     failures: visibleFailureRows,
     payouts: payoutRows,
     audits: auditRows,
+  };
+}
+
+export type FinanceOwnerGroup = MonthlyDocumentState & {
+  ownerId: string;
+  ownerName: string;
+  gstStatus: OwnerGstStatus;
+  studioCount: number;
+  bookingCount: number;
+  totalAmount: number;
+  bookings: AdminBookingRow[];
+};
+
+async function requireFinanceView() {
+  const currentUser = await requirePermission("documents.view");
+  if (!showsBookingDownloads(currentUser.role)) throw new Error("Unauthorized");
+  return currentUser;
+}
+
+async function getFinanceMonthGroups(month: string, currentMonth: string): Promise<FinanceOwnerGroup[]> {
+  const period = getPreviousMonthPeriod(referenceInFollowingMonth(month));
+  const reservations = await prisma.reservation.findMany({
+    where: { startDate: { gte: period.start, lte: period.end } },
+    select: {
+      ...bookingRowSelect,
+      listingId: true,
+      listing: { select: { ...bookingRowSelect.listing.select, userId: true } },
+    },
+  });
+
+  const groups = groupBookingsByOwner(reservations.map((reservation) => ({
+    ownerId: reservation.listing.userId,
+    ownerName: ownerNameOf(reservation.listing.user),
+    listingId: reservation.listingId,
+    amount: reservation.totalPrice,
+    startDate: reservation.startDate,
+    gstOwnedBy: reservation.Transaction[0]?.gstOwnedBy ?? null,
+    row: toBookingRow(reservation),
+  })));
+  const ownerIds = groups.map((group) => group.ownerId);
+
+  const [monthlyInvoices, gstProfiles] = await Promise.all([
+    getOwnerMonthlyInvoices(ownerIds, period),
+    prisma.paymentDetails.findMany({
+      where: { userId: { in: ownerIds } },
+      select: { userId: true, companyName: true, gstin: true },
+    }),
+  ]);
+  const profileHasGst = new Map(gstProfiles.map((profile) => [profile.userId, hasValidGST(profile)]));
+  const monthClosed = isMonthClosed(month, currentMonth);
+
+  return groups.map(({ gstOwners, ...group }) => ({
+    ...group,
+    gstStatus: ownerGstStatus(gstOwners, profileHasGst.get(group.ownerId) ?? false),
+    ...monthlyDocumentState(monthlyInvoices.get(group.ownerId) ?? [], monthClosed),
+  }));
+}
+
+const FINANCE_PAGE_SIZES = [10, 20, 50] as const;
+
+const financePageSchema = z.object({
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce.number().int().refine((size) => FINANCE_PAGE_SIZES.some((option) => option === size)).catch(FINANCE_PAGE_SIZES[0]),
+});
+
+export async function getFinanceBookingsByOwner(params: { month?: unknown; page?: unknown; pageSize?: unknown } = {}) {
+  await requireFinanceView();
+  const currentMonth = getCurrentMonthToDatePeriod().key;
+  const month = resolveFinanceMonth(params.month, currentMonth);
+  const { page: requestedPage, pageSize } = financePageSchema.parse({ page: params.page, pageSize: params.pageSize });
+
+  const groups = await getFinanceMonthGroups(month, currentMonth);
+  const { page, groups: pageGroups } = pageOwnerGroups(groups, requestedPage, pageSize);
+  const downloadsByBooking: Record<string, BookingDownload[]> = await getBookingDownloads(
+    pageGroups.flatMap((group) => group.bookings.map((booking) => booking.id))
+  );
+
+  return {
+    month,
+    monthOptions: financeMonthOptions(currentMonth).map((value) => ({ value, label: monthLabel(value) })),
+    page,
+    pageSize,
+    pageSizeOptions: [...FINANCE_PAGE_SIZES],
+    ownerTotal: groups.length,
+    groups: pageGroups,
+    downloadsByBooking,
+  };
+}
+
+export async function getFinanceBookingsCsv(params: { month?: unknown }) {
+  await requireFinanceView();
+  const currentMonth = getCurrentMonthToDatePeriod().key;
+  const month = resolveFinanceMonth(params.month, currentMonth);
+  const groups = await getFinanceMonthGroups(month, currentMonth);
+
+  return {
+    month,
+    rows: groups.flatMap((group) => group.bookings.map((booking) => ({
+      month,
+      owner: group.ownerName,
+      gstStatus: GST_STATUS_LABELS[group.gstStatus],
+      monthlyDocument: group.documents.map((document) => document.label).join(" + ") || group.pendingLabel,
+      bookingId: booking.bookingId,
+      studio: booking.studioName,
+      customer: booking.customerName,
+      startDate: booking.startDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      amount: booking.amount,
+      lifecycleStatus: booking.lifecycleStatus,
+      paymentStatus: booking.paymentStatus,
+    }))),
   };
 }
 

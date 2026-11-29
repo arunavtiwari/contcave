@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
 import React, { Suspense } from "react";
 
-import { getAdminBookingOperations } from "@/app/actions/adminBookingActions";
+import { getAdminBookingOperations, getFinanceBookingsByOwner } from "@/app/actions/adminBookingActions";
 import AdminBookingsClient from "@/components/admin/AdminBookingsClient";
 import { BOOKING_COLUMNS, BookingsTableHeader } from "@/components/admin/bookings/BookingsTable";
+import FinanceBookingsClient from "@/components/admin/bookings/FinanceBookingsClient";
+import FinanceBookingsSkeleton from "@/components/admin/bookings/FinanceBookingsSkeleton";
 import Skeleton from "@/components/ui/Skeleton";
 import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
-import { type AdminBookingTab, bookingTabFor, bookingTabsFor } from "@/lib/admin/bookingTabs";
+import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { requireAdminPage } from "@/lib/admin/guard";
 import type { UserRole } from "@/types/user";
 
@@ -74,14 +76,26 @@ async function BookingsData({
   return <AdminBookingsClient {...data} role={role} />;
 }
 
+async function FinanceBookingsData(params: { month?: string; page?: string; pageSize?: string }) {
+  const data = await getFinanceBookingsByOwner(params);
+  return <FinanceBookingsClient {...data} />;
+}
+
 export default async function AdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; tab?: string; pageSize?: string }>;
+  searchParams: Promise<{ page?: string; tab?: string; pageSize?: string; month?: string }>;
 }) {
   const currentUser = await requireAdminPage("bookings.view");
 
-  const { page, tab: requestedTab, pageSize } = await searchParams;
+  const { page, tab: requestedTab, pageSize, month } = await searchParams;
+  if (showsBookingDownloads(currentUser.role)) {
+    return (
+      <Suspense fallback={<FinanceBookingsSkeleton />}>
+        <FinanceBookingsData month={month} page={page} pageSize={pageSize} />
+      </Suspense>
+    );
+  }
   if (requestedTab === "jobLogs") {
     redirect("/admin/dashboard/logs");
   }
