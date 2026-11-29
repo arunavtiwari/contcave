@@ -12,6 +12,7 @@ import { InvoiceService } from "@/lib/invoice/service";
 import { decryptOwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
+import { gstOwnerFor } from "@/lib/payout/utils";
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
@@ -69,7 +70,7 @@ function endTimeForDate(date: Date, label: string) {
 
 function getOwnerPayoutData(ownerPaymentDetails: PaymentDetails | null, amount: number, payoutDueAt?: Date): Prisma.TransactionUncheckedUpdateInput {
   return {
-    ...ownerPayoutFields(decryptOwnerGstProfile(ownerPaymentDetails), amount),
+    ...ownerPayoutFields(gstOwnerFor(decryptOwnerGstProfile(ownerPaymentDetails)), amount),
     ...(payoutDueAt && ownerPaymentDetails ? { payoutDueAt } : {}),
   };
 }

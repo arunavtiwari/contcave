@@ -18,6 +18,7 @@ type State = {
     suggestions: string[];
     handedOff: boolean;
     error: string | null;
+    signInRequired: boolean;
     restored: boolean;
 };
 
@@ -29,6 +30,7 @@ const INITIAL: State = {
     suggestions: [],
     handedOff: false,
     error: null,
+    signInRequired: false,
     restored: false,
 };
 
@@ -117,6 +119,7 @@ export function useSpot() {
             setState((current) => ({
                 ...current,
                 error: null,
+                signInRequired: false,
                 suggestions: [],
                 messages: [...current.messages, outgoing],
                 pending: { text: "", cards: [], status: null },
@@ -133,6 +136,7 @@ export function useSpot() {
                 if (!response.ok || !response.body) {
                     const failure = (await response.json().catch(() => null)) as { error?: string } | null;
                     apply({ type: "error", message: failure?.error ?? "I couldn't reach the server. Please try again." });
+                    if (response.status === 401) setState((current) => ({ ...current, signInRequired: true }));
                     return;
                 }
 

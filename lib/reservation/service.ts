@@ -23,7 +23,7 @@ import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { InvoiceService } from "@/lib/invoice/service";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
+import { ownerPayoutFields, payoutGstOwner, type RecordedPayout, recordedPayoutSelect } from "@/lib/payout/ownerPayout";
 import prisma from "@/lib/prismadb";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
@@ -169,13 +169,14 @@ function getPayoutDueAt(startDate: Date, endTime: string) {
 
 function buildPayoutTransactionData(params: {
     gstProfile: OwnerGstProfile | null;
+    recorded: RecordedPayout | null;
     amount: number;
     startDate: Date;
     endTime: string;
     schedulePayout: boolean;
 }): Prisma.TransactionUncheckedUpdateInput {
     return {
-        ...ownerPayoutFields(params.gstProfile, params.amount),
+        ...ownerPayoutFields(payoutGstOwner(params.recorded, params.gstProfile), params.amount),
         ...(params.schedulePayout && params.gstProfile
             ? { payoutDueAt: getPayoutDueAt(params.startDate, params.endTime) }
             : {}),
@@ -476,6 +477,7 @@ export class ReservationService {
 
                 const payoutData = buildPayoutTransactionData({
                     gstProfile: decryptOwnerGstProfile(txn.listing.user.paymentDetails),
+                    recorded: null,
                     amount: txn.amount,
                     startDate,
                     endTime,
@@ -872,13 +874,7 @@ export class ReservationService {
             throw new UserFacingError("Only pending reservations can be approved");
         }
 
-        const payoutData = buildPayoutTransactionData({
-            gstProfile: decryptOwnerGstProfile(resv.listing.user.paymentDetails),
-            amount: resv.totalPrice,
-            startDate: resv.startDate,
-            endTime: resv.endTime,
-            schedulePayout: false,
-        });
+        const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
 
         await prisma.$transaction(async (tx) => {
             const update = await tx.reservation.updateMany({
@@ -887,16 +883,25 @@ export class ReservationService {
             });
             if (update.count !== 1) throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
 
-            if (Object.keys(payoutData).length > 0) {
-                await tx.transaction.updateMany({
-                    where: {
-                        reservationId,
-                        status: "SUCCESS",
-                        purpose: "BASE_BOOKING",
-                        OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
-                    },
-                    data: { ...payoutData, payoutDueAt: null },
+            const baseTransactions = await tx.transaction.findMany({
+                where: {
+                    reservationId,
+                    status: "SUCCESS",
+                    purpose: "BASE_BOOKING",
+                    OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
+                },
+                select: { id: true, amount: true, ...recordedPayoutSelect },
+            });
+            for (const transaction of baseTransactions) {
+                const payoutData = buildPayoutTransactionData({
+                    gstProfile,
+                    recorded: transaction,
+                    amount: transaction.amount,
+                    startDate: resv.startDate,
+                    endTime: resv.endTime,
+                    schedulePayout: false,
                 });
+                await tx.transaction.update({ where: { id: transaction.id }, data: { ...payoutData, payoutDueAt: null } });
             }
         });
 
@@ -1085,12 +1090,13 @@ export class ReservationService {
                     purpose: { in: ["BASE_BOOKING", "EXTENSION"] },
                     OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
                 },
-                select: { id: true, amount: true },
+                select: { id: true, amount: true, ...recordedPayoutSelect },
             });
 
             for (const transaction of payoutTransactions) {
                 const payoutData = buildPayoutTransactionData({
                     gstProfile,
+                    recorded: transaction,
                     amount: transaction.amount,
                     startDate: resv.startDate,
                     endTime: resv.endTime,
@@ -1159,11 +1165,12 @@ export class ReservationService {
                     purpose: "BASE_BOOKING",
                     OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
                 },
-                select: { id: true, amount: true },
+                select: { id: true, amount: true, ...recordedPayoutSelect },
             });
             for (const transaction of transactions) {
                 const payoutData = buildPayoutTransactionData({
                     gstProfile,
+                    recorded: transaction,
                     amount: transaction.amount,
                     startDate: resv.startDate,
                     endTime: resv.endTime,
