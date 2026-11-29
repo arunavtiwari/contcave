@@ -2,18 +2,25 @@
 import Link from "next/link";
 import React from "react";
 
+import { loadTransactionsPageAction } from "@/app/actions/dashboardListActions";
 import TransactionHistory from "@/components/profile/ManagePayments/TransactionHistory";
+import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { isOwner } from "@/lib/user/permissions";
 import { Transaction } from "@/types/transaction";
 import { SafeUser } from "@/types/user";
 
 interface TransactionClientProps {
   currentUser: SafeUser | null;
-  transactions?: Transaction[];
-  pagination?: { page: number; totalPages: number; total: number };
+  firstPage: ListPage<Transaction>;
 }
 
-const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, transactions = [], pagination }) => {
+const loadTransactionsPage = pageLoader(loadTransactionsPageAction);
+
+const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, firstPage }) => {
+  const transactions = useInfiniteList({ initial: firstPage, loadPage: loadTransactionsPage, followInitial: true });
+
   return (
     <div className="flex flex-col w-full gap-8">
       {currentUser && isOwner(currentUser.role) && (
@@ -27,26 +34,9 @@ const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, tran
         </div>
       )}
       <div>
-        <TransactionHistory transactions={transactions} />
+        <TransactionHistory transactions={transactions.list.items} />
+        <InfiniteListFooter sentinelRef={transactions.sentinelRef} status={transactions.status} onRetry={transactions.retry} noun="transactions" />
       </div>
-      {pagination && pagination.totalPages > 1 && (
-        <nav className="flex items-center justify-between gap-4" aria-label="Transaction pages">
-          <span className="text-sm text-muted-foreground">{pagination.total} transactions</span>
-          <div className="flex items-center gap-2">
-            {pagination.page > 1 && (
-              <Link className="rounded-full border px-4 py-2 text-sm" href={`/dashboard/transactions?page=${pagination.page - 1}`}>
-                Previous
-              </Link>
-            )}
-            <span className="text-sm">Page {pagination.page} of {pagination.totalPages}</span>
-            {pagination.page < pagination.totalPages && (
-              <Link className="rounded-full border px-4 py-2 text-sm" href={`/dashboard/transactions?page=${pagination.page + 1}`}>
-                Next
-              </Link>
-            )}
-          </div>
-        </nav>
-      )}
     </div>
   );
 };

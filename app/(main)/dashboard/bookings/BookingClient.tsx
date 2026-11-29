@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import React, { useCallback, useState } from "react";
 import { toast } from "sonner";
 
+import { loadBookingsPageAction } from "@/app/actions/dashboardListActions";
 import {
   createChargePaymentLinkAction,
   createExtensionPaymentLinkAction,
@@ -16,17 +17,24 @@ import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
+import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { openWhatsAppSupport } from "@/lib/whatsapp/whatsappSupport";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
 
 type Props = {
-  reservations: SafeReservation[];
+  firstPage: ListPage<SafeReservation>;
   currentUser?: SafeUser | null;
 };
 
-function BookingClient({ reservations, currentUser }: Props) {
+const loadBookingsPage = pageLoader(loadBookingsPageAction);
+
+function BookingClient({ firstPage, currentUser }: Props) {
   const router = useRouter();
+  const bookings = useInfiniteList({ initial: firstPage, loadPage: loadBookingsPage, followInitial: true });
+  const reservations = bookings.list.items;
   const [deletingId, setDeletingId] = useState("");
   const [isModalOpen, setModalOpen] = useState(false);
   const [modalAction, setModalAction] = useState<"cancel" | "delete" | "">("");
@@ -145,6 +153,7 @@ function BookingClient({ reservations, currentUser }: Props) {
           </div>
         ))}
       </div>
+      <InfiniteListFooter sentinelRef={bookings.sentinelRef} status={bookings.status} onRetry={bookings.retry} noun="bookings" />
 
       <ReservationDetailModal isOpen={isInfoModalOpen} onCloseAction={() => setInfoModalOpen(false)} reservation={infoReservation} />
 
