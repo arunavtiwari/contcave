@@ -2,7 +2,7 @@ import Skeleton from "@/components/ui/Skeleton";
 
 export default function DashboardLoading() {
     return (
-        <div className="flex flex-col gap-6 w-full py-4">
+        <div className="flex w-full flex-col gap-8">
             <Skeleton className="h-8 w-48" />
             <div className="flex flex-col gap-4">
                 {Array.from({ length: 5 }).map((_, i) => (

@@ -11,11 +11,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "My Bookings",
   description: "View and manage reservations you have made on ContCave.",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 import Heading from "@/components/ui/Heading";

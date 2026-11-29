@@ -11,11 +11,6 @@ import { getPropertiesPage } from "@/lib/dashboard/lists";
 export const metadata: Metadata = {
   title: "My Properties",
   description: "Manage the listings you host on ContCave, update details, and keep availability in sync.",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 import Heading from "@/components/ui/Heading";

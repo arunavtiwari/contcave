@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 
 import getAddons from '@/app/actions/getAddons';
 import getAmenities from '@/app/actions/getAmenities';
@@ -6,6 +7,10 @@ import getListingById from '@/app/actions/getListingById';
 import PropertyClient from '@/components/property/PropertyClient';
 import EmptyState from "@/components/ui/EmptyState";
 export const dynamic = "force-dynamic"
+
+export const metadata: Metadata = {
+  title: "Edit studio",
+};
 
 interface IParams {
   propertyId?: string;
