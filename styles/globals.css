@@ -113,6 +113,11 @@
 		scrollbar-gutter: stable;
 	}
 
+	/* The stable gutter already keeps the scrollbar's space; Radix's scroll lock would add it again. */
+	html body[data-scroll-locked] {
+		margin-right: 0 !important;
+	}
+
 	* {
 		border-color: var(--color-border);
 	}

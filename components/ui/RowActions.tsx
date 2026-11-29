@@ -40,7 +40,6 @@ export default function RowActions({ ariaLabel, actions, emptyTooltip, disabled 
     const item = (action: RowAction) => (
         <DropdownMenuItem
             key={action.label}
-            size="sm"
             icon={action.icon}
             label={action.label}
             href={action.href}
