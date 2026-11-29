@@ -1,5 +1,4 @@
 import Pill from "@/components/ui/Pill";
-import { cn } from "@/lib/utils";
 
 export type ListingKind = "STANDARD" | "CURATED";
 
@@ -8,14 +7,14 @@ const BADGES = {
     CURATED: { label: "Curated", variant: "curated-button", border: "border-warning/30" },
 } as const;
 
-export default function ListingTypeBadge({ listingType, className }: { listingType: ListingKind; className?: string }) {
+export default function ListingTypeBadge({ listingType }: { listingType: ListingKind }) {
     const badge = BADGES[listingType];
     return (
         <Pill
             label={badge.label}
             variant={badge.variant}
             size="xs"
-            className={cn("border text-[11px] font-semibold tracking-normal", badge.border, className)}
+            className={`bg-background/80 backdrop-blur-md text-[11px] font-semibold tracking-normal border ${badge.border}`}
         />
     );
 }

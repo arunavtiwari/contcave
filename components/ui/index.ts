@@ -32,6 +32,7 @@ export { default as Tabs } from "./Tabs";
 export * from "./Tabs";
 export { default as Textarea } from "./Textarea";
 export * from "./Textarea";
+export { default as TextLink } from "./TextLink";
 export { toast,default as Toaster } from "./Toast";
 export * from "./Toast";
 export { default as Tooltip } from "./Tooltip";

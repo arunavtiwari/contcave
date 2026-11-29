@@ -11,7 +11,7 @@ const pillVariants = cva(
             variant: {
                 solid: "bg-foreground text-background",
                 subtle: "bg-foreground/10 text-foreground",
-                glass: "bg-background/80 backdrop-blur-md text-foreground",
+                glass: "glass text-foreground border-border/40",
                 secondary: "bg-neutral-100 text-neutral-900 border-neutral-200",
                 neutral: "bg-neutral-50 text-neutral-600",
                 destructive: "bg-destructive text-destructive-foreground",
@@ -20,7 +20,7 @@ const pillVariants = cva(
                 info: "bg-info/10 text-info",
                 "card-feature": "bg-muted text-muted-foreground",
                 "card-category": "bg-neutral-100 text-neutral-900",
-                "card-rating": "bg-neutral-50 text-neutral-600",
+                "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",
                 "card-muted": "bg-neutral-100/50 text-neutral-500",
                 outline: "bg-white border-neutral-200 text-neutral-500 rounded-lg",
                 "verified-button": "bg-white border-green text-success",
