@@ -10,7 +10,7 @@ import {
     lightingTier,
     type ListingAccess,
 } from "@/lib/listing/equipment";
-import { cn, formatNumber } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 
 type Props = {
     carpetArea?: number | null;
@@ -19,7 +19,7 @@ type Props = {
     equipment: { policy: EquipmentPolicy | null; items: EquipmentItem[] } | null;
 };
 
-type Fact = { icon: IconType; label: string; caution?: boolean };
+type Fact = { icon: IconType; label: string };
 
 export default function ListingQuickFacts({ carpetArea, maximumPax, access, equipment }: Props) {
     const floor = floorChip(access);
@@ -29,21 +29,15 @@ export default function ListingQuickFacts({ carpetArea, maximumPax, access, equi
     const facts: Fact[] = [
         carpetArea ? { icon: LuRuler, label: `${formatNumber(carpetArea)} sq ft` } : null,
         maximumPax ? { icon: LuUsers, label: `Up to ${maximumPax} people` } : null,
-        floor ? { icon: LuBuilding2, label: floor.label, caution: floor.warning } : null,
+        floor ? { icon: LuBuilding2, label: floor.label } : null,
         tier ? { icon: LuLightbulb, label: LIGHTING_TIER_LABELS[tier] } : null,
     ].filter((fact): fact is Fact => fact !== null);
 
     return (
         <ul className="flex flex-wrap gap-2" aria-label="Quick facts">
-            {facts.map(({ icon, label, caution }) => (
+            {facts.map(({ icon, label }) => (
                 <li key={label}>
-                    <Pill
-                        icon={icon}
-                        label={label}
-                        variant="secondary"
-                        size="md"
-                        className={cn("tracking-normal [&>svg]:size-3.5", caution ? "[&>svg]:text-warning" : "[&>svg]:text-muted-foreground")}
-                    />
+                    <Pill icon={icon} label={label} variant="fact" size="md" />
                 </li>
             ))}
         </ul>

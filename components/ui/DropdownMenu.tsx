@@ -32,15 +32,16 @@ export function DropdownMenuSeparator({ className }: { className?: string }) {
 }
 
 const itemVariants = cva(
-  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted",
+  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11",
   {
     variants: {
       size: {
+        lg: "gap-3 px-3 py-2.5 text-[15px]",
         md: "text-sm",
         sm: "text-xs",
       },
       tone: {
-        default: "text-foreground [&_svg]:text-muted-foreground",
+        default: "text-foreground data-highlighted:bg-muted [&_svg]:text-muted-foreground",
         destructive: "text-destructive data-highlighted:bg-destructive/10",
       },
     },
@@ -58,13 +59,13 @@ type ItemProps = VariantProps<typeof itemVariants> & {
 export function DropdownMenuItem({ label, icon: Icon, href, onSelect, size, tone }: ItemProps) {
   const content = (
     <>
-      {Icon && <Icon size={size === "sm" ? 14 : 16} aria-hidden="true" className="shrink-0" />}
+      {Icon && <Icon size={size === "sm" ? 14 : size === "lg" ? 18 : 16} aria-hidden="true" className="shrink-0" />}
       <span className="leading-5">{label}</span>
     </>
   );
 
   return (
-    <Radix.Item asChild onSelect={onSelect} className={itemVariants({ size, tone })}>
+    <Radix.Item asChild onSelect={onSelect} className={cn(itemVariants({ size, tone }))}>
       {href?.startsWith("/api/") ? <a href={href}>{content}</a> : href ? <Link href={href}>{content}</Link> : <button type="button">{content}</button>}
     </Radix.Item>
   );

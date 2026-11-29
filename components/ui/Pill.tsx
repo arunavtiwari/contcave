@@ -22,6 +22,7 @@ const pillVariants = cva(
                 "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",
                 "card-muted": "bg-neutral-100/50 text-neutral-500",
                 outline: "bg-white border-neutral-200 text-neutral-500 rounded-lg",
+                fact: "bg-background border-border text-foreground tracking-normal [&>svg]:size-4 [&>svg]:text-muted-foreground",
                 "verified-button": "bg-white border-success text-success",
                 "curated-button": "bg-white border-warning text-neutral-500",
             },

@@ -1,47 +1,46 @@
-import { LuBuilding2, LuCar, LuTruck } from "react-icons/lu";
-
-import Heading from "@/components/ui/Heading";
-import IconList, { type IconListItem } from "@/components/ui/IconList";
 import { floorLabel, type ListingAccess, PARKING_LABELS, type ParkingType } from "@/lib/listing/equipment";
-import { tidyLabel } from "@/lib/strings";
+import { cn } from "@/lib/utils";
 
 const LIFT_LABELS: Record<string, string> = {
-    none: "no lift",
-    passenger: "passenger lift",
-    goods: "goods lift",
+    none: "No lift",
+    passenger: "Passenger lift",
+    goods: "Goods lift",
 };
 
-function floorText(access: ListingAccess): string | null {
-    const parts = [
-        access.floor != null ? floorLabel(access.floor) : null,
-        access.lift ? (LIFT_LABELS[access.lift] ?? access.lift) : null,
-    ].filter(Boolean);
-    return parts.length ? tidyLabel(parts.join(" · ")) : null;
-}
-
-function accessItems(access: ListingAccess): IconListItem[] {
-    const floor = floorText(access);
-    const items: Array<IconListItem | null> = [
-        floor ? { key: "floor", icon: LuBuilding2, label: floor } : null,
-        access.parking ? { key: "parking", icon: LuCar, label: PARKING_LABELS[access.parking as ParkingType] ?? access.parking } : null,
-        access.vehicleLoadIn != null
-            ? { key: "load-in", icon: LuTruck, label: access.vehicleLoadIn ? "Drive-up load-in" : "No drive-up load-in" }
-            : null,
-    ];
-    return items.filter((item): item is IconListItem => item !== null);
-}
-
-/** "Access and load-in" after the map. Any unknown (null) value is left out. */
+/** "Access and load-in" rows shown beside the map. Any unknown (null) value is left out. */
 export default function AccessDetails({ access }: { access: ListingAccess }) {
-    const items = accessItems(access);
-    const note = access.loadInNote?.trim();
-    if (items.length === 0 && !note) return null;
+    const rows: Array<{ label: string; value: string; warning?: boolean }> = [];
+
+    if (access.floor != null) rows.push({ label: "Floor", value: floorLabel(access.floor) });
+    if (access.lift) {
+        rows.push({ label: "Lift", value: LIFT_LABELS[access.lift] ?? access.lift, warning: access.lift === "none" });
+        rows.push({
+            label: "Goods lift",
+            value: access.lift === "goods" ? "Yes" : "No goods lift",
+            warning: access.lift !== "goods",
+        });
+    }
+    if (access.parking) {
+        rows.push({ label: "Parking", value: PARKING_LABELS[access.parking as ParkingType] ?? access.parking });
+    }
+    if (access.vehicleLoadIn != null) {
+        rows.push({ label: "Drive-up load-in", value: access.vehicleLoadIn ? "Yes" : "No" });
+    }
+    if (access.loadInNote?.trim()) rows.push({ label: "Load-in note", value: access.loadInNote.trim() });
+
+    if (rows.length === 0) return null;
 
     return (
-        <section aria-labelledby="access-heading" className="space-y-4">
-            <Heading as="h2" id="access-heading" title="Access and load-in" variant="h5" />
-            {items.length > 0 && <IconList items={items} />}
-            {note && <p className="text-sm text-muted-foreground">Load-in: {tidyLabel(note)}</p>}
-        </section>
+        <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold text-foreground">Access and load-in</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl border border-border p-4 text-sm">
+                {rows.map((row) => (
+                    <div key={row.label} className="contents">
+                        <dt className="text-muted-foreground">{row.label}</dt>
+                        <dd className={cn("text-foreground", row.warning && "font-medium text-warning")}>{row.value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
     );
 }

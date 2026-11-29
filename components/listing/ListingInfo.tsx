@@ -29,7 +29,6 @@ import Pill from "@/components/ui/Pill";
 import SafeHtml from "@/components/ui/SafeHtml";
 import StarRating from "@/components/ui/StarRating";
 import Textarea from "@/components/ui/Textarea";
-import TextLink from "@/components/ui/TextLink";
 import { CANCELLATION_POLICY_SUMMARY } from "@/constants/cancellation";
 import useCities from "@/hooks/useCities";
 import { isLatLng } from "@/lib/geo";
@@ -457,12 +456,10 @@ function ListingInfo({
       <div className="flex flex-col gap-4">
         <Heading as="h2" title="Where you'll be" variant="h5" />
         <Map center={getValidCenter()} area />
+        {access && <AccessDetails access={access} />}
       </div>
 
       <Divider />
-
-      {access && <AccessDetails access={access} />}
-      {access && <Divider />}
 
       <div className="flex flex-col gap-4">
         <Heading as="h2" title="Operational Timings" variant="h5" />
@@ -643,7 +640,7 @@ function ListingInfo({
       <div className="flex flex-col gap-4">
         <Heading as="h2" title="Cancellation Policy" variant="h5" />
         <p>{CANCELLATION_POLICY_SUMMARY}</p>
-        <TextLink href="/cancellation" className="w-fit">Know more about Cancellation Policy</TextLink>
+        <Button variant="link" size="sm" href="/cancellation" label="Know more about Cancellation Policy" />
 
       </div>
 
