@@ -11,7 +11,7 @@ const pillVariants = cva(
             variant: {
                 solid: "bg-foreground text-background",
                 subtle: "bg-foreground/10 text-foreground",
-                glass: "glass text-foreground border-border/40",
+                glass: "glass backdrop-blur-3xl! text-foreground border-border/40",
                 secondary: "bg-neutral-100 text-neutral-900 border-neutral-200",
                 neutral: "bg-neutral-50 text-neutral-600",
                 destructive: "bg-destructive text-destructive-foreground",

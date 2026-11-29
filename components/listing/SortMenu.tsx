@@ -34,7 +34,7 @@ export default function SortMenu({ compact = false }: { compact?: boolean }) {
                     fit
                     className={cn(
                         "group shrink-0 gap-1.5 hover:bg-background",
-                        compact ? "h-11" : "h-12",
+                        compact ? "h-11" : "h-10",
                         isDefault ? "border-border" : "border-foreground"
                     )}
                 >
