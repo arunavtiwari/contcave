@@ -34,6 +34,7 @@ import Pill from "@/components/ui/Pill";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
+import ToggleChip from "@/components/ui/ToggleChip";
 import { GST_PERCENT } from "@/constants/gst";
 import type { AdminStudioOption, AdminStudioSummary, OfflineBookingCreationResult } from "@/lib/admin/offlineBooking";
 import { computePayoutBreakdown, panFromGstin } from "@/lib/payout/breakdown";
@@ -126,7 +127,7 @@ function StudioOverviewSkeleton() {
       </div>
 
       {/* Host, phone, email, bank, GSTIN, property state */}
-      <div className="grid gap-3 pt-2 border-t border-border/70 sm:grid-cols-3">
+      <div className="grid gap-3 pt-2 border-t border-border/70 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="space-y-1.5">
             <Skeleton className="h-2.5 w-16 rounded" />
@@ -736,7 +737,7 @@ export default function CreateOfflineBookingModal({
         </div>
 
         <div className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Input
               id="customerName"
               label="Customer Name"
@@ -829,7 +830,7 @@ export default function CreateOfflineBookingModal({
         </div>
 
         <div className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Controller
               name="bookingDate"
               control={control}
@@ -947,23 +948,9 @@ export default function CreateOfflineBookingModal({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSelectAllSets}
-                    className="text-[11px] font-medium text-primary hover:underline transition-colors"
-                    disabled={isPending}
-                  >
-                    Entire Studio (All Sets)
-                  </button>
+                  <Button variant="link" size="sm" className="text-[11px] text-primary hover:text-primary/70" onClick={handleSelectAllSets} disabled={isPending} label="Entire Studio (All Sets)" />
                   <span className="text-muted-foreground text-xs">•</span>
-                  <button
-                    type="button"
-                    onClick={handleClearSets}
-                    className="text-[11px] font-medium text-muted-foreground hover:underline transition-colors"
-                    disabled={isPending}
-                  >
-                    Clear
-                  </button>
+                  <Button variant="link" size="sm" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={handleClearSets} disabled={isPending} label="Clear" />
                 </div>
               </div>
 
@@ -1007,7 +994,7 @@ export default function CreateOfflineBookingModal({
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Controller
               name="startTime"
               control={control}
@@ -1108,14 +1095,9 @@ export default function CreateOfflineBookingModal({
               />
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {PAYMENT_TERMS_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setValue("paymentTerms", preset, { shouldValidate: true })}
-                    className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground transition hover:bg-muted/80 hover:text-foreground"
-                  >
+                  <ToggleChip key={preset} size="xs" onClick={() => setValue("paymentTerms", preset, { shouldValidate: true })}>
                     {preset}
-                  </button>
+                  </ToggleChip>
                 ))}
               </div>
             </div>
@@ -1145,7 +1127,7 @@ export default function CreateOfflineBookingModal({
         </div>
 
         <div className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Input
               id="commissionPercent"
               label="Commission %"
@@ -1201,7 +1183,7 @@ export default function CreateOfflineBookingModal({
           </div>
 
           {selectedStudio && !studioHasGstin ? (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {watchNonGstModel === "principal" ? (
                 <Input
                   id="customStudioPrice"

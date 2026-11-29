@@ -59,7 +59,7 @@ const Categories = memo(function Categories(props: Props) {
             </div>
           ))}
         </div>
-        <div className="hidden shrink-0 md:block">
+        <div className="shrink-0">
           <Button
             label="Filters"
             icon={FiSliders}
