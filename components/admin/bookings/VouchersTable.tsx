@@ -19,7 +19,7 @@ import { formatINR, formatISTDateTime } from "@/lib/utils";
 
 type Props = {
   rows: AdminVoucherRow[];
-  footer: ReactNode;
+  footer?: ReactNode;
   isLoading: boolean;
   pageSize: number;
   canManage: boolean;

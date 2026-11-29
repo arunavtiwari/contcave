@@ -56,6 +56,34 @@ function formatVoucherNumber(type: PaymentVoucherType, financialYear: string, se
   return `${seriesFor(type)}-${financialYearShort(financialYear)}-${String(sequence).padStart(3, "0")}`;
 }
 
+type VoucherTransaction = Prisma.TransactionGetPayload<{
+  include: { user: true; listing: true; reservation: { include: { listing: true } } };
+}>;
+
+function voucherBookingDetails(transaction: VoucherTransaction) {
+  const reservation = transaction.reservation;
+  if (reservation) {
+    return {
+      bookingId: reservation.bookingId,
+      studioName: reservation.listing.title,
+      date: reservation.startDate,
+      startTime: reservation.startTime,
+      endTime: reservation.endTime,
+    };
+  }
+  const requested = (transaction.metadata || {}) as { startDate?: unknown; startTime?: unknown; endTime?: unknown };
+  if (!transaction.listing || typeof requested.startDate !== "string") {
+    throw new Error("Payment has no booking or requested slot to describe on the voucher");
+  }
+  return {
+    bookingId: transaction.bookingId,
+    studioName: transaction.listing.title,
+    date: new Date(`${requested.startDate}T00:00:00+05:30`),
+    startTime: typeof requested.startTime === "string" ? requested.startTime : null,
+    endTime: typeof requested.endTime === "string" ? requested.endTime : null,
+  };
+}
+
 function formatBookingTime(startTime?: string | null, endTime?: string | null) {
   return [startTime, endTime].filter(Boolean).join(" - ");
 }
@@ -273,25 +301,13 @@ export class PaymentVoucherService {
 
     const transaction = await prisma.transaction.findUnique({
       where: { id: transactionId },
-      include: {
-        user: true,
-        reservation: {
-          include: {
-            listing: true,
-            paymentVouchers: {
-              where: { voucherType: "RECEIPT_VOUCHER", transactionId },
-              take: 1,
-              orderBy: { createdAt: "desc" },
-            },
-          },
-        },
-      },
+      include: { user: true, listing: true, reservation: { include: { listing: true } } },
     });
 
     if (!transaction) throw new Error("Transaction not found");
-    if (!transaction.reservation) throw new Error("Reservation not found");
-    if (voucherType === "RECEIPT_VOUCHER" && transaction.status !== "SUCCESS") {
-      throw new Error("Cannot create a receipt voucher for an unsuccessful transaction");
+    const booking = voucherBookingDetails(transaction);
+    if (voucherType === "RECEIPT_VOUCHER" && transaction.status !== "SUCCESS" && transaction.status !== "REFUNDED") {
+      throw new Error("Cannot create a receipt voucher for a payment that was never received");
     }
     if (voucherType === "REFUND_VOUCHER" && transaction.status !== "REFUNDED") {
       throw new Error("Cannot create a refund voucher before the transaction is refunded");
@@ -301,7 +317,10 @@ export class PaymentVoucherService {
     const financialYear = getFinancialYear(issuedAt);
     const idempotencyKey = `${voucherType}:${transaction.id}`;
     const linkedVoucher = voucherType === "REFUND_VOUCHER"
-      ? transaction.reservation.paymentVouchers[0] || null
+      ? await prisma.paymentVoucher.findFirst({
+        where: { voucherType: "RECEIPT_VOUCHER", transactionId },
+        orderBy: { createdAt: "desc" },
+      })
       : null;
 
     const voucher = await createVoucherWithIdempotency({
@@ -326,7 +345,7 @@ export class PaymentVoucherService {
             idempotencyKey,
             status: "GENERATED",
             metadata: {
-              bookingId: transaction.reservation?.bookingId,
+              bookingId: booking.bookingId,
               cfOrderId: transaction.cfOrderId,
               cfPaymentId: transaction.cfPaymentId,
               reason: reason || transaction.description || null,
@@ -340,11 +359,11 @@ export class PaymentVoucherService {
       voucherNumber: voucher.voucherNumber,
       voucherType,
       issuedAt,
-      bookingId: transaction.reservation.bookingId,
+      bookingId: booking.bookingId,
       customerName: transaction.user.name || deliverableEmail(transaction.user.email) || "Customer",
-      studioName: transaction.reservation.listing.title,
-      bookingDate: transaction.reservation.startDate,
-      bookingTime: formatBookingTime(transaction.reservation.startTime, transaction.reservation.endTime),
+      studioName: booking.studioName,
+      bookingDate: booking.date,
+      bookingTime: formatBookingTime(booking.startTime, booking.endTime),
       paymentRef: transaction.cfPaymentId || transaction.cfOrderId || transaction.cfTxnRef || transaction.id,
       amount: transaction.amount,
       note: reason,
@@ -383,6 +402,37 @@ export class PaymentVoucherService {
       error: message.slice(0, 300),
     });
     return voucher;
+  }
+
+  static async retryPendingVoucherEmails(limit = 100) {
+    const retryCutoff = new Date(Date.now() - 5 * 60 * 1000);
+    const vouchers = await prisma.paymentVoucher.findMany({
+      where: {
+        voucherUrl: { not: "" },
+        OR: [{ emailSentAt: null }, { emailSentAt: { isSet: false } }],
+        AND: [{
+          OR: [
+            { status: "EMAIL_FAILED" },
+            { status: { in: ["EMAIL_PENDING", "RETRYING"] }, updatedAt: { lte: retryCutoff } },
+          ],
+        }],
+        retryCount: { lt: MAX_RETRY_COUNT },
+      },
+      select: { id: true },
+      take: limit,
+      orderBy: { updatedAt: "asc" },
+    });
+
+    const results: Array<{ voucherId: string; ok: boolean; error?: string }> = [];
+    for (const voucher of vouchers) {
+      try {
+        await this.retryVoucherEmail(voucher.id);
+        results.push({ voucherId: voucher.id, ok: true });
+      } catch (error) {
+        results.push({ voucherId: voucher.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return results;
   }
 
   static async retryVoucherEmail(voucherIdInput: string): Promise<PaymentVoucher> {

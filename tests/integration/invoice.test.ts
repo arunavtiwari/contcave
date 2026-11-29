@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { InvoiceService } from "@/lib/invoice/service";
+import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { trackCreated } from "../support/run-state";
@@ -18,9 +19,11 @@ async function createInvoiceFixture(params: {
   ownerHasGst: boolean;
   bookingDate?: Date;
   attachBilling?: boolean;
+  ownerId?: string;
 }) {
   const owner = await prisma.user.create({
     data: {
+      ...(params.ownerId ? { id: params.ownerId } : {}),
       name: `QA invoice owner ${params.suffix}`,
       email: qaEmail("owner", `invoice-owner-${params.suffix}`),
       phone: qaPhone("owner"),
@@ -167,7 +170,7 @@ describe("enterprise invoice service", () => {
     expect(results[0].invoice.id).toBe(results[1].invoice.id);
     expect(results[0].invoice.invoiceNumber).toBe(results[1].invoice.invoiceNumber);
     expect(results[0].invoice.documentType).toBe("CUSTOMER_STUDIO_TAX_INVOICE");
-    expect(results[0].invoice.invoiceNumber).toMatch(/^ST[A-F0-9]{4}-2627-\d{3,}$/);
+    expect(results[0].invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-\d{3,}$/);
     expect(results[0].invoice.igstAmount).toBe(180);
     expect(results[0].invoice.cgstAmount).toBe(0);
     expect(results[0].invoice.sgstAmount).toBe(0);
@@ -182,6 +185,50 @@ describe("enterprise invoice service", () => {
       where: { idempotencyKey: `CUSTOMER_STUDIO_TAX_INVOICE:${fixture.transaction.id}` },
     });
     expect(lockCount).toBe(1);
+  });
+
+  it("two studios whose ids end the same still get their own invoice series", async () => {
+    const sharedEnding = crypto.randomBytes(2).toString("hex");
+    const ownerIdEndingWith = () => `${crypto.randomBytes(10).toString("hex")}${sharedEnding}`;
+    const first = await createInvoiceFixture({ suffix: `series-a-${Date.now()}`, ownerHasGst: true, ownerId: ownerIdEndingWith() });
+    const second = await createInvoiceFixture({ suffix: `series-b-${Date.now()}`, ownerHasGst: true, ownerId: ownerIdEndingWith() });
+
+    const firstInvoice = await InvoiceService.ensureCustomerInvoiceForTransaction(first.transaction.id);
+    const secondInvoice = await InvoiceService.ensureCustomerInvoiceForTransaction(second.transaction.id);
+    trackCreated("invoice", firstInvoice.invoice.id);
+    trackCreated("invoice", secondInvoice.invoice.id);
+
+    expect(firstInvoice.invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-001$/);
+    expect(secondInvoice.invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-001$/);
+    expect(secondInvoice.invoice.invoiceNumber).not.toBe(firstInvoice.invoice.invoiceNumber);
+    expect(secondInvoice.invoice.invoiceNumber.length).toBeLessThanOrEqual(16);
+    await prisma.invoiceSeriesCode.deleteMany({ where: { ownerId: { in: [first.owner.id, second.owner.id] } } });
+  });
+
+  it("a payment refunded before any booking existed gets a receipt and a linked refund voucher", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `slot-conflict-${Date.now()}`, ownerHasGst: true });
+    const conflicted = await prisma.transaction.create({
+      data: {
+        userId: fixture.customer.id,
+        listingId: fixture.listing.id,
+        amount: 1180,
+        status: "REFUNDED",
+        description: "Refunded: slot was reserved by another booking",
+        paymentMethod: "Cashfree",
+        cfTxnRef: `qa_conflict_${Date.now()}`,
+        cfOrderId: `qa_conflict_order_${Date.now()}`,
+        metadata: { startDate: "2026-12-20", startTime: "11:00 AM", endTime: "1:00 PM" },
+      },
+    });
+    trackCreated("transaction", conflicted.id);
+
+    const receipt = await PaymentVoucherService.ensureReceiptVoucherForTransaction(conflicted.id);
+    const refund = await PaymentVoucherService.ensureRefundVoucherForTransaction(conflicted.id, "Refunded: slot was reserved by another booking");
+
+    expect(receipt.voucher.voucherType).toBe("RECEIPT_VOUCHER");
+    expect(receipt.voucher.reservationId).toBeNull();
+    expect(refund.voucher.linkedVoucherId).toBe(receipt.voucher.id);
+    expect(refund.voucher.amount).toBe(1180);
   });
 
   it("non-GST customer invoice is issued by ContCave in CC series", async () => {
@@ -324,6 +371,39 @@ describe("enterprise invoice service", () => {
     expect(invoiceCount).toBe(1);
   });
 
+  it("monthly owner document is created once per owner and month, whatever period end a run uses", async () => {
+    const monthStart = new Date("2026-05-31T18:30:00.000Z");
+    const fixture = await createInvoiceFixture({
+      suffix: `month-once-${Date.now()}`,
+      ownerHasGst: true,
+      bookingDate: new Date("2026-06-10T05:30:00.000Z"),
+    });
+    await prisma.reservation.update({
+      where: { id: fixture.reservation.id },
+      data: { checkedInAt: new Date("2026-06-10T05:30:00.000Z"), completedAt: new Date("2026-06-10T07:30:00.000Z") },
+    });
+
+    const lastDayRun = await InvoiceService.ensureMonthlyOwnerInvoice({
+      ownerId: fixture.owner.id,
+      periodStart: monthStart,
+      periodEnd: new Date("2026-06-30T18:25:00.000Z"),
+      documentType: "OWNER_MONTHLY_COMMISSION_INVOICE",
+    });
+    const firstDayRun = await InvoiceService.ensureMonthlyOwnerInvoice({
+      ownerId: fixture.owner.id,
+      periodStart: monthStart,
+      periodEnd: new Date("2026-06-30T18:29:59.999Z"),
+      documentType: "OWNER_MONTHLY_COMMISSION_INVOICE",
+    });
+    trackCreated("invoice", lastDayRun!.invoice.id);
+    trackCreated("invoice", firstDayRun!.invoice.id);
+
+    expect(firstDayRun!.invoice.id).toBe(lastDayRun!.invoice.id);
+    expect(await prisma.invoice.count({
+      where: { userId: fixture.owner.id, documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" },
+    })).toBe(1);
+  });
+
   it("non-GST owner bill of supply is generated without tax invoice commission type", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `nongst-${Date.now()}`,
@@ -349,7 +429,7 @@ describe("enterprise invoice service", () => {
     expect(statement).not.toBeNull();
     trackCreated("invoice", statement!.invoice.id);
     expect(statement!.invoice.documentType).toBe("OWNER_MONTHLY_BILL_OF_SUPPLY");
-    expect(statement!.invoice.invoiceNumber).toMatch(/^BOS[A-F0-9]{4}-2627-\d{3,}$/);
+    expect(statement!.invoice.invoiceNumber).toMatch(/^BOS[0-9A-Z]{4}-2627-\d{3,}$/);
     expect(statement!.invoice.gstAmount).toBe(0);
     expect(JSON.stringify(statement!.invoice.lineItems)).not.toMatch(/TDS|194C|194H|Form 16A/i);
   });

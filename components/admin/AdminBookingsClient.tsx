@@ -53,6 +53,7 @@ type Props = {
   ownerInvoices: AdminInvoiceRow[];
   vouchers: AdminVoucherRow[];
   failures: AdminInvoiceRow[];
+  failedVouchers: AdminVoucherRow[];
   payouts: AdminPayoutRow[];
   audits: AdminAuditRow[];
   role: UserRole;
@@ -72,6 +73,7 @@ export default function AdminBookingsClient({
   ownerInvoices,
   vouchers,
   failures,
+  failedVouchers,
   payouts,
   audits,
   role,
@@ -92,6 +94,7 @@ export default function AdminBookingsClient({
     ownerInvoices,
     vouchers,
     failures,
+    failedVouchers,
     payouts,
     audits,
   });
@@ -130,6 +133,7 @@ export default function AdminBookingsClient({
       ownerInvoices,
       vouchers,
       failures,
+      failedVouchers,
       payouts,
       audits,
     });
@@ -334,13 +338,26 @@ export default function AdminBookingsClient({
       {(optimisticTab === "ownerInvoices" || optimisticTab === "failures") && (
         <InvoicesTable
           rows={activeRows as AdminInvoiceRow[]}
-          footer={paginationFooter}
+          footer={optimisticTab === "failures" && data.failedVouchers.length > 0 ? undefined : paginationFooter}
           isLoading={isNavigating}
           pageSize={data.operationPageSize}
           canManage={canManage}
           isPending={isPending}
           pendingId={pendingInvoiceId}
           onRetry={retryInvoice}
+        />
+      )}
+
+      {optimisticTab === "failures" && data.failedVouchers.length > 0 && (
+        <VouchersTable
+          rows={data.failedVouchers}
+          footer={paginationFooter}
+          isLoading={isNavigating}
+          pageSize={data.operationPageSize}
+          canManage={canManage}
+          isPending={isPending}
+          pendingId={pendingVoucherId}
+          onRetry={retryVoucher}
         />
       )}
 

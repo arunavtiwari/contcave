@@ -135,6 +135,7 @@ export async function cleanupE2ERun(state: RunState) {
   await prisma.paymentVoucherSequence.deleteMany({ where: { id: { in: state.created.voucherSequence || [] } } });
   await prisma.invoice.deleteMany({ where: { id: { in: invoiceIds } } });
   await prisma.invoiceIdempotencyLock.deleteMany({ where: { idempotencyKey: { in: invoiceIdempotencyKeys } } });
+  await prisma.invoiceSeriesCode.deleteMany({ where: { ownerId: { in: userIds } } });
   await prisma.review.deleteMany({
     where: {
       OR: [

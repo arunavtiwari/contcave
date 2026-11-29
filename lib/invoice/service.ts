@@ -287,19 +287,54 @@ export function getCurrentMonthToDatePeriod(reference = new Date()): MonthPeriod
   return { start: startUtc, end: reference, key: getMonthKey(reference) };
 }
 
-function getSeries(documentType: InvoiceDocumentType, ownerId?: string) {
+function getSeries(documentType: InvoiceDocumentType, ownerSeriesCode?: string) {
   if (documentType === "OWNER_MONTHLY_COMMISSION_INVOICE") return "CCM";
-  if (documentType === "CUSTOMER_STUDIO_TAX_INVOICE") {
-    if (!ownerId) throw new Error("Studio invoice series requires an owner id");
-    const suffix = ownerId.slice(-4).toUpperCase();
-    return `ST${suffix}`;
-  }
-  if (documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY") {
-    if (!ownerId) throw new Error("Owner bill of supply series requires an owner id");
-    const suffix = ownerId.slice(-4).toUpperCase();
-    return `BOS${suffix}`;
+  if (documentType === "CUSTOMER_STUDIO_TAX_INVOICE" || documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY") {
+    if (!ownerSeriesCode) throw new Error("Owner invoice series requires the owner's series code");
+    return `${OWNER_SERIES_PREFIX[documentType]}${ownerSeriesCode}`;
   }
   return "CC";
+}
+
+const OWNER_SERIES_PREFIX = { CUSTOMER_STUDIO_TAX_INVOICE: "ST", OWNER_MONTHLY_BILL_OF_SUPPLY: "BOS" } as const;
+const SERIES_CODE_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const SERIES_CODE_ATTEMPTS = 20;
+
+function randomSeriesCode() {
+  return Array.from({ length: 4 }, () => SERIES_CODE_ALPHABET[Math.floor(Math.random() * SERIES_CODE_ALPHABET.length)]).join("");
+}
+
+async function seriesCodeOwners(code: string) {
+  const invoices = await prisma.invoice.findMany({
+    where: { OR: Object.values(OWNER_SERIES_PREFIX).map((prefix) => ({ invoiceNumber: { startsWith: `${prefix}${code}-` } })) },
+    select: { userId: true, documentType: true, reservation: { select: { listing: { select: { userId: true } } } } },
+  });
+  return new Set(invoices.map((invoice) =>
+    invoice.documentType === "CUSTOMER_STUDIO_TAX_INVOICE" ? invoice.reservation?.listing.userId : invoice.userId
+  ));
+}
+
+async function seriesCodeUsedByAnotherOwner(code: string, ownerId: string) {
+  const owners = await seriesCodeOwners(code);
+  return !owners.has(ownerId) && owners.size > 0;
+}
+
+async function ownerSeriesCode(ownerId: string): Promise<string> {
+  const existing = await prisma.invoiceSeriesCode.findUnique({ where: { ownerId } });
+  if (existing) return existing.code;
+
+  const candidates = [ownerId.slice(-4).toUpperCase(), ...Array.from({ length: SERIES_CODE_ATTEMPTS }, randomSeriesCode)];
+  for (const code of candidates) {
+    if (await seriesCodeUsedByAnotherOwner(code, ownerId)) continue;
+    try {
+      return (await prisma.invoiceSeriesCode.create({ data: { ownerId, code } })).code;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+      const claimed = await prisma.invoiceSeriesCode.findUnique({ where: { ownerId } });
+      if (claimed) return claimed.code;
+    }
+  }
+  throw new Error("Could not allocate a unique invoice series for this owner");
 }
 
 function formatInvoiceNumber(params: {
@@ -322,8 +357,9 @@ async function allocateInvoiceNumber(tx: TxClient, params: {
   documentType: InvoiceDocumentType;
   financialYear: string;
   ownerId?: string | null;
+  ownerSeriesCode?: string;
 }) {
-  const series = getSeries(params.documentType, params.ownerId || undefined);
+  const series = getSeries(params.documentType, params.ownerSeriesCode);
   const scopeKey = [
     params.financialYear,
     series,
@@ -720,6 +756,7 @@ export class InvoiceService {
       ],
     };
 
+    const seriesCode = studioHasGst ? await ownerSeriesCode(owner.id) : undefined;
     const invoice = await createInvoiceWithIdempotency({
       idempotencyKey,
       create: async (tx) => {
@@ -727,6 +764,7 @@ export class InvoiceService {
         documentType,
         financialYear,
         ownerId: studioHasGst ? owner.id : null,
+        ownerSeriesCode: seriesCode,
       });
 
       return await tx.invoice.create({
@@ -902,9 +940,11 @@ export class InvoiceService {
 
     if (relevantTxns.length === 0) return null;
 
-    const periodKey = `${params.periodStart.toISOString()}:${params.periodEnd.toISOString()}`;
-    const idempotencyKey = `${documentType}:${ownerId}:${periodKey}`;
-    const existing = await prisma.invoice.findFirst({ where: { idempotencyKey } });
+    const existing = await prisma.invoice.findFirst({
+      where: { userId: ownerId, documentType, periodStart: { gte: params.periodStart, lte: params.periodEnd } },
+      orderBy: { createdAt: "asc" },
+    });
+    const idempotencyKey = existing?.idempotencyKey || `${documentType}:${ownerId}:${getMonthKey(params.periodStart)}`;
     if (existing?.invoiceUrl && existing.storedAt) {
       return { invoice: existing, attachment: await downloadInvoiceAttachment(existing) };
     }
@@ -1010,6 +1050,7 @@ export class InvoiceService {
         ],
     };
 
+    const seriesCode = documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? undefined : await ownerSeriesCode(ownerId);
     const invoice = await createInvoiceWithIdempotency({
       idempotencyKey,
       create: async (tx) => {
@@ -1017,6 +1058,7 @@ export class InvoiceService {
         documentType,
         financialYear,
         ownerId: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? null : ownerId,
+        ownerSeriesCode: seriesCode,
       });
 
       return await tx.invoice.create({

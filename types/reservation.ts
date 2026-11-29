@@ -1,5 +1,6 @@
 import type { Prisma, Reservation } from "@prisma/client";
 
+import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import type { safeListing } from "@/types/listing";
 
 export type PublicReservationSlot = {
@@ -97,10 +98,7 @@ export type SafeReservation = Omit<
         status: string;
         requestedEndTime: string;
     }>;
-    receipts?: Array<{
-        invoiceNumber: string;
-        invoiceUrl: string;
-    }>;
+    documents?: BookingDownload[];
 };
 
 export type ReservationResult = {

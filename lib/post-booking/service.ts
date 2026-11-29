@@ -134,6 +134,12 @@ async function sendPaymentDocument(txnId: string) {
   await PaymentVoucherService.sendReceiptForTransaction(txnId);
 }
 
+async function sendReviewReceipt(txnId: string) {
+  await PaymentVoucherService.sendReceiptForTransaction(txnId).catch((error) => {
+    console.error("[PostBookingService] Receipt for payment under review failed:", error);
+  });
+}
+
 export class PostBookingService {
   static async getExtensionAvailability(reservationId: string, ownerId: string, allowAdmin = false) {
     const reservation = await prisma.reservation.findUnique({
@@ -658,7 +664,7 @@ export class PostBookingService {
     cfPaymentId?: string;
     reason: string;
   }) {
-    await prisma.$transaction(async (tx) => {
+    const markedForReview = await prisma.$transaction(async (tx) => {
       const extensionUpdate = await tx.extensionRequest.updateMany({
         where: { id: params.extensionId, status: { not: "PAID" } },
         data: {
@@ -668,13 +674,15 @@ export class PostBookingService {
           failureReason: params.reason,
         },
       });
-      if (extensionUpdate.count !== 1) return;
+      if (extensionUpdate.count !== 1) return false;
       await tx.transaction.update({
         where: { id: params.txnId },
         data: { status: "SUCCESS", cfPaymentId: params.cfPaymentId, payoutDueAt: null },
       });
       await writeSystemMessage(params.reservationId, "Extension payment needs admin review before it can be applied.", tx);
+      return true;
     });
+    if (markedForReview) await sendReviewReceipt(params.txnId);
   }
 
   private static async markChargePaymentReview(params: {
@@ -684,7 +692,7 @@ export class PostBookingService {
     cfPaymentId?: string;
     reason: string;
   }) {
-    await prisma.$transaction(async (tx) => {
+    const markedForReview = await prisma.$transaction(async (tx) => {
       const chargeUpdate = await tx.additionalCharge.updateMany({
         where: { id: params.chargeId, status: { not: "PAID" } },
         data: {
@@ -694,13 +702,15 @@ export class PostBookingService {
           failureReason: params.reason,
         },
       });
-      if (chargeUpdate.count !== 1) return;
+      if (chargeUpdate.count !== 1) return false;
       await tx.transaction.update({
         where: { id: params.txnId },
         data: { status: "SUCCESS", cfPaymentId: params.cfPaymentId, payoutDueAt: null },
       });
       await writeSystemMessage(params.reservationId, `Charge payment needs admin review: ${params.reason}`, tx);
+      return true;
     });
+    if (markedForReview) await sendReviewReceipt(params.txnId);
   }
 
   static async markExtensionPaymentFailed(txnId: string, reason = "Payment failed", cfPaymentId?: string) {
