@@ -32,13 +32,12 @@ export function DropdownMenuSeparator({ className }: { className?: string }) {
 }
 
 const itemVariants = cva(
-  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11",
+  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm outline-none transition-colors pointer-coarse:min-h-11",
   {
     variants: {
       size: {
-        lg: "gap-3 px-3 py-2.5 text-[15px]",
-        md: "text-sm",
-        sm: "text-xs",
+        md: "",
+        lg: "gap-3 px-3 py-2.5",
       },
       tone: {
         default: "text-foreground data-highlighted:bg-muted [&_svg]:text-muted-foreground",
@@ -59,7 +58,7 @@ type ItemProps = VariantProps<typeof itemVariants> & {
 export function DropdownMenuItem({ label, icon: Icon, href, onSelect, size, tone }: ItemProps) {
   const content = (
     <>
-      {Icon && <Icon size={size === "sm" ? 14 : size === "lg" ? 18 : 16} aria-hidden="true" className="shrink-0" />}
+      {Icon && <Icon size={16} aria-hidden="true" className="shrink-0" />}
       <span className="leading-5">{label}</span>
     </>
   );
