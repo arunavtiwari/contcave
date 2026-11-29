@@ -327,7 +327,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   const showCounter = newMessage.length >= COUNTER_THRESHOLD;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-8">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
         <Heading title={`Chat with ${initialBooking.counterpartName}`} />
         {initialBooking.counterpartWhatsAppUrl && (
