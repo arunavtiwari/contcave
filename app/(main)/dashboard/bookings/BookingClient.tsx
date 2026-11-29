@@ -19,6 +19,7 @@ import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { openWhatsAppSupport } from "@/lib/whatsapp/whatsappSupport";
 import { SafeReservation } from "@/types/reservation";
@@ -27,11 +28,12 @@ import { SafeUser } from "@/types/user";
 type Props = {
   firstPage: ListPage<SafeReservation>;
   currentUser?: SafeUser | null;
+  linkedReservation: SafeReservation | null;
 };
 
 const loadBookingsPage = pageLoader(loadBookingsPageAction);
 
-function BookingClient({ firstPage, currentUser }: Props) {
+function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
   const router = useRouter();
   const bookings = useInfiniteList({ initial: firstPage, loadPage: loadBookingsPage, followInitial: true });
   const reservations = bookings.list.items;
@@ -41,8 +43,7 @@ function BookingClient({ firstPage, currentUser }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [isRefundOpen, setRefundOpen] = useState(false);
   const [refundReservationId, setRefundReservationId] = useState<string>("");
-  const [isInfoModalOpen, setInfoModalOpen] = useState(false);
-  const [infoReservation, setInfoReservation] = useState<SafeReservation | null>(null);
+  const bookingDetail = useReservationDetail(linkedReservation);
 
   const resetModal = useCallback(() => {
     setModalOpen(false);
@@ -60,11 +61,6 @@ function BookingClient({ firstPage, currentUser }: Props) {
     setSelectedId(id);
     setModalAction("delete");
     setModalOpen(true);
-  }, []);
-
-  const handleShowInfo = useCallback((reservation: SafeReservation) => {
-    setInfoReservation(reservation);
-    setInfoModalOpen(true);
   }, []);
 
   const handleRefundContact = useCallback(() => {
@@ -149,13 +145,13 @@ function BookingClient({ firstPage, currentUser }: Props) {
                 Pending {reservation.pendingCharges![0].type === "DAMAGE" ? "damage" : "service"} charge: Rs. {reservation.pendingCharges![0].totalAmount}
               </Button>
             )}
-            <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onCancel={handleCancelModal} onChat={onChat} onDelete={handleDeleteModal} onShowInfo={handleShowInfo} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost={false} />
+            <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onCancel={handleCancelModal} onChat={onChat} onDelete={handleDeleteModal} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost={false} />
           </div>
         ))}
       </div>
       <InfiniteListFooter sentinelRef={bookings.sentinelRef} status={bookings.status} onRetry={bookings.retry} noun="bookings" />
 
-      <ReservationDetailModal isOpen={isInfoModalOpen} onCloseAction={() => setInfoModalOpen(false)} reservation={infoReservation} />
+      <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} />
 
       {isModalOpen && (
         <Modal isOpen={isModalOpen} onCloseAction={() => !deletingId && setModalOpen(false)} onSubmitAction={handleConfirmAction} title={modalAction === "cancel" ? "Cancel Reservation" : "Delete Reservation"} body={<p className="text-center">Are you sure you want to {modalAction === "cancel" ? "cancel" : "delete"} this reservation?</p>} actionLabel={modalAction === "cancel" ? "Cancel Reservation" : "Delete Reservation"} />

@@ -3,6 +3,7 @@ import "server-only";
 import crypto from "crypto";
 
 import { listingPath } from "@/lib/listing/seo";
+import { isListingPublic, type VisibilityFields } from "@/lib/listing/visibility";
 
 export const LISTING_PREVIEW_PARAM = "preview";
 
@@ -10,13 +11,9 @@ export const LISTING_PREVIEW_TTL_DAYS = 30;
 const PREVIEW_TTL_SECONDS = LISTING_PREVIEW_TTL_DAYS * 24 * 60 * 60;
 const EXPIRY_PATTERN = /^[0-9a-z]{1,10}$/;
 
-type VisibilityFields = { active: boolean; status: string; listingType: string | null };
 type ShareableListing = VisibilityFields & { id: string; slug: string | null };
 
 export type ListingShareLink = { path: string; expiresAt: string | null };
-
-export const isListingPublic = (listing: VisibilityFields) =>
-  listing.active && (listing.status === "VERIFIED" || listing.listingType === "CURATED");
 
 let signingKey: Buffer | undefined;
 

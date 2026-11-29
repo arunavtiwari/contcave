@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getTransactionsPage } from "@/app/actions/getTransactions";
+import { isObjectId } from "@/lib/db/objectId";
 import type { ListPage } from "@/lib/infiniteList";
 import { ListingService } from "@/lib/listing/service";
 import { ReservationService } from "@/lib/reservation/service";
@@ -13,9 +14,20 @@ async function reservationsPage(params: { userId: string } | { authorId: string 
     return { items: reservations, page: pagination.page, totalPages: pagination.totalPages };
 }
 
+async function findReservation(params: { userId: string } | { authorId: string }, reservationId: string | undefined) {
+    if (!reservationId || !isObjectId(reservationId)) return null;
+    const { reservations } = await ReservationService.getReservationsPage({ ...params, reservationId }, { pageSize: 1 });
+    return reservations[0] ?? null;
+}
+
 export const getBookingsPage = (userId: string, page = 1) => reservationsPage({ userId }, page);
 
 export const getHostReservationsPage = (userId: string, page = 1) => reservationsPage({ authorId: userId }, page);
+
+export const getBooking = (userId: string, reservationId: string | undefined) => findReservation({ userId }, reservationId);
+
+export const getHostReservation = (userId: string, reservationId: string | undefined) =>
+    findReservation({ authorId: userId }, reservationId);
 
 export const getFavoritesPage = (favoriteIds: string[], page = 1) =>
     ListingService.getFavoriteListingsPage(favoriteIds, page, DASHBOARD_PAGE_SIZE);

@@ -3,6 +3,7 @@ import "server-only";
 import type { ChatBooking } from "@/lib/chat/types";
 import { normalizePhone } from "@/lib/phone";
 import prisma from "@/lib/prismadb";
+import { bookingDetailPath } from "@/lib/reservation/links";
 import { isChatReadOnly } from "@/lib/reservation/status";
 
 export async function getAuthorizedChatReservation(
@@ -69,6 +70,7 @@ export async function getAuthorizedChatReservation(
       ? reservation.user?.name || "Guest"
       : reservation.listing?.title || "Host",
     counterpartWhatsAppUrl: !readOnly && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
+    bookingHref: bookingDetailPath(reservationId, viewerIsHost),
     listing: reservation.listing
       ? {
           title: reservation.listing.title,

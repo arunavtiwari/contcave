@@ -1,5 +1,7 @@
 import { ListingCardData } from "@/components/listing/ListingCard";
+import { isListingPublic } from "@/lib/listing/visibility";
 import { SafeReservation } from "@/types/reservation";
+import type { SafeUser } from "@/types/user";
 
 /**
  * Normalizes images from various data sources.
@@ -43,9 +45,14 @@ export const getDisplayTitle = (data: ListingCardData | undefined): string => {
  */
 export const getListingHref = (
     data: ListingCardData | undefined,
-    onEdit?: (id: string) => void
-): string => {
+    onEdit?: (id: string) => void,
+    viewer?: Pick<SafeUser, "id" | "role"> | null
+): string | null => {
     if (data?.href) return data.href;
     if (onEdit) return `/dashboard/properties/${data?.id}`;
+    const canPreview = Boolean(viewer && (viewer.role === "ADMIN" || viewer.id === data?.userId));
+    if (!canPreview && data?.status && !isListingPublic({ active: data.active ?? true, status: data.status, listingType: data.listingType ?? null })) {
+        return null;
+    }
     return `/studio/${data?.slug || data?.id}`;
 };
