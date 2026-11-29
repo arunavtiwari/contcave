@@ -8,11 +8,6 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Profile",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 const ProfilePage = async ({

@@ -11,11 +11,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Saved Spaces",
   description: "Quickly access the studios and listings you've marked as favourites on ContCave.",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 import Heading from "@/components/ui/Heading";

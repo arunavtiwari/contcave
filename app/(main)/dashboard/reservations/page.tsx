@@ -9,11 +9,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Customer Reservations",
   description: "Track and manage upcoming reservations across your ContCave listings.",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 import { Suspense } from "react";

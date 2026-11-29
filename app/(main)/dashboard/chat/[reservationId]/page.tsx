@@ -9,11 +9,6 @@ import { getAuthorizedChatReservation } from "@/lib/chat/reservation";
 export const metadata: Metadata = {
   title: "Reservation Chat",
   description: "Coordinate with guests and hosts in a secure ContCave chat room for this reservation.",
-  robots: {
-    index: false,
-    follow: false,
-    googleBot: { index: false, follow: false },
-  },
 };
 
 interface IParams {
