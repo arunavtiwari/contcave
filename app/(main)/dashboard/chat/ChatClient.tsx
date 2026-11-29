@@ -2,11 +2,12 @@
 
 import Ably from "ably";
 import Image from "next/image";
-import { FC, useEffect, useMemo, useRef, useState } from "react";
+import { FC, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
-import { IoSend } from "react-icons/io5";
+import { IoChatbubblesOutline, IoLockClosedOutline, IoSend } from "react-icons/io5";
 
 import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import Tooltip from "@/components/ui/Tooltip";
@@ -18,7 +19,7 @@ import {
   normalizeAddons,
 } from "@/lib/chat/bookingDisplay";
 import type { ChatBooking } from "@/lib/chat/types";
-import { formatINR, formatISTDateTime } from "@/lib/utils";
+import { cn, formatINR, formatISTDate, formatISTTime } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 interface ChatClientProps {
@@ -28,6 +29,8 @@ interface ChatClientProps {
 }
 
 const MAX_MESSAGE_LENGTH = 2000;
+const COUNTER_THRESHOLD = MAX_MESSAGE_LENGTH - 200;
+const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit", hour12: true };
 
 interface Message {
   id: string;
@@ -103,6 +106,8 @@ function mergeMessages(existing: Message[], incoming: Message[]) {
     (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime()
   );
 }
+
+const dayKey = (timestamp: string) => formatISTDate(timestamp);
 
 const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationId }) => {
   const [messages, setMessages] = useState<Message[]>(() => initialBooking.messages ?? []);
@@ -297,14 +302,29 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   const addonsCharge = addons.reduce((acc, value) => acc + value.qty * value.price, 0);
   const duration = calculateDurationHours(initialBooking.startTime, initialBooking.endTime);
   const propertyCharge = Math.max(0, initialBooking.totalPrice - addonsCharge);
-  const bookingDateLabel = formatBookingDate(initialBooking.startDate);
-  const bookingTimeLabel =
-    initialBooking.startTime && initialBooking.endTime
-      ? `${formatTimeString(initialBooking.startTime)} – ${formatTimeString(initialBooking.endTime)}`
-      : "—";
+  const bookingDetails = [
+    { label: "Date", value: formatBookingDate(initialBooking.startDate) },
+    {
+      label: "Time",
+      value:
+        initialBooking.startTime && initialBooking.endTime
+          ? `${formatTimeString(initialBooking.startTime)} – ${formatTimeString(initialBooking.endTime)}`
+          : "—",
+    },
+    { label: "Duration", value: duration > 0 ? `${duration} ${duration === 1 ? "hour" : "hours"}` : "—" },
+  ];
+  const priceLines = [
+    { label: "Studio", value: propertyCharge },
+    ...addons.map((addon) => ({
+      label: addon.qty > 1 ? `${addon.name} × ${addon.qty}` : addon.name,
+      value: addon.qty * addon.price,
+    })),
+  ];
+  const listingTitle = initialBooking.listing?.title ?? initialBooking.counterpartName;
   const propertyImage = initialBooking.listing?.imageSrc?.find(
     (image): image is string => typeof image === "string" && image.trim().length > 0
   );
+  const showCounter = newMessage.length >= COUNTER_THRESHOLD;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-8">
@@ -317,7 +337,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`WhatsApp ${initialBooking.counterpartName}`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground transition hover:bg-muted"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-foreground focus-visible:outline-none sm:px-4"
             >
               <FaWhatsapp size={18} className="text-whatsapp" />
               <span className="hidden sm:inline">WhatsApp</span>
@@ -325,137 +345,171 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
           </Tooltip>
         )}
       </div>
-      <div className="flex w-full flex-col gap-5 lg:min-h-0 lg:flex-1 lg:flex-row">
-        <div className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-muted lg:h-auto lg:min-h-112 lg:flex-1">
-          <div ref={messagesRef} className="grow overflow-y-auto p-4">
-            <div className="flex flex-col space-y-4">
-              {error && (
-                <div className="rounded-xl border border-destructive/10 bg-destructive/5 px-4 py-3 text-sm text-danger-text font-medium">
-                  {error}
-                </div>
-              )}
-              {messages.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No messages yet.</div>
-              ) : (
-                messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`flex ${message.senderId === userId ? "justify-end" : "justify-start"}`}
-                  >
-                    <div className="max-w-[85%] md:max-w-sm">
-                      <div
-                        className={`p-3 rounded-2xl px-4 text-sm ${message.senderId === userId
-                          ? "bg-foreground text-background rounded-tr-none"
-                          : "border border-border bg-background text-foreground rounded-tl-none"
-                          }`}
-                      >
-                        {message.text}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-2 px-1">
-                        {message.name} - {formatISTDateTime(message.timestamp)}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+      <div className="flex w-full flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+        <section
+          aria-label={`Messages with ${initialBooking.counterpartName}`}
+          className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background lg:h-auto lg:min-h-112 lg:flex-1"
+        >
+          <div ref={messagesRef} className="grow overflow-y-auto px-4 py-5 sm:px-6">
+            {messages.length === 0 ? (
+              <EmptyState
+                size="panel"
+                icon={IoChatbubblesOutline}
+                title={initialBooking.readOnly ? "No messages" : "No messages yet"}
+                subtitle={
+                  initialBooking.readOnly
+                    ? undefined
+                    : `Send ${initialBooking.counterpartName} a message about your booking.`
+                }
+              />
+            ) : (
+              <ol className="flex flex-col">
+                {messages.map((message, index) => {
+                  const previous = messages[index - 1];
+                  const next = messages[index + 1];
+                  const isNewDay = !previous || dayKey(previous.timestamp) !== dayKey(message.timestamp);
+                  const endsRun =
+                    !next ||
+                    next.senderId !== message.senderId ||
+                    dayKey(next.timestamp) !== dayKey(message.timestamp);
+                  const isOwn = message.senderId !== null && message.senderId === userId;
+                  const isSystem = message.senderId === null;
+
+                  return (
+                    <Fragment key={message.id}>
+                      {isNewDay && (
+                        <li className={cn("text-center text-xs font-medium text-muted-foreground", index > 0 ? "my-6" : "mb-6")}>
+                          {dayKey(message.timestamp)}
+                        </li>
+                      )}
+                      {isSystem ? (
+                        <li className="my-2 flex justify-center">
+                          <p className="max-w-md rounded-xl bg-muted px-4 py-2 text-center text-sm text-muted-foreground">
+                            {message.text}
+                          </p>
+                        </li>
+                      ) : (
+                        <li className={cn("flex flex-col", isOwn ? "items-end" : "items-start", endsRun ? "mb-4" : "mb-1")}>
+                          <p
+                            className={cn(
+                              "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed md:max-w-md",
+                              isOwn ? "bg-foreground text-background" : "bg-muted text-foreground",
+                              isOwn && endsRun && "rounded-br-md",
+                              !isOwn && endsRun && "rounded-bl-md"
+                            )}
+                          >
+                            {message.text}
+                          </p>
+                          {endsRun && (
+                            <p className="mt-1.5 flex gap-1.5 px-1 text-xs text-muted-foreground">
+                              {!isOwn && <span className="font-medium text-foreground">{message.name}</span>}
+                              <time dateTime={message.timestamp}>{formatISTTime(message.timestamp, TIME_FORMAT)}</time>
+                            </p>
+                          )}
+                        </li>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </ol>
+            )}
           </div>
 
-          <div className="flex-none p-4 border-t border-border bg-background">
-            <div className="text-xs text-muted-foreground mb-2 flex items-center justify-between font-medium">
-              <span>{initialBooking.readOnly ? "Read-only" : isChannelReady ? "Connected" : "Connecting..."}</span>
-              <span>{newMessage.length}/{MAX_MESSAGE_LENGTH}</span>
-            </div>
-            <Input
-                id="chat-message"
-                aria-label="Message"
-                size="lg"
-                placeholder={initialBooking.readOnly ? "This chat is read-only." : "Type a message..."}
-                value={newMessage}
-                onChange={(event) => {
-                  setNewMessage(event.target.value);
-                  setError(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void handleSend();
+          <div className="flex-none border-t border-border p-3 sm:p-4">
+            {initialBooking.readOnly ? (
+              <p className="flex items-center justify-center gap-2 py-1 text-sm text-muted-foreground">
+                <IoLockClosedOutline aria-hidden="true" className="size-4 shrink-0" />
+                This chat is closed because the booking is no longer active.
+              </p>
+            ) : (
+              <>
+                <Input
+                  id="chat-message"
+                  aria-label="Message"
+                  size="lg"
+                  placeholder={isChannelReady ? "Write a message" : "Connecting…"}
+                  value={newMessage}
+                  onChange={(event) => {
+                    setNewMessage(event.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      void handleSend();
+                    }
+                  }}
+                  disabled={isSending}
+                  maxLength={MAX_MESSAGE_LENGTH}
+                  autoComplete="off"
+                  enterKeyHint="send"
+                  data-testid="chat-input"
+                  customRightContent={
+                    <Button
+                      isIconOnly
+                      className="size-9 shrink-0 rounded-lg hover:opacity-90 sm:size-9 disabled:border-muted disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                      onClick={() => {
+                        void handleSend();
+                      }}
+                      disabled={!newMessage.trim() || isSending || !isChannelReady}
+                      aria-label="Send message"
+                      data-testid="chat-send-button"
+                    >
+                      <IoSend size={15} />
+                    </Button>
                   }
-                }}
-                disabled={isSending || initialBooking.readOnly}
-                maxLength={MAX_MESSAGE_LENGTH}
-                data-testid="chat-input"
-                customRightContent={<Button
-                isIconOnly
-                className="size-8 shrink-0 rounded-lg hover:opacity-90 sm:size-8 disabled:border-muted disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                onClick={() => {
-                  void handleSend();
-                }}
-                disabled={!newMessage.trim() || isSending || !isChannelReady || initialBooking.readOnly}
-                aria-label="Send message"
-                data-testid="chat-send-button"
-              >
-                <IoSend size={14} />
-              </Button>} />
+                />
+                {(error || showCounter) && (
+                  <div className="mt-2 flex items-start justify-between gap-3 px-1 text-xs">
+                    <p role="alert" className="font-medium text-danger-text">{error}</p>
+                    {showCounter && (
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {newMessage.length}/{MAX_MESSAGE_LENGTH}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className="w-full shrink-0 rounded-xl border border-border bg-background p-5 lg:w-85 lg:overflow-y-auto">
+        <aside
+          aria-label="Booking details"
+          className="w-full shrink-0 rounded-xl border border-border bg-background p-4 lg:w-85 lg:overflow-y-auto"
+        >
           {propertyImage ? (
             <Image
               src={propertyImage}
-              alt="Property Image"
+              alt={listingTitle}
               width={340}
-              height={220}
+              height={212}
+              sizes="(min-width: 1024px) 340px, 100vw"
               className="aspect-16/10 w-full rounded-lg object-cover"
             />
           ) : null}
-          <h2 className="mt-4 text-xl font-bold leading-tight text-foreground">
-            {initialBooking.listing?.title}
-          </h2>
-          <div className="mt-4 flex flex-col gap-3 text-sm">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-              <span className="text-muted-foreground">Date of booking:</span>
-              <span className="text-right font-bold text-foreground">{bookingDateLabel}</span>
+          <h2 className="mt-3 text-lg font-semibold leading-snug text-foreground">{listingTitle}</h2>
+          <dl className="mt-3 flex flex-col gap-2 text-sm">
+            {bookingDetails.map((item) => (
+              <div key={item.label} className="flex items-start justify-between gap-4">
+                <dt className="text-muted-foreground">{item.label}</dt>
+                <dd className="text-right font-medium text-foreground">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <dl className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-sm">
+            {priceLines.map((line) => (
+              <div key={line.label} className="flex items-start justify-between gap-4">
+                <dt className="text-muted-foreground">{line.label}</dt>
+                <dd className="text-right tabular-nums text-foreground">{formatINR(line.value)}</dd>
+              </div>
+            ))}
+            <div className="flex items-center justify-between gap-4 text-base font-semibold text-foreground">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{formatINR(initialBooking.totalPrice)}</dd>
             </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-              <span className="text-muted-foreground">Time:</span>
-              <span className="text-right font-bold text-foreground">{bookingTimeLabel}</span>
-            </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-              <span className="text-muted-foreground">Duration:</span>
-              <span className="text-right font-bold text-foreground">
-                {duration > 0 ? `${duration} hours` : "—"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-              <span className="text-muted-foreground">Add-ons:</span>
-              <span className="text-right font-bold text-foreground">
-                {addons.length > 0 ? addons.map((item) => item.name).join(", ") : "None"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-t border-border pt-3">
-              <span className="text-muted-foreground">Add-ons Charge:</span>
-              <span className="text-right font-bold text-foreground">{formatINR(addonsCharge)}</span>
-            </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-              <span className="text-muted-foreground">Property Charge:</span>
-              <span className="text-right font-bold text-foreground">
-                {formatINR(propertyCharge)}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-t border-border pt-3">
-              <span className="font-bold text-foreground">Total:</span>
-              <span className="text-right font-bold text-foreground">{formatINR(initialBooking.totalPrice)}</span>
-            </div>
-          </div>
-        </div>
+          </dl>
+        </aside>
       </div>
     </div>
   );
