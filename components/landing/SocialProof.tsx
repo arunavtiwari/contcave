@@ -85,10 +85,10 @@ const SocialProof = () => {
           title="Real shoots, real spaces."
         />
 
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-center">
-          <div className="w-full lg:w-85 lg:shrink-0">
+        <div className="flex flex-col gap-8 md:flex-row md:items-center">
+          <div className="w-full md:w-67.5 md:shrink-0">
             <div
-              className="relative overflow-hidden rounded-3xl aspect-9/16 max-h-120 "
+              className="relative mx-auto overflow-hidden rounded-3xl aspect-9/16 max-h-120"
             >
               <video
                 src="/videos/shoot_1.mp4"
@@ -123,7 +123,7 @@ const SocialProof = () => {
             whileInView={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, delay: 0.1 }}
             viewport={{ once: true }}
-            className="min-w-0 flex-1"
+            className="@container min-w-0 flex-1"
           >
             <Swiper
               modules={[Navigation]}
@@ -132,7 +132,7 @@ const SocialProof = () => {
             >
               {chunk(reviews, REVIEWS_PER_PAGE).map((page, i) => (
                 <SwiperSlide key={i}>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
                     {page.map((review, j) => (
                       <ReviewCard key={j} review={review} />
                     ))}
