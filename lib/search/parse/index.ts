@@ -27,6 +27,7 @@ const parseInput = (text: string, today: string) => `Today: ${formatDateKey(toda
 
 export async function parseQueryWithAi(text: string, today: string): Promise<ParsedQuery> {
     const raw = await generateClaudeJson({
+        feature: "search.parse",
         label: "search parse",
         maxTokens: SEARCH_CONFIG.ai.maxTokens.parse,
         system: PARSE_INSTRUCTIONS,
@@ -110,6 +111,7 @@ export async function refineQuery(current: ParsedQuery, followUp: string, contex
     const text = prepareQueryText(followUp);
     const rules = refineWithRules(current, text, context.today);
     const refined = await withAiFallback(rules, context, async () => sanitizeQuery(await generateClaudeJson({
+        feature: "search.parse",
         label: "search parse",
         maxTokens: SEARCH_CONFIG.ai.maxTokens.parse,
         system: REFINE_INSTRUCTIONS,

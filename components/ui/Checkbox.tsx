@@ -5,7 +5,7 @@ import { IoCheckmark } from "react-icons/io5";
 
 import { cn } from "@/lib/utils";
 
-export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
     label?: string;
     onCheckedChange?: (checked: boolean) => void;
 }

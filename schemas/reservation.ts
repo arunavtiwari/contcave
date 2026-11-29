@@ -2,10 +2,6 @@ import { z } from "zod";
 
 import { objectIdSchema } from "@/schemas/common";
 
-export const cancelReservationSchema = z.object({
-    reservationId: objectIdSchema,
-});
-
 export const updateReservationSchema = z.object({
     reservationId: objectIdSchema,
     status: z.enum(["CONFIRMED", "CANCELLED"]),
@@ -52,14 +48,6 @@ export const updateAdditionalChargeSchema = z.object({
     note: z.string().trim().max(500).optional(),
 });
 
-export const recordRefundSchema = z.object({
-    reservationId: objectIdSchema,
-    status: z.enum(["REFUNDED", "PARTIALLY_REFUNDED"]),
-    amount: z.coerce.number().positive("Refund amount must be greater than zero")
-        .refine((value) => Number.isInteger(Math.round(value * 100 * 1e6) / 1e6), "Refund amount can have at most 2 decimal places"),
-    note: z.string().trim().max(500).optional(),
-});
-
 export const deleteReservationSchema = z.object({
     reservationId: objectIdSchema,
 });
@@ -68,9 +56,3 @@ export const checkBookingSchema = z.object({
     listingId: objectIdSchema,
 });
 
-export type CancelReservationSchema = z.infer<typeof cancelReservationSchema>;
-export type UpdateReservationSchema = z.infer<typeof updateReservationSchema>;
-export type CreateExtensionRequestSchema = z.infer<typeof createExtensionRequestSchema>;
-export type CreateAdditionalChargeSchema = z.infer<typeof createAdditionalChargeSchema>;
-export type DeleteReservationSchema = z.infer<typeof deleteReservationSchema>;
-export type CheckBookingSchema = z.infer<typeof checkBookingSchema>;

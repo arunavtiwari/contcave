@@ -4,7 +4,7 @@ import { buildWhatsAppUrl } from "./urls";
  * Client-side WhatsApp support link utility.
  * Centralises the wa.me URL generation used in BookingCard and BookingClient.
  */
-export function buildWhatsAppSupportUrl(message: string): string {
+function buildWhatsAppSupportUrl(message: string): string {
     return buildWhatsAppUrl(message);
 }
 

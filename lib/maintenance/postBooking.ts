@@ -65,32 +65,6 @@ export async function autoCompleteEndedReservations(limit = 200, reservationId?:
   return results;
 }
 
-export async function getUnverifiedBookings(limit = 200) {
-  const now = new Date();
-  const reservations = await prisma.reservation.findMany({
-    where: {
-      status: "CONFIRMED",
-      OR: [{ checkedInAt: null }, { checkedInAt: { isSet: false } }],
-      markedForDeletion: false,
-    },
-    select: {
-      id: true,
-      bookingId: true,
-      startDate: true,
-      endTime: true,
-      listing: { select: { title: true } },
-      user: { select: { name: true, email: true } },
-    },
-    take: limit,
-    orderBy: { startDate: "asc" },
-  });
-
-  return reservations.filter((reservation) => {
-    const endAt = parseReservationEndTimeForDate(reservation.startDate, reservation.endTime);
-    return Boolean(endAt && addHours(endAt, 2).getTime() <= now.getTime());
-  });
-}
-
 export async function sendExtensionNudges(limit = 200) {
   const now = new Date();
   const reservations = await prisma.reservation.findMany({

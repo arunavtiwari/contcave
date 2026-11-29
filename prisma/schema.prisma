@@ -131,44 +131,44 @@ enum PaymentVoucherStatus {
  */
 
 model User {
-  id                      String            @id @default(auto()) @map("_id") @db.ObjectId
-  name                    String?
-  email                   String?           @unique
-  phone                   String?
-  languages               String[]          @default([])
-  location                String?
-  description             String?
-  profileImage            String?
-  title                   String?
-  emailVerified           DateTime?
-  image                   String?
-  hashedPassword          String?
-  resetToken              String?
-  resetTokenExpiry        DateTime?
+  id                          String                   @id @default(auto()) @map("_id") @db.ObjectId
+  name                        String?
+  email                       String?                  @unique
+  phone                       String?
+  languages                   String[]                 @default([])
+  location                    String?
+  description                 String?
+  profileImage                String?
+  title                       String?
+  emailVerified               DateTime?
+  image                       String?
+  hashedPassword              String?
+  resetToken                  String?
+  resetTokenExpiry            DateTime?
   emailVerificationCodeHash   String?
   emailVerificationCodeExpiry DateTime?
-  createdAt               DateTime          @default(now())
-  updatedAt               DateTime          @updatedAt
-  favoriteIds             String[]          @db.ObjectId
-  accounts                Account[]
-  listings                Listing[]
-  reservations            Reservation[]
-  chatMessages            ReservationChatMessage[]
-  CustomAmenities         CustomAmenities[]
-  Review                  Review[]
-  reviewsAdded            Review[]          @relation("ReviewAddedBy")
-  paymentDetails          PaymentDetails?   @relation("UserPaymentDetails")
-  paymentDetailsId        String?           @db.ObjectId
-  role                    UserRole          @default(CUSTOMER)
-  is_verified             Boolean           @default(false)
-  transactions            Transaction[]
-  googleCalendarConnected Boolean           @default(false)
-  billingDetails          BillingDetails[]
-  invoices                Invoice[]
-  paymentVouchers         PaymentVoucher[]
-  markedForDeletion       Boolean           @default(false)
-  markedForDeletionAt     DateTime?
-  searchLocation          SavedSearchLocation?
+  createdAt                   DateTime                 @default(now())
+  updatedAt                   DateTime                 @updatedAt
+  favoriteIds                 String[]                 @db.ObjectId
+  accounts                    Account[]
+  listings                    Listing[]
+  reservations                Reservation[]
+  chatMessages                ReservationChatMessage[]
+  CustomAmenities             CustomAmenities[]
+  Review                      Review[]
+  reviewsAdded                Review[]                 @relation("ReviewAddedBy")
+  paymentDetails              PaymentDetails?          @relation("UserPaymentDetails")
+  paymentDetailsId            String?                  @db.ObjectId
+  role                        UserRole                 @default(CUSTOMER)
+  is_verified                 Boolean                  @default(false)
+  transactions                Transaction[]
+  googleCalendarConnected     Boolean                  @default(false)
+  billingDetails              BillingDetails[]
+  invoices                    Invoice[]
+  paymentVouchers             PaymentVoucher[]
+  markedForDeletion           Boolean                  @default(false)
+  markedForDeletionAt         DateTime?
+  searchLocation              SavedSearchLocation?
 
   verification_stage Int       @default(0) // 0=none, 1=contact, 2=aadhaar, 3=bank
   aadhaar_verified   Boolean   @default(false)
@@ -273,39 +273,39 @@ type PackageEquipmentRef {
 }
 
 model Listing {
-  id                       String                    @id @default(auto()) @map("_id") @db.ObjectId
-  title                    String
-  slug                     String?                   @unique
-  previousSlugs            String[]                  @default([])
-  description              String
-  imageSrc                 String[]
-  createdAt                DateTime                  @default(now())
-  updatedAt                DateTime?                 @updatedAt
-  category                 String
-  locationValue            String
-  actualLocation           Json?
-  locationPoint            GeoPoint?
-  propertyStateCode        String?
-  userId                   String                    @db.ObjectId
-  price                    Int?
+  id                  String        @id @default(auto()) @map("_id") @db.ObjectId
+  title               String
+  slug                String?       @unique
+  previousSlugs       String[]      @default([])
+  description         String
+  imageSrc            String[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime?     @updatedAt
+  category            String
+  locationValue       String
+  actualLocation      Json?
+  locationPoint       GeoPoint?
+  propertyStateCode   String?
+  userId              String        @db.ObjectId
+  price               Int?
   /// Rate for each hour beyond the booked time (INR). Required for bookable listings; old listings were backfilled with `price`.
-  extraHourPrice           Int?
-  user                     User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reservations             Reservation[]
-  amenities                String[]
-  otherAmenities           String[]
-  addons                   Json?
-  carpetArea               Int?
-  operationalDays          Json?
-  operationalHours         Json?
-  minimumBookingHours      Int?
-  maximumPax               Int?
-  instantBooking           Boolean?
-  type                     String[]
-  verifications            Json?
-  terms                    Boolean?
-  customTerms              String?
-  contcaveNote             String?
+  extraHourPrice      Int?
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservations        Reservation[]
+  amenities           String[]
+  otherAmenities      String[]
+  addons              Json?
+  carpetArea          Int?
+  operationalDays     Json?
+  operationalHours    Json?
+  minimumBookingHours Int?
+  maximumPax          Int?
+  instantBooking      Boolean?
+  type                String[]
+  verifications       Json?
+  terms               Boolean?
+  customTerms         String?
+  contcaveNote        String?
 
   reviews                  Review[]
   DayStatus                DayStatus[]
@@ -327,36 +327,36 @@ model Listing {
   additionalSetPricingType AdditionalSetPricingType?
 
   // Taxonomy axes — studio-level
-  venueTypes               String[]                  @default([]) // axis 2 (replaces category; category kept for back-compat migration)
-  aesthetics               String[]                  @default([]) // axis 3 (mirror of set-level for simple studios)
-  setFeatures              String[]                  @default([]) // axis 4a (mirror of set-level for simple studios)
+  venueTypes  String[] @default([]) // axis 2 (replaces category; category kept for back-compat migration)
+  aesthetics  String[] @default([]) // axis 3 (mirror of set-level for simple studios)
+  setFeatures String[] @default([]) // axis 4a (mirror of set-level for simple studios)
 
-  sets                     ListingSet[]
-  videoSrc                 String?
+  sets     ListingSet[]
+  videoSrc String?
 
-  blocks                   ListingBlock[]
+  blocks ListingBlock[]
 
   // Equipment and access (null / absent = unknown; the UI hides unknown data)
   /// all_bookings | packages_only | none
-  equipmentPolicy          String?
-  equipment                ListingEquipmentItem[]
-  access                   ListingAccess?
-  detailsStatus            ListingDetailsStatus?
+  equipmentPolicy String?
+  equipment       ListingEquipmentItem[]
+  access          ListingAccess?
+  detailsStatus   ListingDetailsStatus?
 
   // Curated listing fields
-  listingType              ListingType               @default(STANDARD)
-  curatedSource            String?
-  contactEmail             String?
-  mapsUrl                  String?
-  websiteUrl               String?
-  instagramHandle          String?
-  priceRangeMin            Int?
-  priceRangeMax            Int?
-  notifyEmailSentAt        DateTime?
-  notifyReminderAt         DateTime?
-  inConversation           Boolean                   @default(false)
-  enquiryCount             Int                       @default(0)
-  mediaPurgedAt            DateTime?
+  listingType       ListingType @default(STANDARD)
+  curatedSource     String?
+  contactEmail      String?
+  mapsUrl           String?
+  websiteUrl        String?
+  instagramHandle   String?
+  priceRangeMin     Int?
+  priceRangeMax     Int?
+  notifyEmailSentAt DateTime?
+  notifyReminderAt  DateTime?
+  inConversation    Boolean     @default(false)
+  enquiryCount      Int         @default(0)
+  mediaPurgedAt     DateTime?
 
   @@index([userId])
   @@index([listingType])
@@ -375,13 +375,13 @@ model Package {
   durationHours    Int
   requiredSetCount Int?
 
-  fixedAddOn       Int?
+  fixedAddOn        Int?
   includedEquipment PackageEquipmentRef[]
-  eligibleSetIds   String[] @db.ObjectId
-  isActive         Boolean  @default(true)
-  listingId        String   @db.ObjectId
-  listing          Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  createdAt        DateTime @default(now())
+  eligibleSetIds    String[]              @db.ObjectId
+  isActive          Boolean               @default(true)
+  listingId         String                @db.ObjectId
+  listing           Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt         DateTime              @default(now())
 }
 
 model DayStatus {
@@ -400,52 +400,52 @@ model DayStatus {
 }
 
 model Reservation {
-  id                  String          @id @default(auto()) @map("_id") @db.ObjectId
-  userId              String          @db.ObjectId
-  listingId           String          @db.ObjectId
-  bookingId           String          @unique
-  startDate           DateTime        @default(now())
-  startTime           String
-  endTime             String
-  totalPrice          Float
-  pax                 Int?
-  shootType           String?
-  selectedAddons      Json?
-  createdAt           DateTime        @default(now())
-  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing             Listing         @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  Review              Review[]
-  status              ReservationStatus @default(PENDING_APPROVAL)
-  checkedInAt         DateTime?
-  completedAt         DateTime?
-  noShowAt            DateTime?
-  refundAmount        Float?
-  refundRecordedAt    DateTime?
-  refundNote          String?
-  extensionNudgeSentAt DateTime?
-  rejectReason        String?
-  Transaction         Transaction[]
-  extensionRequests   ExtensionRequest[]
-  additionalCharges   AdditionalCharge[]
-  chatMessages        ReservationChatMessage[]
-  invoices            Invoice[]
-  paymentVouchers     PaymentVoucher[]
-  billingDetailId     String?         @db.ObjectId
-  billingDetail       BillingDetails? @relation(fields: [billingDetailId], references: [id])
-  billingSnapshot      Json?
-  markedForDeletion   Boolean         @default(false)
-  markedForDeletionAt DateTime?
-  hiddenByGuestAt     DateTime?
-  hiddenByOwnerAt     DateTime?
-  setIds              String[]        @db.ObjectId
-  includedSetId       String?         @db.ObjectId
-  setPackageId        String?         @db.ObjectId
-  pricingSnapshot     Json?
-  totalPriceInt       Int?
-  reminderSent        Boolean         @default(false)
-  reviewReminderSentAt DateTime?
+  id                      String                   @id @default(auto()) @map("_id") @db.ObjectId
+  userId                  String                   @db.ObjectId
+  listingId               String                   @db.ObjectId
+  bookingId               String                   @unique
+  startDate               DateTime                 @default(now())
+  startTime               String
+  endTime                 String
+  totalPrice              Float
+  pax                     Int?
+  shootType               String?
+  selectedAddons          Json?
+  createdAt               DateTime                 @default(now())
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing                 Listing                  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  Review                  Review[]
+  status                  ReservationStatus        @default(PENDING_APPROVAL)
+  checkedInAt             DateTime?
+  completedAt             DateTime?
+  noShowAt                DateTime?
+  refundAmount            Float?
+  refundRecordedAt        DateTime?
+  refundNote              String?
+  extensionNudgeSentAt    DateTime?
+  rejectReason            String?
+  Transaction             Transaction[]
+  extensionRequests       ExtensionRequest[]
+  additionalCharges       AdditionalCharge[]
+  chatMessages            ReservationChatMessage[]
+  invoices                Invoice[]
+  paymentVouchers         PaymentVoucher[]
+  billingDetailId         String?                  @db.ObjectId
+  billingDetail           BillingDetails?          @relation(fields: [billingDetailId], references: [id])
+  billingSnapshot         Json?
+  markedForDeletion       Boolean                  @default(false)
+  markedForDeletionAt     DateTime?
+  hiddenByGuestAt         DateTime?
+  hiddenByOwnerAt         DateTime?
+  setIds                  String[]                 @db.ObjectId
+  includedSetId           String?                  @db.ObjectId
+  setPackageId            String?                  @db.ObjectId
+  pricingSnapshot         Json?
+  totalPriceInt           Int?
+  reminderSent            Boolean                  @default(false)
+  reviewReminderSentAt    DateTime?
   reviewReminderClaimedAt DateTime?
-  reviewReminderAttempts Int           @default(0)
+  reviewReminderAttempts  Int                      @default(0)
 
   unreadCountOwner Int @default(0)
   unreadCountGuest Int @default(0)
@@ -500,8 +500,6 @@ model CustomAmenities {
   @@index([userId])
 }
 
-
-
 enum ReviewSource {
   PLATFORM
   WHATSAPP
@@ -529,33 +527,32 @@ model Review {
   reservation   Reservation?  @relation(fields: [reservationId], references: [id])
   addedBy       User?         @relation("ReviewAddedBy", fields: [addedById], references: [id])
 
+  @@unique([reservationId, userId])
   @@index([userId])
   @@index([listingId])
   @@index([reservationId])
-  @@unique([reservationId, userId])
 }
 
 model PaymentDetails {
-  id                      String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId                  String   @unique @db.ObjectId
-  accountHolderName       String
-  bankName                String
-  accountNumber           String
-  ifscCode                String
-  companyName             String?
-  companyAddress          String?
-  gstin                   String?
-  cashfreeVendorId        String?
-  accountNumberIV         String?
-  ifscCodeIV              String?
-  gstinIV                 String?
-  vendorIdIV              String?
-  encryptionVersion       String?  @default("v1")
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
-  user                    User     @relation("UserPaymentDetails", fields: [userId], references: [id])
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @unique @db.ObjectId
+  accountHolderName String
+  bankName          String
+  accountNumber     String
+  ifscCode          String
+  companyName       String?
+  companyAddress    String?
+  gstin             String?
+  cashfreeVendorId  String?
+  accountNumberIV   String?
+  ifscCodeIV        String?
+  gstinIV           String?
+  vendorIdIV        String?
+  encryptionVersion String?  @default("v1")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation("UserPaymentDetails", fields: [userId], references: [id])
 }
-
 
 model BillingDetails {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -576,50 +573,50 @@ model BillingDetails {
 }
 
 model Transaction {
-  id            String            @id @default(auto()) @map("_id") @db.ObjectId
-  userId        String            @db.ObjectId
-  reservationId String?           @db.ObjectId
-  listingId     String?           @db.ObjectId
-  bookingId     String?
-  amount        Float
-  currency      String            @default("INR")
-  status        TransactionStatus @default(PENDING)
-  purpose       TransactionPurpose @default(BASE_BOOKING)
-  description   String?
-  paymentMethod String            @default("Cashfree")
-  invoices      Invoice[]
-  paymentVouchers PaymentVoucher[]
-  extensionRequestId String?       @db.ObjectId
-  additionalChargeId String?       @db.ObjectId
+  id                 String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String             @db.ObjectId
+  reservationId      String?            @db.ObjectId
+  listingId          String?            @db.ObjectId
+  bookingId          String?
+  amount             Float
+  currency           String             @default("INR")
+  status             TransactionStatus  @default(PENDING)
+  purpose            TransactionPurpose @default(BASE_BOOKING)
+  description        String?
+  paymentMethod      String             @default("Cashfree")
+  invoices           Invoice[]
+  paymentVouchers    PaymentVoucher[]
+  extensionRequestId String?            @db.ObjectId
+  additionalChargeId String?            @db.ObjectId
 
   // -------- Cashfree PG fields ----------
-  cfOrderId            String?
-  cfPaymentId          String?
-  cfTxnRef             String?
-  cfPaymentSessionId   String?
-  cfWebhookPayload     Json?
-  cfSignature          String?
-  emailSentCustomer    Boolean   @default(false)
-  emailSentOwner       Boolean   @default(false)
-  emailSentFailed      Boolean   @default(false)
-  whatsappSentCustomer Boolean   @default(false)
-  whatsappSentHost     Boolean   @default(false)
-  emailSentApprovalCustomer Boolean @default(false)
-  emailSentRejectionCustomer Boolean @default(false)
-  emailSentCancellationHost Boolean @default(false)
-  whatsappSentApprovalCustomer Boolean @default(false)
-  whatsappSentRejectionCustomer Boolean @default(false)
-  whatsappSentCancellationHost Boolean @default(false)
-  vendorId             String?
-  payoutAmountToOwner  Float?
-  payoutPercentToOwner Float?    @default(88)
-  payoutDueAt          DateTime?
-  payoutSplitAt        DateTime?
-  payoutDoneAt         DateTime?
-  
+  cfOrderId                     String?
+  cfPaymentId                   String?
+  cfTxnRef                      String?
+  cfPaymentSessionId            String?
+  cfWebhookPayload              Json?
+  cfSignature                   String?
+  emailSentCustomer             Boolean   @default(false)
+  emailSentOwner                Boolean   @default(false)
+  emailSentFailed               Boolean   @default(false)
+  whatsappSentCustomer          Boolean   @default(false)
+  whatsappSentHost              Boolean   @default(false)
+  emailSentApprovalCustomer     Boolean   @default(false)
+  emailSentRejectionCustomer    Boolean   @default(false)
+  emailSentCancellationHost     Boolean   @default(false)
+  whatsappSentApprovalCustomer  Boolean   @default(false)
+  whatsappSentRejectionCustomer Boolean   @default(false)
+  whatsappSentCancellationHost  Boolean   @default(false)
+  vendorId                      String?
+  payoutAmountToOwner           Float?
+  payoutPercentToOwner          Float?    @default(88)
+  payoutDueAt                   DateTime?
+  payoutSplitAt                 DateTime?
+  payoutDoneAt                  DateTime?
+
   // -------- GST Handling ----------
-  gstOwnedBy           String?   @default("STUDIO") // "STUDIO" or "ARKANET"
-  baseAmountBeforeGst  Float?    // Amount before GST (for calculation clarity)
+  gstOwnedBy          String? @default("STUDIO") // "STUDIO" or "ARKANET"
+  baseAmountBeforeGst Float? // Amount before GST (for calculation clarity)
 
   // -------- Common ----------
   customerPhone String?
@@ -628,9 +625,9 @@ model Transaction {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reservation Reservation? @relation(fields: [reservationId], references: [id])
-  listing     Listing?     @relation(fields: [listingId], references: [id])
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservation      Reservation?      @relation(fields: [reservationId], references: [id])
+  listing          Listing?          @relation(fields: [listingId], references: [id])
   extensionRequest ExtensionRequest? @relation(fields: [extensionRequestId], references: [id])
   additionalCharge AdditionalCharge? @relation(fields: [additionalChargeId], references: [id])
 
@@ -822,9 +819,9 @@ model PaymentVoucher {
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
-  user            User                 @relation(fields: [userId], references: [id])
-  reservation     Reservation?         @relation(fields: [reservationId], references: [id])
-  transaction     Transaction?         @relation(fields: [transactionId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
 
   @@index([userId])
   @@index([reservationId])
@@ -888,8 +885,6 @@ model ListingSet {
   @@index([listingId])
 }
 
-
-
 model ListingBlock {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   listingId String   @db.ObjectId
@@ -908,7 +903,7 @@ model ListingBlock {
 model MaintenanceJobLog {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   jobName        String
-  status         String   // SUCCESS | FAILED | PARTIAL
+  status         String // SUCCESS | FAILED | PARTIAL
   itemsProcessed Int      @default(0)
   itemsModified  Int      @default(0)
   summary        String
@@ -956,53 +951,50 @@ model ListingSearchDoc {
   updatedAt DateTime @updatedAt
 }
 
-// ─── Concierge (customer-facing AI assistant: web chat first, WhatsApp next) ───
-// See docs/concierge.md. Money and availability are never stored here: they are
+// ─── Spot (customer-facing AI assistant: web chat first, WhatsApp next) ───
+// See docs/spot.md. Money and availability are never stored here: they are
 // read live from the listing and reservation models by the tool layer.
 
-enum ConciergeChannel {
+enum SpotChannel {
   WEB
   WHATSAPP
 }
 
-enum ConciergeStatus {
+enum SpotStatus {
   OPEN
   HANDED_OFF
   CLOSED
 }
 
-model ConciergeConversation {
-  id               String           @id @default(auto()) @map("_id") @db.ObjectId
-  channel          ConciergeChannel @default(WEB)
+model SpotConversation {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  channel       SpotChannel @default(WEB)
   /// Anonymous id from an httpOnly cookie (web) or the sender's number (WhatsApp).
-  visitorId        String
-  userId           String?          @db.ObjectId
-  status           ConciergeStatus  @default(OPEN)
-  /// What we know about the shoot so far (lib/concierge/brief.ts).
-  brief            Json?
+  visitorId     String
+  userId        String?     @db.ObjectId
+  status        SpotStatus  @default(OPEN)
+  /// What we know about the shoot so far (lib/spot/brief.ts).
+  brief         Json?
   /// The model's message history (Anthropic `messages`), appended to and never edited so the prompt cache holds.
-  history          Json
+  history       Json
   /// What the customer saw: [{ id, role, text, cards, at }].
-  transcript       Json
-  turnCount        Int              @default(0)
-  inputTokens      Int              @default(0)
-  outputTokens     Int              @default(0)
-  cacheReadTokens  Int              @default(0)
-  cacheWriteTokens Int              @default(0)
-  handoffReason    String?
-  crmContactId     String?
-  crmEnquiryId     String?
-  lastMessageAt    DateTime         @default(now())
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  transcript    Json
+  turnCount     Int         @default(0)
+  handoffReason String?
+  crmContactId  String?
+  crmEnquiryId  String?
+  lastMessageAt DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
   @@index([visitorId, lastMessageAt])
   @@index([userId, lastMessageAt])
   @@index([status, lastMessageAt])
+  @@map("ConciergeConversation")
 }
 
-/// A shareable page of studios the concierge picked: /shortlist/<token>.
-model ConciergeShortlist {
+/// A shareable page of studios Spot picked: /shortlist/<token>.
+model SpotShortlist {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   token          String   @unique
   conversationId String   @db.ObjectId
@@ -1013,10 +1005,11 @@ model ConciergeShortlist {
   expiresAt      DateTime
 
   @@index([conversationId])
+  @@map("ConciergeShortlist")
 }
 
-/// One row per tool call the concierge makes: the audit trail and the cost/latency log.
-model ConciergeToolCall {
+/// One row per tool call Spot makes: the audit trail and the cost/latency log.
+model SpotToolCall {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   conversationId String   @db.ObjectId
   tool           String
@@ -1028,4 +1021,31 @@ model ConciergeToolCall {
 
   @@index([conversationId, createdAt])
   @@index([tool, createdAt])
+  @@map("ConciergeToolCall")
+}
+
+/// One row per Claude request: the source of truth for AI token usage and cost.
+model AiUsageEvent {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  feature          String
+  model            String
+  inputTokens      Int
+  outputTokens     Int
+  cacheReadTokens  Int
+  cacheWriteTokens Int
+  conversationId   String?  @db.ObjectId
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([feature, createdAt])
+}
+
+/// Runtime settings admins change without a deploy (e.g. "spot.enabled").
+model AppSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  value       Json
+  updatedById String?  @db.ObjectId
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

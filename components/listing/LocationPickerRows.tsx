@@ -33,7 +33,7 @@ export function SectionLabel({ children }: { children: string }) {
 }
 
 /** Bolds the part of an area name the visitor has typed so far. */
-export function MatchedText({ text, query }: { text: string; query: string }) {
+function MatchedText({ text, query }: { text: string; query: string }) {
     const needle = query.trim().toLowerCase();
     const index = needle ? text.toLowerCase().indexOf(needle) : -1;
     if (index < 0) return <>{text}</>;

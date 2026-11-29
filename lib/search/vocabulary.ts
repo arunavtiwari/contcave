@@ -92,7 +92,7 @@ export const SHOOT_TYPE_VENUES: Record<string, string[]> = {
     "Events & Pop-Ups": ["Event Space", "Outdoor / Rooftop", "Café / Restaurant", "Co-working"],
 };
 
-export const CITY_GROUPS: Record<string, string[]> = Object.fromEntries(METRO_REGIONS.map((region) => [region.name, region.cities]));
+const CITY_GROUPS: Record<string, string[]> = Object.fromEntries(METRO_REGIONS.map((region) => [region.name, region.cities]));
 
 const CITY_ALIASES: Record<string, string> = {
     lko: "Lucknow",

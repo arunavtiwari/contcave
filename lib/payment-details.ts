@@ -5,7 +5,7 @@ import type { PaymentDetails } from '@prisma/client';
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
 
-export interface PaymentDetailsData {
+interface PaymentDetailsData {
     userId: string;
     accountHolderName: string;
     bankName: string;
@@ -53,11 +53,6 @@ export interface SanitizedPaymentDetails {
 export interface PaymentDetailsResponse {
     success: boolean;
     data?: SanitizedPaymentDetails;
-    error?: string;
-}
-
-export interface DeleteResponse {
-    success: boolean;
     error?: string;
 }
 
@@ -164,7 +159,7 @@ export function decryptAndSanitizePaymentDetails(paymentDetails: PaymentDetails)
     };
 }
 
-export async function getPaymentDetailsByUserId(userId: string): Promise<PaymentDetails | null> {
+async function getPaymentDetailsByUserId(userId: string): Promise<PaymentDetails | null> {
     try {
         return await prisma.paymentDetails.findFirst({
             where: { userId },
@@ -175,7 +170,7 @@ export async function getPaymentDetailsByUserId(userId: string): Promise<Payment
     }
 }
 
-export async function upsertPaymentDetails(data: PaymentDetailsData): Promise<PaymentDetails> {
+async function upsertPaymentDetails(data: PaymentDetailsData): Promise<PaymentDetails> {
     try {
         const existing = await prisma.paymentDetails.findFirst({
             where: { userId: data.userId },
@@ -248,21 +243,6 @@ export async function upsertPaymentDetails(data: PaymentDetailsData): Promise<Pa
     } catch (error) {
         console.error('Error upserting payment details:', error);
         throw error;
-    }
-}
-
-export async function deletePaymentDetails(userId: string): Promise<void> {
-    try {
-        const existing = await prisma.paymentDetails.findFirst({ where: { userId } });
-
-        if (existing) {
-            await prisma.paymentDetails.delete({
-                where: { id: existing.id },
-            });
-        }
-    } catch (error) {
-        console.error('Error deleting payment details:', error);
-        throw new Error('Failed to delete payment details');
     }
 }
 
@@ -359,11 +339,3 @@ export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput)
     }
 }
 
-export async function deletePaymentDetailsSafe(userId: string): Promise<DeleteResponse> {
-    try {
-        await deletePaymentDetails(userId);
-        return { success: true };
-    } catch {
-        return { success: false, error: 'Failed to delete payment details' };
-    }
-}

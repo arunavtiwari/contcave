@@ -22,7 +22,6 @@ export const phoneUpdateSchema = z.object({
 });
 
 export type UserUpdateSchema = z.infer<typeof userUpdateSchema>;
-export type PhoneUpdateSchema = z.infer<typeof phoneUpdateSchema>;
 
 export const ownerEnableSchema = z.object({
     email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(254),
@@ -49,4 +48,3 @@ export const UserDataSchema = z.object({
     }),
 });
 
-export type UserDataBoundaryPayload = z.infer<typeof UserDataSchema>;

@@ -1,12 +1,12 @@
 
 
-export interface Breadcrumb {
+interface Breadcrumb {
   doc: string;
   label: string;
   id: string;
 }
 
-export interface Category {
+interface Category {
   id: string;
   title: string;
   breadcrumbs: Breadcrumb[];
@@ -14,18 +14,18 @@ export interface Category {
   updatedAt: string;
 }
 
-export interface RichText {
+interface RichText {
   text: string;
   bold?: boolean;
 }
 
-export interface Hero {
+interface Hero {
   type: string;
   richText: { children: RichText[] }[];
   links: string[];
 }
 
-export interface MetaImage {
+interface MetaImage {
   id: string;
   alt: string;
   filename: string;
@@ -40,13 +40,13 @@ export interface MetaImage {
   url: string;
 }
 
-export interface Meta {
+interface Meta {
   title: string;
   description: string;
   image?: MetaImage;
 }
 
-export interface BlogBlock {
+interface BlogBlock {
   id: string;
   blockType: "heading" | "paragraph" | "image" | "quote" | "list";
   content?: string;
@@ -55,7 +55,7 @@ export interface BlogBlock {
   items?: string[];
 }
 
-export type BlogContent = BlogBlock;
+type BlogContent = BlogBlock;
 
 export type BlogCard = Pick<BlogPost, "id" | "title" | "publishedAt"> & {
   meta: Pick<Meta, "description"> & { image?: Pick<MetaImage, "url"> };

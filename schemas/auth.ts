@@ -79,7 +79,6 @@ export const ownerRegisterSchema = z.object({
     .regex(/\d/, "Password must contain at least one number"),
 });
 
-export type ResetPasswordSchema = z.infer<typeof resetPasswordSchema>;
 export type LoginSchema = z.infer<typeof loginSchema>;
 export type RegisterSchema = z.infer<typeof registerSchema>;
 export type OwnerRegisterSchema = z.infer<typeof ownerRegisterSchema>;

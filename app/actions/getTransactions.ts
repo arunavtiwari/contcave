@@ -5,7 +5,7 @@ import { Prisma, TransactionStatus } from '@prisma/client';
 import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
 import prisma from "@/lib/prismadb";
 
-export function mapTransactionStatus(
+function mapTransactionStatus(
     status: TransactionStatus
 ): 'Pending' | 'Successful' | 'Failed' | 'Refunded' {
     switch (status) {

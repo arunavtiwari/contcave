@@ -23,7 +23,7 @@ const STOP_WORDS = new Set([
   "creation", "tips", "guide", "how", "best", "rent", "rental", "growth", "shoot", "shoots", "shooting",
 ]);
 
-export type BlogStudio = {
+type BlogStudio = {
   id: string;
   title: string;
   href: string;

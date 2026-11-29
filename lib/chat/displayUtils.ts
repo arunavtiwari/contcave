@@ -29,7 +29,7 @@ function toMinutes(timeValue: string): number {
   return Number.NaN;
 }
 
-export function isSupportedTimeValue(timeValue: string) {
+function isSupportedTimeValue(timeValue: string) {
   return TIME_12H_PATTERN.test(timeValue) || TIME_24H_PATTERN.test(timeValue);
 }
 

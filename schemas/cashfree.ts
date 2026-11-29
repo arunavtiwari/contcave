@@ -3,8 +3,8 @@ import { z } from "zod";
 import { TIME_SLOTS } from "@/constants/timeSlots";
 import { billingSchema } from "@/schemas/billing";
 
-export const toNum = (v: unknown) => (typeof v === "string" ? Number(v) : v);
-export const trimStr = (v: unknown) => (typeof v === "string" ? v.trim() : v);
+const toNum = (v: unknown) => (typeof v === "string" ? Number(v) : v);
+const trimStr = (v: unknown) => (typeof v === "string" ? v.trim() : v);
 const normalizeTimeSlot = (v: unknown) => typeof v === "string" ? v.trim().replace(/\s+/g, " ").toUpperCase() : v;
 const paymentTimeSlotSchema = z.preprocess(
     normalizeTimeSlot,

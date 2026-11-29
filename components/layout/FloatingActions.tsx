@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import ConciergeWidget from "@/components/concierge/ConciergeWidget";
 import WhatsAppFloatingButton from "@/components/layout/WhatsAppFloatingButton";
+import SpotWidget from "@/components/spot/SpotWidget";
 import { FLOATING_BUTTON_SIZE } from "@/components/ui/floatingButton";
 import ScrollToTop from "@/components/ui/ScrollToTop";
 import { FLOATING_OBSTACLE_ATTRIBUTE, type FloatingActionsMode, floatingActionsMode } from "@/lib/layout/floatingActions";
@@ -59,7 +59,7 @@ export default function FloatingActions({ spot }: { spot: boolean }) {
                 mode === "hidden" && "invisible opacity-0"
             )}
         >
-            {spot && <ConciergeWidget compact={mode !== "full"} />}
+            {spot && <SpotWidget compact={mode !== "full"} />}
             <WhatsAppFloatingButton />
             <ScrollToTop />
         </div>

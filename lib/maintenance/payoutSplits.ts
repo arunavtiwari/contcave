@@ -5,7 +5,7 @@ import { PayoutService } from "@/lib/payout/service";
  * are being processed by hand). Anything marked "paid manually" in admin is never split again,
  * so turning the switch back on is safe.
  */
-export const isAutoPayoutEnabled = () => process.env.PAYOUT_AUTO_SPLIT_ENABLED !== "false";
+const isAutoPayoutEnabled = () => process.env.PAYOUT_AUTO_SPLIT_ENABLED !== "false";
 
 export async function runDueSplits(limit = 200) {
     if (!isAutoPayoutEnabled()) {

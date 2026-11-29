@@ -89,7 +89,7 @@ export const findShootPurpose = (slug: string | null | undefined) =>
 const RAW_USE_CASES = Array.from(new Set([...USE_CASE_LABELS, ...Object.keys(USE_CASE_LEGACY_MAP)]));
 
 /** Stored Listing.type values (current and legacy spellings) that count toward a purpose. */
-export function storedUseCasesFor(purpose: ShootPurpose): string[] {
+function storedUseCasesFor(purpose: ShootPurpose): string[] {
     return RAW_USE_CASES.filter((raw) => {
         const useCase = normaliseUseCase(raw);
         return useCase !== null && Boolean(purpose.useCases?.includes(useCase));

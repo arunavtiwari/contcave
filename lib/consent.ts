@@ -6,7 +6,7 @@ export type StoredConsent = {
   marketing: boolean;
 };
 
-export function parseConsentCookie(cookieHeader: string): StoredConsent | null {
+function parseConsentCookie(cookieHeader: string): StoredConsent | null {
   const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${CONSENT_COOKIE_NAME}=([^;]*)`));
   if (!match?.[1]) return null;
   try {

@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useMemo, useState } from "react";
 
-export type FeedSummary = {
+type FeedSummary = {
     /** The place the feed was ordered around, when it came from a search. */
     nearLabel: string | null;
     /** How many studios match, or null until the feed has resolved. */
