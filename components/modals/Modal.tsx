@@ -89,7 +89,7 @@ function Modal({
                 rounded
                 size="lg"
                 aria-label="Close dialog"
-                className="-my-2.5 -mr-2.5 size-11 opacity-80 hover:opacity-100 sm:-my-1.5 sm:-mr-1.5 sm:size-9"
+                className="-my-2.5 -mr-2.5 size-11 opacity-80 hover:bg-transparent hover:opacity-100 sm:-my-1.5 sm:-mr-1.5 sm:size-9"
               />
             </div>
 
