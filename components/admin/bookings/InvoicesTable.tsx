@@ -28,7 +28,7 @@ function invoiceTypeLabel(value: AdminInvoiceRow["documentType"]) {
 
 type Props = {
   rows: AdminInvoiceRow[];
-  footer: ReactNode;
+  footer?: ReactNode;
   isLoading: boolean;
   pageSize: number;
   canManage: boolean;
