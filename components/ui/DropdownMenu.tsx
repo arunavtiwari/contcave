@@ -34,8 +34,8 @@ export function DropdownMenuSeparator({ className }: { className?: string }) {
 const itemVariants = cva("flex w-full cursor-pointer items-center text-left outline-none transition", {
   variants: {
     size: {
-      md: "gap-3 rounded-xl px-4 py-2.5 font-medium data-highlighted:bg-muted",
-      sm: "gap-2.5 rounded-lg px-3 py-2 text-xs font-medium data-highlighted:bg-muted",
+      md: "min-h-11 gap-3 rounded-xl px-4 py-2.5 font-medium data-highlighted:bg-muted sm:min-h-0",
+      sm: "min-h-11 gap-2.5 rounded-lg px-3 py-2 text-xs font-medium data-highlighted:bg-muted sm:min-h-0",
     },
     tone: {
       default: "text-foreground",

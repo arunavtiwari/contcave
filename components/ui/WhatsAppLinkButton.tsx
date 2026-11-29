@@ -20,7 +20,7 @@ export default function WhatsAppLinkButton({ href, label, disabled = false, clas
             aria-disabled={disabled}
             tabIndex={disabled ? -1 : undefined}
             className={cn(
-                "flex items-center justify-center gap-2.5 w-full rounded-xl bg-whatsapp hover:bg-whatsapp-hover transition-colors px-4 py-3.5 text-foreground font-semibold text-sm",
+                "flex items-center justify-center gap-2.5 w-full rounded-xl bg-whatsapp hover:bg-whatsapp-hover transition-colors px-4 py-3.5 text-white font-semibold text-sm",
                 disabled && "pointer-events-none opacity-50",
                 className
             )}

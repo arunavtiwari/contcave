@@ -183,7 +183,7 @@ function Panel({ open, onOpenChange, onOpened, children }: PanelProps) {
     );
 }
 
-export default function ConciergeWidget() {
+export default function ConciergeWidget({ compact = false }: { compact?: boolean }) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState("");
     const chat = useConcierge();
@@ -243,12 +243,13 @@ export default function ConciergeWidget() {
                 fit
                 className={cn(
                     floatingButton(),
-                    "px-0 text-sm font-medium transition-[opacity,transform] duration-200 sm:px-4",
+                    "px-0 text-sm font-medium transition-[opacity,transform] duration-200",
+                    !compact && "sm:px-4",
                     open && "pointer-events-none scale-90 opacity-0"
                 )}
             >
                 <LuSparkles aria-hidden="true" className="size-5" />
-                <span className="hidden sm:inline">Plan my shoot</span>
+                <span className={cn("hidden", !compact && "sm:inline")}>Plan my shoot</span>
             </Button>
 
             <Panel open={open} onOpenChange={setOpen} onOpened={() => inputRef.current?.focus({ preventScroll: true })}>

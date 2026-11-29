@@ -3,7 +3,7 @@
 import * as Radix from "@radix-ui/react-tabs";
 import * as React from "react";
 
-import { type TabIcon, tabItemClass, tabListClass, TabPill } from "@/components/ui/TabPill";
+import { pointerFocusHandlers, type TabIcon, tabItemClass, tabListClass, TabPill } from "@/components/ui/TabPill";
 import { cn } from "@/lib/utils";
 
 type TabsState = { value: string; layoutId: string };
@@ -54,11 +54,16 @@ interface TabsTriggerProps extends React.ComponentPropsWithoutRef<typeof Radix.T
   icon?: TabIcon;
 }
 
-export function TabsTrigger({ value, count, icon, className, children, ...props }: TabsTriggerProps) {
+export function TabsTrigger({ value, count, icon, className, children, onPointerDown, onBlur, ...props }: TabsTriggerProps) {
   const { value: activeValue, layoutId } = useTabsState();
   const isActive = activeValue === value;
   return (
-    <Radix.Trigger value={value} className={cn(tabItemClass(isActive), className)} {...props}>
+    <Radix.Trigger
+      value={value}
+      className={cn(tabItemClass(isActive), className)}
+      {...props}
+      {...pointerFocusHandlers<HTMLButtonElement>({ onPointerDown, onBlur })}
+    >
       <TabPill isActive={isActive} layoutId={layoutId} icon={icon} count={count}>
         {children}
       </TabPill>

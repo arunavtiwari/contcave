@@ -1,44 +1,38 @@
 import "server-only";
 
-import { type BookingDownload, bookingDownloads, lineItemBookingRefs, type OwnerMonthlyInvoice } from "@/lib/admin/bookingDownloads";
+import { type BookingDownload, bookingDownloads, type OwnerMonthlyInvoice } from "@/lib/admin/bookingDownloads";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import prisma from "@/lib/prismadb";
 
-async function getOwnerMonthlyInvoices(reservations: Array<{ startDate: Date; listing: { userId: string } }>): Promise<OwnerMonthlyInvoice[]> {
-  if (reservations.length === 0) return [];
-  const startTimes = reservations.map((reservation) => reservation.startDate.getTime());
+export async function getOwnerMonthlyInvoices(
+  ownerIds: string[],
+  period: { start: Date; end: Date }
+): Promise<Map<string, OwnerMonthlyInvoice[]>> {
+  const byOwner = new Map<string, OwnerMonthlyInvoice[]>();
+  if (ownerIds.length === 0) return byOwner;
   const invoices = await prisma.invoice.findMany({
     where: {
       documentType: { in: [...OWNER_MONTHLY_INVOICE_TYPES] },
-      userId: { in: [...new Set(reservations.map((reservation) => reservation.listing.userId))] },
-      periodStart: { not: null, lte: new Date(Math.max(...startTimes)) },
-      periodEnd: { not: null, gte: new Date(Math.min(...startTimes)) },
+      userId: { in: ownerIds },
+      periodStart: { gte: period.start, lte: period.end },
     },
-    select: { id: true, documentType: true, userId: true, invoiceUrl: true, lineItems: true },
+    select: { id: true, documentType: true, userId: true, invoiceUrl: true },
     orderBy: { createdAt: "desc" },
   });
-  return invoices.flatMap(({ id, userId, invoiceUrl, documentType, lineItems }) => {
+  for (const { id, userId, invoiceUrl, documentType } of invoices) {
     const ownerType = OWNER_MONTHLY_INVOICE_TYPES.find((type) => type === documentType);
-    return invoiceUrl && ownerType ? [{ id, userId, documentType: ownerType, bookingRefs: lineItemBookingRefs(lineItems) }] : [];
-  });
+    if (invoiceUrl && ownerType) byOwner.set(userId, [...(byOwner.get(userId) ?? []), { id, documentType: ownerType }]);
+  }
+  return byOwner;
 }
 
 export async function getBookingDownloads(reservationIds: string[]): Promise<Record<string, BookingDownload[]>> {
   if (reservationIds.length === 0) return {};
   const byReservation = { reservationId: { in: reservationIds } };
 
-  const [reservations, invoices, vouchers] = await Promise.all([
-    prisma.reservation.findMany({
-      where: { id: { in: reservationIds } },
-      select: {
-        id: true,
-        bookingId: true,
-        startDate: true,
-        listing: { select: { userId: true } },
-      },
-    }),
+  const [invoices, vouchers] = await Promise.all([
     prisma.invoice.findMany({
-      where: byReservation,
+      where: { ...byReservation, documentType: { notIn: [...OWNER_MONTHLY_INVOICE_TYPES] } },
       select: { id: true, reservationId: true, invoiceUrl: true, createdAt: true, transaction: { select: { purpose: true } } },
     }),
     prisma.paymentVoucher.findMany({
@@ -46,16 +40,13 @@ export async function getBookingDownloads(reservationIds: string[]): Promise<Rec
       select: { id: true, reservationId: true, voucherUrl: true, voucherType: true, createdAt: true, transaction: { select: { purpose: true } } },
     }),
   ]);
-  const monthlyInvoices = await getOwnerMonthlyInvoices(reservations);
 
-  return Object.fromEntries(reservations.map((reservation) => [reservation.id, bookingDownloads({
-    bookingId: reservation.bookingId,
-    ownerId: reservation.listing.userId,
+  return Object.fromEntries(reservationIds.map((reservationId) => [reservationId, bookingDownloads({
     customerInvoices: invoices
-      .filter((invoice) => invoice.reservationId === reservation.id && invoice.invoiceUrl)
+      .filter((invoice) => invoice.reservationId === reservationId && invoice.invoiceUrl)
       .map((invoice) => ({ id: invoice.id, createdAt: invoice.createdAt, purpose: invoice.transaction?.purpose ?? null })),
     vouchers: vouchers
-      .filter((voucher) => voucher.reservationId === reservation.id && voucher.voucherUrl)
+      .filter((voucher) => voucher.reservationId === reservationId && voucher.voucherUrl)
       .map((voucher) => ({ id: voucher.id, createdAt: voucher.createdAt, voucherType: voucher.voucherType, purpose: voucher.transaction?.purpose ?? null })),
-  }, monthlyInvoices)]));
+  })]));
 }

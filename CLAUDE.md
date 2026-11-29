@@ -51,7 +51,7 @@ Route protection is server-side and reads the user from the database on every re
 
 ## Admin permissions
 
-Staff access is permission-based, from one map in `lib/user/permissions.ts`: `ADMIN` holds every permission, `FINANCE` holds `bookings.view` and `documents.view`: the bookings page shows them only the Bookings table (no other tabs), and each row has a downloads menu with every voucher (payment and refund) and customer invoice for each of the booking's payments, plus the owner's monthly commission invoice or bill of supply whose stored line items list the booking (`lib/admin/bookingDownloads.ts`). Never compare roles directly for admin features:
+Staff access is permission-based, from one map in `lib/user/permissions.ts`: `ADMIN` holds every permission, `FINANCE` holds `bookings.view` and `documents.view`: their bookings page (no tabs) is grouped by studio owner for one IST month (`?month=YYYY-MM`, default the last completed month; bookings by start date). Each owner row shows GST status, counts, total and that month's existing commission invoice or bill of supply; each booking's downloads menu has only its own vouchers and customer invoices (`getFinanceBookingsByOwner`, `lib/admin/financeOwnerGroups.ts`, `lib/admin/bookingDownloads.ts`). It reads existing documents only, never generates them. Never compare roles directly for admin features:
 
 - Pages: `await requireAdminPage("permission")` from `lib/admin/guard.ts` (redirects to the user's own admin home).
 - Server functions: `requirePermission("permission")`; actions: `createAction(schema, { requireAuth: true, allowedRoles: rolesWith("permission") }, ...)`.

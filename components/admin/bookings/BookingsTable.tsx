@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { FiDownload, FiExternalLink, FiMoreVertical } from "react-icons/fi";
+import { FiExternalLink } from "react-icons/fi";
 
 import type { AdminBookingRow } from "@/app/actions/adminBookingActions";
+import BookingDownloadsMenu from "@/components/admin/bookings/BookingDownloadsMenu";
 import { bookingStatus, CompactPill, PdfActions } from "@/components/admin/bookings/shared";
 import Button from "@/components/ui/Button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import {
   EmptyTable,
   Table,
@@ -21,14 +21,18 @@ import { formatINR, formatISTDate } from "@/lib/utils";
 
 type Props = {
   rows: AdminBookingRow[];
-  footer: ReactNode;
-  isLoading: boolean;
-  pageSize: number;
+  footer?: ReactNode;
+  isLoading?: boolean;
+  pageSize?: number;
   onOpenDetail: (booking: AdminBookingRow) => void;
-  downloadsByBooking: Record<string, BookingDownload[]> | null;
+  downloadsByBooking?: Record<string, BookingDownload[]>;
+  showHost?: boolean;
+  containerClassName?: string;
 };
 
-export const BOOKING_COLUMNS: ReadonlyArray<{ label: string; className?: string }> = [
+type BookingColumn = { label: string; className?: string };
+
+export const BOOKING_COLUMNS: ReadonlyArray<BookingColumn> = [
   { label: "Booking" },
   { label: "Studio" },
   { label: "Customer" },
@@ -39,11 +43,16 @@ export const BOOKING_COLUMNS: ReadonlyArray<{ label: string; className?: string 
   { label: "Actions", className: "text-right" },
 ];
 
-export function BookingsTableHeader() {
+const HOST_COLUMN = "Host";
+
+export const bookingColumns = (showHost: boolean) =>
+  showHost ? BOOKING_COLUMNS : BOOKING_COLUMNS.filter((column) => column.label !== HOST_COLUMN);
+
+export function BookingsTableHeader({ columns = BOOKING_COLUMNS }: { columns?: ReadonlyArray<BookingColumn> }) {
   return (
     <TableHeader>
       <TableRow>
-        {BOOKING_COLUMNS.map((column) => (
+        {columns.map((column) => (
           <TableHead key={column.label} className={column.className}>{column.label}</TableHead>
         ))}
       </TableRow>
@@ -51,39 +60,24 @@ export function BookingsTableHeader() {
   );
 }
 
-function BookingDownloadsMenu({ bookingRef, downloads }: { bookingRef: string; downloads: BookingDownload[] }) {
-  const trigger = (
-    <Button
-      icon={FiMoreVertical}
-      isIconOnly
-      outline
-      aria-label={`Downloads for ${bookingRef}`}
-      disabled={downloads.length === 0}
-      tooltip={downloads.length === 0 ? "No documents yet" : undefined}
-    />
-  );
-  if (downloads.length === 0) return trigger;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-56">
-        {downloads.map((download) => (
-          <DropdownMenuItem key={download.label} size="sm" icon={FiDownload} label={download.label} href={download.href} />
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-export default function BookingsTable({ rows, footer, isLoading, pageSize, onOpenDetail, downloadsByBooking }: Props) {
+export default function BookingsTable({
+  rows,
+  footer,
+  isLoading = false,
+  pageSize = 10,
+  onOpenDetail,
+  downloadsByBooking,
+  showHost = true,
+  containerClassName,
+}: Props) {
+  const columns = bookingColumns(showHost);
   return (
     rows.length > 0 || isLoading ? (
-      <Table footer={footer}>
-        <BookingsTableHeader />
+      <Table footer={footer} containerClassName={containerClassName}>
+        <BookingsTableHeader columns={columns} />
         <TableBody>
           {isLoading ? (
-            <TableSkeletonRows rows={Math.min(pageSize, 10)} columns={BOOKING_COLUMNS.length} />
+            <TableSkeletonRows rows={Math.min(pageSize, 10)} columns={columns.length} />
           ) : (
             rows.map((booking) => {
               const status = bookingStatus(booking);
@@ -104,11 +98,13 @@ export default function BookingsTable({ rows, footer, isLoading, pageSize, onOpe
                       <div className="truncate font-medium text-foreground">{booking.customerName}</div>
                     </Tooltip>
                   </TableCell>
-                  <TableCell className="max-w-40">
-                    <Tooltip content={booking.ownerName}>
-                      <div className="truncate text-muted-foreground">{booking.ownerName}</div>
-                    </Tooltip>
-                  </TableCell>
+                  {showHost && (
+                    <TableCell className="max-w-40">
+                      <Tooltip content={booking.ownerName}>
+                        <div className="truncate text-muted-foreground">{booking.ownerName}</div>
+                      </Tooltip>
+                    </TableCell>
+                  )}
                   <TableCell className="whitespace-nowrap">
                     <div className="text-xs font-medium text-foreground">{formatISTDate(booking.startDate)}</div>
                     <div className="text-xs text-muted-foreground">{booking.startTime} - {booking.endTime}</div>
