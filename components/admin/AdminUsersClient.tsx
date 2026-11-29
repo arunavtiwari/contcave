@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FiMail, FiUserPlus } from "react-icons/fi";
+import { FiMail, FiShield, FiUserPlus, FiUserX } from "react-icons/fi";
 import { toast } from "sonner";
 
 import { type AdminUserRow, type AdminUsersPageData, changeUserRoleAction, resendStaffInviteAction } from "@/app/actions/adminUserActions";
@@ -12,6 +12,7 @@ import InviteStaffModal from "@/components/admin/InviteStaffModal";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TablePagination, TableRow } from "@/components/ui/Table";
 import { allowedRoleChanges, ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
@@ -31,8 +32,8 @@ const TAB_LABELS: Record<UserRoleTab, string> = {
   CUSTOMER: "Customers",
 };
 
-const changeLabel = (change: RoleChange) =>
-  change === "revoke" ? "Remove staff access" : `Make ${ROLE_LABELS[change].toLowerCase()}`;
+const changeLabel = (change: RoleChange, user: AdminUserRow) =>
+  change === "revoke" ? `Remove ${ROLE_LABELS[user.role].toLowerCase()} access` : `Make ${ROLE_LABELS[change].toLowerCase()}`;
 
 const displayName = (user: AdminUserRow) => user.name || user.email || "This user";
 
@@ -66,10 +67,6 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <Button label="Add staff" icon={FiUserPlus} fit size="sm" onClick={() => setIsInviteOpen(true)} />
-      </div>
-
       <AdminFilterBar
         tabs={(
           <AdminTabs
@@ -84,7 +81,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
           />
         )}
       >
-        <form action={USERS_PATH} method="get" role="search" className="sm:w-80">
+        <form action={USERS_PATH} method="get" role="search" className="sm:w-72">
           {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
           <SearchInput
             id="user-search"
@@ -94,6 +91,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
             placeholder="Search by name, email or phone"
           />
         </form>
+        <Button label="Add staff" icon={FiUserPlus} fit size="sm" onClick={() => setIsInviteOpen(true)} />
       </AdminFilterBar>
 
       <Table
@@ -111,7 +109,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
           <TableRow>
             <TableHead>User</TableHead>
             <TableHead>Phone</TableHead>
-            <TableHead className="text-center">Role</TableHead>
+            <TableHead>Role</TableHead>
             <TableHead>Joined</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -137,37 +135,29 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
                     <div className="text-sm text-muted-foreground">{user.email || "No email"}</div>
                   </TableCell>
                   <TableCell className="text-sm">{user.phone || "—"}</TableCell>
-                  <TableCell className="text-center">
-                    <Pill label={ROLE_LABELS[user.role]} variant={isStaff(user.role) ? "solid" : "subtle"} size="xs" />
-                    {invitePending && <div className="mt-1 text-xs text-muted-foreground">Invite pending</div>}
+                  <TableCell>
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <Pill label={ROLE_LABELS[user.role]} variant={isStaff(user.role) ? "info" : "secondary"} size="xs" />
+                      {invitePending && <Pill label="Invite pending" variant="warning" size="xs" />}
+                    </div>
                   </TableCell>
-                  <TableCell className="text-sm">{formatISTDate(user.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{formatISTDate(user.createdAt)}</TableCell>
                   <TableCell className="text-right">
                     {!isSelf && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {invitePending && user.email && (
-                          <Button
-                            label="Resend invite"
-                            icon={FiMail}
-                            size="sm"
-                            outline
-                            fit
-                            disabled={isSaving}
-                            onClick={() => resendInvite(user)}
-                          />
-                        )}
-                        {allowedRoleChanges({ actorId: currentUserId, target: user, ownsListings: user.listingCount > 0, adminCount }).map((change) => (
-                          <Button
-                            key={change}
-                            label={changeLabel(change)}
-                            size="sm"
-                            outline
-                            fit
-                            disabled={isSaving}
-                            onClick={() => setPending({ user, change })}
-                          />
-                        ))}
-                      </div>
+                      <RowActions
+                        ariaLabel={`Actions for ${displayName(user)}`}
+                        disabled={isSaving}
+                        emptyTooltip="No changes allowed"
+                        actions={[
+                          ...(invitePending && user.email ? [{ label: "Resend invite", icon: FiMail, onSelect: () => resendInvite(user) }] : []),
+                          ...allowedRoleChanges({ actorId: currentUserId, target: user, ownsListings: user.listingCount > 0, adminCount }).map((change) => ({
+                            label: changeLabel(change, user),
+                            icon: change === "revoke" ? FiUserX : FiShield,
+                            destructive: change === "revoke",
+                            onSelect: () => setPending({ user, change }),
+                          })),
+                        ]}
+                      />
                     )}
                   </TableCell>
                 </TableRow>
@@ -189,7 +179,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
         isOpen={pending !== null}
         onCloseAction={() => setPending(null)}
         onSubmitAction={confirmChange}
-        title={pending ? changeLabel(pending.change) : ""}
+        title={pending ? changeLabel(pending.change, pending.user) : ""}
         actionLabel={isSaving ? "Saving…" : "Confirm"}
         disabled={isSaving}
         body={pending ? (

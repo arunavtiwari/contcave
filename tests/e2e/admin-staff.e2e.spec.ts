@@ -64,7 +64,8 @@ test("an admin adds a finance user and removes their staff access", async ({ pag
   await page.getByRole("searchbox", { name: "Search users" }).fill(invitee.email);
   await page.getByRole("searchbox", { name: "Search users" }).press("Enter");
   const row = page.getByTestId("user-row").filter({ hasText: invitee.email });
-  await row.getByRole("button", { name: "Remove staff access" }).click();
+  await row.getByRole("button", { name: `Actions for ${invitee.name}` }).click();
+  await page.getByRole("menuitem", { name: "Remove finance access" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect.poll(() => roleOf(invited.id)).toBe("CUSTOMER");
 });

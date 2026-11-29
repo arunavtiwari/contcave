@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { FiDownload, FiEye, FiFilter, FiRefreshCw } from "react-icons/fi";
+import { FiActivity, FiAlertTriangle, FiCheckCircle, FiDownload, FiEdit3, FiEye, FiRefreshCw } from "react-icons/fi";
 
 import { type AdminJobLogRow, type AdminJobLogStats, getAdminJobLogs } from "@/app/actions/adminJobLogActions";
 import Modal from "@/components/modals/Modal";
@@ -280,57 +280,40 @@ export default function AdminJobLogsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end gap-2">
-        <Button
-          label="Refresh"
-          icon={FiRefreshCw}
-          fit
-          size="sm"
-          outline
-          onClick={() => navigateLogs(optimisticJob, optimisticStatus, logsData.page, logsData.pageSize)}
-        />
-        <Button
-          label="Export CSV"
-          icon={FiDownload}
-          fit
-          size="sm"
-          onClick={() => handleExportCsv(logsData.logs)}
-          disabled={logsData.logs.length === 0 || isNavigating}
-        />
-      </div>
 
-      {/* Aggregate Statistics */}
       <StatGrid columns={4}>
         <StatCard
-          label="Mutation Runs Logged"
+          icon={FiActivity}
+          tone="info"
+          label="Runs logged"
           value={logsData.stats.totalRecorded}
           subtext="Runs modifying data or encountering errors"
         />
         <StatCard
-          label="Total Items Modified"
+          icon={FiEdit3}
+          tone="neutral"
+          label="Items modified"
           value={logsData.stats.totalModified}
           subtext="Bookings, charges, invoices, or reminders"
         />
         <StatCard
-          label="Successful Executions"
+          icon={FiCheckCircle}
+          tone="success"
+          label="Successful runs"
           value={logsData.stats.successCount}
           subtext="Runs completed without failures"
         />
         <StatCard
-          label="Issues / Failures"
+          icon={FiAlertTriangle}
+          tone="danger"
+          label="Issues"
           value={logsData.stats.failedCount + logsData.stats.partialCount}
           subtext={`${logsData.stats.failedCount} failed, ${logsData.stats.partialCount} partial`}
         />
       </StatGrid>
 
-      {/* Filter Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
-            <FiFilter size={14} />
-            <span>Filter:</span>
-          </div>
-
           <div className="w-64">
             <Select
               options={allJobOptions}
@@ -368,13 +351,27 @@ export default function AdminJobLogsClient({
           )}
         </div>
 
-        <div className="text-xs text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{logsData.logs.length}</span> of{" "}
-          <span className="font-semibold text-foreground">{logsData.total}</span> recorded runs
+        <div className="flex items-center gap-2">
+          <Button
+            label="Refresh"
+            icon={FiRefreshCw}
+            fit
+            size="sm"
+            outline
+            onClick={() => navigateLogs(optimisticJob, optimisticStatus, logsData.page, logsData.pageSize)}
+          />
+          <Button
+            label="Export CSV"
+            icon={FiDownload}
+            fit
+            size="sm"
+            outline
+            onClick={() => handleExportCsv(logsData.logs)}
+            disabled={logsData.logs.length === 0 || isNavigating}
+          />
         </div>
       </div>
 
-      {/* Table Component */}
       {logsData.logs.length > 0 || isNavigating ? (
         <Table
           className="min-w-230 table-fixed"

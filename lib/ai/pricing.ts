@@ -12,8 +12,6 @@ type ModelPrice = {
     cacheWrite: number;
 };
 
-export const PRICES_CHECKED_ON = "2026-11-03";
-
 const PER_MILLION = 1_000_000;
 
 const MODEL_PRICES_USD_PER_MILLION: Record<string, ModelPrice> = {
