@@ -12,6 +12,9 @@ const INDEXES = {
   Listing: [
     { name: "Listing_previousSlugs_idx", key: { previousSlugs: 1 } },
   ],
+  Invoice: [
+    { name: "Invoice_transactionIds_idx", key: { transactionIds: 1 } },
+  ],
 };
 const NAMESPACE_NOT_FOUND = 26;
 

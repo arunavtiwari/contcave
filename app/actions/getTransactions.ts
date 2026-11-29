@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma, TransactionStatus } from '@prisma/client';
 
-import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
+import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
 import prisma from "@/lib/prismadb";
 
 export function mapTransactionStatus(
@@ -98,18 +98,21 @@ export async function getTransactionsPage(
         const invoices = transactions.length > 0
             ? await prisma.invoice.findMany({
                 where: {
-                    transactionId: { in: transactions.map((transaction) => transaction.id) },
+                    OR: [
+                        { transactionId: { in: transactions.map((transaction) => transaction.id) } },
+                        { transactionIds: { hasSome: transactions.map((transaction) => transaction.id) } },
+                    ],
                     documentType: { in: CUSTOMER_INVOICE_TYPES },
                     invoiceUrl: { not: "" },
                 },
-                select: { id: true, invoiceNumber: true, transactionId: true },
+                select: { id: true, invoiceNumber: true, transactionId: true, transactionIds: true },
                 orderBy: { createdAt: "desc" },
             })
             : [];
         const invoiceByTransaction = new Map<string, { id: string; invoiceNumber: string }>();
         for (const invoice of invoices) {
-            if (invoice.transactionId && !invoiceByTransaction.has(invoice.transactionId)) {
-                invoiceByTransaction.set(invoice.transactionId, invoice);
+            for (const transactionId of invoiceCoveredTransactionIds(invoice)) {
+                if (!invoiceByTransaction.has(transactionId)) invoiceByTransaction.set(transactionId, invoice);
             }
         }
 

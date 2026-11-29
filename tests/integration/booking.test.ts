@@ -365,17 +365,57 @@ describe("booking service payment and payout state", () => {
       }),
     ]);
 
-    expect(pendingInvoiceCount).toBe(3);
+    expect(pendingInvoiceCount).toBe(1);
     expect(pendingReceiptCount).toBe(3);
-    const bookingInvoices = await prisma.invoice.findMany({
+    const finalInvoice = await prisma.invoice.findFirstOrThrow({
       where: { reservationId: pendingReservation.id, documentType: { in: CUSTOMER_INVOICE_TYPES } },
-      orderBy: { createdAt: "asc" },
     });
-    expect(bookingInvoices).toHaveLength(3);
-    for (const invoice of bookingInvoices) {
-      expect(invoice.invoiceUrl).toMatch(PRIVATE_DOCUMENT);
-      expect(invoice.status).toBe("EMAIL_SENT");
-    }
+    expect(finalInvoice.invoiceUrl).toMatch(PRIVATE_DOCUMENT);
+    expect(finalInvoice.status).toBe("EMAIL_SENT");
+    expect(finalInvoice.transactionId).toBe(txn.id);
+    expect([...finalInvoice.transactionIds].sort()).toEqual([txn.id, extensionTransaction.id, chargeTransaction.id].sort());
+    expect(finalInvoice.totalAmount).toBe(2360);
+    expect(finalInvoice.amount).toBe(2000);
+    expect(finalInvoice.gstAmount).toBe(360);
+    expect(finalInvoice.lineItems).toHaveLength(3);
+
+    const lateCharge = await prisma.additionalCharge.create({
+      data: {
+        reservationId: pendingReservation.id,
+        type: "SERVICE",
+        items: [{ name: "Late cleaning", qty: 1, unitPrice: 236 }],
+        totalAmount: 236,
+        paymentTokenHash: `qa_late_charge_${Date.now()}`,
+      },
+    });
+    const lateChargeTransaction = await prisma.transaction.create({
+      data: {
+        userId: fixture.customer.id,
+        reservationId: pendingReservation.id,
+        listingId: completedReservation.listingId,
+        bookingId: completedReservation.bookingId,
+        amount: 236,
+        status: "PENDING",
+        purpose: "ADDITIONAL_CHARGE",
+        additionalChargeId: lateCharge.id,
+        description: "QA late charge",
+        paymentMethod: "Cashfree",
+        cfTxnRef: `qa_late_charge_${Date.now()}`,
+        cfOrderId: `qa_late_charge_order_${Date.now()}`,
+        metadata: { reservationId: pendingReservation.id, additionalChargeId: lateCharge.id, type: "SERVICE" },
+      },
+    });
+    trackCreated("transaction", lateChargeTransaction.id);
+    await PostBookingService.applyAdditionalChargePayment(lateChargeTransaction.id);
+
+    const supplementary = await prisma.invoice.findFirstOrThrow({
+      where: { transactionId: lateChargeTransaction.id, documentType: { in: CUSTOMER_INVOICE_TYPES } },
+    });
+    expect(supplementary.id).not.toBe(finalInvoice.id);
+    expect(supplementary.transactionIds).toEqual([]);
+    expect(supplementary.totalAmount).toBe(236);
+    expect(supplementary.status).toBe("EMAIL_SENT");
+    expect(await countCustomerInvoices(pendingReservation.id)).toBe(2);
 
     await prisma.reservation.update({
       where: { id: pendingReservation.id },
