@@ -159,9 +159,9 @@ function amountLabelFor(type: VoucherPdfData["voucherType"]) {
 
 function defaultNote(type: VoucherPdfData["voucherType"]) {
   if (type === "REFUND_VOUCHER") {
-    return "This is a refund voucher, not a tax invoice. The customer tax invoice is not issued for an unconfirmed booking request.";
+    return "This is a refund voucher, not a tax invoice.";
   }
-  return "This is a payment receipt, not a tax invoice. A tax invoice will be issued once the studio confirms your booking. If it is not confirmed, the full amount is refunded to your original payment method.";
+  return "This is a payment receipt, not a tax invoice. Your tax invoice is issued when your booking ends. If the booking does not go ahead, the amount is refunded to your original payment method.";
 }
 
 function VoucherDocument(data: VoucherPdfData) {

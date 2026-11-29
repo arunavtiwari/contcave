@@ -249,6 +249,11 @@ export class PaymentVoucherService {
     return await this.ensureVoucherForTransaction(transactionIdInput, "RECEIPT_VOUCHER");
   }
 
+  static async sendReceiptForTransaction(transactionIdInput: string): Promise<PaymentVoucher> {
+    const { voucher } = await this.ensureReceiptVoucherForTransaction(transactionIdInput);
+    return await this.retryVoucherEmail(voucher.id);
+  }
+
   static async ensureRefundVoucherForTransaction(transactionIdInput: string, reason?: string | null): Promise<VoucherResult> {
     return await this.ensureVoucherForTransaction(transactionIdInput, "REFUND_VOUCHER", reason || undefined);
   }

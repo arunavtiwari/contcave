@@ -113,7 +113,8 @@ async function createInvoiceFixture(params: {
       endTime: "1:00 PM",
       totalPrice: 1180,
       totalPriceInt: 1180,
-      status: "CONFIRMED",
+      status: "COMPLETED",
+      completedAt: new Date(),
     },
   });
   trackCreated("reservation", reservation.id);
@@ -200,7 +201,7 @@ describe("enterprise invoice service", () => {
     expect(result.invoice.sgstAmount).toBe(0);
   });
 
-  it("retries a failed base-booking invoice into a sent confirmation email", async () => {
+  it("retries a failed customer invoice email until it is sent", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `base-retry-${Date.now()}`,
       ownerHasGst: true,
@@ -222,20 +223,37 @@ describe("enterprise invoice service", () => {
     expect(delivered.emailSentAt).toBeInstanceOf(Date);
   });
 
-  it("customer invoice is blocked until the booking is confirmed", async () => {
+  it.each(["PENDING_APPROVAL", "CONFIRMED", "CHECKED_IN"] as const)("customer invoice waits for the booking to end (%s)", async (status) => {
     const fixture = await createInvoiceFixture({
-      suffix: `pending-${Date.now()}`,
+      suffix: `open-${status}-${Date.now()}`,
       ownerHasGst: true,
     });
     await prisma.reservation.update({
       where: { id: fixture.reservation.id },
-      data: { status: "PENDING_APPROVAL" },
+      data: { status },
     });
 
     await expect(
       InvoiceService.ensureCustomerInvoiceForTransaction(fixture.transaction.id)
-    ).rejects.toThrow(/before booking confirmation/i);
+    ).rejects.toThrow(/once the booking has ended/i);
     expect(await prisma.invoice.count({ where: { transactionId: fixture.transaction.id } })).toBe(0);
+  });
+
+  it("the sweep issues and emails the invoice for an ended booking that has none", async () => {
+    const fixture = await createInvoiceFixture({
+      suffix: `sweep-${Date.now()}`,
+      ownerHasGst: false,
+    });
+
+    const results = await InvoiceService.issueMissingBookingEndInvoices(1, fixture.reservation.id);
+    expect(results).toEqual([{ reservationId: fixture.reservation.id, ok: true }]);
+
+    const invoices = await prisma.invoice.findMany({ where: { transactionId: fixture.transaction.id } });
+    invoices.forEach((invoice) => trackCreated("invoice", invoice.id));
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0].status).toBe("EMAIL_SENT");
+
+    expect(await InvoiceService.issueMissingBookingEndInvoices(1, fixture.reservation.id)).toEqual([]);
   });
 
   it("invoice does not use a default GST profile that was not selected at checkout", async () => {

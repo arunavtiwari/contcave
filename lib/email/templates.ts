@@ -320,6 +320,8 @@ export function getCustomerOnboardingTemplate(name: string): string {
   `;
 }
 
+const BOOKING_END_INVOICE_NOTE = "Your tax invoice will be emailed when your booking ends.";
+
 export async function sendReservationConfirmationCustomer(input: {
     toEmail: string;
     toName?: string;
@@ -335,16 +337,17 @@ export async function sendReservationConfirmationCustomer(input: {
     packageTitle?: string | null;
     templateId?: string;
     bookingId?: string;
-    attachments: AttachmentInput[];
+    attachments?: AttachmentInput[];
     guestAccess?: GuestEmailAccess;
 }) {
+    const receiptLine = input.attachments?.length ? " Your payment receipt is attached." : "";
     await sendEmail({
         toEmail: input.toEmail,
         toName: input.toName || "",
         subject: `Your ContCave booking is confirmed: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `Your booking for ${input.studioName} has been confirmed. The tax invoice for this booking is attached for your records.`,
+            intro: `Your booking for ${input.studioName} has been confirmed.${receiptLine} ${BOOKING_END_INVOICE_NOTE}`,
             studioName: input.studioName,
             startDate: input.startDate,
             startTime: input.startTime,
@@ -419,7 +422,7 @@ export async function sendReservationReceivedCustomer(input: {
         subject: `We received your ContCave booking request: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `We have received your booking request for ${input.studioName}. Your payment receipt is attached for your records. The studio owner has been notified and will review it shortly. We will email you once a decision has been made.`,
+            intro: `We have received your booking request for ${input.studioName}. Your payment receipt is attached for your records. The studio owner has been notified and will review it shortly. We will email you once a decision has been made. ${BOOKING_END_INVOICE_NOTE}`,
             studioName: input.studioName,
             startDate: input.startDate,
             startTime: input.startTime,

@@ -18,7 +18,8 @@ import {
     sendReservationRejectedCustomer,
 } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
-import { ensureInvoiceWithAttachment } from "@/lib/invoice/createInvoiceRecord";
+import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
+import { InvoiceService } from "@/lib/invoice/service";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { calculatePayoutDetails, hasValidGST } from "@/lib/payout/utils";
@@ -62,7 +63,7 @@ const safeReservationInclude = {
     additionalCharges: { where: { status: "PENDING_PAYMENT" }, orderBy: { createdAt: "desc" } },
     invoices: {
         where: {
-            documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+            documentType: { in: CUSTOMER_INVOICE_TYPES },
             invoiceUrl: { not: "" },
         },
         orderBy: { createdAt: "desc" },
@@ -72,7 +73,6 @@ const safeReservationInclude = {
 type SafeReservationPayload = Prisma.ReservationGetPayload<{ include: typeof safeReservationInclude }>;
 
 type DocumentAttachment = {
-    kind: "invoice" | "voucher";
     id: string;
     emailSentAt?: Date | null;
     attachment?: { filename: string; content: string };
@@ -202,16 +202,6 @@ async function runNotification(label: string, task: () => Promise<void>) {
 
 async function markDocumentEmailSent(document?: DocumentAttachment) {
     if (!document) return;
-    if (document.kind === "invoice") {
-        await prisma.invoice.update({
-            where: { id: document.id },
-            data: { status: "EMAIL_SENT", emailSentAt: new Date(), emailError: null },
-        }).catch((error) => {
-            console.error("[ReservationService] Invoice email status update failed:", toNotificationError(error));
-        });
-        return;
-    }
-
     await PaymentVoucherService.markEmailSent(document.id).catch((error) => {
         console.error("[ReservationService] Voucher email status update failed:", toNotificationError(error));
     });
@@ -219,21 +209,6 @@ async function markDocumentEmailSent(document?: DocumentAttachment) {
 
 async function markDocumentEmailFailed(document: DocumentAttachment | undefined, error: unknown) {
     if (!document) return;
-    if (document.kind === "invoice") {
-        const message = error instanceof Error ? error.message : "Invoice email failed";
-        await prisma.invoice.update({
-            where: { id: document.id },
-            data: {
-                status: "EMAIL_FAILED",
-                emailError: message.slice(0, 500),
-                retryCount: { increment: 1 },
-            },
-        }).catch((statusError) => {
-            console.error("[ReservationService] Invoice email failure status update failed:", toNotificationError(statusError));
-        });
-        return;
-    }
-
     await PaymentVoucherService.markEmailFailed(document.id, error).catch((statusError) => {
         console.error("[ReservationService] Voucher email failure status update failed:", toNotificationError(statusError));
     });
@@ -241,16 +216,6 @@ async function markDocumentEmailFailed(document: DocumentAttachment | undefined,
 
 async function markDocumentDeliveryBlocked(document: DocumentAttachment | undefined, reason: string) {
     if (!document) return;
-    if (document.kind === "invoice") {
-        await prisma.invoice.update({
-            where: { id: document.id },
-            data: { status: "DELIVERY_BLOCKED", emailError: reason },
-        }).catch((error) => {
-            console.error("[ReservationService] Invoice delivery-blocked status update failed:", toNotificationError(error));
-        });
-        return;
-    }
-
     await prisma.paymentVoucher.update({
         where: { id: document.id },
         data: { status: "DELIVERY_BLOCKED", emailError: reason },
@@ -633,22 +598,9 @@ export class ReservationService {
             const txn = fullResv.Transaction.find((item) => item.id === txnId) || fullResv.Transaction[0];
             let document: DocumentAttachment | undefined;
             try {
-                if (fullResv.status === "CONFIRMED") {
-                    const invoiceRes = await ensureInvoiceWithAttachment({
-                        userId: fullResv.userId,
-                        reservationId,
-                        transactionId: txnId
-                    });
-                    document = {
-                        kind: "invoice",
-                        id: invoiceRes.invoice.id,
-                        emailSentAt: invoiceRes.invoice.emailSentAt,
-                        attachment: invoiceRes.attachment,
-                    };
-                } else if (fullResv.status === "PENDING_APPROVAL") {
+                if (fullResv.status === "CONFIRMED" || fullResv.status === "PENDING_APPROVAL") {
                     const voucherRes = await PaymentVoucherService.ensureReceiptVoucherForTransaction(txnId);
                     document = {
-                        kind: "voucher",
                         id: voucherRes.voucher.id,
                         emailSentAt: voucherRes.voucher.emailSentAt,
                         attachment: voucherRes.attachment,
@@ -709,10 +661,7 @@ export class ReservationService {
                         const sendCustomerEmail = isInstant
                             ? sendReservationConfirmationCustomer
                             : sendReservationReceivedCustomer;
-                        const attachment = requireDocumentAttachment(
-                            document,
-                            isInstant ? "Customer invoice" : "Payment receipt"
-                        );
+                        const attachment = requireDocumentAttachment(document, "Payment receipt");
 
                         await sendCustomerEmail({
                             toEmail: customerEmail,
@@ -1150,6 +1099,7 @@ export class ReservationService {
 
         if (!transitioned) return;
 
+        await InvoiceService.issueBookingEndInvoices(reservationId);
         await this.writeSystemMessage(reservationId, !options.system
             ? "Host marked this session as completed."
             : isCheckedIn
@@ -1215,6 +1165,7 @@ export class ReservationService {
             }
             await tx.reservationSlot.deleteMany({ where: { reservationId } });
         });
+        await InvoiceService.issueBookingEndInvoices(reservationId);
         await this.writeSystemMessage(reservationId, "Host marked this session as a no-show.");
     }
 
@@ -1318,40 +1269,14 @@ export class ReservationService {
         const notificationTasks: Array<Promise<void>> = [];
 
         if (event === "APPROVED") {
-            let invoiceDocument: DocumentAttachment | undefined;
-            if (txn?.id) {
-                try {
-                    const invoiceRes = await ensureInvoiceWithAttachment({
-                        userId: resv.userId,
-                        reservationId: resv.id,
-                        transactionId: txn.id,
-                    });
-                    invoiceDocument = {
-                        kind: "invoice",
-                        id: invoiceRes.invoice.id,
-                        emailSentAt: invoiceRes.invoice.emailSentAt,
-                        attachment: invoiceRes.attachment,
-                    };
-                } catch (error) {
-                    console.error("[ReservationService] Approval invoice generation failed:", toNotificationError(error));
-                }
-            }
-
-            if (invoiceDocument && !invoiceDocument.emailSentAt && !customerEmail) {
-                await markDocumentDeliveryBlocked(invoiceDocument, "Customer email is missing");
-            }
-
             if (txn?.id && customerEmail) {
                 notificationTasks.push(runNotification("customer approval email", async () => {
                     const claim = await prisma.transaction.updateMany({
                         where: { id: txn.id, emailSentApprovalCustomer: false },
                         data: { emailSentApprovalCustomer: true },
                     });
-                    const shouldSendForDocument = Boolean(invoiceDocument && !invoiceDocument.emailSentAt);
-
-                    if (claim.count > 0 || shouldSendForDocument) {
+                    if (claim.count > 0) {
                         try {
-                            const attachment = requireDocumentAttachment(invoiceDocument, "Customer invoice");
                             await sendReservationConfirmationCustomer({
                                 toEmail: customerEmail,
                                 toName: resv.user.name || "Valued Customer",
@@ -1362,15 +1287,12 @@ export class ReservationService {
                                 endTime: resv.endTime,
                                 totalPrice: resv.totalPrice,
                                 studioLocation: location,
-                                attachments: [attachment],
                             });
-                            await markDocumentEmailSent(invoiceDocument);
                         } catch (error) {
                             await prisma.transaction.update({
                                 where: { id: txn.id },
                                 data: { emailSentApprovalCustomer: false },
                             });
-                            await markDocumentEmailFailed(invoiceDocument, error);
                             throw error;
                         }
                     }
@@ -1417,7 +1339,6 @@ export class ReservationService {
                         reason ? `Refunded: host rejected booking - ${reason}` : "Refunded: host rejected booking"
                     );
                     refundDocument = {
-                        kind: "voucher",
                         id: voucherRes.voucher.id,
                         emailSentAt: voucherRes.voucher.emailSentAt,
                         attachment: voucherRes.attachment,
@@ -1496,7 +1417,6 @@ export class ReservationService {
                         "Refunded: customer cancelled before host approval"
                     );
                     refundDocument = {
-                        kind: "voucher",
                         id: voucherRes.voucher.id,
                         emailSentAt: voucherRes.voucher.emailSentAt,
                         attachment: voucherRes.attachment,

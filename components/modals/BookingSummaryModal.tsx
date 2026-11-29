@@ -52,7 +52,6 @@ type BookingSummaryModalProps = {
   gstAmount: number;
   gstDetails: GSTDetails;
   setGstDetailsAction: (v: GSTDetails) => void;
-  instantBooking: boolean;
   contcaveNote?: string | null;
 };
 
@@ -67,7 +66,6 @@ export default function BookingSummaryModal({
   gstAmount,
   gstDetails,
   setGstDetailsAction,
-  instantBooking,
   contcaveNote,
   maximumPax,
   isGuest = false,
@@ -316,9 +314,7 @@ export default function BookingSummaryModal({
         {gstError && <p className="text-sm text-destructive">{gstError}</p>}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {instantBooking
-            ? "Your tax invoice is generated after payment confirmation."
-            : "You receive a payment receipt after payment. Your tax invoice is generated only after the studio approves the booking."}
+          You receive a payment receipt after payment. Your tax invoice is emailed when your booking ends.
         </p>
 
         <div className="p-4 bg-muted/50 rounded-xl border border-border/50">

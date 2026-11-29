@@ -139,9 +139,10 @@ async function handleQstashJob(body: {
           break;
         }
         case "invoice-retry": {
-          const results = await InvoiceService.retryPendingInvoiceEmails(100);
-          assertNoFailedMaintenanceResults(results);
-          rawResult = results;
+          const issued = await InvoiceService.issueMissingBookingEndInvoices(100);
+          const retried = await InvoiceService.retryPendingInvoiceEmails(100);
+          assertNoFailedMaintenanceResults([...issued, ...retried]);
+          rawResult = { issued, retried };
           break;
         }
         case "delete-media": {
