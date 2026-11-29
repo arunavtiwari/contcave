@@ -39,7 +39,6 @@ function SidebarNav({ role }: { role: UserRole }) {
         <>
             <nav aria-label="Admin" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
                 <div>
-                    <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">Platform</div>
                     <ul className="space-y-1">
                         {navItemsFor(role).map((item) => {
                             const Icon = item.icon;

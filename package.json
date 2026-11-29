@@ -5,6 +5,7 @@
 	"private": true,
 	"scripts": {
 		"dev": "next dev",
+		"db:seed": "tsx prisma/seed.ts",
 		"build": "next build",
 		"start": "next start",
 		"lint": "eslint .",
@@ -119,6 +120,7 @@
 		"postcss": "^8.5.26",
 		"prisma": "^6.19.3",
 		"tailwindcss": "^4.2.4",
+		"tsx": "^4.23.15",
 		"vitest": "^5.0.3"
 	},
 	"overrides": {

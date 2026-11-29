@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { FiDownload, FiPlus } from "react-icons/fi";
+import { FiAlertCircle, FiCalendar, FiDownload, FiFileText, FiPlus, FiRepeat, FiSend, FiTrendingUp } from "react-icons/fi";
 import { toast } from "sonner";
 
 import {
@@ -17,6 +17,7 @@ import {
   retryAdminInvoiceEmailAction,
   retryAdminVoucherEmailAction,
 } from "@/app/actions/adminBookingActions";
+import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminTabs from "@/components/admin/AdminTabs";
 import AuditTable from "@/components/admin/bookings/AuditTable";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
@@ -281,16 +282,31 @@ export default function AdminBookingsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end gap-3">
-        {canManage && (
-          <Button
-            label="Create Booking"
-            icon={FiPlus}
-            fit
-            size="sm"
-            onClick={() => setIsCreateOfflineBookingModalOpen(true)}
+
+      <StatGrid columns={tabs.length > 1 ? 6 : 3}>
+        <StatCard icon={FiCalendar} tone="info" label="Bookings" value={data.tabCounts.bookings ?? 0} />
+        <StatCard icon={FiFileText} tone="success" label="Customer invoices" value={data.customerInvoiceTotal} />
+        <StatCard icon={FiAlertCircle} tone="warning" label="Pending invoices" value={data.pendingCustomerInvoiceTotal} />
+        {allows("ownerInvoices") && <StatCard icon={FiTrendingUp} tone="neutral" label="Owner invoices" value={data.tabCounts.ownerInvoices ?? 0} />}
+        {allows("vouchers") && <StatCard icon={FiRepeat} tone="neutral" label="Receipts & refunds" value={data.tabCounts.vouchers ?? 0} />}
+        {allows("payouts") && <StatCard icon={FiSend} tone="success" label="Payouts" value={data.tabCounts.payouts ?? 0} />}
+      </StatGrid>
+
+      <AdminFilterBar
+        tabs={tabs.length > 1 && (
+          <AdminTabs
+            activeId={optimisticTab}
+            ariaLabel="Booking operations views"
+            onSelect={(nextTab) => navigateTab(nextTab as Tab, 1, data.operationPageSize)}
+            items={tabs.map((item) => ({
+              id: item.key,
+              label: item.label,
+              count: data.tabCounts[item.key],
+              href: `/admin/dashboard/bookings?tab=${item.key}&page=1`,
+            }))}
           />
         )}
+      >
         <Button
           label="Export CSV"
           icon={FiDownload}
@@ -300,30 +316,16 @@ export default function AdminBookingsClient({
           onClick={() => downloadCsv(`contcave-${optimisticTab}.csv`, activeRows as Array<Record<string, unknown>>)}
           disabled={activeRows.length === 0 || isNavigating}
         />
-      </div>
-
-      <StatGrid columns={tabs.length > 1 ? 6 : 3}>
-        <StatCard label="Bookings" value={data.tabCounts.bookings ?? 0} />
-        <StatCard label="Customer Invoices" value={data.customerInvoiceTotal} />
-        <StatCard label="Pending Invoices" value={data.pendingCustomerInvoiceTotal} />
-        {allows("ownerInvoices") && <StatCard label="Owner Invoices" value={data.tabCounts.ownerInvoices ?? 0} />}
-        {allows("vouchers") && <StatCard label="Receipts & Refunds" value={data.tabCounts.vouchers ?? 0} />}
-        {allows("payouts") && <StatCard label="Payouts" value={data.tabCounts.payouts ?? 0} />}
-      </StatGrid>
-
-      {tabs.length > 1 && (
-        <AdminTabs
-          activeId={optimisticTab}
-          ariaLabel="Booking operations views"
-          onSelect={(nextTab) => navigateTab(nextTab as Tab, 1, data.operationPageSize)}
-          items={tabs.map((item) => ({
-            id: item.key,
-            label: item.label,
-            count: data.tabCounts[item.key],
-            href: `/admin/dashboard/bookings?tab=${item.key}&page=1`,
-          }))}
-        />
-      )}
+        {canManage && (
+          <Button
+            label="Create booking"
+            icon={FiPlus}
+            fit
+            size="sm"
+            onClick={() => setIsCreateOfflineBookingModalOpen(true)}
+          />
+        )}
+      </AdminFilterBar>
 
       {optimisticTab === "bookings" && (
         <BookingsTable

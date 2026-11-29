@@ -3,15 +3,18 @@
 import Image from "next/image";
 import React, { useState, useTransition } from "react";
 import {
+  FiActivity,
   FiAlertCircle,
   FiBriefcase,
   FiCalendar,
   FiCheck,
+  FiDollarSign,
   FiDownload,
   FiExternalLink,
   FiEye,
   FiHome,
   FiShield,
+  FiUsers,
   FiX,
 } from "react-icons/fi";
 import { toast } from "sonner";
@@ -238,26 +241,13 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end gap-3">
-          <Button
-            label="Export CSV"
-            icon={FiDownload}
-            fit
-            size="sm"
-            outline
-            onClick={handleExportCsv}
-            disabled={data.owners.length === 0 || isNavigating}
-          />
-      </div>
-
-      {/* STAT CARDS */}
       <StatGrid columns={6}>
-        <StatCard label="Total Space Owners" value={data.summary.totalOwners} />
-        <StatCard label="Fully Verified" value={data.summary.verifiedOwners} />
-        <StatCard label="Pending Verification" value={data.summary.pendingOwners} />
-        <StatCard label="Active Studios" value={data.summary.activeStudios} />
-        <StatCard label="Completed Bookings" value={data.summary.totalBookings} />
-        <StatCard label="Gross Revenue (GMV)" value={formatINR(data.summary.totalRevenue)} />
+        <StatCard icon={FiUsers} tone="info" label="Space owners" value={data.summary.totalOwners} />
+        <StatCard icon={FiShield} tone="success" label="Fully verified" value={data.summary.verifiedOwners} />
+        <StatCard icon={FiAlertCircle} tone="warning" label="Pending verification" value={data.summary.pendingOwners} />
+        <StatCard icon={FiHome} tone="neutral" label="Active studios" value={data.summary.activeStudios} />
+        <StatCard icon={FiActivity} tone="info" label="Completed bookings" value={data.summary.totalBookings} />
+        <StatCard icon={FiDollarSign} tone="success" label="Gross revenue (GMV)" value={formatINR(data.summary.totalRevenue)} />
       </StatGrid>
 
       <AdminFilterBar
@@ -277,7 +267,7 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
           />
         )}
       >
-        <form onSubmit={handleSearchSubmit} role="search" className="sm:w-80">
+        <form onSubmit={handleSearchSubmit} role="search" className="sm:w-72">
           <SearchInput
             id="admin-owner-search"
             aria-label="Search space owners"
@@ -287,6 +277,15 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
             placeholder="Search by owner name, email, phone, studio…"
           />
         </form>
+        <Button
+          label="Export CSV"
+          icon={FiDownload}
+          fit
+          size="sm"
+          outline
+          onClick={handleExportCsv}
+          disabled={data.owners.length === 0 || isNavigating}
+        />
       </AdminFilterBar>
 
       {/* TABLE */}

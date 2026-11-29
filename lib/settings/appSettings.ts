@@ -22,15 +22,6 @@ export async function getBooleanSetting(key: string, fallback: boolean): Promise
     return (await readBooleanSetting(key)) ?? fallback;
 }
 
-export async function getSettingChange(key: string) {
-    const row = await prisma.appSetting.findUnique({ where: { key }, select: { updatedAt: true, updatedById: true } });
-    if (!row) return null;
-    const editor = row.updatedById
-        ? await prisma.user.findUnique({ where: { id: row.updatedById }, select: { name: true, email: true } })
-        : null;
-    return { updatedAt: row.updatedAt.toISOString(), updatedBy: editor?.name || editor?.email || null };
-}
-
 export async function setBooleanSetting(key: string, value: boolean, userId: string) {
     await prisma.$transaction([
         prisma.appSetting.upsert({

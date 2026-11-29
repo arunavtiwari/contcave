@@ -1,75 +1,62 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import React from "react";
 import type { IconType } from "react-icons";
 
 import Skeleton from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 
-export interface StatCardProps {
+const iconTile = cva("flex size-9 shrink-0 items-center justify-center rounded-lg", {
+  variants: {
+    tone: {
+      neutral: "bg-muted text-foreground",
+      info: "bg-info/10 text-info",
+      success: "bg-success/10 text-success",
+      warning: "bg-warning/15 text-warning",
+      danger: "bg-danger/10 text-danger",
+    },
+  },
+  defaultVariants: { tone: "neutral" },
+});
+
+export interface StatCardProps extends VariantProps<typeof iconTile> {
   label: string;
   value?: number | string | null;
   subtext?: string;
-  icon?: IconType | React.ComponentType<{ className?: string; size?: number }>;
+  icon: IconType;
   isLoading?: boolean;
   className?: string;
 }
 
-export function StatCardSkeleton({
-  hasIcon = false,
-  className,
-}: {
-  hasIcon?: boolean;
-  className?: string;
-}) {
+const CARD = "rounded-xl border border-border bg-white p-4";
+
+export function StatCardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("flex items-center gap-4 rounded-xl border border-border bg-white p-4 select-none", className)}>
-      {hasIcon && <Skeleton className="size-11 shrink-0 rounded-xl" />}
-      <div className="min-w-0 space-y-1.5 flex-1">
-        <Skeleton className="h-6 w-12 rounded-md" />
-        <Skeleton className="h-3.5 w-20 rounded-md" />
+    <div className={cn(CARD, "select-none", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="size-9 rounded-lg" />
       </div>
+      <Skeleton className="mt-3 h-7 w-16 rounded-md" />
+      <Skeleton className="mt-2 h-3 w-28 rounded-md" />
     </div>
   );
 }
 
-export default function StatCard({
-  label,
-  value,
-  subtext,
-  icon: Icon,
-  isLoading = false,
-  className,
-}: StatCardProps) {
-  const isCardLoading = isLoading || value === undefined || value === null;
-
-  if (isCardLoading) {
-    return (
-      <div className={cn("flex items-center gap-4 rounded-xl border border-border bg-white p-4 select-none", className)}>
-        {Icon ? <Skeleton className="size-11 shrink-0 rounded-xl" /> : null}
-        <div className="min-w-0 space-y-1.5 flex-1">
-          <Skeleton className="h-6 w-12 rounded-md" />
-          <Skeleton className="h-3.5 w-20 rounded-md" />
-          {subtext ? <Skeleton className="h-2.5 w-28 rounded-md" /> : null}
-        </div>
-      </div>
-    );
+export default function StatCard({ label, value, subtext, icon: Icon, tone, isLoading = false, className }: StatCardProps) {
+  if (isLoading || value === undefined || value === null) {
+    return <StatCardSkeleton className={className} />;
   }
 
   return (
-    <div className={cn("flex items-center gap-4 rounded-xl border border-border bg-white p-4", className)}>
-      {Icon ? (
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-foreground">
-          <Icon size={19} />
-        </div>
-      ) : null}
-      <div className="min-w-0">
-        <div className="text-2xl font-semibold leading-none tracking-tight text-foreground tabular-nums">
-          {value}
-        </div>
-        <div className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {label}
-        </div>
-        {subtext ? <div className="mt-1 text-[11px] text-muted-foreground">{subtext}</div> : null}
+    <div className={cn(CARD, className)}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <span className={iconTile({ tone })} aria-hidden="true">
+          <Icon size={18} />
+        </span>
       </div>
+      <p className="mt-2 text-2xl font-semibold leading-none tracking-tight text-foreground tabular-nums">{value}</p>
+      {subtext ? <p className="mt-2 text-xs text-muted-foreground">{subtext}</p> : null}
     </div>
   );
 }
