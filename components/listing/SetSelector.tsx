@@ -16,6 +16,7 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
+import { isRichTextEmpty } from "@/lib/richText";
 import { Package } from "@/types/package";
 import { ListingSet } from "@/types/set";
 
@@ -206,7 +207,7 @@ export default function SetSelector({
                                         </div>
 
                                         {/* Info icon bottom-left → opens detail modal */}
-                                        {(set.description || set.images.length > 1) && (
+                                        {(!isRichTextEmpty(set.description) || set.images.length > 1) && (
                                             <MediaButton icon={IoInformationCircleOutline} tone="light" size="xs"
                                                 onClick={(e) => { e.stopPropagation(); setModalSet(set); }}
                                                 className="absolute bottom-2 left-2 z-10"

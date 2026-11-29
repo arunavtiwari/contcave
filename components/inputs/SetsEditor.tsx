@@ -5,12 +5,12 @@ import { useCallback, useState } from "react";
 import { IoAdd, IoClose, IoTrash } from "react-icons/io5";
 
 import ImageUpload from "@/components/inputs/ImageUpload";
+import RichTextEditor from "@/components/inputs/RichTextEditor";
 import TaxonomyPillSelect from "@/components/inputs/TaxonomyPillSelect";
 import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
 import Input from "@/components/ui/Input";
 import MediaButton from "@/components/ui/MediaButton";
-import Textarea from "@/components/ui/Textarea";
 import { AESTHETICS, SET_FEATURES } from "@/lib/taxonomy";
 import { AdditionalSetPricingType } from "@/types/set";
 
@@ -219,17 +219,13 @@ export default function SetsEditor({
                                         </div>
 
                                         <div>
-                                            <Textarea
+                                            <RichTextEditor
                                                 id={`set-desc-${index}`}
+                                                disabled={disabled}
                                                 label="Description"
                                                 value={set.description || ""}
-                                                onChange={(e) =>
-                                                    updateSet(index, { description: e.target.value })
-                                                }
-                                                disabled={disabled}
-                                                rows={3}
-                                                className="resize-none"
-                                                placeholder="Describe what's included in this set..."
+                                                onChange={(html) => updateSet(index, { description: html })}
+                                                placeholder="Describe what's included in this set"
                                             />
                                         </div>
 
