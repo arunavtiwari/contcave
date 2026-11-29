@@ -1,8 +1,8 @@
 import React from "react";
 
 import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
+import { AdminPageSkeleton } from "@/components/admin/AdminPage";
 import Skeleton from "@/components/ui/Skeleton";
-import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import {
   Table,
   TableBody,
@@ -125,23 +125,14 @@ function AdminListingsTableSkeleton({ count = 10 }: { count?: number }) {
 export function AdminListingsPageSkeleton() {
   return (
     <div className="w-full space-y-6" aria-label="Loading listings">
-      <div className="flex items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
-          <Skeleton className="h-8 w-24 rounded-lg" />
-          <Skeleton className="h-8 w-24 rounded-lg" />
-        </div>
-      </div>
-
-      <StatGrid columns={4}>
-        <StatCardSkeleton />
-        <StatCardSkeleton />
-        <StatCardSkeleton />
-        <StatCardSkeleton />
-      </StatGrid>
-
-      <AdminFilterBarSkeleton tabs={4} controls={["w-full sm:w-72", "w-full sm:w-56"]} />
-
-      <AdminListingsTableSkeleton count={10} />
+      <AdminFilterBarSkeleton tabs={2} controls={[]} />
+      <AdminPageSkeleton
+        label="Loading listings"
+        stats={{ count: 4, columns: 4 }}
+        toolbar={{ tabs: 4, controls: ["w-full sm:w-72", "w-full sm:w-56"] }}
+      >
+        <AdminListingsTableSkeleton count={10} />
+      </AdminPageSkeleton>
     </div>
   );
 }

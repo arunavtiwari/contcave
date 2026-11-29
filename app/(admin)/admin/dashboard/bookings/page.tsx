@@ -3,11 +3,10 @@ import React, { Suspense } from "react";
 
 import { getAdminBookingOperations, getFinanceBookingsByOwner } from "@/app/actions/adminBookingActions";
 import AdminBookingsClient from "@/components/admin/AdminBookingsClient";
-import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
+import { AdminPageSkeleton } from "@/components/admin/AdminPage";
 import { BOOKING_COLUMNS, BookingsTableHeader } from "@/components/admin/bookings/BookingsTable";
 import FinanceBookingsClient from "@/components/admin/bookings/FinanceBookingsClient";
 import FinanceBookingsSkeleton from "@/components/admin/bookings/FinanceBookingsSkeleton";
-import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { requireAdminPage } from "@/lib/admin/guard";
@@ -22,14 +21,11 @@ export const metadata = {
 function BookingsSkeleton({ tabCount }: { tabCount: number }) {
   const statCount = tabCount > 1 ? 6 : 3;
   return (
-    <div className="w-full space-y-6" aria-label="Loading bookings operations">
-      <StatGrid columns={statCount}>
-        {Array.from({ length: statCount }).map((_, i) => (
-          <StatCardSkeleton key={i} />
-        ))}
-      </StatGrid>
-
-      <AdminFilterBarSkeleton tabs={tabCount > 1 ? tabCount : 0} controls={tabCount > 1 ? ["w-32", "w-40"] : ["w-32"]} />
+    <AdminPageSkeleton
+      label="Loading bookings operations"
+      stats={{ count: statCount, columns: statCount }}
+      toolbar={{ tabs: tabCount > 1 ? tabCount : 0, controls: tabCount > 1 ? ["w-32", "w-40"] : ["w-32"] }}
+    >
 
       <Table
         footer={
@@ -47,7 +43,7 @@ function BookingsSkeleton({ tabCount }: { tabCount: number }) {
           <TableSkeletonRows rows={10} columns={BOOKING_COLUMNS.length} />
         </TableBody>
       </Table>
-    </div>
+    </AdminPageSkeleton>
   );
 }
 
