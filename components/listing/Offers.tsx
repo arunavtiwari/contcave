@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import Heading from "@/components/ui/Heading";
+import IconList from "@/components/ui/IconList";
 import { amenityIcon } from "@/constants/amenities";
 import { tidyLabel } from "@/lib/strings";
 
@@ -35,17 +36,7 @@ function Offers({ amenities, definedAmenities, customAmenities }: Props) {
   return (
     <div className="space-y-4">
       <Heading as="h2" title="What this space offers" variant="h5" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-3.5">
-        {items.map((name) => {
-          const Icon = amenityIcon(name);
-          return (
-            <div key={name} className="flex items-center gap-3 transition-colors group">
-              <Icon size={20} className="text-muted-foreground group-hover:text-foreground shrink-0 transition-colors" />
-              <p className="text-foreground text-sm font-medium truncate">{name}</p>
-            </div>
-          );
-        })}
-      </div>
+      <IconList items={items.map((name) => ({ key: name, icon: amenityIcon(name), label: name }))} />
     </div>
   );
 }
