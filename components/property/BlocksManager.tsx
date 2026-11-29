@@ -153,7 +153,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                         <Select
                             inputId="blockSets"
                             label="Sets"
-                            description="Leave empty to block the whole studio"
+                            hint="Leave empty to block the whole studio"
                             isMulti
                             options={setOptions}
                             value={setOptions.filter((opt) => newBlock.setIds.includes(opt.value))}
@@ -190,7 +190,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
             </div>
 
             <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Existing Blocks</h3>
+                <h3 className="text-lg font-semibold">Existing blocks</h3>
                 {isLoading ? (
                     <div className="text-center py-8 text-muted-foreground">Loading blocks...</div>
                 ) : blocks.length === 0 ? (
