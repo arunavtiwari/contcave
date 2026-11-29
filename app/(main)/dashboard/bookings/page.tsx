@@ -3,10 +3,9 @@ import { Suspense } from "react";
 
 import BookingClient from "@/app/(main)/dashboard/bookings/BookingClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import { getReservationsPageAction } from "@/app/actions/reservationActions";
 import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
-import { TablePagination } from "@/components/ui/Table";
+import { getBookingsPage } from "@/lib/dashboard/lists";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -21,32 +20,27 @@ export const metadata: Metadata = {
 
 import Heading from "@/components/ui/Heading";
 
-const BookingPage = ({ searchParams }: { searchParams: Promise<{ page?: string }> }) => {
+const BookingPage = () => {
   return (
     <div className="space-y-8">
       <Heading title="My Bookings" subtitle="Spaces booked by you" />
       <Suspense fallback={<BookingGridSkeleton />}>
-        <BookingContent searchParams={searchParams} />
+        <BookingContent />
       </Suspense>
     </div>
   );
 };
 
-async function BookingContent({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+async function BookingContent() {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
     return <EmptyState title="Unauthorized" subtitle="Please login" />;
   }
 
-  const rawPage = Number((await searchParams).page || 1);
-  const result = await getReservationsPageAction(
-    { userId: currentUser.id },
-    { page: Number.isFinite(rawPage) ? rawPage : 1, pageSize: 50 }
-  );
-  const { reservations, pagination } = result;
+  const firstPage = await getBookingsPage(currentUser.id);
 
-  if (reservations.length === 0) {
+  if (firstPage.items.length === 0) {
     return (
       <EmptyState
         title="No bookings found"
@@ -55,18 +49,7 @@ async function BookingContent({ searchParams }: { searchParams: Promise<{ page?:
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <BookingClient reservations={reservations} currentUser={currentUser} />
-      <TablePagination
-        page={pagination.page}
-        pageSize={pagination.pageSize}
-        total={pagination.total}
-        label="bookings"
-        pagePath="/dashboard/bookings"
-      />
-    </div>
-  );
+  return <BookingClient firstPage={firstPage} currentUser={currentUser} />;
 }
 
 export default BookingPage;

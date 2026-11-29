@@ -3,10 +3,9 @@ import { Suspense } from "react";
 
 import FavoritesClient from "@/app/(main)/dashboard/favorites/FavoritesClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import getFavoriteListings from "@/app/actions/getFavoriteListings";
 import ListingGridSkeleton from "@/components/listing/ListingGridSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
-import { safeListing } from "@/types/listing";
+import { getFavoritesPage } from "@/lib/dashboard/lists";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -34,13 +33,14 @@ const FavoritePage = () => {
 
 async function FavoriteContent() {
   const currentUser = await getCurrentUser();
-  const listings = await getFavoriteListings();
 
   if (!currentUser) {
     return <EmptyState title="Unauthorized" subtitle="Please login" />;
   }
 
-  if (listings.length === 0) {
+  const firstPage = await getFavoritesPage(currentUser.favoriteIds);
+
+  if (firstPage.items.length === 0) {
     return (
       <EmptyState
         title="No favorites found"
@@ -49,7 +49,7 @@ async function FavoriteContent() {
     );
   }
 
-  return <FavoritesClient listings={listings as unknown as safeListing[]} currentUser={currentUser} />;
+  return <FavoritesClient firstPage={firstPage} currentUser={currentUser} />;
 }
 
 export default FavoritePage;

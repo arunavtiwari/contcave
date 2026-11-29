@@ -4,9 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { z } from "zod";
 
 import ListingFeed from "@/components/listing/ListingFeed";
-import Button from "@/components/ui/Button";
+import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
+import type { ListPage } from "@/lib/infiniteList";
 import { type BrowseSort } from "@/lib/listing/browseSort";
-import { appendUnique, type FeedLanding, feedRequestPath, pageAtLine } from "@/lib/listing/feedRequest";
+import { type FeedLanding, feedRequestPath, pageAtLine } from "@/lib/listing/feedRequest";
 import { type FeedAnchor, type FeedSnapshot, readFeedSnapshot, writeFeedSnapshot } from "@/lib/listing/feedSnapshot";
 import { pagePath, type SearchParams } from "@/lib/pagination";
 import type { StudioFeedItem, StudioFeedPage } from "@/types/listing";
@@ -24,9 +26,7 @@ type Props = {
 };
 
 type LoadedPage = FeedSnapshot<StudioFeedItem>["loaded"][number];
-type Status = "idle" | "loading" | "error";
 
-const PREFETCH_MARGIN = "800px 0px";
 const SAVE_EVERY_MS = 250;
 const RESTORE_FRAMES = 30;
 const RESTORE_GIVE_UP_MS = 2_000;
@@ -53,72 +53,47 @@ const feedResponseSchema = z.object({
   data: z.object({ items: z.array(z.object({ id: z.string() }).passthrough()), totalPages: z.number().int().nonnegative() }),
 });
 
-async function fetchFeedPage(href: string) {
+async function fetchFeedPage(href: string, page: number): Promise<ListPage<StudioFeedItem>> {
   const response = await fetch(href, { cache: "no-store" });
   if (!response.ok) throw new Error(`Feed request failed: ${response.status}`);
   const { data } = feedResponseSchema.parse(await response.json());
-  return { items: data.items as StudioFeedItem[], totalPages: data.totalPages };
-}
-
-function useInView(onVisible: () => void, enabled: boolean, margin = PREFETCH_MARGIN) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !enabled) return;
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && onVisible(), { rootMargin: margin });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [onVisible, enabled, margin]);
-  return ref;
+  return { items: data.items as StudioFeedItem[], page, totalPages: data.totalPages };
 }
 
 export default function InfiniteFeed({ feed, page, path, searchParams, landing, order, currentUser, nearLabel }: Props) {
-  const [items, setItems] = useState(feed.items);
   const [loaded, setLoaded] = useState<LoadedPage[]>(() => (feed.items[0] ? [{ page, firstId: feed.items[0].id }] : []));
-  const [totalPages, setTotalPages] = useState(feed.totalPages);
-  const [status, setStatus] = useState<Status>("idle");
-  const loadingRef = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const [restoreAnchor, setRestoreAnchor] = useState<FeedAnchor | null>(null);
   const isRestoring = restoreAnchor !== null;
   const feedKey = `${pagePath(path, 1, searchParams)}|${landing?.place ?? ""}|${landing?.category ?? ""}`;
 
+  const loadPage = useCallback(
+    (target: number) => fetchFeedPage(feedRequestPath(target, searchParams, landing), target),
+    [searchParams, landing]
+  );
+  const onLoaded = useCallback((next: ListPage<StudioFeedItem>, firstId: string | undefined) => {
+    if (next.items.length) setLoaded((pages) => [...pages, { page: next.page, firstId }]);
+  }, []);
+  const studios = useInfiniteList({
+    initial: { items: feed.items, page, totalPages: feed.totalPages },
+    loadPage,
+    paused: isRestoring,
+    onLoaded,
+  });
+  const { list, replace } = studios;
+  const { items, totalPages } = list;
+
   const firstPage = loaded[0]?.page ?? page;
-  const lastPage = loaded.at(-1)?.page ?? page;
-  const hasLater = lastPage < totalPages;
-
-  const loadLater = useCallback(async () => {
-    const target = lastPage + 1;
-    if (loadingRef.current || target > totalPages) return;
-    loadingRef.current = true;
-    setStatus("loading");
-    try {
-      const next = await fetchFeedPage(feedRequestPath(target, searchParams, landing));
-      const shownIds = new Set(items.map((item) => item.id));
-      const firstNew = next.items.find((item) => !shownIds.has(item.id));
-      setItems((shown) => appendUnique(shown, next.items));
-      if (next.items.length) setLoaded((pages) => [...pages, { page: target, firstId: firstNew?.id }]);
-      setTotalPages(next.items.length ? next.totalPages : lastPage);
-      setStatus("idle");
-    } catch (error) {
-      console.error("Failed to load studios", error);
-      setStatus("error");
-    } finally {
-      loadingRef.current = false;
-    }
-  }, [items, lastPage, totalPages, searchParams, landing]);
-
-  const bottomRef = useInView(loadLater, status === "idle" && !isRestoring && hasLater);
+  const lastPage = list.page;
 
   useEffect(() => {
     const snapshot = readFeedSnapshot<StudioFeedItem>(window.sessionStorage, feedKey, currentUrl());
     if (!snapshot) return;
     writeFeedSnapshot(window.sessionStorage, feedKey, { ...snapshot, returnPending: false });
     setRestoreAnchor(snapshot.anchor);
-    setItems(snapshot.items);
+    replace({ items: snapshot.items, page: snapshot.loaded.at(-1)?.page ?? page, totalPages: snapshot.totalPages });
     setLoaded(snapshot.loaded);
-    setTotalPages(snapshot.totalPages);
-  }, [feedKey]);
+  }, [feedKey, page, replace]);
 
   useLayoutEffect(() => {
     if (!restoreAnchor || !scrollToAnchor(gridRef.current, restoreAnchor)) return;
@@ -220,20 +195,12 @@ export default function InfiniteFeed({ feed, page, path, searchParams, landing, 
         <ListingFeed page={{ ...feed, items }} order={order} currentUser={currentUser} nearLabel={nearLabel} />
       </div>
 
-      <div ref={bottomRef} aria-hidden="true" />
-      {hasLater && (
+      {studios.hasMore && (
         <a href={pagePath(path, lastPage + 1, searchParams)} rel="next" className="sr-only">
           More studios
         </a>
       )}
-
-      <p role="status" className="sr-only">{status === "loading" ? "Loading studios" : ""}</p>
-      {status === "error" && (
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          Couldn&apos;t load more studios.{" "}
-          <Button variant="link" size="sm" className="inline-flex min-h-11 text-base" onClick={() => setStatus("idle")} label="Try again" />
-        </p>
-      )}
+      <InfiniteListFooter sentinelRef={studios.sentinelRef} status={studios.status} onRetry={studios.retry} noun="studios" />
     </div>
   );
 }

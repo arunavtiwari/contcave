@@ -7,6 +7,7 @@ import { addDaysToDateKey, BOOKING_HORIZON_DAYS, isBookable, istDateKey } from "
 import { isObjectId } from "@/lib/db/objectId";
 import { UserFacingError } from "@/lib/errors";
 import type { LatLng } from "@/lib/geo";
+import { type ListPage, pageOf } from "@/lib/infiniteList";
 import { loadAmenityNames } from "@/lib/listing/amenityNames";
 import { studioChanged } from "@/lib/listing/changes";
 import {
@@ -1269,7 +1270,6 @@ export class ListingService {
     }
 
     static async getListings(params: {
-        userId?: string;
         locationValue?: string;
         category?: string;
         type?: string;
@@ -1279,8 +1279,7 @@ export class ListingService {
         hasSets?: boolean;
         date?: string;
     }): Promise<FullListing[]> {
-        const { userId, hasSets, ...searchParams } = params;
-        if (userId) return this.getOwnerListings(userId);
+        const { hasSets, ...searchParams } = params;
 
         const filters = await this.withSetMatches(
             studioFeedSearchParamsSchema.parse({ ...searchParams, hasSets: hasSets ? "true" : undefined })
@@ -1302,19 +1301,35 @@ export class ListingService {
             .filter((item): item is FullListing => item !== null);
     }
 
-    private static async getOwnerListings(userId: string): Promise<FullListing[]> {
-        const listings = await prisma.listing.findMany({
+    static async getOwnerListingsPage(userId: string, page: number, pageSize: number): Promise<ListPage<FullListing>> {
+        const rows = await prisma.listing.findMany({
             where: { userId, OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }] },
-            orderBy: { createdAt: "desc" },
+            select: { id: true, status: true, listingType: true, createdAt: true },
+        });
+        const weightOf = (row: (typeof rows)[number]) =>
+            row.status === "VERIFIED" && row.listingType === "STANDARD" ? 1 : row.listingType === "CURATED" ? 2 : 3;
+        const ordered = rows
+            .sort((a, b) => weightOf(a) - weightOf(b) || b.createdAt.getTime() - a.createdAt.getTime())
+            .map((row) => row.id);
+        return this.hydratePage(ordered, page, pageSize);
+    }
+
+    private static async hydratePage(orderedIds: string[], page: number, pageSize: number): Promise<ListPage<FullListing>> {
+        const current = pageOf(orderedIds, page, pageSize);
+        if (current.items.length === 0) return { ...current, items: [] };
+        const listings = await prisma.listing.findMany({
+            where: { id: { in: current.items } },
             include: { packages: true, sets: { orderBy: [{ price: "asc" }, { position: "asc" }] }, user: true },
         });
-        const weightOf = (item: FullListing) =>
-            item.status === "VERIFIED" && item.listingType === "STANDARD" ? 1 : item.listingType === "CURATED" ? 2 : 3;
-
-        return listings
-            .map((listing) => this.normalizeListingWithRelations(listing as ListingWithRelations))
-            .filter((item): item is FullListing => item !== null)
-            .sort((a, b) => weightOf(a) - weightOf(b) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const byId = new Map(listings.map((listing) => [listing.id, listing]));
+        return {
+            ...current,
+            items: current.items
+                .map((id) => byId.get(id))
+                .filter((listing): listing is NonNullable<typeof listing> => Boolean(listing))
+                .map((listing) => this.normalizeListingWithRelations(listing as ListingWithRelations))
+                .filter((listing): listing is FullListing => listing !== null),
+        };
     }
 
     static async getListingFeedPage({
@@ -1456,27 +1471,10 @@ export class ListingService {
         });
     }
 
-    static async getFavoriteListings(listingIds: string[]): Promise<FullListing[]> {
+    static async getFavoriteListingsPage(listingIds: string[], page: number, pageSize: number): Promise<ListPage<FullListing>> {
         const uniqueIds = Array.from(new Set(listingIds.filter((id) => /^[a-f\d]{24}$/i.test(id)))).slice(0, 500);
-        if (uniqueIds.length === 0) return [];
-
-        const publicIds = await this.getPublicListingIds(uniqueIds);
-        if (publicIds.length === 0) return [];
-
-        const listings = await prisma.listing.findMany({
-            where: { id: { in: publicIds } },
-            include: {
-                packages: true,
-                sets: { orderBy: [{ price: "asc" }, { position: "asc" }] },
-                user: true,
-            },
-        });
-        const byId = new Map(listings.map((listing) => [listing.id, listing]));
-        return uniqueIds
-            .map((id) => byId.get(id))
-            .filter((listing): listing is NonNullable<typeof listing> => Boolean(listing))
-            .map((listing) => this.normalizeListingWithRelations(listing as ListingWithRelations))
-            .filter((listing): listing is FullListing => Boolean(listing));
+        const publicIds = new Set(uniqueIds.length ? await this.getPublicListingIds(uniqueIds) : []);
+        return this.hydratePage(uniqueIds.filter((id) => publicIds.has(id)), page, pageSize);
     }
 
     static async findById(

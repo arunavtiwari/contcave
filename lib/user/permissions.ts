@@ -1,7 +1,8 @@
 import { UserRole } from "@/types/user";
 
-export const isOwner = (role?: UserRole | null) =>
-    role === UserRole.OWNER || role === UserRole.ADMIN;
+export const OWNER_ROLES = [UserRole.OWNER, UserRole.ADMIN];
+
+export const isOwner = (role?: UserRole | null) => OWNER_ROLES.some((ownerRole) => ownerRole === role);
 
 export type Permission =
     | "listings.manage"

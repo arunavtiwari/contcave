@@ -4,19 +4,26 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { loadPropertiesPageAction } from "@/app/actions/dashboardListActions";
 import { deleteListingAction, updateListingAction } from "@/app/actions/listingActions";
 import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
-import { safeListing } from "@/types/listing";
+import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
+import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { type ListPage, pageLoader } from "@/lib/infiniteList";
+import type { FullListing } from "@/types/listing";
 import { SafeUser } from "@/types/user";
 
 type Props = {
-  listings: safeListing[];
+  firstPage: ListPage<FullListing>;
   currentUser?: SafeUser | null;
 };
 
-function PropertiesClient({ listings, currentUser }: Props) {
+const loadPropertiesPage = pageLoader(loadPropertiesPageAction);
+
+function PropertiesClient({ firstPage, currentUser }: Props) {
   const router = useRouter();
+  const properties = useInfiniteList({ initial: firstPage, loadPage: loadPropertiesPage, followInitial: true });
   const [isPending, startTransition] = useTransition();
   const [deletingId, setDeletingId] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -71,7 +78,7 @@ function PropertiesClient({ listings, currentUser }: Props) {
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-        {listings.map((listing) => (
+        {properties.list.items.map((listing) => (
           <ListingCard
             key={listing.id}
             data={listing}
@@ -87,6 +94,7 @@ function PropertiesClient({ listings, currentUser }: Props) {
           />
         ))}
       </div>
+      <InfiniteListFooter sentinelRef={properties.sentinelRef} status={properties.status} onRetry={properties.retry} noun="properties" />
 
       <Modal
         isOpen={isModalOpen}

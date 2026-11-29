@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
 import { createAction } from "@/lib/actions-utils";
 import { PostBookingService } from "@/lib/post-booking/service";
 import { ReservationService } from "@/lib/reservation/service";
@@ -39,38 +38,6 @@ export async function getPublicDayStatuses(listingId: string) {
 export async function getReservations(params: { listingId?: string }) {
     if (!params.listingId) return [];
     return await getPublicReservationSlots(params.listingId);
-}
-
-export async function getReservationsPageAction(
-    params: { listingId?: string; userId?: string; authorId?: string },
-    options: { page?: number; pageSize?: number } = {}
-) {
-    const empty = {
-        reservations: [],
-        pagination: {
-            page: 1,
-            pageSize: typeof options.pageSize === "number" && Number.isFinite(options.pageSize)
-                ? Math.min(100, Math.max(1, Math.floor(options.pageSize)))
-                : 50,
-            total: 0,
-            totalPages: 1,
-        },
-    };
-    try {
-        if (params.listingId && !/^[a-f\d]{24}$/i.test(params.listingId)) return empty;
-        if (params.userId && !/^[a-f\d]{24}$/i.test(params.userId)) return empty;
-        if (params.authorId && !/^[a-f\d]{24}$/i.test(params.authorId)) return empty;
-        const currentUser = await getCurrentUser();
-        if (!currentUser?.id) return empty;
-        const isAdmin = currentUser.role === UserRole.ADMIN;
-        const requestedIdentity = params.userId || params.authorId;
-        if (!requestedIdentity || (!isAdmin && requestedIdentity !== currentUser.id)) return empty;
-        if (params.listingId && !isAdmin) return empty;
-        return await ReservationService.getReservationsPage(params, options);
-    } catch (error) {
-        console.error("[getReservationsPageAction] Error:", error);
-        throw error;
-    }
 }
 
 export const cancelReservationAction = createAction(

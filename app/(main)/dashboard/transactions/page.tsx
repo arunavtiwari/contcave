@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import TransactionClient from "@/app/(main)/dashboard/transactions/TransactionClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import { getTransactionsPage } from "@/app/actions/getTransactions";
 import EmptyState from "@/components/ui/EmptyState";
+import { getOwnerTransactionsPage } from "@/lib/dashboard/lists";
 import { isOwner } from "@/lib/user/permissions";
 export const dynamic = "force-dynamic";
 
@@ -21,18 +21,18 @@ import { Suspense } from "react";
 import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
 import Heading from "@/components/ui/Heading";
 
-const ProfileTransaction = ({ searchParams }: { searchParams: Promise<{ page?: string }> }) => {
+const ProfileTransaction = () => {
   return (
     <div className="space-y-8">
       <Heading title="Transactions" subtitle="Your earnings and payouts" />
       <Suspense fallback={<BookingGridSkeleton />}>
-        <TransactionContent searchParams={searchParams} />
+        <TransactionContent />
       </Suspense>
     </div>
   );
 };
 
-async function TransactionContent({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+async function TransactionContent() {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
@@ -47,16 +47,9 @@ async function TransactionContent({ searchParams }: { searchParams: Promise<{ pa
     );
   }
 
-  const rawPage = Number((await searchParams).page || 1);
-  const result = await getTransactionsPage(currentUser.id, {
-    ownerView: true,
-    page: Number.isFinite(rawPage) ? rawPage : 1,
-    limit: 50,
-  });
+  const firstPage = await getOwnerTransactionsPage(currentUser.id);
 
-  return (
-    <TransactionClient currentUser={currentUser} transactions={result.transactions} pagination={result.pagination} />
-  );
+  return <TransactionClient currentUser={currentUser} firstPage={firstPage} />;
 }
 
 export default ProfileTransaction;
