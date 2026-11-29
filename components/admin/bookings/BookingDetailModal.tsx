@@ -1,9 +1,10 @@
 
-import type { AdminBookingDetail, AdminBookingRow } from "@/app/actions/adminBookingActions";
+import type { AdminBookingDetail, AdminBookingPayment, AdminBookingRow } from "@/app/actions/adminBookingActions";
 import { bookingStatus, CompactPill, MutedDash, PdfActions, voucherTypeLabel } from "@/components/admin/bookings/shared";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import Modal from "@/components/modals/Modal";
 import Skeleton from "@/components/ui/Skeleton";
+import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import type { PayoutBreakdown } from "@/lib/payout/breakdown";
 import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
 
@@ -76,6 +77,37 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
+  );
+}
+
+function PaymentCard({ payment }: { payment: AdminBookingPayment }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-foreground">{payment.label}</span>
+        <span className="text-sm font-semibold text-foreground">{formatINR(payment.amount)}</span>
+      </div>
+      <div className="mt-1 wrap-break-word text-xs text-muted-foreground">
+        {[formatISTDateTime(payment.createdAt), payment.paymentMethod, payment.cfTxnRef].filter(Boolean).join(" | ")}
+      </div>
+      <div className="mt-2 space-y-2">
+        {payment.invoices.length > 0 ? payment.invoices.map((invoice) => (
+          <div key={invoice.id} className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs" title={invoice.label}>{invoice.invoiceNumber}</span>
+            <CompactPill label={invoice.status} variant={statusVariant(invoice.status)} />
+            {invoice.url ? (
+              <div className="flex gap-2">
+                <PdfActions href={invoice.url} label={invoice.label.toLowerCase()} size="sm" />
+              </div>
+            ) : null}
+          </div>
+        )) : (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            Customer invoice <CompactPill label="Pending" variant="warning" />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -223,21 +255,15 @@ export default function BookingDetailModal({
 
             <DetailSection title="Payment & Invoicing">
               <div className="grid gap-3 sm:grid-cols-2">
-                <DetailItem label="Total Booking Value" value={<span className="font-semibold text-foreground">{formatINR(booking.amount)}</span>} />
-                <DetailItem label="Payment Method" value={detail.transaction?.paymentMethod || <MutedDash />} />
-                <DetailItem label="Transaction Reference" value={detail.transaction?.cfTxnRef || <MutedDash />} />
-                <DetailItem
-                  label="Customer Invoice"
-                  value={booking.customerInvoiceNumber ? (
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs">{booking.customerInvoiceNumber}</span>
-                      {booking.customerInvoiceStatus ? (
-                        <CompactPill label={booking.customerInvoiceStatus} variant={statusVariant(booking.customerInvoiceStatus)} />
-                      ) : null}
-                      {booking.customerInvoiceUrl ? <PdfActions href={booking.customerInvoiceUrl} label="invoice" size="sm" /> : null}
-                    </div>
-                  ) : <CompactPill label="Pending" variant="warning" />}
-                />
+                <DetailItem label="Booking Value" value={formatINR(booking.amount)} />
+                <DetailItem label="Total Collected" value={<span className="font-semibold text-foreground">{formatINR(detail.totalCollected)}</span>} />
+              </div>
+              <div className="mt-3 space-y-2">
+                {detail.payments.length > 0 ? detail.payments.map((payment) => (
+                  <PaymentCard key={payment.id} payment={payment} />
+                )) : (
+                  <div className="text-sm text-muted-foreground">No successful payments yet.</div>
+                )}
               </div>
             </DetailSection>
           </div>
@@ -250,7 +276,7 @@ export default function BookingDetailModal({
                   <div className="flex items-center gap-2">
                     <CompactPill label={gstModelLabel(detail.gstModel)} variant={gstModelVariant(detail.gstModel)} />
                     <span className="text-xs text-muted-foreground">
-                      {detail.gstModel === "GST_STUDIO_AGENT" ? "Agent (18% platform fee)" : "Principal (Non-GST)"}
+                      {detail.gstModel === "GST_STUDIO_AGENT" ? `Agent (${PLATFORM_COMMISSION_PERCENT}% commission)` : "Principal (Non-GST)"}
                     </span>
                   </div>
                 }
@@ -266,7 +292,7 @@ export default function BookingDetailModal({
 
           <DetailSection title="Receipts & Refund Vouchers">
             {detail.vouchers.length > 0 ? (
-              <div className="overflow-hidden rounded-lg border border-border">
+              <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                     <tr>

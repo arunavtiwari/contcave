@@ -23,18 +23,20 @@ const DOCUMENT_NAMES = {
 
 const PURPOSE_ORDER: Array<TransactionPurpose | null> = ["BASE_BOOKING", null, "EXTENSION", "ADDITIONAL_CHARGE"];
 
-const PURPOSE_SUFFIX: Record<TransactionPurpose, string> = {
-    BASE_BOOKING: "",
-    EXTENSION: " – extension",
-    ADDITIONAL_CHARGE: " – additional charge",
+export const PAYMENT_PURPOSE_LABELS: Record<TransactionPurpose, string> = {
+    BASE_BOOKING: "Booking",
+    EXTENSION: "Extension",
+    ADDITIONAL_CHARGE: "Additional charge",
 };
 
 export const documentLabel = (kind: keyof typeof DOCUMENT_NAMES, purpose: TransactionPurpose | null = null) =>
-    `${DOCUMENT_NAMES[kind]}${purpose ? PURPOSE_SUFFIX[purpose] : ""}`;
+    purpose && purpose !== "BASE_BOOKING"
+        ? `${DOCUMENT_NAMES[kind]} – ${PAYMENT_PURPOSE_LABELS[purpose].toLowerCase()}`
+        : DOCUMENT_NAMES[kind];
 
 const downloadHref = (kind: "invoices" | "vouchers", id: string) => `/api/documents/${kind}/${id}?download=1`;
 
-const byPurpose = <T extends DocumentRef>(documents: T[]) =>
+export const byPurpose = <T extends DocumentRef>(documents: T[]) =>
     [...documents].sort((a, b) =>
         PURPOSE_ORDER.indexOf(a.purpose) - PURPOSE_ORDER.indexOf(b.purpose) || a.createdAt.getTime() - b.createdAt.getTime()
     );
