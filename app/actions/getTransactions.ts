@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, TransactionStatus } from '@prisma/client';
 
+import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import prisma from "@/lib/prismadb";
 
 export function mapTransactionStatus(
@@ -98,7 +99,7 @@ export async function getTransactionsPage(
             ? await prisma.invoice.findMany({
                 where: {
                     transactionId: { in: transactions.map((transaction) => transaction.id) },
-                    documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+                    documentType: { in: CUSTOMER_INVOICE_TYPES },
                     invoiceUrl: { not: "" },
                 },
                 select: { id: true, invoiceNumber: true, transactionId: true },

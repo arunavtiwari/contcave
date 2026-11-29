@@ -19,7 +19,7 @@ export function isChatReadOnly(status: ReservationStatus) {
 }
 
 export function isInvoiceEligible(params: { status: ReservationStatus }) {
-  return ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(params.status);
+  return PAYOUT_ELIGIBLE_RESERVATION_STATUSES.includes(params.status);
 }
 
 export function canCreatePostBookingCharge(params: {

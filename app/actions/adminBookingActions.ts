@@ -25,6 +25,7 @@ import {
   getAdminStudiosForOfflineBooking,
 } from "@/lib/admin/offlineBooking";
 import { UserFacingError } from "@/lib/errors";
+import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -221,7 +222,6 @@ function readBillingSnapshot(value: unknown) {
   };
 }
 
-const CUSTOMER_INVOICE_TYPES: InvoiceDocumentType[] = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"];
 const FAILED_INVOICE_STATUSES = ["EMAIL_FAILED", "DELIVERY_BLOCKED", "RETRYING"];
 
 const ownerInvoiceWhere: Prisma.InvoiceWhereInput = {
