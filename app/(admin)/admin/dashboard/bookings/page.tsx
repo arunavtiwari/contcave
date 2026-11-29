@@ -3,20 +3,12 @@ import React, { Suspense } from "react";
 
 import { getAdminBookingOperations } from "@/app/actions/adminBookingActions";
 import AdminBookingsClient from "@/components/admin/AdminBookingsClient";
+import { BOOKING_COLUMNS, BookingsTableHeader } from "@/components/admin/bookings/BookingsTable";
 import Skeleton from "@/components/ui/Skeleton";
 import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TablePagination,
-  TableRow,
-  TableSkeletonRows,
-} from "@/components/ui/Table";
-import { type AdminBookingTab, bookingTabFor } from "@/lib/admin/bookingTabs";
+import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
+import { type AdminBookingTab, bookingTabFor, bookingTabsFor } from "@/lib/admin/bookingTabs";
 import { requireAdminPage } from "@/lib/admin/guard";
-import { can } from "@/lib/user/permissions";
 import type { UserRole } from "@/types/user";
 
 export const dynamic = "force-dynamic";
@@ -25,24 +17,27 @@ export const metadata = {
   title: "Bookings",
 };
 
-function BookingsSkeleton() {
+function BookingsSkeleton({ tabCount }: { tabCount: number }) {
+  const statCount = tabCount > 1 ? 6 : 3;
   return (
     <div className="w-full space-y-6" aria-label="Loading bookings operations">
       <div className="flex items-center justify-end">
         <Skeleton className="h-8 w-24 rounded-lg" />
       </div>
 
-      <StatGrid columns={6}>
-        {Array.from({ length: 6 }).map((_, i) => (
+      <StatGrid columns={statCount}>
+        {Array.from({ length: statCount }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </StatGrid>
 
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-24 rounded-lg" />
-        ))}
-      </div>
+      {tabCount > 1 && (
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
+          {Array.from({ length: tabCount }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-lg" />
+          ))}
+        </div>
+      )}
 
       <Table
         footer={
@@ -55,23 +50,9 @@ function BookingsSkeleton() {
           />
         }
       >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Booking</TableHead>
-            <TableHead>Studio</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Owner</TableHead>
-            <TableHead className="text-center">GST</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead className="text-center">Status</TableHead>
-            <TableHead className="text-center">Invoice</TableHead>
-            <TableHead className="text-center">Receipts & Refunds</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
+        <BookingsTableHeader />
         <TableBody>
-          <TableSkeletonRows rows={10} columns={11} />
+          <TableSkeletonRows rows={10} columns={BOOKING_COLUMNS.length} />
         </TableBody>
       </Table>
     </div>
@@ -90,7 +71,7 @@ async function BookingsData({
   role: UserRole;
 }) {
   const data = await getAdminBookingOperations({ tab, page, pageSize });
-  return <AdminBookingsClient {...data} role={role} canManage={can(role, "bookings.manage")} />;
+  return <AdminBookingsClient {...data} role={role} />;
 }
 
 export default async function AdminBookingsPage({
@@ -105,12 +86,15 @@ export default async function AdminBookingsPage({
     redirect("/admin/dashboard/logs");
   }
   const tab = bookingTabFor(currentUser.role, requestedTab);
+  if (requestedTab && requestedTab !== tab) {
+    redirect(`/admin/dashboard/bookings?tab=${tab}`);
+  }
 
   const currentPage = Number(page) || 1;
   const currentPageSize = Number(pageSize) || 10;
 
   return (
-    <Suspense fallback={<BookingsSkeleton />}>
+    <Suspense fallback={<BookingsSkeleton tabCount={bookingTabsFor(currentUser.role).length} />}>
       <BookingsData tab={tab} page={currentPage} pageSize={currentPageSize} role={currentUser.role} />
     </Suspense>
   );

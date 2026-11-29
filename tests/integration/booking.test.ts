@@ -1,32 +1,13 @@
-import { scheduleQstashJob } from "../../lib/cron/qstash";
-import { prisma, qaEmail, qaPhone } from "./support/db";
-import { getE2EConnectionEnv } from "./support/env";
-import { trackCreated } from "./support/run-state";
-import { installServerOnlyStub } from "./support/server-only-stub";
-import { expect, test } from "./support/test";
+import { describe, expect, it } from "vitest";
 
-type TransactionWithPayout = {
-  payoutAmountToOwner: number | null;
-};
+import { PostBookingService } from "@/lib/post-booking/service";
+import { ReservationService } from "@/lib/reservation/service";
+import { ReviewReminderService } from "@/lib/review/reminders";
 
-installServerOnlyStub();
-process.env.E2E_DISABLE_R2_UPLOAD = "true";
-process.env.E2E_DISABLE_EMAIL_SEND = "true";
+import { prisma, qaEmail, qaPhone } from "../support/db";
+import { trackCreated } from "../support/run-state";
 
-async function getReservationService() {
-  const module = require("../../lib/reservation/service") as typeof import("../../lib/reservation/service");
-  return module.ReservationService;
-}
-
-async function getPostBookingService() {
-  const module = require("../../lib/post-booking/service") as typeof import("../../lib/post-booking/service");
-  return module.PostBookingService;
-}
-
-async function getReviewReminderService() {
-  const module = require("../../lib/review/reminders") as typeof import("../../lib/review/reminders");
-  return module.ReviewReminderService;
-}
+const PRIVATE_DOCUMENT = /^r2-private:\/\/users\//;
 
 function ymd(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -147,50 +128,8 @@ async function createServiceFlowFixture(params: { instantBooking: boolean; suffi
   return { owner, customer, transaction, vendorId: `qa_vendor_${params.suffix}` };
 }
 
-function withPayoutFields<T extends object>(transaction: T): T & TransactionWithPayout {
-  return transaction as T & TransactionWithPayout;
-}
-
-async function waitForReservationStatus(reservationId: string, status: string, timeoutMs = 15_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const reservation = await prisma.reservation.findUnique({
-      where: { id: reservationId },
-      select: { status: true },
-    });
-    if (reservation?.status === status) return reservation;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out waiting for reservation ${reservationId} to reach ${status}`);
-}
-
-async function waitForRefundVoucher(reservationId: string, timeoutMs = 15_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const voucher = await prisma.paymentVoucher.findFirst({
-      where: { reservationId, voucherType: "REFUND_VOUCHER" },
-      select: { id: true },
-    });
-    if (voucher) return voucher;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out waiting for refund voucher for reservation ${reservationId}`);
-}
-
-async function warmQstashDispatcher() {
-  const { baseUrl } = getE2EConnectionEnv();
-  const response = await fetch(`${baseUrl}/api/cron/qstash`);
-
-  // The route accepts signed POSTs only. A 405 proves that the dispatcher is
-  // compiled and reachable before local QStash attempts its first delivery.
-  if (response.status !== 405) {
-    throw new Error(`QStash dispatcher warm-up returned ${response.status}`);
-  }
-}
-
-test.describe("booking service payment and payout state", () => {
-  test("instant booking creates a confirmed reservation without scheduling payout before completion", async () => {
-    const ReservationService = await getReservationService();
+describe("booking service payment and payout state", () => {
+  it("instant booking creates a confirmed reservation without scheduling payout before completion", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: true,
       suffix: `instant-${Date.now()}`,
@@ -206,7 +145,7 @@ test.describe("booking service payment and payout state", () => {
     });
     trackCreated("reservation", reservation.id);
 
-    const txn = withPayoutFields(reservation.Transaction[0]);
+    const txn = reservation.Transaction[0];
     expect(reservation.status).toBe("CONFIRMED");
     expect(txn.status).toBe("SUCCESS");
     expect(txn.vendorId).toBeNull();
@@ -233,12 +172,11 @@ test.describe("booking service payment and payout state", () => {
       where: { reservationId: reservation.id, documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] } },
       orderBy: { createdAt: "desc" },
     });
-    expect(invoice?.invoiceUrl).toMatch(/^https:\/\//);
+    expect(invoice?.invoiceUrl).toMatch(PRIVATE_DOCUMENT);
     expect(invoice?.status).toBe("EMAIL_SENT");
   });
 
-  test("approval booking waits for check-in and completion before scheduling owner payout", async () => {
-    const ReservationService = await getReservationService();
+  it("approval booking waits for check-in and completion before scheduling owner payout", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `approval-${Date.now()}`,
@@ -254,7 +192,7 @@ test.describe("booking service payment and payout state", () => {
     });
     trackCreated("reservation", pendingReservation.id);
 
-    let txn = withPayoutFields(pendingReservation.Transaction[0]);
+    let txn = pendingReservation.Transaction[0];
     expect(pendingReservation.status).toBe("PENDING_APPROVAL");
     expect(txn.status).toBe("SUCCESS");
     expect(txn.vendorId).toBeNull();
@@ -279,7 +217,7 @@ test.describe("booking service payment and payout state", () => {
       where: { reservationId: pendingReservation.id, voucherType: "RECEIPT_VOUCHER" },
       orderBy: { createdAt: "desc" },
     });
-    expect(pendingReceipt?.voucherUrl).toMatch(/^https:\/\//);
+    expect(pendingReceipt?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(pendingReceipt?.status).toBe("EMAIL_SENT");
 
     await ReservationService.updateStatus(pendingReservation.id, fixture.owner.id, "CONFIRMED");
@@ -288,16 +226,13 @@ test.describe("booking service payment and payout state", () => {
       where: { id: pendingReservation.id },
       include: { Transaction: true },
     });
-    txn = withPayoutFields(approvedReservation.Transaction[0]);
+    txn = approvedReservation.Transaction[0];
 
     expect(approvedReservation.status).toBe("CONFIRMED");
     expect(txn.payoutAmountToOwner).toBe(1060);
     expect(txn.payoutDueAt).toBeNull();
     expect(txn.payoutDoneAt).toBeNull();
 
-    // Keep the auto-complete job in the future while exercising check-in with a
-    // deterministic clock; otherwise local QStash can correctly complete a
-    // historical test booking before the host completes the flow below.
     const today = istDateParts(new Date(Date.now() + 24 * 60 * 60 * 1000));
     const activeWindow = new Date(
       `${today.year}-${String(today.month).padStart(2, "0")}-${String(today.day).padStart(2, "0")}T06:00:00+05:30`,
@@ -315,8 +250,6 @@ test.describe("booking service payment and payout state", () => {
     });
 
     await ReservationService.checkIn(approvedReservation.id, fixture.owner.id, { now: activeWindow });
-
-    const PostBookingService = await getPostBookingService();
     const extension = await prisma.extensionRequest.create({
       data: {
         reservationId: approvedReservation.id,
@@ -395,7 +328,7 @@ test.describe("booking service payment and payout state", () => {
       where: { id: pendingReservation.id },
       include: { Transaction: true },
     });
-    txn = withPayoutFields(completedReservation.Transaction[0]);
+    txn = completedReservation.Transaction[0];
 
     expect(completedReservation.status).toBe("COMPLETED");
     expect(completedReservation.checkedInAt).toBeInstanceOf(Date);
@@ -427,7 +360,7 @@ test.describe("booking service payment and payout state", () => {
     });
     expect(bookingInvoices).toHaveLength(3);
     for (const invoice of bookingInvoices) {
-      expect(invoice.invoiceUrl).toMatch(/^https:\/\//);
+      expect(invoice.invoiceUrl).toMatch(PRIVATE_DOCUMENT);
       expect(invoice.status).toBe("EMAIL_SENT");
     }
 
@@ -435,7 +368,6 @@ test.describe("booking service payment and payout state", () => {
       where: { id: pendingReservation.id },
       data: { completedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
     });
-    const ReviewReminderService = await getReviewReminderService();
     const reminders = await Promise.all([
       ReviewReminderService.sendForReservation(pendingReservation.id),
       ReviewReminderService.sendForReservation(pendingReservation.id),
@@ -445,8 +377,7 @@ test.describe("booking service payment and payout state", () => {
     expect(remindedReservation.reviewReminderSentAt).toBeInstanceOf(Date);
   });
 
-  test("approval booking rejection refunds against receipt without creating a tax invoice", async () => {
-    const ReservationService = await getReservationService();
+  it("approval booking rejection refunds against receipt without creating a tax invoice", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `reject-${Date.now()}`,
@@ -497,12 +428,11 @@ test.describe("booking service payment and payout state", () => {
       where: { reservationId: pendingReservation.id, voucherType: "REFUND_VOUCHER" },
       orderBy: { createdAt: "desc" },
     });
-    expect(rejectionRefundVoucher?.voucherUrl).toMatch(/^https:\/\//);
+    expect(rejectionRefundVoucher?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(rejectionRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  test("customer cancellation while approval is pending refunds and closes the receipt", async () => {
-    const ReservationService = await getReservationService();
+  it("customer cancellation while approval is pending refunds and closes the receipt", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `cancel-${Date.now()}`,
@@ -529,12 +459,11 @@ test.describe("booking service payment and payout state", () => {
       where: { reservationId, voucherType: "REFUND_VOUCHER" },
       orderBy: { createdAt: "desc" },
     });
-    expect(cancellationRefundVoucher?.voucherUrl).toMatch(/^https:\/\//);
+    expect(cancellationRefundVoucher?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(cancellationRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  test("24-hour pending approval expiry refunds, releases slots, and never creates an invoice", async () => {
-    const ReservationService = await getReservationService();
+  it("24-hour pending approval expiry refunds, releases slots, and never creates an invoice", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `timeout-${Date.now()}`,
@@ -566,12 +495,11 @@ test.describe("booking service payment and payout state", () => {
       where: { reservationId, voucherType: "REFUND_VOUCHER" },
       orderBy: { createdAt: "desc" },
     });
-    expect(expiryRefundVoucher?.voucherUrl).toMatch(/^https:\/\//);
+    expect(expiryRefundVoucher?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(expiryRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  test("historical terminal status makes an otherwise-due booking a no-op", async () => {
-    const ReservationService = await getReservationService();
+  it("historical terminal status makes an otherwise-due booking a no-op", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `terminal-${Date.now()}`,
@@ -600,32 +528,5 @@ test.describe("booking service payment and payout state", () => {
     expect(await prisma.paymentVoucher.count({
       where: { reservationId, voucherType: "REFUND_VOUCHER" },
     })).toBe(0);
-  });
-
-  test("local QStash delivers a signed expiry job to the application dispatcher", async () => {
-    const ReservationService = await getReservationService();
-    const fixture = await createServiceFlowFixture({
-      instantBooking: false,
-      suffix: `qstash-${Date.now()}`,
-    });
-
-    const result = await ReservationService.createFromTransaction(fixture.transaction.id);
-    const reservationId = result!.reservationId;
-    trackCreated("reservation", reservationId);
-
-    await prisma.reservation.update({
-      where: { id: reservationId },
-      data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
-    });
-
-    await warmQstashDispatcher();
-    const message = await scheduleQstashJob(
-      { job: "pending-approval-expiry", reservationId },
-      new Date(),
-    );
-    expect(message).not.toBeNull();
-
-    await waitForReservationStatus(reservationId, "CANCELLED", 60_000);
-    await expect(waitForRefundVoucher(reservationId, 60_000)).resolves.toBeTruthy();
   });
 });

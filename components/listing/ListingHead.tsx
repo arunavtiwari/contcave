@@ -17,6 +17,7 @@ import Button from "@/components/ui/Button";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import MediaButton from "@/components/ui/MediaButton";
 import type { BreadcrumbItem } from "@/lib/seo";
+import { cn } from "@/lib/utils";
 
 type Props = {
   title: string;
@@ -26,6 +27,8 @@ type Props = {
   videoSrc?: string | null;
   breadcrumbs: BreadcrumbItem[];
 };
+
+const PHOTO_BUTTON = "block overflow-hidden rounded-none border-0 p-0";
 
 function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrumbs }: Props) {
   const altPrefix = `${title} – ${kind || "Studio"}${locationValue ? ` in ${locationValue}` : ""}`;
@@ -83,7 +86,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
     `${loaded[index] ? "opacity-100" : "opacity-0"} transition-opacity duration-500`;
 
   const renderImageWithSkeleton = (src: string, index: number) => (
-    <button type="button" aria-label={`Open photo ${index + 1}`} className={`relative block w-full h-full cursor-pointer overflow-hidden ${skeletonClasses(index)}`} onClick={() => handleImageClick(index)}>
+    <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
       <Image
         src={src}
         alt={photoAlt(index)}
@@ -93,7 +96,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         onLoad={() => handleImageLoad(index)}
         className={`object-cover hover:brightness-90 ${imageOpacityClasses(index)}`}
       />
-    </button>
+    </Button>
   );
 
   const modalContent = (
@@ -101,14 +104,17 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
       {imageSrc.map((url, index) => {
         const isHero = index === 0;
         return (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             aria-label={`Open photo ${index + 1}`}
             key={index}
-            className={`relative ${isHero ? "col-span-1 md:col-span-2 h-96 sm:h-112 md:h-130" : "col-span-1 h-72 sm:h-84 md:h-96"} cursor-pointer group overflow-hidden rounded-2xl border border-border/40 bg-neutral-950/5 dark:bg-neutral-900/40 flex items-center justify-center transition-all hover:border-border ${skeletonClasses(index)}`}
+            className={cn(
+              isHero ? "col-span-1 md:col-span-2 h-96 sm:h-112 md:h-130" : "col-span-1 h-72 sm:h-84 md:h-96",
+              "group overflow-hidden rounded-2xl border-border/40 p-0 bg-neutral-950/5 hover:bg-neutral-950/5 dark:bg-neutral-900/40 dark:hover:bg-neutral-900/40 transition-all hover:border-border",
+              skeletonClasses(index)
+            )}
             onClick={() => handleModalImageClick(index)}
           >
-            {/* Ambient blurred backdrop so letterboxing/pillarboxing looks seamless */}
             <div className="absolute inset-0 overflow-hidden opacity-25 dark:opacity-20 filter blur-xl scale-110 pointer-events-none">
               <Image
                 src={url}
@@ -119,7 +125,6 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                 aria-hidden="true"
               />
             </div>
-            {/* The complete, uncropped photo */}
             <Image
               src={url}
               alt={photoAlt(index)}
@@ -128,11 +133,10 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
               onLoad={() => handleImageLoad(index)}
               className={`relative z-10 object-contain group-hover:scale-[1.01] transition-transform duration-300 ${imageOpacityClasses(index)}`}
             />
-            {/* Photo index badge */}
             <span className="glass text-foreground border-border/40 absolute bottom-3 right-3 z-20 text-xs font-medium px-2.5 py-1 rounded-full border select-none">
               {index + 1} / {imageSrc.length}
             </span>
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -173,7 +177,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
       >
         {imageSrc.map((url, index) => (
           <SwiperSlide key={index}>
-            <button type="button" aria-label={`Open photo ${index + 1}`} className={`block w-full h-full relative cursor-pointer overflow-hidden ${skeletonClasses(index)}`} onClick={() => handleImageClick(index)}>
+            <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
               <Image
                 src={url}
                 alt={photoAlt(index)}
@@ -183,7 +187,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                 onLoad={() => handleImageLoad(index)}
                 className={`object-cover w-full ${imageOpacityClasses(index)}`}
               />
-            </button>
+            </Button>
           </SwiperSlide>
         ))}
       </Swiper>
@@ -205,7 +209,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
       ) : (
         <>
           <div className="relative hidden lg:grid lg:grid-cols-2 gap-1 mt-4 overflow-hidden rounded-2xl">
-            <button type="button" aria-label="Open photo 1" className={`relative block h-113.75 w-full cursor-pointer overflow-hidden ${skeletonClasses(0)}`} onClick={() => handleImageClick(0)}>
+            <Button variant="ghost" aria-label="Open photo 1" className={cn(PHOTO_BUTTON, "h-113.75", skeletonClasses(0))} onClick={() => handleImageClick(0)}>
               {imageSrc[0] && (
                 <Image
                   src={imageSrc[0]}
@@ -217,7 +221,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                   className={`object-cover hover:brightness-90 ${imageOpacityClasses(0)}`}
                 />
               )}
-            </button>
+            </Button>
 
             <div className="grid grid-rows-2 grid-cols-2 gap-1 h-113.75">
               {imageSrc[1] && renderImageWithSkeleton(imageSrc[1], 1)}
@@ -234,7 +238,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                     onLoad={() => handleImageLoad(4)}
                     className={`object-cover hover:brightness-90 ${imageOpacityClasses(4)} cursor-pointer`}
                   />
-                  <button type="button" aria-label="Open photo 5" className="absolute inset-0" onClick={() => handleImageClick(4)} />
+                  <Button variant="ghost" aria-label="Open photo 5" className="absolute inset-0 h-auto rounded-none border-0 p-0 hover:bg-transparent" onClick={() => handleImageClick(4)} />
                 </div>
               )}
             </div>

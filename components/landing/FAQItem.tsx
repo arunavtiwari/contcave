@@ -5,6 +5,7 @@ import { useId } from "react";
 import { HiChevronDown } from "react-icons/hi";
 
 import Heading from "@/components/ui/Heading";
+import { cn } from "@/lib/utils";
 
 type Props = {
   question: string;
@@ -44,30 +45,32 @@ const FAQItem = ({ question, answer, isOpen, onToggle }: Props) => {
 
   return (
     <div className="flex flex-col border-b border-border last-of-type:border-none">
-      <button
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={answerId}
-        className={`flex cursor-pointer items-center justify-between px-6 py-5 text-base font-medium transition-colors duration-200 group w-full text-left ${isOpen
-          ? "bg-muted/40 text-foreground"
-          : "text-foreground/70 hover:text-foreground hover:bg-muted/20"
-          }`}
-      >
-        <Heading
-          as="h3"
-          title={question}
-          variant="h6"
-          className="pr-4 text-base!"
-        />
-
-        <motion.div
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={chevronTransition}
-          className="shrink-0 will-change-transform"
-        >
-          <HiChevronDown size={20} />
-        </motion.div>
-      </button>
+      <Heading
+        as="h3"
+        variant="h6"
+        className="text-base!"
+        title={
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={isOpen}
+            aria-controls={answerId}
+            className={cn(
+              "group flex w-full cursor-pointer items-center justify-between border border-transparent px-6 py-5 text-left text-base font-medium transition-colors duration-200 focus-visible:border-foreground focus-visible:outline-none",
+              isOpen ? "bg-muted/40 text-foreground" : "text-foreground/70 hover:bg-muted/20 hover:text-foreground"
+            )}
+          >
+            <span className="pr-4 font-bold text-foreground">{question}</span>
+            <motion.span
+              animate={{ rotate: isOpen ? 180 : 0 }}
+              transition={chevronTransition}
+              className="inline-flex shrink-0 will-change-transform"
+            >
+              <HiChevronDown aria-hidden="true" size={20} />
+            </motion.span>
+          </button>
+        }
+      />
 
       <motion.div
         id={answerId}

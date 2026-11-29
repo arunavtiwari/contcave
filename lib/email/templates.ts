@@ -5,11 +5,8 @@ import { AttachmentInput, sendEmail } from "./mailer";
 
 const formatInr = formatINR;
 
-/** Links for a booking made without logging in (guest checkout). */
 export type GuestEmailAccess = {
-    /** Booking status page that works without logging in. */
     bookingUrl: string;
-    /** Only for accounts created at checkout, which have no password yet. */
     setPasswordUrl?: string | null;
 };
 
@@ -148,24 +145,41 @@ export const PASSWORD_LINK_COPY = {
     reset: {
         subject: "Reset your password",
         intro: "We received a request to reset your password. Click the button below to choose a new one:",
-        expires: "This link expires in one hour.",
         button: "Reset Password",
         footer: "If you didn't request this, you can safely ignore this email.",
     },
     invite: {
         subject: "Set up your ContCave staff account",
-        intro: "You've been given access to the ContCave admin panel. Click the button below to choose your password, then sign in at the admin login:",
-        expires: "This link expires in three days.",
+        intro: "You've been given access to the ContCave admin panel. Click the button below to choose your password:",
         button: "Set Password",
         footer: "If you weren't expecting this, you can safely ignore this email.",
     },
 } as const satisfies Record<PasswordLinkPurpose, Record<string, string>>;
 
-export function getPasswordLinkTemplate(
-    name: string,
-    linkUrl: string,
-    purpose: PasswordLinkPurpose,
-): string {
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+
+export function linkLifetimeText(ttlMs: number): string {
+    return ttlMs >= DAY_MS && ttlMs % DAY_MS === 0
+        ? plural(ttlMs / DAY_MS, "day")
+        : plural(Math.max(1, Math.round(ttlMs / HOUR_MS)), "hour");
+}
+
+export function getPasswordLinkTemplate({
+    name,
+    linkUrl,
+    purpose,
+    ttlMs,
+    staffSignInUrl,
+}: {
+    name: string;
+    linkUrl: string;
+    purpose: PasswordLinkPurpose;
+    ttlMs: number;
+    staffSignInUrl?: string;
+}): string {
     const copy = PASSWORD_LINK_COPY[purpose];
     return `
   <!DOCTYPE html>
@@ -186,13 +200,14 @@ export function getPasswordLinkTemplate(
                 </div>
                 <p>Hi ${escapeEmailHtml(name || "there")},</p>
                 <p>${copy.intro}</p>
-                <p style="font-size:14px;color:#6b7280;">${copy.expires}</p>
+                <p style="font-size:14px;color:#6b7280;">This link expires in ${linkLifetimeText(ttlMs)}.</p>
                 <div style="text-align:center;margin:32px 0;">
                     <a href="${escapeEmailHtml(linkUrl)}" 
                      style="background:#000000;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;display:inline-block;">
                     ${copy.button}
                   </a>
                 </div>
+                ${staffSignInUrl ? `<p>Then sign in to the admin panel at <a href="${escapeEmailHtml(staffSignInUrl)}" style="color:#000000;">${escapeEmailHtml(staffSignInUrl)}</a>.</p>` : ""}
                 <p style="font-size:14px;color:#6b7280;">${copy.footer}</p>
                 <hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0;" />
                 <p style="font-size:13px;color:#9ca3af;margin:0;">ContCave by Arkanet Ventures LLP.</p>

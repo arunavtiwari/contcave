@@ -31,13 +31,13 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import { TablePagination } from "@/components/ui/Table";
+import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { type AdminBookingTab, bookingTabsFor } from "@/lib/admin/bookingTabs";
 import { downloadCsv } from "@/lib/csv";
+import { can } from "@/lib/user/permissions";
 import { formatINR } from "@/lib/utils";
 import type { UserRole } from "@/types/user";
 
-// Form-heavy and only reachable behind a button, so its bundle stays out of the initial
-// page load rather than shipping with every bookings table render.
 const CreateOfflineBookingModal = dynamic(
   () => import("@/components/admin/CreateOfflineBookingModal"),
   { ssr: false }
@@ -45,12 +45,12 @@ const CreateOfflineBookingModal = dynamic(
 
 type Props = {
   bookings: AdminBookingRow[];
-  bookingTotal: number;
+  downloadsByBooking: Record<string, BookingDownload[]> | null;
   activeTab: Tab;
   operationPage: number;
   operationPageSize: number;
   operationTotal: number;
-  tabCounts: Record<Tab, number>;
+  tabCounts: Partial<Record<Tab, number>>;
   customerInvoiceTotal: number;
   pendingCustomerInvoiceTotal: number;
   ownerInvoices: AdminInvoiceRow[];
@@ -59,14 +59,13 @@ type Props = {
   payouts: AdminPayoutRow[];
   audits: AdminAuditRow[];
   role: UserRole;
-  /** Retry emails, mark payouts paid and create bookings; finance staff only view. */
-  canManage: boolean;
 };
 
 type Tab = AdminBookingTab;
 
 export default function AdminBookingsClient({
   bookings,
+  downloadsByBooking,
   activeTab: tab,
   operationPage,
   operationPageSize,
@@ -80,12 +79,14 @@ export default function AdminBookingsClient({
   payouts,
   audits,
   role,
-  canManage,
 }: Props) {
   const router = useRouter();
+  const canManage = can(role, "bookings.manage");
+  const tabs = bookingTabsFor(role);
+  const allows = (key: Tab) => tabs.some((item) => item.key === key);
   const [data, setData] = useState({
     bookings,
-    bookingTotal: bookings.length,
+    downloadsByBooking,
     activeTab: tab,
     operationPage,
     operationPageSize,
@@ -124,7 +125,7 @@ export default function AdminBookingsClient({
     });
     setData({
       bookings,
-      bookingTotal: bookings.length,
+      downloadsByBooking,
       activeTab: tab,
       operationPage,
       operationPageSize,
@@ -178,6 +179,7 @@ export default function AdminBookingsClient({
           pageSize: nextPageSize,
         });
         setData(res);
+        setOptimisticTab(res.activeTab);
       } catch {
         toast.error("Failed to load booking operations");
       }
@@ -195,6 +197,7 @@ export default function AdminBookingsClient({
         try {
           const res = await getAdminBookingOperations({ tab: t, page: p, pageSize: ps });
           setData(res);
+          setOptimisticTab(res.activeTab);
         } catch {
           toast.error("Failed to load booking operations");
         }
@@ -265,8 +268,6 @@ export default function AdminBookingsClient({
     });
   };
 
-  // Tracks which booking the open drawer is for, so a slow response for a row the admin
-  // has already navigated away from is discarded instead of overwriting the current one.
   const openBookingIdRef = useRef<string | null>(null);
 
   const openBookingDetail = useCallback(async (booking: AdminBookingRow) => {
@@ -329,26 +330,28 @@ export default function AdminBookingsClient({
         />
       </div>
 
-      <StatGrid columns={6}>
-        <StatCard label="Bookings" value={data.tabCounts.bookings} />
+      <StatGrid columns={tabs.length > 1 ? 6 : 3}>
+        <StatCard label="Bookings" value={data.tabCounts.bookings ?? 0} />
         <StatCard label="Customer Invoices" value={data.customerInvoiceTotal} />
         <StatCard label="Pending Invoices" value={data.pendingCustomerInvoiceTotal} />
-        <StatCard label="Owner Invoices" value={data.tabCounts.ownerInvoices} />
-        <StatCard label="Receipts & Refunds" value={data.tabCounts.vouchers} />
-        <StatCard label="Payouts" value={data.tabCounts.payouts} />
+        {allows("ownerInvoices") && <StatCard label="Owner Invoices" value={data.tabCounts.ownerInvoices ?? 0} />}
+        {allows("vouchers") && <StatCard label="Receipts & Refunds" value={data.tabCounts.vouchers ?? 0} />}
+        {allows("payouts") && <StatCard label="Payouts" value={data.tabCounts.payouts ?? 0} />}
       </StatGrid>
 
-      <AdminTabs
-        activeId={optimisticTab}
-        ariaLabel="Booking operations views"
-        onSelect={(nextTab) => navigateTab(nextTab as Tab, 1, data.operationPageSize)}
-        items={bookingTabsFor(role).map((item) => ({
-          id: item.key,
-          label: item.label,
-          count: data.tabCounts[item.key],
-          href: `/admin/dashboard/bookings?tab=${item.key}&page=1`,
-        }))}
-      />
+      {tabs.length > 1 && (
+        <AdminTabs
+          activeId={optimisticTab}
+          ariaLabel="Booking operations views"
+          onSelect={(nextTab) => navigateTab(nextTab as Tab, 1, data.operationPageSize)}
+          items={tabs.map((item) => ({
+            id: item.key,
+            label: item.label,
+            count: data.tabCounts[item.key],
+            href: `/admin/dashboard/bookings?tab=${item.key}&page=1`,
+          }))}
+        />
+      )}
 
       {optimisticTab === "bookings" && (
         <BookingsTable
@@ -357,6 +360,7 @@ export default function AdminBookingsClient({
           isLoading={isNavigating}
           pageSize={data.operationPageSize}
           onOpenDetail={openBookingDetail}
+          downloadsByBooking={data.downloadsByBooking}
         />
       )}
 

@@ -11,13 +11,10 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const USER_ROLE_TABS = ["all", ...STAFF_ROLES, UserRole.OWNER, UserRole.CUSTOMER] as const;
 export type UserRoleTab = (typeof USER_ROLE_TABS)[number];
 
-export const userRoleTabOf = (value: unknown): UserRoleTab =>
-    USER_ROLE_TABS.find((tab) => tab === value) ?? "all";
-
-/** Grant a staff role, or take staff access away. */
 export type RoleChange = StaffRole | "revoke";
 
-/** Without staff access a studio owner stays an owner; everyone else becomes a customer. */
+const ROLE_CHANGES: readonly RoleChange[] = [...STAFF_ROLES, "revoke"];
+
 export const roleAfter = (change: RoleChange, ownsListings: boolean): UserRole =>
     change === "revoke" ? (ownsListings ? UserRole.OWNER : UserRole.CUSTOMER) : change;
 
@@ -29,7 +26,6 @@ type RoleChangeCheck = {
     adminCount: number;
 };
 
-/** Why a role change isn't allowed, or null when it is. */
 export function roleChangeError({ actorId, target, change, ownsListings, adminCount }: RoleChangeCheck): string | null {
     const next = roleAfter(change, ownsListings);
     if (target.id === actorId) return "You can't change your own role.";
@@ -40,3 +36,6 @@ export function roleChangeError({ actorId, target, change, ownsListings, adminCo
     }
     return null;
 }
+
+export const allowedRoleChanges = (check: Omit<RoleChangeCheck, "change">): RoleChange[] =>
+    ROLE_CHANGES.filter((change) => roleChangeError({ ...check, change }) === null);

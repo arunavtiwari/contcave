@@ -3,13 +3,6 @@ import { NEED_LABELS } from "@/schemas/search";
 
 import type { ToolSpec } from "./model";
 
-/**
- * What the model is told about each tool, kept apart from the handlers
- * (lib/concierge/tools.ts) so it can be read, tested and served over MCP
- * without loading the database layer.
- */
-
-/** What the customer sees while a tool runs. */
 export const TOOL_STATUS: Record<string, string> = {
     update_brief: "Noting that down",
     search_studios: "Searching studios",
@@ -26,12 +19,7 @@ export const TOOL_STATUS: Record<string, string> = {
 const studioId = { type: "string", description: "The studio's id, exactly as returned by search_studios." };
 const date = { type: "string", description: "Date as YYYY-MM-DD, in India time." };
 
-/**
- * Tool definitions sent to the model. Order and wording are part of the
- * fixed prefix every request starts with; the prompt cache reuses an unchanged
- * prefix, so edit deliberately and keep the order fixed.
- */
-export const TOOL_DEFINITIONS: ToolSpec[] = [
+const TOOL_SPECS: ToolSpec[] = [
     {
         name: "update_brief",
         description:
@@ -161,3 +149,11 @@ export const TOOL_DEFINITIONS: ToolSpec[] = [
         },
     },
 ];
+
+const TOOLS_OVER_STRICT_OPTIONAL_LIMIT = new Set(["update_brief", "search_studios"]);
+
+export const TOOL_DEFINITIONS: ToolSpec[] = TOOL_SPECS.map((spec) => ({
+    ...spec,
+    parameters: { ...spec.parameters, additionalProperties: false },
+    strict: !TOOLS_OVER_STRICT_OPTIONAL_LIMIT.has(spec.name),
+}));

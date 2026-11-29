@@ -4,8 +4,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import React from "react";
 import { IconType } from "react-icons";
-import { AiOutlineLoading3Quarters } from "react-icons/ai";
 
+import Spinner from "@/components/ui/Spinner";
 import { textLinkVariants } from "@/components/ui/TextLink";
 import Tooltip from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ const buttonVariants = cva(
         secondary: "bg-background/10 border-background/20 text-background",
         outline: "bg-background border-border text-foreground hover:bg-muted",
         glass: "glass text-foreground border-border/40 hover:bg-background/80",
-        link: cn("w-fit! border-transparent bg-transparent", textLinkVariants()),
+        link: "w-fit! border-transparent bg-transparent",
       },
       size: {
         sm: "h-10 px-4 text-sm",
@@ -43,6 +43,10 @@ const buttonVariants = cva(
       isIconOnly: {
         true: "",
       },
+      tone: {
+        default: "",
+        muted: "",
+      },
     },
     compoundVariants: [
       { variant: "default", outline: true, className: "border-border bg-background text-foreground hover:bg-muted" },
@@ -51,21 +55,25 @@ const buttonVariants = cva(
       { variant: "ghost", outline: true, className: "bg-transparent border-border text-foreground" },
       { variant: "secondary", outline: true, className: "border-background/20 text-background" },
       { isIconOnly: true, outline: true, className: "border-border bg-background text-foreground hover:bg-muted" },
-      // Icon only sizes
-      { isIconOnly: true, size: "sm", className: "w-9 h-9 p-0" },
-      { isIconOnly: true, size: "md", className: "w-11 h-11 p-0" },
-      { isIconOnly: true, size: "lg", className: "w-12 h-12 p-0" },
+      { isIconOnly: true, size: "sm", className: "size-11 p-0 sm:size-9" },
+      { isIconOnly: true, size: "md", className: "size-11 p-0" },
+      { isIconOnly: true, size: "lg", className: "size-12 p-0" },
       { isIconOnly: true, className: "rounded-xl" },
       { variant: "link", className: "h-auto px-0" },
+      { variant: "link", tone: "default", className: textLinkVariants() },
+      { variant: "link", tone: "muted", className: textLinkVariants({ variant: "muted" }) },
     ],
     defaultVariants: {
       variant: "default",
       size: "sm",
       rounded: false,
       fit: false,
+      tone: "default",
     },
   }
 );
+
+const INVERSE_VARIANTS = new Set(["default", "success", "destructive", "secondary"]);
 
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement | HTMLAnchorElement>, VariantProps<typeof buttonVariants> {
   label?: string;
@@ -94,6 +102,7 @@ const Button = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>(
       size,
       fit,
       isIconOnly,
+      tone,
       className,
       children,
       disabled,
@@ -109,7 +118,7 @@ const Button = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>(
     const computedFit = computedIsIconOnly ? true : fit;
 
     const finalClasses = cn(
-      buttonVariants({ variant, size, outline, rounded, fit: computedFit, isIconOnly: computedIsIconOnly }),
+      buttonVariants({ variant, size, outline, rounded, fit: computedFit, isIconOnly: computedIsIconOnly, tone }),
       className
     );
 
@@ -122,12 +131,7 @@ const Button = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, Props>(
     const content = (
       <>
         {loading && (
-          <AiOutlineLoading3Quarters
-            className={cn(
-              "animate-spin text-lg",
-              outline || variant === "ghost" ? "text-foreground" : "text-background"
-            )}
-          />
+          <Spinner size="md" tone={!outline && INVERSE_VARIANTS.has(variant ?? "default") ? "inverse" : "default"} />
         )}
         {Icon && !loading && (
           <Icon size={iconSize} className={cn(isColor && "text-info")} />

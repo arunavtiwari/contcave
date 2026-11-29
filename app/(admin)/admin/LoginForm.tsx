@@ -7,6 +7,7 @@ import { loginAdmin } from "@/app/actions/loginAdmin";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 export default function LoginForm() {
     const [state, formAction, isPending] = useActionState(loginAdmin, { error: "" });
@@ -52,11 +53,10 @@ export default function LoginForm() {
                             placeholder="admin@contcave.com"
                         />
 
-                        <Input
+                        <PasswordInput
                             id="password"
                             name="password"
                             label="Password"
-                            type="password"
                             autoComplete="current-password"
                             required
                             placeholder="••••••••"

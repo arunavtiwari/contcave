@@ -38,13 +38,23 @@ const TaxonomyPillSelect: React.FC<TaxonomyPillSelectProps> = ({
         }
     };
 
+    const isFull = Boolean(max && value.length >= max);
+
     const renderPills = (items: TaxonomyItem[]) => (
         <div className="w-full flex flex-wrap gap-2">
-            {items.map((item) => (
-                <ToggleChip key={item.slug} selected={value.includes(item.label)} onClick={() => toggle(item.label)}>
-                    {item.label}
-                </ToggleChip>
-            ))}
+            {items.map((item) => {
+                const selected = value.includes(item.label);
+                return (
+                    <ToggleChip
+                        key={item.slug}
+                        selected={selected}
+                        disabled={disabled || (isFull && !selected)}
+                        onClick={() => toggle(item.label)}
+                    >
+                        {item.label}
+                    </ToggleChip>
+                );
+            })}
         </div>
     );
 

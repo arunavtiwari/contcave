@@ -8,11 +8,14 @@ import { toHHMM } from "@/lib/scheduling";
 import {
   absoluteUrl,
   BRAND_NAME,
+  brandSocialImage,
   type BreadcrumbItem,
   breadcrumbJsonLd,
   META_DESCRIPTION_LENGTH,
   OG_IMAGE,
   ORGANIZATION_ID,
+  type SocialImage,
+  socialMetadata,
   toPlainText,
   WEBSITE_ID,
 } from "@/lib/seo";
@@ -141,8 +144,8 @@ function listingDescription(listing: FullListing) {
   return truncateText(`${listingFacts(listing)}. ${about}`, META_DESCRIPTION_LENGTH);
 }
 
-function socialImage(src: string | undefined, alt: string) {
-  if (!src) return { url: absoluteUrl(OG_IMAGE), width: 1200, height: 630, alt };
+function socialImage(src: string | undefined, alt: string): SocialImage {
+  if (!src) return brandSocialImage(alt);
   if (!src.startsWith(ASSET_ORIGIN)) return { url: absoluteUrl(src), alt };
   return { url: cloudflareImageLoader({ src, width: 1080, quality: 75 }), alt };
 }
@@ -169,23 +172,7 @@ export function buildListingMetadata(listing: FullListing): Metadata {
       BRAND_NAME,
     ].filter((keyword): keyword is string => Boolean(keyword)),
     alternates: { canonical: path },
-    openGraph: {
-      type: "website",
-      title,
-      description,
-      url: absoluteUrl(path),
-      siteName: BRAND_NAME,
-      locale: "en_IN",
-      images: [image],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      site: "@ContCave",
-      creator: "@ContCave",
-      images: [image.url],
-    },
+    ...socialMetadata({ title, description, path, image }),
     robots: {
       index: indexable,
       follow: true,
@@ -353,23 +340,12 @@ export const UNPUBLISHED_COLLECTION_METADATA: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export function collectionMetadata({ title, description, path }: { title: string; description: string; path: string }): Metadata {
-  const images = [{ url: absoluteUrl(OG_IMAGE), width: 1200, height: 630, alt: title }];
-  return {
-    title,
-    description,
-    alternates: { canonical: path },
-    openGraph: { type: "website", title, description, url: absoluteUrl(path), siteName: BRAND_NAME, locale: "en_IN", images },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      site: "@ContCave",
-      creator: "@ContCave",
-      images: [absoluteUrl(OG_IMAGE)],
-    },
-  };
-}
+export const collectionMetadata = ({ title, description, path }: { title: string; description: string; path: string }): Metadata => ({
+  title,
+  description,
+  alternates: { canonical: path },
+  ...socialMetadata({ title, description, path }),
+});
 
 export function cityCollectionJsonLd({
   path,

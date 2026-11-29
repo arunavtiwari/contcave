@@ -20,7 +20,7 @@ const TONES = {
     },
     glass: {
         variant: "secondary",
-        button: "h-12 max-w-md px-5 shadow-sm backdrop-blur-2xl md:h-13 md:max-w-lg",
+        button: "h-12 max-w-md px-5 backdrop-blur-2xl md:h-13 md:max-w-lg",
         text: "text-sm text-background/90",
         rotate: true,
         shortcut: false,
@@ -31,7 +31,7 @@ function useRotatingHint(enabled: boolean) {
     const [index, setIndex] = useState(-1);
 
     useEffect(() => {
-        if (!enabled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (!enabled) return;
         const timer = setInterval(() => setIndex((current) => (current + 1) % SEARCH_CONFIG.examples.length), SEARCH_CONFIG.hintIntervalMs);
         return () => clearInterval(timer);
     }, [enabled]);

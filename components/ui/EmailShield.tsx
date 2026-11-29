@@ -8,7 +8,6 @@ interface EmailShieldProps {
     email: string;
     className?: string;
     children?: React.ReactNode;
-    showIcon?: boolean;
 }
 
 const EmailShield: React.FC<EmailShieldProps> = ({

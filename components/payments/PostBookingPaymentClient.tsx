@@ -74,7 +74,7 @@ export default function PostBookingPaymentClient({
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-2xl items-center px-4 py-10">
-      <section className="w-full rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <section className="w-full rounded-xl border border-border bg-card p-6 sm:p-8">
         <div className="space-y-2">
           <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">{status.replaceAll("_", " ")}</p>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>

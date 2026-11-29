@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { IconType } from "react-icons";
 import {
     FiAlertTriangle,
@@ -13,6 +13,7 @@ import {
 } from "react-icons/fi";
 import { IoInformationCircleOutline } from "react-icons/io5";
 
+import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import { canCheckInNow, canMarkNoShowNow, hasSessionEnded } from "@/lib/reservation/status";
@@ -59,14 +60,13 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
     actionLabel,
     isHost,
 }) => {
+    const [isNoShowConfirmOpen, setIsNoShowConfirmOpen] = useState(false);
     const completedAt = reservation?.completedAt ? new Date(reservation.completedAt) : null;
     const canAddPostBookingCharge = Boolean(
         reservation?.status === "CHECKED_IN" ||
         (reservation?.status === "COMPLETED" && completedAt && Date.now() - completedAt.getTime() <= 24 * 60 * 60 * 1000)
     );
     const isPendingApproval = reservation?.status === "PENDING_APPROVAL";
-    // Same windows the server enforces: check-in from 30 min before start, no-show from 30 min after,
-    // both closing when the slot ends (the booking then completes automatically).
     const session = reservation?.startDate && reservation.startTime && reservation.endTime
         ? { startDate: reservation.startDate, startTime: reservation.startTime, endTime: reservation.endTime }
         : null;
@@ -186,11 +186,15 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
 
                 {reservation && (!isPendingApproval || !isHost) && (
                     <>
-                        {isHost && reservation.status === "CONFIRMED" && (
+                        {isHost && reservation.status === "CONFIRMED" && (onCheckIn || onNoShow) && (
                             <div className="flex flex-col gap-1.5">
-                                <div className="grid grid-cols-2 gap-2">
-                                    <Button label="Check In" variant="success" onClick={(e) => { e?.stopPropagation(); onCheckIn?.(String(reservation.id)); }} disabled={disabled || !checkInOpen} size="sm" />
-                                    <Button label="No Show" variant="outline" onClick={(e) => { e?.stopPropagation(); onNoShow?.(String(reservation.id)); }} disabled={disabled || !noShowOpen} size="sm" />
+                                <div className={onCheckIn && onNoShow ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
+                                    {onCheckIn && (
+                                        <Button label="Check In" variant="success" onClick={(e) => { e?.stopPropagation(); onCheckIn(String(reservation.id)); }} disabled={disabled || !checkInOpen} size="sm" />
+                                    )}
+                                    {onNoShow && (
+                                        <Button label="No Show" variant="outline" onClick={(e) => { e?.stopPropagation(); setIsNoShowConfirmOpen(true); }} disabled={disabled || !noShowOpen} size="sm" />
+                                    )}
                                 </div>
                                 {sessionEnded && (
                                     <p className="text-[11px] text-muted-foreground">Booking time is over. It will be marked completed automatically.</p>
@@ -236,7 +240,6 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
                             className="w-10 h-10 p-0 flex items-center justify-center shrink-0 cursor-pointer"
                         />
                     </DropdownMenuTrigger>
-                    {/* React events bubble through portals to the card, which navigates on click. */}
                     <DropdownMenuContent surface="card" side="top" sideOffset={6} className="min-w-48" onClick={(e) => e.stopPropagation()}>
                         {menuItems.map((item) => (
                             <DropdownMenuItem
@@ -250,6 +253,26 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
                         ))}
                     </DropdownMenuContent>
                 </DropdownMenu>
+            )}
+
+            {reservation && onNoShow && (
+                <Modal
+                    isOpen={isNoShowConfirmOpen}
+                    onCloseAction={() => setIsNoShowConfirmOpen(false)}
+                    onSubmitAction={() => {
+                        setIsNoShowConfirmOpen(false);
+                        onNoShow(String(reservation.id));
+                    }}
+                    title="Mark as no-show?"
+                    body={<p className="text-base text-foreground">The guest didn&apos;t arrive for this booking. This can&apos;t be undone.</p>}
+                    actionLabel="Mark no-show"
+                    primaryActionVariant="destructive"
+                    secondaryActionLabel="Cancel"
+                    secondaryActionAction={() => setIsNoShowConfirmOpen(false)}
+                    disabled={disabled}
+                    customWidth="md:w-[480px]"
+                    customHeight="h-fit"
+                />
             )}
         </div>
     );

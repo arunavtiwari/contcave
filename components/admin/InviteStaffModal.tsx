@@ -55,7 +55,7 @@ export default function InviteStaffModal({ isOpen, onClose }: { isOpen: boolean;
       body={(
         <form onSubmit={submit} className="space-y-5" noValidate>
           <Input id="staff-name" label="Name" required autoComplete="name" error={errors.name?.message} {...register("name")} />
-          <Input id="staff-email" label="Email" type="email" inputMode="email" required autoComplete="email" error={errors.email?.message} {...register("email")} />
+          <Input id="staff-email" label="Email" type="email" required autoComplete="email" error={errors.email?.message} {...register("email")} />
           <fieldset className="space-y-2">
             <legend id="staff-role-label" className="text-sm font-medium text-foreground">Role</legend>
             <Controller

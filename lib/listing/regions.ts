@@ -1,12 +1,5 @@
 import { distanceKm, type LatLng } from "@/lib/geo";
 
-/**
- * Metro regions we serve. Nearby cities share a region so they aren't treated as "another city"
- * when sorting (a Noida studio is local for someone in Delhi).
- *
- * `cities` are matched case-insensitively against Listing.locationValue and the visitor's IP city.
- * `center` and `radiusKm` decide which region a GPS or typed location falls in.
- */
 export type Region = {
     slug: string;
     name: string;
@@ -15,7 +8,7 @@ export type Region = {
     radiusKm: number;
 };
 
-export const REGIONS: Region[] = [
+const REGIONS: Region[] = [
     {
         slug: "delhi-ncr",
         name: "Delhi NCR",
@@ -46,19 +39,15 @@ export const REGIONS: Region[] = [
 
 const normalize = (value: string) => value.trim().toLowerCase();
 
-export const findRegion = (slug: string | null | undefined) => REGIONS.find((region) => region.slug === slug) ?? null;
+export const METRO_REGIONS: readonly Region[] = REGIONS.filter(
+    (region) => !region.cities.some((city) => normalize(city) === normalize(region.name))
+);
 
-/** Region for a city name (listing locationValue or IP city), or null if we don't serve it. */
-export function regionOfCity(city: string | null | undefined): Region | null {
-    if (!city) return null;
-    const target = normalize(city);
-    return REGIONS.find((region) => region.cities.some((name) => normalize(name) === target)) ?? null;
-}
+export const findRegion = (slug: string | null | undefined) => REGIONS.find((region) => region.slug === slug) ?? null;
 
 const regionsByDistance = (latlng: LatLng) =>
     REGIONS.map((region) => ({ region, km: distanceKm(latlng, region.center) })).sort((a, b) => a.km - b.km);
 
-/** Region a point falls in (nearest centre within that region's radius), or null. */
 export const regionOfPoint = (latlng: LatLng): Region | null =>
     regionsByDistance(latlng).find(({ region, km }) => km <= region.radiusKm)?.region ?? null;
 
@@ -71,5 +60,4 @@ export const nearestRegion = (latlng: LatLng): Region | null => {
     return nearest && nearest.km <= NEARBY_REGION_KM ? nearest.region : null;
 };
 
-/** Lower-cased city names per region, for matching Listing.locationValue in the feed query. */
 export const regionCityKeys = (region: Region) => region.cities.map(normalize);

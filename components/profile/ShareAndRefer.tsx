@@ -41,9 +41,6 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
             toast.success("Referral link copied to clipboard!", {
                 position: "top-center",
 
-
-
-
             });
             setTimeout(() => setCopied(false), 2000);
         } catch (err) {
@@ -120,11 +117,11 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                 <Heading title="How It Works" variant="h5" className="mb-6" />
                 <ol className="space-y-4 text-muted-foreground">
                     <li className="flex items-center">
-                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3  shrink-0 shadow-sm">1</span>
+                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 shrink-0 ">1</span>
                         <span className="font-medium">Share your unique referral link or code with friends.</span>
                     </li>
                     <li className="flex items-center">
-                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3  shrink-0 shadow-sm">2</span>
+                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 shrink-0 ">2</span>
                         <span className="font-medium">When someone signs up and books their first space using your referral link, you both earn rewards!</span>
                     </li>
                 </ol>
@@ -222,27 +219,26 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
             <div className="bg-info/5 rounded-2xl p-6 border border-info/20 flex flex-col gap-6">
                 <Heading title="Promote and Earn" variant="h4" subtitle="If you're an influencer or content creator with a following, you can promote ContCave while shooting at our properties and earn benefits/discounts." />
 
-                {/* Cards */}
                 <div className="grid md:grid-cols-2 gap-6">
-                    <div className="bg-background rounded-2xl p-6 border border-border shadow-xs flex flex-col gap-4">
+                    <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">
                         <Heading title="How It Works" variant="h5" />
                         <ol className="space-y-3 text-muted-foreground">
                             <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3  shrink-0 shadow-sm">1</span>
+                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">1</span>
                                 <span className="text-sm font-medium">Shoot content at one of our featured properties and tag us in your posts or videos.</span>
                             </li>
                             <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3  shrink-0 shadow-sm">2</span>
+                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">2</span>
                                 <span className="text-sm font-medium">Share your content with your audience and mention your experience with us.</span>
                             </li>
                             <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3  shrink-0 shadow-sm">3</span>
+                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">3</span>
                                 <span className="text-sm font-medium">Contact us with links to your posts or videos to claim your rewards!</span>
                             </li>
                         </ol>
                     </div>
 
-                    <div className="bg-background rounded-2xl p-6 border border-border shadow-xs flex flex-col gap-4">
+                    <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">
                         <Heading title="Benefits for Influencers" variant="h5" className="mb-4" />
                         <ul className="list-disc marker:text-success pl-5 space-y-3 text-sm text-muted-foreground leading-6 font-medium">
                             <li>Exclusive discounts on future bookings.</li>
@@ -252,7 +248,6 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                     </div>
                 </div>
 
-                {/* Follow Us */}
                 <div className="mt-2 pt-2 border-t border-info/20 flex items-center justify-between flex-wrap gap-4">
                     <Heading
                         title="Follow and Tag Us Now!"

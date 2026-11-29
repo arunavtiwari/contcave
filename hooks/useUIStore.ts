@@ -7,8 +7,7 @@ type ModalType =
     | "rent"
     | "filter"
     | "spotlight"
-    | "addon"
-    | "payout";
+    | "addon";
 
 interface UIStore {
     modals: Record<ModalType, boolean>;
@@ -26,7 +25,6 @@ const useUIStore = create<UIStore>((set, get) => ({
         filter: false,
         spotlight: false,
         addon: false,
-        payout: false,
     },
     onOpen: (type) => set((state) => ({
         modals: { ...state.modals, [type]: true }

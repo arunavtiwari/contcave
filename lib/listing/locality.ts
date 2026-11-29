@@ -37,6 +37,18 @@ const STATES_AND_TERRITORIES = new Set(
 
 const normalize = (value: string) => value.trim().toLowerCase();
 
+type PlaceText = { description?: string; name?: string; formattedAddress?: string };
+
+export function placeAddress({ description, name, formattedAddress }: PlaceText): string {
+    const chosen = description?.trim();
+    if (chosen) return chosen;
+    const segments = (formattedAddress ?? "").split(",").map((segment) => segment.trim()).filter(Boolean);
+    const address = (PLUS_CODE.test(segments[0] ?? "") ? segments.slice(1) : segments).join(", ");
+    const label = name?.trim();
+    if (!label || PLUS_CODE.test(label) || normalize(address).startsWith(normalize(label))) return address || label || "";
+    return address ? `${label}, ${address}` : label;
+}
+
 const stripPin = (segment: string) => segment.replace(PIN_CODE, "").trim();
 
 /** Address segments that name the premises rather than the area. */

@@ -11,29 +11,7 @@ export const metadata: Metadata = {
     title: "Terms & Conditions",
     description: DESCRIPTION,
     alternates: { canonical: "/terms-and-conditions" },
-    openGraph: {
-        title: "Terms & Conditions",
-        description: DESCRIPTION,
-        url: `${SITE_URL}/terms-and-conditions`,
-        siteName: BRAND_NAME,
-        type: "article",
-        images: [
-            {
-                url: `${SITE_URL}${OG_IMAGE}`,
-                width: 1200,
-                height: 630,
-                alt: "Terms & Conditions",
-            },
-        ],
-        locale: "en_IN",
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Terms & Conditions",
-        description: DESCRIPTION,
-        site: "@ContCave",
-        images: [`${SITE_URL}${OG_IMAGE}`],
-    },
+    ...socialMetadata({ title: "Terms & Conditions", description: DESCRIPTION, path: "/terms-and-conditions", article: {} }),
     robots: {
         index: true,
         follow: true,
@@ -395,7 +373,6 @@ const TermsAndConditions = () => {
                             </div>
                         </div>
 
-                        {/* Footer */}
                         <div className="border-t border-border pt-4 mt-6">
                             <p className="text-xs text-muted-foreground text-center">
                                 These Terms &amp; Conditions are governed by the laws of India. Subject to Delhi jurisdiction.

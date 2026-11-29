@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useId, useState } from "react";
 import {
     LuArrowUpRight,
@@ -10,18 +8,20 @@ import {
     LuChevronDown,
     LuClock,
     LuCopy,
-    LuMapPin,
-    LuStar,
     LuWallet,
 } from "react-icons/lu";
 
-import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
+import ListingCardContent from "@/components/listing/ListingCardContent";
+import ListingCardMedia from "@/components/listing/ListingCardMedia";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Pill from "@/components/ui/Pill";
 import WhatsAppLinkButton from "@/components/ui/WhatsAppLinkButton";
-import type { ConciergeCard, StudioCardItem } from "@/lib/concierge/types";
+import useCities from "@/hooks/useCities";
+import type { ConciergeCard, StudioPick } from "@/lib/concierge/types";
+import { pluralize } from "@/lib/strings";
 import { cn, formatINR } from "@/lib/utils";
+import { formatPrice, getLocationLabel, normalizeImages } from "@/lib/utils/listing-client";
 
 type Props = {
     card: ConciergeCard;
@@ -55,41 +55,45 @@ function OpenLink({ href, label }: { href: string; label: string }) {
     );
 }
 
-function StudioCard({ studio, onAsk, disabled }: { studio: StudioCardItem; onAsk: Props["onAsk"]; disabled: boolean }) {
+function StudioPickCard({ pick, onAsk, disabled }: { pick: StudioPick; onAsk: Props["onAsk"]; disabled: boolean }) {
+    const { getByValue } = useCities();
+    const { studio } = pick;
+    const curated = studio.listingType === "CURATED";
     const facts = [
-        studio.estimate && { icon: LuWallet, text: studio.estimate },
-        studio.availability && { icon: LuCalendarDays, text: studio.availability },
-        studio.rating && { icon: LuStar, text: studio.rating.toFixed(1) },
-    ].filter((fact): fact is { icon: typeof LuStar; text: string } => Boolean(fact));
+        pick.estimate && { icon: LuWallet, text: pick.estimate },
+        pick.availability && { icon: LuCalendarDays, text: pick.availability },
+    ].filter((fact): fact is { icon: typeof LuWallet; text: string } => Boolean(fact));
 
     return (
-        <li className={cn(SHELL, "group flex w-[248px] shrink-0 snap-start flex-col")}>
-            <Link
-                href={studio.url}
-                target="_blank"
-                rel="noopener"
-                className="border border-transparent relative block aspect-[4/3] overflow-hidden bg-muted focus-visible:outline-none focus-visible:border-foreground"
-                aria-label={`Open ${studio.title} in a new tab`}
-            >
-                {studio.image ? (
-                    <Image src={studio.image} alt="" fill sizes="248px" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
-                ) : (
-                    <span className="flex h-full items-center justify-center text-sm text-muted-foreground">No photo yet</span>
-                )}
-                <span className="absolute left-2.5 top-2.5 flex gap-1.5">
-                    <ListingTypeBadge listingType={studio.bookable ? "STANDARD" : "CURATED"} />
-                    {studio.fallback && <Pill size="xs" variant="neutral" className="bg-background/80 tracking-normal" label="Closest" />}
-                </span>
-            </Link>
-
-            <div className="flex flex-1 flex-col gap-3 p-3.5">
-                <div>
-                    <h4 className="line-clamp-1 text-base font-semibold leading-6 text-foreground">{studio.title}</h4>
-                    <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <LuMapPin size={13} className="shrink-0" aria-hidden />
-                        <span className="line-clamp-1">{studio.location}</span>
-                    </p>
-                </div>
+        <li className="group flex w-[248px] shrink-0 snap-start flex-col">
+            <ListingCardMedia
+                images={normalizeImages(studio.imageSrc)}
+                displayTitle={studio.title}
+                cardHref={pick.href}
+                isVerified={studio.status === "VERIFIED"}
+                listingType={studio.listingType}
+                priceRangeMin={studio.priceRangeMin ?? undefined}
+                priceRangeMax={studio.priceRangeMax ?? undefined}
+                formattedPrice={formatPrice(studio.price ?? undefined)}
+                hasSets={studio.hasSets}
+                listingId={studio.id}
+                showListingBadge
+                linkTarget="_blank"
+                imageSizes="248px"
+            />
+            <ListingCardContent
+                displayTitle={studio.title}
+                cardHref={pick.href}
+                locationLabel={getLocationLabel(studio, getByValue)}
+                carpetArea={studio.carpetArea ?? undefined}
+                maximumPax={studio.maximumPax ?? undefined}
+                lightsIncluded={Boolean(studio.lightsIncluded)}
+                ratingValue={studio.avgReviewRating}
+                showRating
+                linkTarget="_blank"
+            />
+            <div className="flex flex-1 flex-col gap-2 px-1 pt-2">
+                {pick.fallback && <Pill size="xs" variant="neutral" className="w-fit tracking-normal" label="Closest" />}
                 {facts.length > 0 && (
                     <ul className="space-y-1 text-sm text-muted-foreground">
                         {facts.map(({ icon: Icon, text }) => (
@@ -105,8 +109,8 @@ function StudioCard({ studio, onAsk, disabled }: { studio: StudioCardItem; onAsk
                     size="md"
                     className="mt-auto"
                     disabled={disabled}
-                    label={studio.bookable ? "Check dates" : "Enquire"}
-                    onClick={() => onAsk(studio.bookable ? `Check dates for ${studio.title}` : `I'd like to enquire about ${studio.title}`)}
+                    label={curated ? "Enquire" : "Check dates"}
+                    onClick={() => onAsk(curated ? `I'd like to enquire about ${studio.title}` : `Check dates for ${studio.title}`)}
                 />
             </div>
         </li>
@@ -124,8 +128,8 @@ function StudiosCard({ card, onAsk, disabled }: Props & { card: CardOf<"studios"
                     className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     aria-label={`${card.items.length} studios`}
                 >
-                    {card.items.map((studio) => (
-                        <StudioCard key={studio.id} studio={studio} onAsk={onAsk} disabled={disabled} />
+                    {card.items.map((pick) => (
+                        <StudioPickCard key={pick.studio.id} pick={pick} onAsk={onAsk} disabled={disabled} />
                     ))}
                 </ul>
             </div>
@@ -170,7 +174,7 @@ function AvailabilityCard({ card, onAsk, disabled }: Props & { card: CardOf<"ava
                         ))}
                     </ul>
                     <p className="mt-3 text-sm text-muted-foreground">
-                        Minimum {card.minimumHours} {card.minimumHours === 1 ? "hour" : "hours"}. Tap a time to price it.
+                        Minimum {pluralize(card.minimumHours, "hour")}. Tap a time to price it.
                     </p>
                 </>
             ) : (
@@ -322,7 +326,7 @@ function HandoffCard({ card }: { card: CardOf<"handoff"> }) {
     return (
         <section className={cn(SHELL, "space-y-3 p-4")} aria-label="Handed over to the team">
             <CardHeader eyebrow="With the team" title="A person from ContCave will pick this up" meta="Prefer not to wait? Continue on WhatsApp." />
-            <WhatsAppLinkButton href={card.url} label="Continue on WhatsApp" className="shadow-none" />
+            <WhatsAppLinkButton href={card.url} label="Continue on WhatsApp" />
         </section>
     );
 }

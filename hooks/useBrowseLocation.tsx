@@ -30,11 +30,8 @@ import { FEED_ANCHOR } from "@/lib/listing/feedPages";
 import { regionOfPoint } from "@/lib/listing/regions";
 import { PAGE_PARAM } from "@/lib/pagination";
 
-/** The grid scrolls back into view after a pick changes the results underneath it. */
-
 const GPS_TIMEOUT_MS = 10_000;
 const GPS_MAX_AGE_MS = 5 * 60_000;
-/** How long a detect will wait for the Maps script before naming the point from the region table. */
 const GEOCODER_WAIT_MS = 3_000;
 const GRID_SCROLL_MARGIN = 24;
 
@@ -46,7 +43,6 @@ type BrowseLocationContextValue = {
     recents: BrowseLocation[];
     pickerOpen: boolean;
     detectState: DetectState;
-    /** True while a navigation triggered by this control is still in flight. */
     isPending: boolean;
     openPicker: () => void;
     closePicker: () => void;
@@ -60,7 +56,6 @@ type BrowseLocationContextValue = {
 
 const BrowseLocationContext = createContext<BrowseLocationContextValue | null>(null);
 
-/** Scrolls up to the grid, never down - a pick shouldn't push the controls off-screen. */
 function scrollToGrid() {
     const grid = document.getElementById(FEED_ANCHOR);
     if (!grid) return;
@@ -72,7 +67,6 @@ const locationKey = (location: BrowseLocation | null) =>
     location ? `${location.label}|${location.lat.toFixed(4)},${location.lng.toFixed(4)}` : "";
 
 type ProviderProps = {
-    /** Resolved server-side from the cookie or the signed-in profile. An IP city is never a pick. */
     initialLocation: BrowseLocation | null;
     isLoggedIn: boolean;
     children: ReactNode;
@@ -97,7 +91,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
     const [pickerOpen, setPickerOpen] = useState(false);
     const [detectState, setDetectState] = useState<DetectState>("idle");
     const [recents, setRecents] = useState<BrowseLocation[]>([]);
-    // `undefined` means "no local change yet, use what the server resolved".
     const [optimistic, setOptimistic] = useState<BrowseLocation | null | undefined>(undefined);
     const gpsRequest = useRef<{ cancelled: boolean } | null>(null);
 
@@ -105,7 +98,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
 
     const sort = parseBrowseSort(params?.get("sort"));
 
-    // The URL wins over the cookie, so a shared link reproduces the same results.
     const urlLocation = useMemo<BrowseLocation | null>(() => {
         const near = parseLatLngParam(params?.get("near"));
         if (!near) return null;
@@ -122,13 +114,10 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
     const serverLocation = urlLocation ?? initialLocation;
     const serverKey = locationKey(serverLocation);
 
-    // Once the server catches up with an optimistic change, stop overriding it.
     useEffect(() => setOptimistic(undefined), [serverKey]);
 
     const location = optimistic !== undefined ? optimistic : serverLocation;
 
-    // The cookie can expire while localStorage survives. Restoring it keeps a choice the visitor
-    // made from quietly reverting to the IP-derived region on their next visit.
     const restored = useRef(false);
     useEffect(() => {
         if (restored.current || serverLocation) return;
@@ -168,8 +157,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             setPickerOpen(false);
             setDetectState("idle");
             trackLocationSet(next.source);
-            // Setting a location is a request to see the closest studios, so the order follows it.
-            // `km` is dropped: the location sorts the feed, it doesn't narrow it.
             navigate(
                 buildHref({
                     near: formatLatLngParam(browseLatLng(next)),
@@ -230,8 +217,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             async (position) => {
                 if (request.cancelled) return;
                 const latlng: LatLng = [position.coords.latitude, position.coords.longitude];
-                // A named area beats a region ("Sector 63", not "Delhi NCR"), but only if the
-                // geocoder arrives in time; the region table is the offline fallback.
                 await places.whenReady(GEOCODER_WAIT_MS);
                 const described = request.cancelled ? null : await places.describePoint(latlng);
                 if (request.cancelled) return;
@@ -249,9 +234,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
                 if (request.cancelled) return;
                 gpsRequest.current = null;
                 setDetectState(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable");
-                // Detect can be fired from the collapsed control, where there is nowhere to say
-                // what went wrong. Opening the picker puts the explanation on screen next to the
-                // search box the visitor now has to use instead.
                 setPickerOpen(true);
             },
             { enableHighAccuracy: false, timeout: GPS_TIMEOUT_MS, maximumAge: GPS_MAX_AGE_MS }

@@ -15,10 +15,6 @@ const MAX_SHARED_CATEGORIES = 3;
 
 type RelatedSubject = Pick<PublishedListing, "id" | "locationValue" | "category" | "type" | "venueTypes" | "setFeatures">;
 
-/**
- * Up to four published studios most like `subject`: same city first, then the most shared
- * categories, keeping the snapshot's order on ties. Pure, so it is unit tested directly.
- */
 export function pickRelated(subject: RelatedSubject, published: RelatedSubject[], limit = RELATED_LIMIT): string[] {
     const own = new Set(categoriesOf(subject).map((category) => category.slug));
     const score = (candidate: RelatedSubject) => {
@@ -41,7 +37,6 @@ async function loadRelatedStudios(subject: RelatedSubject): Promise<StudioFeedIt
     return loadStudioCards(ids);
 }
 
-/** Cards for the "More studios" row on a studio page: one cached query instead of ranking all listings per visit. */
 export const getRelatedStudios = unstable_cache(loadRelatedStudios, ["related-studios-v1"], {
     revalidate: RELATED_CACHE_SECONDS,
     tags: [STUDIOS_TAG],

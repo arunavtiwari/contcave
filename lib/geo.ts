@@ -30,6 +30,11 @@ const SEARCH_RADIUS_KM = { min: 15, max: 50 };
 export const searchRadiusKm = (radius?: number | null) =>
     Math.round(Math.min(SEARCH_RADIUS_KM.max, Math.max(SEARCH_RADIUS_KM.min, Number(radius) || 0)));
 
+const COARSE_DECIMALS = 3;
+const roundTo = (value: number, decimals: number) => Number(value.toFixed(decimals));
+
+export const coarseLatLng = ([lat, lng]: LatLng): LatLng => [roundTo(lat, COARSE_DECIMALS), roundTo(lng, COARSE_DECIMALS)];
+
 export const formatLatLngParam = ([lat, lng]: LatLng) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
 export function parseLatLngParam(value?: string | null): LatLng | null {

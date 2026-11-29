@@ -10,7 +10,8 @@ const candidate = (overrides: Partial<SearchCandidate>): SearchCandidate => ({
     id: "x",
     slug: "studio",
     title: "Studio",
-    imageSrc: ["a.jpg", "b.jpg", "c.jpg"],
+    imageSrc: ["a.jpg"],
+    photoCount: 3,
     locationValue: "Delhi",
     listingType: "STANDARD",
     category: "Shoot Studio",
@@ -36,7 +37,6 @@ const candidate = (overrides: Partial<SearchCandidate>): SearchCandidate => ({
     ...overrides,
 });
 
-/** A search that names only an area: no dates, budget, features or crew size. */
 const AREA_ONLY: ParsedQuery = { ...EMPTY_QUERY, city: "Delhi", area: "Pitampura", intent: "search" };
 
 function evaluated(studio: SearchCandidate, distanceKm: number | null, options: { excludedBy?: Evaluated["excludedBy"]; fit?: number } = {}): Evaluated {
@@ -52,9 +52,8 @@ function evaluated(studio: SearchCandidate, distanceKm: number | null, options: 
 }
 
 const CURATED = { listingType: "CURATED" as const, price: null, priceRangeMin: 3000, priceRangeMax: 4000 };
-const TOP_RATED = { avgReviewRating: 4.9, reviewCount: 40, imageSrc: Array.from({ length: 20 }, (_, index) => `${index}.jpg`) };
+const TOP_RATED = { avgReviewRating: 4.9, reviewCount: 40, photoCount: 20 };
 
-// The studios from a real "Pitampura" search, with their real distances from Pitampura.
 const OMNISET = evaluated(candidate({ id: "omniset", ...CURATED }), 0.8);
 const EDITORIAL = evaluated(candidate({ id: "editorial" }), 3.8);
 const ROHINI = evaluated(candidate({ id: "rohini" }), 7.0);
@@ -71,8 +70,6 @@ describe("selectResults", () => {
     });
 
     it("never lets a top-rated studio farther away beat an unrated nearer one", () => {
-        // Under the old blended score, a 4.9★ studio with 40 reviews beat an unrated one 3 km away
-        // from up to 9.4 km.
         const farAndLoved = evaluated(candidate({ id: "far-and-loved", ...TOP_RATED }), 9);
         const nearAndNew = evaluated(candidate({ id: "near-and-new" }), 3);
 

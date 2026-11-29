@@ -1,141 +1,53 @@
 # Testing Playbook
 
-This document details the engineering guidelines, execution paths, and design patterns for testing the **ContCave** platform.
+How the **ContCave** test suite is split and run. Nothing below runs as part of `npm run check`; run each layer on purpose.
 
 ---
 
-## 1. Testing Philosophy
+## 1. Test pyramid
 
-We use three tiers of testing to ensure platform stability:
-1. **Unit Tests**: Driven by **Vitest** (`npm run test:unit`), for pure functions, mathematical utilities, and independent helper methods (e.g., price calculators, availability rules, search parsing and ranking). They live in `tests/unit/` and run in seconds with no database, browser or env. Any test that needs neither the database nor a browser belongs here, not in Playwright.
-2. **Integration / API Tests**: For Server Actions and API endpoints, verifying database mutations and schema validations.
-3. **End-to-End (E2E) Tests**: Driven by **Playwright**, simulating actual customer and host user interactions on real browser contexts.
+| Layer | Command | Where | Needs | Covers |
+|---|---|---|---|---|
+| Unit | `npm run test:unit` | `tests/unit/` | nothing | Pure logic: pricing, availability, permissions, search, schemas, preview links |
+| Integration | `npm run test:integration` | `tests/integration/` | the guarded E2E test database | Services that move money or bookings: reservation lifecycle and refunds, invoices, listing rules and moderation, studio feed queries |
+| Smoke | `npm run test:e2e` | `tests/e2e/` | a running app plus the E2E test database | Critical browser flows: paid booking, listing create and edit, admin staff and finance access |
 
-### AI search evaluation
+A test that needs neither a database nor a browser belongs in unit. A test that needs the database but no browser belongs in integration. Keep the smoke layer to the few flows that guard money or access.
 
 `npm run eval:search` scores the AI search query parser against the labelled queries in `tests/eval/queries.fixture.ts` (city, date, crew and budget target 90%+). The rule-based reader is always scored; Claude is scored too when `ANTHROPIC_API_KEY` is set.
 
 ---
 
-## 2. Playwright E2E Architecture
+## 2. Database safety
 
-Our E2E tests are configured to run against both local development environments (`localhost`) and isolated staging platforms.
+Integration and smoke tests share the support code in `tests/support/`:
 
-### Core Architecture Guidelines:
-- **Clean Fixtures over Shared State**: Never rely on hardcoded QA accounts. Always create new users and listings using `createUserFixture` or `createActiveListingFixture` dynamically before each test.
-- **Strict Teardown**: Track all created test database IDs via `trackCreated("type", id)` so they are cleaned up programmatically at the end of the test execution block.
-- **Hydration-Aware Selectors**: Next.js App Router renders pages on the server immediately, but client interactive components take a moment to hook up event listeners (hydration lag).
-  - *Best Practice*: Never click an element immediately without validating that the page has settled. Use visual checkpoints and `waitFor({ state: "visible" })` on elements (like modals/drawers) to verify the action succeeded, retrying if necessary.
-- **Serial Execution**: Staging E2E tests must run serially because they interact with shared external APIs (such as Cashfree PG sandbox) and write to a single staging database. Running tests in parallel in these environments causes database conflicts and API rate-limiting issues.
+- `env.ts` refuses to run unless `E2E_ALLOW_STAGING_WRITES=true`, the database name in `E2E_DATABASE_URL` equals `E2E_EXPECTED_DATABASE_NAME`, and `E2E_BASE_URL` is not production.
+- `run-state.ts` records every created record under a `qa-e2e-...` run id; `run.ts` cleans the run up afterwards and recovers runs abandoned more than six hours ago. Cleanup refuses any id outside that namespace.
+- `db.ts` builds fixtures (`createUserFixture`, `createActiveListingFixture`, ...) that track themselves.
 
----
-
-## 3. E2E Test Suite Inventory
-
-Below is a summary of our active Playwright E2E test inventory:
-
-| Test Spec File | Feature Area | Individual Test Cases |
-|---|---|---|
-| [booking.e2e.spec.ts](../tests/e2e/booking.e2e.spec.ts) | Booking checkout payment paths | 3 |
-| [booking-service.e2e.spec.ts](../tests/e2e/booking-service.e2e.spec.ts) | Payout lifecycles & webhook automations | 6 |
-| [admin-listings.e2e.spec.ts](../tests/e2e/admin-listings.e2e.spec.ts) | Admin listings moderation review flows | 5 |
-| [admin-staff.e2e.spec.ts](../tests/e2e/admin-staff.e2e.spec.ts) | Finance role access, document downloads, staff user management | 6 |
-| [studio-feed.e2e.spec.ts](../tests/e2e/studio-feed.e2e.spec.ts) | Infinite scroll both ways with URL sync and Back restoring position, phone and desktop | 6 |
-| [owner-verification.e2e.spec.ts](../tests/e2e/owner-verification.e2e.spec.ts) | Host onboarding Aadhaar KYC verifications | 2 |
-| [edit-property.e2e.spec.ts](../tests/e2e/edit-property.e2e.spec.ts) | Host editing property details & packages | 1 |
-| [rent-modal.e2e.spec.ts](../tests/e2e/rent-modal.e2e.spec.ts) | Host studio space creation wizard | 2 |
-| [favorites.e2e.spec.ts](../tests/e2e/favorites.e2e.spec.ts) | Customer listing wishlists | 1 |
-| [chat.e2e.spec.ts](../tests/e2e/chat.e2e.spec.ts) | Host-guest real-time chat websockets | 1 |
-| [filters.e2e.spec.ts](../tests/e2e/filters.e2e.spec.ts) | Studio feed queries & location filters | 1 |
-| [invoice-service.e2e.spec.ts](../tests/e2e/invoice-service.e2e.spec.ts) | Tax invoices & payouts calculations | 7 |
-| [reviews.e2e.spec.ts](../tests/e2e/reviews.e2e.spec.ts) | Customer rating & review submissions | 1 |
-| **Total Suite** | | **42** |
+Integration runs force every external effect off (email, WhatsApp, R2 uploads, Cashfree refunds, QStash), and run their files one at a time.
 
 ---
 
-This section documents all E2E spec files and their exact regression scenarios:
+## 3. Environment variables
 
-1. **`booking.e2e.spec.ts`** (Booking Staging Flow):
-   - Instant booking payment flow via Cashfree sandbox.
-   - Unauthenticated checkout blockage and login modal rendering.
-   - API-level double-booking prevention.
-   - Addon over-quantity and inactive listing checkout rejection.
-
-2. **`booking-service.e2e.spec.ts`** (Booking Services & Payout Lifecycle):
-   - Instant booking confirmation without premature payout scheduling.
-   - Checked-in booking auto-completion and post-booking payouts.
-   - Client-driven extension requests, approval expiry, and refunds.
-   - Signed local QStash webhook delivery verification.
-
-3. **`admin-listings.e2e.spec.ts`** (Admin Listing Moderation):
-   - Admin Listings tab navigation.
-   - Enterprise review modal checks (with KYC status, document references, package details).
-   - Approval confirmation flow (with revalidation).
-   - Rejection reason input validation flow.
-
-4. **`owner-verification.e2e.spec.ts`** (Owner Onboarding KYC):
-   - Fresh host registration, phone/email validation, Aadhaar OCR, and bank details verification.
-   - Incomplete verification step blockage and input validation error surfacing.
-
-5. **`edit-property.e2e.spec.ts`** (Host Property Editor):
-   - Host saving modifications to listings, packages, and sets.
-   - No-op save skipping to avoid database churn.
-
-6. **`rent-modal.e2e.spec.ts`** (Host Listings Wizard):
-   - Wizard validation checks (missing category, photos, details).
-   - Step-by-step creation of pending listings.
-
-7. **`favorites.e2e.spec.ts`** (Customer Wishlists):
-   - Guest wishlisting a listing from the detail page.
-   - Favorites list visibility under `/dashboard/favorites`.
-   - Removing favorites from the dashboard card.
-
-8. **`chat.e2e.spec.ts`** (Real-time Communication):
-   - Customer-host Ably websocket messaging within reservation chat rooms.
-   - Real-time updates synchronization on customer and host screens.
-
-9. **`filters.e2e.spec.ts`** (Feed Filtering):
-   - Studio feed filtering by city location.
-   - Advanced option toggles (e.g. multi-set filters).
-
-10. **`invoice-service.e2e.spec.ts`** (Invoice System & PDF Generation):
-    - Concurrent customer tax invoice generation idempotency checks.
-    - Issuer validation (ContCave Arkanet tax invoice series for non-GST hosts, Host studio series for GST hosts).
-    - Platform fee invoice details, tax splits (IGST/CGST/SGST), and payout calculations.
-
-11. **`reviews.e2e.spec.ts`** (Customer Reviews):
-    - Submit comment and rating for a completed reservation.
-    - Display verification of the submitted review on the listing page.
-
----
-
-## 4. Environment Variables for E2E
-
-Tests require a dedicated set of E2E environment parameters defined in `.env.e2e` (or configured inside the CI/CD secrets):
+Set in `.env.e2e.local` (see `.env.e2e.example`) or CI secrets:
 
 | Parameter | Purpose | Example |
 |---|---|---|
-| `E2E_ALLOW_STAGING_WRITES` | Guard block protecting against writing to production databases. Must be exactly `true`. | `true` |
-| `E2E_BASE_URL` | Base application target URL. Production hosts are blocked. | `http://localhost:3000` |
-| `E2E_DATABASE_URL` | Dedicated test database URI. | `mongodb://.../contcave-e2e` |
-| `E2E_EXPECTED_DATABASE_NAME` | Checks database name before executing wipes to prevent accidental production drops. | `contcave-e2e` |
-| `E2E_EMAIL_DOMAIN` | Target email domain for virtual transactional mail boxes. | `mailersend.contcave.com` |
-| `E2E_BANK_ACCOUNT_NUMBER` | Bank mock account for Cashfree checkout checks. | `1234567890` |
-| `E2E_BANK_IFSC` | Bank IFSC verification code. | `HDFC0001234` |
-| `E2E_BANK_NAME` | Mock bank name. | `HDFC Bank` |
-| `E2E_BANK_HOLDER` | Mock account holder name. | `John Doe` |
-| `E2E_CASHFREE_PAYMENT_METHOD` | JSON payment method. | `{"type":"upi","vpa":"success@gocash"}` |
+| `E2E_ALLOW_STAGING_WRITES` | Must be exactly `true`. | `true` |
+| `E2E_BASE_URL` | App under test (smoke only). Production hosts are blocked. | `http://localhost:3000` |
+| `E2E_DATABASE_URL` | Dedicated test database URI. | `mongodb+srv://.../contcave_e2e` |
+| `E2E_EXPECTED_DATABASE_NAME` | Must match the database name in the URI. | `contcave_e2e` |
+| `E2E_EMAIL_DOMAIN` | Domain for generated QA users. | `example.test` |
+| `E2E_CASHFREE_PAYMENT_METHOD` | Payment method for real Cashfree sandbox checkout (smoke only). | `{"type":"upi","vpa":"success@upi"}` |
 
-### Optional Storage Cleanup Variables:
-If Cloudflare R2 file storage secrets are set, E2E cleanup will also purge temporary uploaded documents from the bucket:
-- `CLOUDFLARE_R2_ACCOUNT_ID`
-- `CLOUDFLARE_R2_ACCESS_KEY_ID`
-- `CLOUDFLARE_R2_SECRET_ACCESS_KEY`
-- `CLOUDFLARE_R2_BUCKET_NAME`
+Against localhost the smoke run uses the built-in Cashfree simulator and disables email, WhatsApp, refunds and R2 uploads unless `E2E_USE_REAL_CASHFREE=true`. `E2E_START_LOCAL_SERVER=true` lets Playwright start `npm run dev` itself.
 
 ---
 
-## 5. Third-Party Integrations Setup
+## 4. Third-Party Integrations Setup
 
 ### Cashfree Smart OCR setup (Aadhaar KYC)
 Owner onboarding Aadhaar verification is OCR-only. The application invokes the Cashfree Secure ID Smart OCR API at `POST /verification/bharat-ocr` with `document_type=AADHAAR`.
@@ -152,31 +64,12 @@ To enable this verification inside the E2E staging environment:
 
 ---
 
-## 6. Test Commands
+## 5. Commands
 
-### Run Staging E2E Suite
-Runs the Playwright tests on the target browser:
 ```bash
-npm run test:e2e:staging
-```
-
-### Run a Specific Spec File
-For faster local verification, target a single test file:
-```bash
-npx playwright test tests/e2e/favorites.e2e.spec.ts
-```
-
-### Debug Mode (Headed UI)
-Runs the test with the visual browser visible, stepping through each interaction:
-```bash
+npm run test:unit
+npm run test:integration
+npm run test:e2e
+npx playwright test tests/e2e/booking.e2e.spec.ts
 npx playwright test --ui
 ```
-
----
-
-## 7. Teardown & Database Safety
-After every run, the runner prints:
-```text
-[e2e] Cleaned X users, Y listings, Z reservations for http://localhost:3000
-```
-This is managed by `tests/e2e/support/run-state.ts`, which tracks all dynamic database operations and purges them sequentially to leave the target environment clean. All test records are prefixed with `qa-e2e-...`, and cleanup refuses to delete anything outside that namespace.

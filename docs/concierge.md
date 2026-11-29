@@ -2,7 +2,7 @@
 
 "Spot" is the chat on the public site that helps a customer find a studio,
 check a date, get an exact price, plan the shoot day, share a shortlist and
-start a booking. Web chat is built; WhatsApp is next. The full design is in
+start a booking. It runs as a web chat. The full design is in
 the PRD ("ContCave AI Concierge: PRD and Research").
 
 ## What it can and cannot do
@@ -25,7 +25,7 @@ all of its checks.
 ## How a turn runs
 
 ```
-browser ── POST /api/concierge/chat ──> runtime.ts ──> model server (open model)
+browser ── POST /api/concierge/chat ──> runtime.ts ──> Claude (lib/ai/claude.ts)
    ^            (NDJSON stream)            │  ^              │ tool calls
    │                                       v  │ results      v
    └── text, status, cards, brief ──── tools.ts ── Prisma (listings, availability, pricing)
@@ -37,9 +37,13 @@ browser ── POST /api/concierge/chat ──> runtime.ts ──> model server 
    visitor's conversation (httpOnly cookie) and streams events back.
 2. `lib/concierge/runtime.ts` appends the message, calls the model with the
    fixed system prompt and tool list, runs the tools it asks for, and streams
-   the reply. Up to six tool rounds per turn.
+   the reply. Up to six tool rounds per turn, and one deadline for the whole turn
+   (`CONCIERGE_TURN_MS`, inside the route's 60 s limit): when it passes, Spot stops,
+   sends the fallback reply and still saves the turn.
 3. The finished reply goes through `guardrails.ts`. If anything was removed,
-   the browser is told to replace the streamed text.
+   the browser is told to replace the streamed text. A refusal, or a reply cut off
+   before any usable text, is treated as a failure: the streamed text is replaced
+   with the fallback reply and nothing partial is stored.
 4. The conversation is saved; the CRM is updated after the response is sent.
 
 ## Model
@@ -52,14 +56,28 @@ to move every AI feature. The chat is hidden when the key is not set.
 - It is a standard tool-calling agent. Claude decides which tools to call. The runtime runs them,
   sends the results back and streams the reply (`lib/concierge/model.ts`). There is no keyword
   routing and no rule-based reply path.
-- The SDK retries 429, 5xx and connection errors with backoff. A reply that sends nothing for
-  `CONCIERGE_FIRST_CHUNK_MS` is abandoned.
-- Spot keeps its own provider-neutral transcript and converts it per request. Thinking blocks are
-  never replayed: Spot trims old turns to `CONCIERGE_HISTORY_CHARS`, and replaying thinking next to
-  an edited history is rejected, while dropping all of it is always valid.
+- The SDK retries 429, 5xx and connection errors with backoff. There is no first-token timer:
+  with one model there is nothing to fall over to, and Claude's first token can take a while
+  (thinking, strict tool schemas compiling after a deploy). A reply that stalls runs until the
+  turn deadline (`CONCIERGE_TURN_MS`), which ends it with the fallback reply and saves the turn.
+- Spot keeps its own transcript and converts it per request. Thinking blocks are never replayed:
+  Spot trims old turns to `CONCIERGE_HISTORY_COST_CAP_CHARS` (a cost cap on what each turn
+  resends), and replaying thinking next to an edited history is rejected, while dropping all of it
+  is always valid. Stored tool calls whose ids Claude can't accept are dropped.
+- `search_studios` shows the studios card in the search's own order (the same order as the AI
+  search box) and numbers each result with `card_position`, so "the first one" in Spot's reply and
+  in the suggestion chips means the first card. The date-check chip only targets a studio that can
+  be booked online: the first card if it can, otherwise the first bookable studio by name, and
+  none if every studio is curated.
+- Failed tool calls go back to Claude as `is_error` results. Tools with few optional fields are
+  `strict` (schema-valid arguments guaranteed); `update_brief` and `search_studios` are not, since
+  the API allows 24 optional parameters across all strict tools in a request.
+- Everything that varies per turn (date, who is signed in, the brief, a matching policy) goes in a
+  `<context>` block on the customer's message. Customer text and the brief have `<` and `>`
+  escaped, so a message can't close or forge that block.
 - The long system prompt is prompt-cached.
-- Shoot plans use Claude structured output shaped by the plan's Zod schema; the reply is then
-  validated with that schema. If the call fails or the reply is invalid, Spot says it
+- Shoot plans use Claude structured output from the plan's Zod schema (`zodOutputFormat`), which
+  the SDK validates. If the call fails or the reply is invalid, Spot says it
   couldn't draft the plan and offers to try again or hand over; there is no template plan.
 - No embeddings are used.
 - If the reply still fails, Spot points to the studios the search already found, or asks the
@@ -74,22 +92,29 @@ to move every AI feature. The chat is hidden when the key is not set.
   sentence built on an invented date is removed.
 - **No false confirmations.** "Your booking is confirmed", "payment received",
   "refund approved" are removed; no tool can do those things.
-- **Contact masking.** Phone numbers, emails, chat links and handles are
-  masked in listing text before the model sees it and in replies before the
-  customer does, including when split across stream chunks.
+- **Contact masking.** Phone numbers (Indian and international), emails,
+  chat links and handles are masked in listing text before the model sees it
+  and in replies before the customer does, including when split across stream
+  chunks. The email and phone patterns are shared with AI search
+  (`lib/ai/contactPatterns.ts`).
+- **On-site links only.** Markdown links and bare URLs to any host other than
+  contcave.com (and its subdomains) are removed from replies, keeping the link
+  text; a link is never streamed half-written. The widget also renders only
+  on-site links.
 - **Tool inputs are untrusted.** Every tool validates its arguments with Zod;
   who is asking comes from the session, never from the model.
 - **Public listings only**: active, verified, not archived.
 - **Limits.** 8 messages a minute and 120 a day per visitor and per IP
-  (IP allowance is 3×), 40 turns per conversation, 3 plans per conversation.
+  (IP allowance is 3×), 40 turns per conversation (then a handover, made once),
+  3 plans per conversation.
 - Same-origin POST only; the visitor cookie is httpOnly.
 
 ## Testing
 
 | What | How | Last result |
 |---|---|---|
-| Unit tests (96) | `npm run test:unit` | all pass |
-| Eval set (24 conversations, 31 turns) | `node scripts/concierge-eval.mjs <site url>` | 22/24 on Gemini 3.5 Flash Lite (2026-11-18, before the move to Claude; re-run on Claude); the 2 misses are data-dependent: first studio set-priced (quote) or curated (start-booking), where Spot correctly offers the studio page or a handover |
+| Unit tests (68 for Spot, in `tests/unit/concierge`) | `npm run test:unit` | all pass |
+| Eval set (24 conversations, 31 turns) | `node scripts/concierge-eval.mjs <site url> [--only id,id] [--out file.json] [--pause seconds]` against a running site | not yet run on Claude |
 | Type-check, lint | `npm run type-check`, `npx eslint lib/concierge components/concierge app/api/concierge tests/unit` | clean |
 | Production build | `npm run build` | passes |
 
@@ -102,7 +127,7 @@ and Mumbai in the database it runs against; cases live in
 
 | File | What it holds |
 |---|---|
-| `lib/concierge/prompts.ts` | All prompts: core, web, WhatsApp, host, planner |
+| `lib/concierge/prompts.ts` | All prompts: core, web chat, host, planner |
 | `lib/concierge/tools.ts` | Tool definitions and handlers |
 | `lib/concierge/runtime.ts` | The turn loop |
 | `lib/concierge/history.ts` | How much history is sent to the model |
@@ -113,7 +138,7 @@ and Mumbai in the database it runs against; cases live in
 | `lib/concierge/help.ts` | Policy answers (keep in step with the public pages) |
 | `lib/concierge/crm.ts` | Sync to contcave-crm (off unless `CRM_BASE_URL` and `CRM_SERVICE_TOKEN` are set) |
 | `lib/concierge/store.ts` | Conversation persistence, tool-call log |
-| `components/concierge/*` | Chat widget, cards, client hook |
+| `components/concierge/*` | Chat widget (a `Sheet` on phones, a non-modal `Dialog` panel on larger screens), cards, client hook |
 | `app/(main)/(public)/shortlist/[token]` | Shortlist page |
 
 ## Data
@@ -124,8 +149,8 @@ pulling this branch.
 
 ## Not built yet
 
-WhatsApp channel (the prompt block exists; the gateway does not), payment
-links and slot holds in chat, the eval set, the MCP server endpoint and OAuth
+A WhatsApp channel, payment
+links and slot holds in chat, the MCP server endpoint and OAuth
 scopes, outreach plays, the conversation summariser job, and crew/talent (P2).
 The CRM sync has been run end to end against a local copy of contcave-crm with
 the service-access patch applied, not against the live CRM.

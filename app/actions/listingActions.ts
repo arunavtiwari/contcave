@@ -17,6 +17,7 @@ import { decryptAndSanitizePaymentDetails } from "@/lib/payment-details";
 import prisma from "@/lib/prismadb";
 import { rateLimitRequest } from "@/lib/security/rateLimit";
 import { sanitizeStringList } from "@/lib/strings";
+import { can, rolesWith } from "@/lib/user/permissions";
 import { objectIdSchema } from "@/schemas/common";
 import { dayStatusSchema } from "@/schemas/dayStatus";
 import {
@@ -32,9 +33,6 @@ import {
     rejectListingSchema
 } from "@/schemas/listing";
 
-/**
- * Public Data Fetchers (Read-only, no wrapper needed)
- */
 
 type AdminListingStatus = "PENDING" | "VERIFIED" | "REJECTED";
 
@@ -126,7 +124,6 @@ export type AdminListingReviewPage = {
     counts: Record<"ALL" | AdminListingStatus, number>;
     curatedCounts: Record<"ALL" | AdminListingStatus, number>;
     curatedTotal: number;
-    /** Cities with at least one listing, for the city filter. */
     cities: string[];
     search: string;
     city: string;
@@ -135,7 +132,7 @@ export type AdminListingReviewPage = {
 export async function getAdminListingReviews(status?: AdminListingStatus, listingId?: string) {
     try {
         const currentUser = await getCurrentUser();
-        if (!currentUser || currentUser.role !== "ADMIN") {
+        if (!currentUser || !can(currentUser.role, "listings.manage")) {
             throw new UserFacingError("Unauthorized", 403);
         }
 
@@ -281,7 +278,7 @@ export async function getAdminListingReviewPage(params: {
     city?: string;
 } = {}): Promise<AdminListingReviewPage> {
     const currentUser = await getCurrentUser();
-    if (!currentUser || currentUser.role !== "ADMIN") throw new UserFacingError("Unauthorized", 403);
+    if (!currentUser || !can(currentUser.role, "listings.manage")) throw new UserFacingError("Unauthorized", 403);
 
     const page = typeof params.page === "number" && Number.isFinite(params.page)
         ? Math.max(1, Math.floor(params.page))
@@ -374,7 +371,6 @@ export async function getAdminListingReviewPage(params: {
     };
 }
 
-/** Distinct listing cities, merged case-insensitively and sorted, for the admin city filter. */
 async function getAdminListingCities(): Promise<string[]> {
     const rows = await prisma.listing.findMany({
         where: { OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }] },
@@ -446,9 +442,6 @@ export async function getDayStatusAction(listingId: string, date: string) {
     }
 }
 
-/**
- * Enterprise Mutations (Wrapped with createAction)
- */
 
 export const createListingAction = createAction(
     listingSchema,
@@ -535,7 +528,7 @@ export const deleteListingAction = createAction(
 
 export const approveListingAction = createAction(
     approveListingSchema,
-    { requireAuth: true, allowedRoles: ["ADMIN"] },
+    { requireAuth: true, allowedRoles: rolesWith("listings.manage") },
     async (data, { user }) => {
         await ListingService.updateStatus(data.listingId, "VERIFIED", true, {
             reviewedById: user?.id,
@@ -549,7 +542,7 @@ export const approveListingAction = createAction(
 
 export const rejectListingAction = createAction(
     rejectListingSchema,
-    { requireAuth: true, allowedRoles: ["ADMIN"] },
+    { requireAuth: true, allowedRoles: rolesWith("listings.manage") },
     async (data, { user }) => {
         await ListingService.updateStatus(data.listingId, "REJECTED", false, {
             reviewedById: user?.id,
@@ -618,7 +611,6 @@ export const updateDayStatusAction = createAction(
     }
 );
 
-// â”€â”€â”€ Curated Listing Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const curatedHttpUrlSchema = (maxLength: number) => z.string().url().max(maxLength).refine((value) => {
     try {
@@ -654,7 +646,7 @@ const curatedListingSchema = z.object({
 
 export const createCuratedListingAction = createAction(
     curatedListingSchema,
-    { requireAuth: true, allowedRoles: ["ADMIN"] },
+    { requireAuth: true, allowedRoles: rolesWith("listings.manage") },
     async (data, { user }) => {
         const locationValue = listingLocationValue(data.actualLocation);
         const location = resolveListingLocation(data.actualLocation);
@@ -710,7 +702,7 @@ export const createCuratedListingAction = createAction(
 
 export const markInConversationAction = createAction(
     z.object({ listingId: objectIdSchema, inConversation: z.boolean() }),
-    { requireAuth: true, allowedRoles: ["ADMIN"] },
+    { requireAuth: true, allowedRoles: rolesWith("listings.manage") },
     async ({ listingId, inConversation }) => {
         await prisma.listing.update({
             where: { id: listingId },
@@ -742,6 +734,5 @@ export async function trackEnquiryAction(listingId: string): Promise<void> {
             data: { enquiryCount: { increment: 1 } },
         });
     } catch {
-        // Non-critical â€” don't surface to user
     }
 }

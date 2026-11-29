@@ -47,8 +47,7 @@ export default function CuratedReservation({
     }
 
     return (
-        <div className="rounded-2xl border border-border bg-background p-6 shadow-sm flex flex-col gap-5">
-            {/* Price */}
+        <div className="rounded-2xl border border-border bg-background p-6 flex flex-col gap-5">
             <div>
                 {priceRangeMin && priceRangeMax ? (
                     <div className="flex items-baseline gap-1.5">
@@ -66,7 +65,6 @@ export default function CuratedReservation({
                 )}
             </div>
 
-            {/* WhatsApp CTA */}
             <WhatsAppLinkButton
                 href={waUrl}
                 label="Request Price"
@@ -79,7 +77,6 @@ export default function CuratedReservation({
                 data-studio-city={area}
             />
 
-            {/* Links */}
             {(mapsUrl || websiteUrl || instagramHandle) && (
                 <div className="flex flex-col gap-2 pt-1 border-t border-border text-sm">
                     {mapsUrl && (

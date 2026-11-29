@@ -5,7 +5,7 @@ import CookieSettingsLink from "@/components/layout/CookieSettingsLink";
 import ExploreStudios from "@/components/layout/ExploreStudios";
 import Logo from "@/components/navbar/Logo";
 import EmailShield from "@/components/ui/EmailShield";
-import TextLink from "@/components/ui/TextLink";
+import TextLink, { textLinkVariants } from "@/components/ui/TextLink";
 import { STUDIO_OWNER_GUIDE_URL } from "@/lib/studioOwnerGuide";
 
 function Footer() {
@@ -14,9 +14,7 @@ function Footer() {
       <ExploreStudios />
       <Container>
         <div className="grid grid-cols-1 gap-10 py-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
-          {/* Left Side */}
           <div className="flex flex-col items-center gap-6 md:items-start">
-            {/* Logo & Description */}
             <div className="flex flex-col items-center md:items-start w-full gap-2 max-w-sm">
               <Logo />
               <p className="text-sm text-muted-foreground text-center md:text-left">
@@ -24,7 +22,6 @@ function Footer() {
               </p>
             </div>
 
-            {/* Follow Us */}
             <div className="flex flex-wrap items-center justify-center gap-4 md:justify-start">
               <p className="whitespace-nowrap text-base font-semibold">Follow Us</p>
               <div className="flex gap-4 items-center">
@@ -43,7 +40,6 @@ function Footer() {
               </div>
             </div>
 
-            {/* Contact Us */}
             <div className="flex flex-col space-x-4 justify-center text-center md:text-left">
               <p className="text-base text-muted-foreground">
                 Have a question? Feel free to reach out to us at{" "}
@@ -52,7 +48,6 @@ function Footer() {
             </div>
           </div>
 
-          {/* Right Side */}
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-sm font-medium text-center sm:grid-cols-3 md:text-left">
             <div className="flex flex-col space-y-3">
               <p className="text-lg font-bold text-foreground">Company</p>
@@ -69,7 +64,7 @@ function Footer() {
               <TextLink variant="muted" rel="noopener noreferrer" target="_blank" href={STUDIO_OWNER_GUIDE_URL}>For Studio Owners</TextLink>
               <TextLink variant="muted" href="/cancellation">Cancellation Policy</TextLink>
               <TextLink variant="muted" href="/verified-vs-curated">Verified vs Curated</TextLink>
-              <EmailShield email="info@contcave.com" className="text-muted-foreground hover:text-foreground transition-all text-sm">Contact Us</EmailShield>
+              <EmailShield email="info@contcave.com" className={textLinkVariants({ variant: "muted" })}>Contact Us</EmailShield>
             </div>
 
             <div className="flex flex-col space-y-3">
@@ -85,7 +80,6 @@ function Footer() {
           </div>
         </div>
       </Container>
-      {/* Copyright */}
       <div className="bg-foreground text-background py-3 text-[10px] md:text-xs text-center">
         © {new Date().getFullYear()} ContCave by Arkanet Ventures LLP. All rights reserved.
       </div>

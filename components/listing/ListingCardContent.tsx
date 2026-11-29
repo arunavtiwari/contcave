@@ -20,9 +20,9 @@ interface ListingCardContentProps {
     showRating?: boolean;
     reservationDate?: string;
     reservationTime?: string;
-    /** Set when the feed is ordered by distance: the area and how far away it is. */
     distanceLabel?: string | null;
     locality?: string | null;
+    linkTarget?: "_blank";
 }
 
 const ListingCardContent: React.FC<ListingCardContentProps> = ({
@@ -39,6 +39,7 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
     reservationTime,
     distanceLabel,
     locality,
+    linkTarget,
 }) => {
     const locationLine = reservationDate
         ? `${reservationDate}${reservationTime ? ` • ${reservationTime}` : ""}`
@@ -80,9 +81,6 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
                     </div>
                 )}
 
-                {/* Once the list is ordered by distance, how far away a studio is matters more
-                    than which city it is in. On a phone the distance is already on the photo,
-                    so this spot carries the area instead of repeating it. */}
                 {distanceLabel ? (
                     <>
                         <p className="hidden shrink-0 items-center gap-1 pt-1 text-[11px] font-bold leading-none text-foreground md:flex">
@@ -100,7 +98,7 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
                 )}
             </div>
 
-            <Link href={cardHref} className="block mt-2">
+            <Link href={cardHref} target={linkTarget} rel={linkTarget ? "noopener" : undefined} className="block mt-2">
                 <Heading
                     as="h3"
                     title={displayTitle}

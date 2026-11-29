@@ -327,7 +327,7 @@ export default function SpotlightSearch() {
             onClick={onDialogClick}
             className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-foreground/20 backdrop:backdrop-blur-[2px] sm:p-6"
         >
-            <div className="flex h-full w-full flex-col overflow-hidden bg-background shadow-2xl transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none sm:mx-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(44rem,80dvh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-border">
+            <div className="flex h-full w-full flex-col overflow-hidden bg-background transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 sm:mx-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(44rem,80dvh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-border">
                 <h2 id={titleId} className="sr-only">Search studios</h2>
 
                 <div className="border-b border-border px-1.5">

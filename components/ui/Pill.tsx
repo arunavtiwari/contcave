@@ -19,20 +19,16 @@ const pillVariants = cva(
                 warning: "bg-warning/10 text-warning",
                 info: "bg-info/10 text-info",
                 "card-feature": "bg-muted text-muted-foreground",
-                "card-category": "bg-neutral-100 text-neutral-900",
                 "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",
                 "card-muted": "bg-neutral-100/50 text-neutral-500",
                 outline: "bg-white border-neutral-200 text-neutral-500 rounded-lg",
-                "verified-button": "bg-white border-green text-success",
+                "verified-button": "bg-white border-success text-success",
                 "curated-button": "bg-white border-warning text-neutral-500",
             },
             size: {
                 xs: "px-2 h-6 text-[10px]",
                 sm: "px-2.5 h-7 text-xs",
                 md: "px-3 h-9 text-sm",
-            },
-            clickable: {
-                true: "cursor-pointer hover:opacity-85 button-active",
             },
         },
         defaultVariants: {
@@ -52,13 +48,12 @@ const Pill: React.FC<PillProps> = ({
     variant,
     size,
     icon: Icon,
-    clickable,
     className,
     ...props
 }) => {
     return (
         <div
-            className={cn(pillVariants({ variant, size, clickable, className }))}
+            className={cn(pillVariants({ variant, size, className }))}
             {...props}
         >
             {Icon && <Icon className="shrink-0" size={size === "xs" ? 10 : 12} />}

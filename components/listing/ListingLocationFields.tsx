@@ -5,7 +5,7 @@ import React from "react";
 
 import CitySelect from "@/components/inputs/CitySelect";
 import Input from "@/components/ui/Input";
-import AutoComplete, { AutoCompleteValue } from "@/components/ui/PlacesAutocomplete";
+import PlacesAutocomplete, { type PlaceValue } from "@/components/ui/PlacesAutocomplete";
 import { INDIAN_CITIES } from "@/hooks/useCities";
 import { isLatLng } from "@/lib/geo";
 import { applyAddressChoice, applyCityChoice, type LocationDraft } from "@/lib/listing/location";
@@ -51,13 +51,15 @@ export default function ListingLocationFields({
         error={cityError}
         onChange={(city) => onChange(applyCityChoice(value, city))}
       />
-      <AutoComplete
+      <PlacesAutocomplete
+        id="listing-address"
         label="Address"
         required
         variant={variant}
         value={value?.display_name || ""}
         error={addressError}
-        onChange={(place: AutoCompleteValue) =>
+        disabled={disabled}
+        onChange={(place: PlaceValue) =>
           onChange(applyAddressChoice(value, place))
         }
       />

@@ -3,13 +3,13 @@
 import { PaymentDetails, Prisma } from "@prisma/client";
 import { z } from "zod";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
 import { createAction } from "@/lib/actions-utils";
+import { requirePermission } from "@/lib/admin/guard";
 import { containsText } from "@/lib/db/textSearch";
 import { listingShareLink } from "@/lib/listing/preview";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import prisma from "@/lib/prismadb";
-import { isAdmin } from "@/lib/user/permissions";
+import { rolesWith } from "@/lib/user/permissions";
 import { UserRole } from "@/types/user";
 
 export type AdminOwnerTab = "all" | "verified" | "pending" | "withListings" | "gstRegistered";
@@ -33,7 +33,6 @@ export interface AdminOwnerRow {
   profileImage: string | null;
   createdAt: string;
 
-  // Verification
   isVerified: boolean;
   verificationStage: number;
   phoneVerified: boolean;
@@ -45,7 +44,6 @@ export interface AdminOwnerRow {
   verifiedVia: string[];
   verifiedAt: string | null;
 
-  // Financial & KYC
   hasPaymentDetails: boolean;
   bankName: string;
   accountHolderName: string;
@@ -56,7 +54,6 @@ export interface AdminOwnerRow {
   companyAddress: string;
   cashfreeVendorId: string;
 
-  // Platform Metrics
   listingsCount: number;
   activeListingsCount: number;
   listings: AdminOwnerListingSummary[];
@@ -94,17 +91,10 @@ function maskAccountNumber(acc?: string | null): string {
 
 const EARNING_RESERVATION_STATUSES = ["CONFIRMED", "CHECKED_IN", "COMPLETED"] as const;
 
-/**
- * `archivedAt` is an optional Mongo field that is simply absent on listings that were
- * never archived, and Prisma treats "null" and "unset" as different states — so a bare
- * `archivedAt: null` matches nothing and silently zeroes out every studio and GMV figure
- * on this page. Both states have to be spelled out.
- */
 const NOT_ARCHIVED: Prisma.ListingWhereInput = {
   OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
 };
 
-/** A user counts as verified once KYC has cleared the bank stage. */
 const VERIFIED_OWNER_WHERE: Prisma.UserWhereInput = {
   OR: [{ is_verified: true }, { verification_stage: { gte: 3 } }],
 };
@@ -114,11 +104,6 @@ const PENDING_OWNER_WHERE: Prisma.UserWhereInput = {
   verification_stage: { lt: 3 },
 };
 
-/**
- * GSTINs are stored encrypted, so "is this owner GST registered?" can't be answered by
- * matching on the plaintext. The ciphertext column is only populated when a GSTIN exists,
- * which makes presence — unlike the value — answerable in the database.
- */
 const GST_REGISTERED_WHERE: Prisma.UserWhereInput = {
   paymentDetails: { is: { AND: [{ gstin: { not: null } }, { gstin: { not: "" } }] } },
 };
@@ -138,12 +123,6 @@ function readRawObjectId(value: unknown): string | null {
   return null;
 }
 
-/**
- * One aggregation answers every listing-shaped question this page asks: which users own a
- * listing at all (the definition of "space owner" alongside the OWNER role), which own a
- * live one, and how many studios are bookable platform-wide. Asking them separately meant
- * re-scanning the collection once per stat card and once per tab badge.
- */
 async function getListingFacets(): Promise<ListingFacets> {
   const notArchived = { $or: [{ archivedAt: null }, { archivedAt: { $exists: false } }] };
 
@@ -179,11 +158,6 @@ async function getListingFacets(): Promise<ListingFacets> {
   };
 }
 
-/**
- * Resolves a free-text query to the owner ids it can only match through encrypted data.
- * GSTIN can't be matched with a database `contains`, but the candidate set is just the
- * owners who have one on file, which is a small slice of the table.
- */
 async function findOwnerIdsByGstin(query: string): Promise<string[]> {
   const rows = await prisma.paymentDetails.findMany({
     where: { AND: [{ gstin: { not: null } }, { gstin: { not: "" } }] },
@@ -198,7 +172,6 @@ async function findOwnerIdsByGstin(query: string): Promise<string[]> {
       const decrypted = decryptPaymentDetailsInternal(row as unknown as PaymentDetails);
       if (decrypted?.gstin?.toLowerCase().includes(needle)) matches.push(row.userId);
     } catch {
-      // A record we can't decrypt simply can't match.
     }
   }
 
@@ -212,13 +185,6 @@ type ReservationStat = {
   revenue: number;
 };
 
-/**
- * Booking counts and GMV per listing, in one pass.
- *
- * This is deliberately `aggregateRaw` rather than `prisma.reservation.groupBy`: grouping a
- * MongoDB collection by two fields panics the query engine's aggregate handler, which
- * surfaces as an opaque 500 rather than a catchable error.
- */
 async function getReservationStatsByListing(listingIds: string[]): Promise<ReservationStat[]> {
   if (listingIds.length === 0) return [];
 
@@ -264,10 +230,7 @@ export async function getAdminOwnersOperations(params: {
   pageSize?: number;
   search?: string;
 }): Promise<AdminOwnersPageData> {
-  const currentUser = await getCurrentUser();
-  if (!currentUser || !isAdmin(currentUser.role)) {
-    throw new Error("Unauthorized");
-  }
+  await requirePermission("owners.manage");
 
   const tab = params.tab || "all";
   const page = Math.max(1, params.page || 1);
@@ -276,9 +239,6 @@ export async function getAdminOwnersOperations(params: {
 
   const facets = await getListingFacets();
 
-  // "Space owner" means the OWNER role or at least one listing. Resolving the second half
-  // to a concrete id list up front keeps every count below a plain indexed user query
-  // instead of a relation subquery re-run per tab.
   const baseWhere: Prisma.UserWhereInput = {
     markedForDeletion: false,
     OR: [
@@ -300,7 +260,6 @@ export async function getAdminOwnersOperations(params: {
     const insensitive = containsText(search);
     const [listingMatches, gstinOwnerIds] = await Promise.all([
       prisma.listing.findMany({
-        // Matches the studios shown against the owner, which excludes archived ones.
         where: { title: insensitive, ...NOT_ARCHIVED },
         select: { userId: true },
       }),
@@ -377,8 +336,6 @@ export async function getAdminOwnersOperations(params: {
     }),
   ]);
 
-  // Per-owner studio and booking metrics are only needed for the rows actually rendered,
-  // so they are gathered for this page's owners rather than the whole table.
   const pageOwnerIds = pageUsers.map((user) => user.id);
   const pageListings = pageOwnerIds.length
     ? await prisma.listing.findMany({
@@ -445,7 +402,6 @@ export async function getAdminOwnersOperations(params: {
           decryptedVendorId = decrypted.cashfreeVendorId || "";
         }
       } catch {
-        // Leave defaults if decryption fails
       }
     }
 
@@ -530,7 +486,7 @@ export async function getAdminOwnersOperations(params: {
 
 export const getAdminOwnerDetailAction = createAction(
   z.object({ ownerId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid owner ID") }),
-  { requireAuth: true, allowedRoles: [UserRole.ADMIN] },
+  { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
   async ({ ownerId }) => {
     const owner = await prisma.user.findUnique({
       where: { id: ownerId },
@@ -566,7 +522,6 @@ export const getAdminOwnerDetailAction = createAction(
             locationValue: true,
             category: true,
             carpetArea: true,
-            // Only the tally is rendered, so the package rows themselves are never loaded.
             _count: { select: { packages: true } },
             reservations: {
               where: { markedForDeletion: false },

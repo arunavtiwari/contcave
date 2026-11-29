@@ -7,10 +7,6 @@ import { ListingService } from "@/lib/listing/service";
 
 const PUBLIC_LISTING_CACHE_SECONDS = 300;
 
-/**
- * A studio as any visitor sees it (public location only, archived hidden), cached by id or slug.
- * Owners and admins need private details, so callers read those uncached.
- */
 export const getPublicListing = unstable_cache(
     (listingId: string) => ListingService.findById(listingId),
     ["public-listing-v1"],

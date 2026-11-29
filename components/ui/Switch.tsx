@@ -4,14 +4,14 @@ import * as Radix from "@radix-ui/react-switch";
 import { cva } from "class-variance-authority";
 import { FaBolt } from "react-icons/fa";
 
-import FormField from "@/components/ui/FormField";
+import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
 const track = cva(
-    "peer inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-neutral-200 transition-colors outline-none focus-visible:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50",
+    "peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-neutral-200 transition-colors outline-none focus-visible:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:content-[''] sm:after:hidden",
     {
         variants: {
-            size: { default: "h-[26px] w-12", sm: "h-[22px] w-10" },
+            size: { default: "h-[26px] w-12 after:-inset-y-[11px] after:inset-x-0", sm: "h-[22px] w-10 after:-inset-y-[13px] after:-inset-x-1" },
             tone: { default: "data-[state=checked]:bg-neutral-900", success: "data-[state=checked]:bg-success" },
         },
         defaultVariants: { size: "default", tone: "default" },
@@ -39,9 +39,7 @@ export interface SwitchProps {
     "aria-label"?: string;
     className?: string;
     size?: "default" | "sm";
-    /** "success" colours the on state green. */
     tone?: "default" | "success";
-    /** "bolt" shows a lightning icon on the thumb while on (instant booking). */
     styleVariant?: "default" | "bolt";
     label?: string;
     description?: string;
@@ -52,7 +50,6 @@ export interface SwitchProps {
     childWidth?: "full" | "auto";
 }
 
-/** Accessible on/off switch (Radix: role="switch", Space/Enter, aria-checked) inside the shared FormField. */
 export default function Switch({
     checked = false,
     onChange,
@@ -88,6 +85,7 @@ export default function Switch({
                 onCheckedChange={onChange}
                 disabled={disabled}
                 aria-label={ariaLabel ?? label}
+                aria-describedby={fieldDescribedBy(id, { description, error })}
                 className={cn(track({ size, tone }), className)}
             >
                 <Radix.Thumb className={thumb({ size })}>

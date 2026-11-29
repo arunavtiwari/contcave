@@ -71,7 +71,6 @@ function isAuthApiPath(pathname: string): boolean {
 function isAllowedAdminApiPath(pathname: string): boolean {
     return isAuthApiPath(pathname)
         || pathname.startsWith('/api/documents/')
-        || pathname.startsWith('/api/admin/')
         || pathname.startsWith('/api/upload/')
 }
 

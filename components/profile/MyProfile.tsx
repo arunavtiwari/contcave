@@ -29,6 +29,7 @@ import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import LoadingOverlay from "@/components/ui/LoadingOverlay";
 import Pill from "@/components/ui/Pill";
+import RadioGroup from "@/components/ui/RadioGroup";
 import Textarea from "@/components/ui/Textarea";
 import ToggleChip from "@/components/ui/ToggleChip";
 import { PROFILE_LANGUAGE_OPTIONS, PROFILE_TITLE_OPTIONS } from "@/constants/user";
@@ -38,6 +39,8 @@ import { uploadToR2 } from "@/lib/storage/upload";
 import { isOwner } from "@/lib/user/permissions";
 import { UserDataSchema } from "@/schemas/user";
 import { SafeUser, UserRole } from "@/types/user";
+
+const TITLE_OPTIONS = PROFILE_TITLE_OPTIONS.map((title) => ({ value: title, label: title }));
 
 interface ProfileClientProps {
     profile: SafeUser | null;
@@ -110,12 +113,9 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                 form.reset(parsedData as unknown as FormValues);
                 setIsVerified(parsedData.is_verified);
             } catch (_e) {
-                // Ignore parse errors on update
             }
         }
     }, [profile, form]);
-
-
 
     const handleOwnerSuccess = async (updatedUser: SafeUser) => {
         try {
@@ -206,7 +206,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                         >
                             <div className="absolute -bottom-12 left-8">
                                 <div className="relative">
-                                    <div className="w-24 h-24 rounded-full border-4 border-background  overflow-hidden bg-background">
+                                    <div className="w-24 h-24 rounded-full border-4 border-background overflow-hidden bg-background">
                                         {editMode ? (
                                             <ImageUpload
                                                 onChange={(value) => {
@@ -299,7 +299,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                 </div>
                             </div>
 
-
                             <div className="mb-2">
                                 <AnimatePresence mode="wait">
                                     {editMode ? (
@@ -336,8 +335,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                         </div>
                     </div>
 
-
-                    <div className="bg-background rounded-2xl  border border-border p-8">
+                    <div className="bg-background rounded-2xl border border-border p-8">
                         <Heading title="Personal Details" variant="h5" className="mb-6" />
 
                         <div className="space-y-6">
@@ -355,18 +353,16 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                             animate={{ opacity: 1, x: 0 }}
                                             exit={{ opacity: 0, x: 10 }}
                                             transition={{ duration: 0.2 }}
-                                            className="flex gap-2"
                                         >
-                                            {PROFILE_TITLE_OPTIONS.map((t) => (
-                                                <ToggleChip
-                                                    key={t}
-                                                    selected={userData.title === t}
-                                                    onClick={() => handleTitleChange(t)}
-                                                    className="min-w-14"
-                                                >
-                                                    {t}
-                                                </ToggleChip>
-                                            ))}
+                                            <RadioGroup
+                                                layout="chips"
+                                                aria-label="Title"
+                                                options={TITLE_OPTIONS}
+                                                value={userData.title || null}
+                                                onChange={handleTitleChange}
+                                                className="justify-end"
+                                                itemClassName={() => "min-w-14"}
+                                            />
                                         </motion.div>
                                     ) : (
                                         <motion.div
@@ -382,7 +378,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                 </AnimatePresence>
                             </div>
 
-
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <FaEnvelope size={18} className="text-muted-foreground/60" />
@@ -390,7 +385,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                 </div>
                                 <span className="text-foreground font-medium text-sm">{userData.email}</span>
                             </div>
-
 
                             <div className="flex justify-between items-center">
                                 <div className="flex items-center gap-3">
@@ -444,8 +438,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                 </div>
                             </div>
 
-
-
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <FaMapMarkerAlt size={18} className="text-muted-foreground/60" />
@@ -480,7 +472,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                     )}
                                 </AnimatePresence>
                             </div>
-
 
                             <div className="flex items-start justify-between">
                                 <div className="flex items-center gap-3">
@@ -540,7 +531,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                     </div>
                 </div>
 
-                {/* Verification Status Card */}
                 <div className="space-y-6">
                     {!isOwner(userData.role) ? (
                         <div className="bg-muted/30 border border-foreground/10 rounded-2xl p-4">
@@ -581,7 +571,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                         label="Start Verification"
                                         onClick={() => setShowVerificationModal(true)}
                                         icon={FaShieldAlt}
-                                        className="shadow-sm"
                                     />
                                 </div>
                             </div>
@@ -604,7 +593,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                         label="List Your Space"
                                         onClick={onRent}
                                         icon={FaHome}
-                                        className="shadow-sm"
                                     />
                                     <Button
                                         label="Payment Details"
@@ -626,7 +614,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                 initialEmail={userData.email || undefined}
                 initialPhone={userData.phone || undefined}
             />
-
 
             {showLoadingOverlay && (
                 <LoadingOverlay title="Starting verification…" />
@@ -650,5 +637,4 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
 };
 
 export default MyProfile;
-
 

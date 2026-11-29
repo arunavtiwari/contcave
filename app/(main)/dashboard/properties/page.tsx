@@ -5,6 +5,7 @@ import PropertiesClient from "@/app/(main)/dashboard/properties/PropertiesClient
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import getListings from "@/app/actions/getListings";
 import ListingGridSkeleton from "@/components/listing/ListingGridSkeleton";
+import ListYourSpaceButton from "@/components/listing/ListYourSpaceButton";
 import EmptyState from "@/components/ui/EmptyState";
 import { safeListing } from "@/types/listing";
 
@@ -45,6 +46,7 @@ async function PropertiesContent() {
       <EmptyState
         title="No Properties found"
         subtitle="Looks like you don't have any Listing"
+        action={<ListYourSpaceButton />}
       />
     );
   }

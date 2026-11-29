@@ -24,7 +24,6 @@ export async function getListingAccess(params: IParams): Promise<ListingAccess |
     }
 
     const [currentUser, publicListing] = await Promise.all([getCurrentUser(), getPublicListing(listingId)]);
-    // Owners and admins see the private location (and admins archived studios), so they skip the cache.
     const isPrivilegedViewer = Boolean(currentUser && (currentUser.role === "ADMIN" || publicListing?.userId === currentUser.id));
     const listing = currentUser && isPrivilegedViewer
       ? await ListingService.findById(listingId, { id: currentUser.id, role: currentUser.role })

@@ -11,7 +11,6 @@ interface PageBannerProps {
     title: string;
     subtitle?: string;
     image?: string;
-    /** CSS gradient (e.g. from getBlogGradient) used when no image is given. */
     gradient?: string;
 }
 

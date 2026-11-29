@@ -14,9 +14,7 @@ import { isPlainClick } from "@/lib/utils";
 type Props = {
   icon: IconType;
   label: string;
-  /** Value written to the `purpose` query param. */
   value: string;
-  /** Small line under the label, e.g. "Cyc, white wall, green screen". */
   description?: string;
   selected?: boolean;
   city?: string;
@@ -63,7 +61,7 @@ const CategoryBoxContent = memo(function CategoryBoxContent({ icon: Icon, label,
 
   return (
     <Tooltip content={description} side="bottom" delayDuration={0}>
-      <Link href={href ?? url} className={className} onClick={handleClick} aria-pressed={selected}>
+      <Link href={href ?? url} className={className} onClick={handleClick} aria-current={selected ? "page" : undefined}>
         <Icon size={20} />
         <div className="font-medium text-xs w-fit whitespace-nowrap">{label}</div>
       </Link>

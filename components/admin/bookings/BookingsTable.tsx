@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { FiExternalLink, FiFileText } from "react-icons/fi";
+import { FiDownload, FiExternalLink, FiMoreVertical } from "react-icons/fi";
 
 import type { AdminBookingRow } from "@/app/actions/adminBookingActions";
-import { bookingStatus, CompactPill, DownloadPdfButton } from "@/components/admin/bookings/shared";
+import { bookingStatus, CompactPill, PdfActions } from "@/components/admin/bookings/shared";
 import Button from "@/components/ui/Button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import {
   EmptyTable,
   Table,
@@ -15,6 +16,7 @@ import {
   TableSkeletonRows,
 } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
+import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { formatINR, formatISTDate } from "@/lib/utils";
 
 type Props = {
@@ -23,27 +25,65 @@ type Props = {
   isLoading: boolean;
   pageSize: number;
   onOpenDetail: (booking: AdminBookingRow) => void;
+  downloadsByBooking: Record<string, BookingDownload[]> | null;
 };
 
-export default function BookingsTable({ rows, footer, isLoading, pageSize, onOpenDetail }: Props) {
+export const BOOKING_COLUMNS: ReadonlyArray<{ label: string; className?: string }> = [
+  { label: "Booking" },
+  { label: "Studio" },
+  { label: "Customer" },
+  { label: "Host" },
+  { label: "Schedule" },
+  { label: "Amount", className: "text-right" },
+  { label: "Status", className: "text-center" },
+  { label: "Actions", className: "text-right" },
+];
+
+export function BookingsTableHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        {BOOKING_COLUMNS.map((column) => (
+          <TableHead key={column.label} className={column.className}>{column.label}</TableHead>
+        ))}
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+function BookingDownloadsMenu({ bookingRef, downloads }: { bookingRef: string; downloads: BookingDownload[] }) {
+  const trigger = (
+    <Button
+      icon={FiMoreVertical}
+      isIconOnly
+      outline
+      aria-label={`Downloads for ${bookingRef}`}
+      disabled={downloads.length === 0}
+      tooltip={downloads.length === 0 ? "No documents yet" : undefined}
+    />
+  );
+  if (downloads.length === 0) return trigger;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent className="min-w-56">
+        {downloads.map((download) => (
+          <DropdownMenuItem key={download.label} size="sm" icon={FiDownload} label={download.label} href={download.href} />
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export default function BookingsTable({ rows, footer, isLoading, pageSize, onOpenDetail, downloadsByBooking }: Props) {
   return (
     rows.length > 0 || isLoading ? (
       <Table footer={footer}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Booking</TableHead>
-            <TableHead>Studio</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Host</TableHead>
-            <TableHead>Schedule</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead className="text-center">Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
+        <BookingsTableHeader />
         <TableBody>
           {isLoading ? (
-            <TableSkeletonRows rows={Math.min(pageSize, 10)} columns={8} />
+            <TableSkeletonRows rows={Math.min(pageSize, 10)} columns={BOOKING_COLUMNS.length} />
           ) : (
             rows.map((booking) => {
               const status = bookingStatus(booking);
@@ -81,22 +121,11 @@ export default function BookingsTable({ rows, footer, isLoading, pageSize, onOpe
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
-                      {booking.customerInvoiceUrl ? (
-                        <Button
-                          href={booking.customerInvoiceUrl}
-                          target="_blank"
-                          icon={FiFileText}
-                          isIconOnly
-                          outline
-                          aria-label="View customer invoice"
-                          tooltip={
-                            booking.customerInvoiceNumber
-                              ? `Invoice: ${booking.customerInvoiceNumber}`
-                              : "View invoice PDF"
-                          }
-                        />
+                      {downloadsByBooking ? (
+                        <BookingDownloadsMenu bookingRef={booking.bookingId} downloads={downloadsByBooking[booking.id] ?? []} />
+                      ) : booking.customerInvoiceUrl ? (
+                        <PdfActions href={booking.customerInvoiceUrl} label="customer invoice" />
                       ) : null}
-                      {booking.customerInvoiceUrl ? <DownloadPdfButton href={booking.customerInvoiceUrl} label="customer invoice" /> : null}
                       <Button
                         icon={FiExternalLink}
                         isIconOnly

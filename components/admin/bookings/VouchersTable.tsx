@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { FiEye, FiRefreshCw } from "react-icons/fi";
+import { FiRefreshCw } from "react-icons/fi";
 
 import type { AdminVoucherRow } from "@/app/actions/adminBookingActions";
-import { CompactPill, documentDelivery, DownloadPdfButton, MutedDash, voucherTypeLabel } from "@/components/admin/bookings/shared";
+import { CompactPill, documentDelivery, MutedDash, PdfActions, voucherTypeLabel } from "@/components/admin/bookings/shared";
 import Button from "@/components/ui/Button";
 import {
   EmptyTable,
@@ -77,18 +77,7 @@ export default function VouchersTable({ rows, footer, isLoading, pageSize, canMa
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      {voucher.voucherUrl ? (
-                        <Button
-                          href={voucher.voucherUrl}
-                          target="_blank"
-                          icon={FiEye}
-                          isIconOnly
-                          outline
-                          aria-label="View receipt/refund PDF"
-                          tooltip="View PDF"
-                        />
-                      ) : null}
-                      {voucher.voucherUrl ? <DownloadPdfButton href={voucher.voucherUrl} label="receipt/refund" /> : null}
+                      {voucher.voucherUrl ? <PdfActions href={voucher.voucherUrl} label="receipt/refund" /> : null}
                       {canManage && <Button
                         icon={FiRefreshCw}
                         isIconOnly

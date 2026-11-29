@@ -1,9 +1,15 @@
 "use client";
 
+import { useId } from "react";
 import { IoCheckmarkCircle } from "react-icons/io5";
 
+import RadioGroup from "@/components/ui/RadioGroup";
+import { cn } from "@/lib/utils";
+
+type ListingType = "STANDARD" | "CURATED";
+
 interface ListingTypeStepProps {
-    listingType: "STANDARD" | "CURATED";
+    listingType: ListingType;
     setCustomValue: (id: string, value: unknown) => void;
 }
 
@@ -24,63 +30,59 @@ const OPTIONS = [
     },
 ];
 
+type Option = (typeof OPTIONS)[number];
+
+const TONE = {
+    STANDARD: { selected: "data-[state=checked]:border-success data-[state=checked]:bg-success/5", badge: "bg-success/10 text-success", accent: "text-success", dot: "border-success bg-success" },
+    CURATED: { selected: "data-[state=checked]:border-warning data-[state=checked]:bg-warning/5", badge: "bg-warning/10 text-warning", accent: "text-warning", dot: "border-warning bg-warning" },
+} as const;
+
+function ListingTypeOption({ option, selected }: { option: Option; selected: boolean }) {
+    const tone = TONE[option.value];
+    return (
+        <span className="flex w-full items-start justify-between gap-3">
+            <span className="flex-1">
+                <span className="flex items-center gap-2 mb-1">
+                    <span className="font-semibold text-sm text-foreground">{option.label}</span>
+                    <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", tone.badge)}>{option.badge}</span>
+                </span>
+                <span className="block text-xs text-muted-foreground leading-relaxed mb-2">{option.description}</span>
+                <span className="flex flex-col gap-1">
+                    {option.features.map((feature) => (
+                        <span key={feature} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <IoCheckmarkCircle aria-hidden="true" size={13} className={selected ? tone.accent : "text-muted-foreground/40"} />
+                            {feature}
+                        </span>
+                    ))}
+                </span>
+            </span>
+            <span className={cn("w-5 h-5 rounded-full border-2 shrink-0 mt-0.5 flex items-center justify-center", selected ? tone.dot : "border-border")}>
+                {selected && <span className="w-2 h-2 rounded-full bg-white" />}
+            </span>
+        </span>
+    );
+}
+
 export default function ListingTypeStep({ listingType, setCustomValue }: ListingTypeStepProps) {
+    const headingId = useId();
     return (
         <div className="space-y-4">
             <div>
-                <h2 className="text-lg font-semibold text-foreground mb-1">How would you like to list?</h2>
+                <h2 id={headingId} className="text-lg font-semibold text-foreground mb-1">How would you like to list?</h2>
                 <p className="text-sm text-muted-foreground">You can always change this later from your property settings.</p>
             </div>
-            <div className="grid grid-cols-1 gap-3">
-                {OPTIONS.map((opt) => {
-                    const selected = listingType === opt.value;
-                    return (
-                        <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => setCustomValue("listingType", opt.value)}
-                            className={`w-full text-left rounded-xl border-2 p-4 transition-all ${
-                                selected
-                                    ? opt.value === "STANDARD"
-                                        ? "border-success bg-success/5"
-                                        : "border-warning bg-warning/5"
-                                    : "border-border bg-background hover:border-foreground/30"
-                            }`}
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className="font-semibold text-sm text-foreground">{opt.label}</span>
-                                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                            opt.value === "STANDARD"
-                                                ? "bg-success/10 text-success"
-                                                : "bg-warning/10 text-warning"
-                                        }`}>
-                                            {opt.badge}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground leading-relaxed mb-2">{opt.description}</p>
-                                    <ul className="space-y-1">
-                                        {opt.features.map((f) => (
-                                            <li key={f} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <IoCheckmarkCircle size={13} className={selected ? (opt.value === "STANDARD" ? "text-success" : "text-warning") : "text-muted-foreground/40"} />
-                                                {f}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                                <div className={`w-5 h-5 rounded-full border-2 shrink-0 mt-0.5 flex items-center justify-center ${
-                                    selected
-                                        ? opt.value === "STANDARD" ? "border-success bg-success" : "border-warning bg-warning"
-                                        : "border-border"
-                                }`}>
-                                    {selected && <div className="w-2 h-2 rounded-full bg-white" />}
-                                </div>
-                            </div>
-                        </button>
-                    );
-                })}
-            </div>
+            <RadioGroup
+                layout="tiles"
+                aria-labelledby={headingId}
+                options={OPTIONS}
+                value={listingType}
+                onChange={(value: ListingType) => setCustomValue("listingType", value)}
+                className="gap-3"
+                itemClassName={(option, selected) =>
+                    cn("border-2 p-4", selected ? TONE[option.value].selected : "bg-background hover:border-foreground/30 hover:bg-background")
+                }
+                renderOption={(option, selected) => <ListingTypeOption option={option} selected={selected} />}
+            />
         </div>
     );
 }

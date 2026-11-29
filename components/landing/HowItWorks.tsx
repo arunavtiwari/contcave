@@ -23,7 +23,7 @@ const HowItWorks = () => {
               whileInView={{ y: 0 }}
               transition={{ duration: 0.5, delay: i * 0.1 }}
               viewport={{ once: true }}
-              className="relative flex flex-col gap-6 rounded-3xl border border-border bg-background p-8 shadow-sm transition-all duration-300 hover:shadow-md hover:border-foreground/10"
+              className="relative flex flex-col gap-6 rounded-3xl border border-border bg-background p-8 transition-all duration-300 hover:border-foreground/10"
             >
               <span className="absolute right-6 top-6 text-2xl font-bold text-muted-foreground/20">
                 {step}
@@ -39,7 +39,7 @@ const HowItWorks = () => {
                   delay: i * 0.1,
                 }}
                 viewport={{ once: true }}
-                className="flex h-10 w-10 items-center justify-center rounded-xl shadow-sm text-background bg-foreground/80"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-background bg-foreground/80"
               >
                 <Icon size={20} />
               </motion.div>

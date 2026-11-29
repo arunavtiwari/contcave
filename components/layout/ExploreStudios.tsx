@@ -19,10 +19,6 @@ function PlaceLink({ href, title, detail }: { href: string; title: string; detai
   );
 }
 
-/**
- * Links to every city and popular search page, one tab at a time. Both panels stay in the HTML so
- * search engines can follow all of them.
- */
 export default async function ExploreStudios() {
   const { all: places, covered } = await placeIndex();
   const searches = popularSearches(covered, POPULAR_SEARCHES);

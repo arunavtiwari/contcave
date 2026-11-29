@@ -112,8 +112,9 @@ Here are the primary commands configured in `package.json`:
 | `npm run type-check` | Runs the TypeScript compiler (`tsc --noEmit`) to verify types |
 | `npm run check` | Runs typechecks and ESLint checks together before committing |
 | `npm run lint:fix` | Runs ESLint and applies automatic styling/formatting fixes |
-| `npm run test:e2e` | Runs Playwright end-to-end test cases locally |
-| `npm run test:e2e:staging` | Runs E2E tests targeting the staging build environment |
+| `npm run test:unit` | Runs the Vitest unit tests (no database or browser) |
+| `npm run test:integration` | Runs the Vitest integration tests against the guarded E2E test database |
+| `npm run test:e2e` | Runs the Playwright smoke tests against `E2E_BASE_URL` |
 | `npx prisma generate` | Re-generates the database client mapping after prisma updates |
 | `npx prisma studio` | Launches the interactive Prisma graphical DB viewer |
 

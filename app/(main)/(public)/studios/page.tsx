@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
-import getRandomListings from "@/app/actions/getRandomListings";
 import ListingFeed from "@/components/listing/ListingFeed";
 import ListingGridSkeleton from "@/components/listing/ListingGridSkeleton";
 import PagedFeed from "@/components/listing/PagedFeed";
@@ -14,9 +13,8 @@ import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { isHtmlOnlyCrawler } from "@/lib/crawlers";
 import { DEFAULT_BROWSE_SORT, parseBrowseSort } from "@/lib/listing/browseSort";
-import { coveredCityNames, landingPlaceFor } from "@/lib/listing/cities";
+import { coveredCityNames, getFeaturedStudios, landingPlaceFor } from "@/lib/listing/cities";
 import { cityPath, coverageArea } from "@/lib/listing/cityPaths";
-import { toStudioFeedItem } from "@/lib/listing/feedQuery";
 import { collectionMetadata, listingPath } from "@/lib/listing/seo";
 import { feedFiltersOf, loadStudioFeed, loadStudiosNearCity, pickedBrowseLocation, placeLabelOf } from "@/lib/listing/studioFeed";
 import { pageFromParams, pagePath, pageTitle, redirectPastLastPage, type SearchParams } from "@/lib/pagination";
@@ -87,8 +85,6 @@ export default async function StudiosPage(props: StudiosProps) {
   const searchParams = await props.searchParams;
   await redirectToCityPage(searchParams);
 
-  // Resolved here rather than inside StudiosFeed: the location control renders with the page
-  // shell, above the feed's Suspense boundary, so it can't wait on the feed query.
   const [initialLocation, currentUser, headerList] = await Promise.all([
     pickedBrowseLocation(feedFiltersOf(searchParams), placeLabelOf(searchParams)),
     getCurrentUser(),
@@ -124,7 +120,7 @@ async function StudiosFeed(props: StudiosProps) {
   const cityFilter = typeof searchParams.locationValue === "string" ? searchParams.locationValue : null;
   const nearCity = items.length === 0 && cityFilter ? await loadStudiosNearCity(cityFilter, FALLBACK_STUDIOS) : null;
   const fallbackItems = items.length === 0
-    ? nearCity?.items ?? (await getRandomListings(FALLBACK_STUDIOS)).map(toStudioFeedItem)
+    ? nearCity?.items ?? await getFeaturedStudios(FALLBACK_STUDIOS)
     : [];
 
   const jsonLd = {
@@ -170,7 +166,7 @@ async function StudiosFeed(props: StudiosProps) {
                 </p>
               </div>
               <ListingFeed
-                page={{ items: fallbackItems, total: null, totalPages: 1, nearestKm: null, origin: null, region: null }}
+                page={{ items: fallbackItems, total: null, totalPages: 1, nearest: null, origin: null, region: null }}
                 currentUser={currentUser}
               />
             </div>

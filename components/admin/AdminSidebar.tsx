@@ -10,6 +10,7 @@ import { logoutAdmin } from "@/app/actions/logoutAdmin";
 import Button from "@/components/ui/Button";
 import Sheet, { SheetTitle } from "@/components/ui/Sheet";
 import { adminHomeFor, navItemsFor } from "@/constants/adminNav";
+import { ROLE_LABELS } from "@/lib/admin/userRoles";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/user";
 
@@ -26,7 +27,7 @@ function Brand({ role }: { role: UserRole }) {
                 <Image src="/assets/logo.png" alt="Contcave Logo" width={100} height={30} priority className="h-6 w-auto object-contain" />
             </Link>
             <span className="rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {role === "FINANCE" ? "Finance" : "Admin"}
+                {ROLE_LABELS[role]}
             </span>
         </>
     );
@@ -68,20 +69,19 @@ function SidebarNav({ role }: { role: UserRole }) {
                 </div>
             </nav>
             <div className="border-t border-border/80 p-3">
-                <button
-                    type="button"
+                <Button
+                    variant="ghost"
                     onClick={() => void logoutAdmin()}
-                    className={cn(itemClass, "w-full cursor-pointer text-muted-foreground hover:bg-muted/60 hover:text-foreground active:transform-none!")}
+                    className={cn(itemClass, "h-auto w-full justify-start rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground active:transform-none!")}
                 >
                     <LuLogOut className="size-4.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                     <span>Logout</span>
-                </button>
+                </Button>
             </div>
         </>
     );
 }
 
-/** Admin navigation: a fixed column on desktop, a top bar with a slide-in menu on phones. */
 export default function AdminSidebar({ role }: { role: UserRole }) {
     const pathname = usePathname();
     const [menuOpen, setMenuOpen] = useState(false);

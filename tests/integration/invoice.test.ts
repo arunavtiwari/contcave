@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 
-import { InvoiceService } from "../../lib/invoice/service";
-import { prisma, qaEmail, qaPhone } from "./support/db";
-import { trackCreated } from "./support/run-state";
-import { expect, test } from "./support/test";
+import { describe, expect, it } from "vitest";
+
+import { InvoiceService } from "@/lib/invoice/service";
+
+import { prisma, qaEmail, qaPhone } from "../support/db";
+import { trackCreated } from "../support/run-state";
 
 function ymd(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -148,8 +150,8 @@ async function createInvoiceFixture(params: {
   return { owner, customer, billing, listing, reservation, transaction };
 }
 
-test.describe("enterprise invoice service", () => {
-  test("concurrent customer invoice generation is idempotent and stores one invoice", async () => {
+describe("enterprise invoice service", () => {
+  it("concurrent customer invoice generation is idempotent and stores one invoice", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `cust-${Date.now()}`,
       ownerHasGst: true,
@@ -168,7 +170,7 @@ test.describe("enterprise invoice service", () => {
     expect(results[0].invoice.igstAmount).toBe(180);
     expect(results[0].invoice.cgstAmount).toBe(0);
     expect(results[0].invoice.sgstAmount).toBe(0);
-    expect(results[0].invoice.invoiceUrl).toContain("assets.contcave.com/e2e/invoices");
+    expect(results[0].invoice.invoiceUrl).toMatch(new RegExp(`^r2-private://users/${fixture.customer.id}/billing/invoices/`));
 
     const invoiceCount = await prisma.invoice.count({
       where: { transactionId: fixture.transaction.id },
@@ -181,7 +183,7 @@ test.describe("enterprise invoice service", () => {
     expect(lockCount).toBe(1);
   });
 
-  test("non-GST customer invoice is issued by ContCave in CC series", async () => {
+  it("non-GST customer invoice is issued by ContCave in CC series", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `principal-${Date.now()}`,
       ownerHasGst: false,
@@ -198,7 +200,7 @@ test.describe("enterprise invoice service", () => {
     expect(result.invoice.sgstAmount).toBe(0);
   });
 
-  test("retries a failed base-booking invoice into a sent confirmation email", async () => {
+  it("retries a failed base-booking invoice into a sent confirmation email", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `base-retry-${Date.now()}`,
       ownerHasGst: true,
@@ -220,7 +222,7 @@ test.describe("enterprise invoice service", () => {
     expect(delivered.emailSentAt).toBeInstanceOf(Date);
   });
 
-  test("customer invoice is blocked until the booking is confirmed", async () => {
+  it("customer invoice is blocked until the booking is confirmed", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `pending-${Date.now()}`,
       ownerHasGst: true,
@@ -236,7 +238,7 @@ test.describe("enterprise invoice service", () => {
     expect(await prisma.invoice.count({ where: { transactionId: fixture.transaction.id } })).toBe(0);
   });
 
-  test("invoice does not use a default GST profile that was not selected at checkout", async () => {
+  it("invoice does not use a default GST profile that was not selected at checkout", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `personal-${Date.now()}`,
       ownerHasGst: false,
@@ -248,9 +250,9 @@ test.describe("enterprise invoice service", () => {
     expect(result.invoice.billingId).toBeNull();
   });
 
-  test("monthly owner invoice reruns reuse the same invoice and month-end issued date", async () => {
-    const monthEnd = new Date("2026-07-31T18:20:00.000Z"); // 31 Jul 2026 23:50 IST
-    const monthStart = new Date("2026-06-30T18:30:00.000Z"); // 1 Jul 2026 00:00 IST
+  it("monthly owner invoice reruns reuse the same invoice and month-end issued date", async () => {
+    const monthEnd = new Date("2026-07-31T18:20:00.000Z");
+    const monthStart = new Date("2026-06-30T18:30:00.000Z");
     const fixture = await createInvoiceFixture({
       suffix: `month-${Date.now()}`,
       ownerHasGst: true,
@@ -304,7 +306,7 @@ test.describe("enterprise invoice service", () => {
     expect(invoiceCount).toBe(1);
   });
 
-  test("non-GST owner bill of supply is generated without tax invoice commission type", async () => {
+  it("non-GST owner bill of supply is generated without tax invoice commission type", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `nongst-${Date.now()}`,
       ownerHasGst: false,

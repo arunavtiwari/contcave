@@ -1,12 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import { FiAlertCircle } from "react-icons/fi";
-import { MdInfoOutline } from "react-icons/md";
 
 import { cn } from "@/lib/utils";
-
-import Tooltip from "./Tooltip";
 
 export interface FormFieldProps {
     id?: string;
@@ -20,6 +17,15 @@ export interface FormFieldProps {
     className?: string;
     labelWidth?: string;
     childWidth?: "full" | "auto";
+}
+
+const descriptionId = (id: string) => `${id}-description`;
+const errorId = (id: string) => `${id}-error`;
+
+export function fieldDescribedBy(id: string | undefined, { description, error }: { description?: string; error?: string }) {
+    if (!id) return undefined;
+    const ids = [description && descriptionId(id), error && errorId(id)].filter(Boolean);
+    return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
 const FormField = ({
@@ -36,39 +42,42 @@ const FormField = ({
     childWidth = "full",
 }: FormFieldProps) => {
     const isHorizontal = variant === "horizontal";
+    const generatedId = useId();
+    const fieldId = id ?? generatedId;
+    const labelId = `${fieldId}-label`;
+    const isGroup = !id;
+    const LabelTag = isGroup ? "span" : "label";
 
     return (
-        <div className={cn(
-            "flex w-full gap-1",
-            isHorizontal
-                ? cn("flex-col sm:flex-row sm:gap-10", 
-                    childWidth === "auto" && "sm:justify-between",
-                    align === "center" ? "sm:items-center" : "sm:items-start"
-                )
-                : "flex-col gap-1.5",
-            className
-        )}>
+        <div
+            role={isGroup && label ? "group" : undefined}
+            aria-labelledby={isGroup && label ? labelId : undefined}
+            aria-describedby={isGroup && label ? fieldDescribedBy(fieldId, { description, error }) : undefined}
+            className={cn(
+                "flex w-full gap-1",
+                isHorizontal
+                    ? cn("flex-col sm:flex-row sm:gap-10",
+                        childWidth === "auto" && "sm:justify-between",
+                        align === "center" ? "sm:items-center" : "sm:items-start"
+                    )
+                    : "flex-col gap-1.5",
+                className
+            )}
+        >
             {label && (
-                <div
-                    className={cn(
-                        "flex min-h-5 items-center gap-1.5 text-sm font-medium leading-5 transition-colors text-foreground",
-                        isHorizontal && labelWidth
-                    )}
-                >
-                    <label htmlFor={id} className="inline-flex h-5 min-w-0 items-center leading-5">
+                <div className={cn("flex min-w-0 flex-col gap-0.5", isHorizontal && labelWidth)}>
+                    <LabelTag
+                        id={labelId}
+                        htmlFor={id}
+                        className="text-sm font-medium leading-5 text-foreground"
+                    >
                         {label}
                         {required && <span className="text-destructive ml-1">*</span>}
-                    </label>
+                    </LabelTag>
                     {description && (
-                        <Tooltip content={description} side="top" sideOffset={6}>
-                            <button
-                                type="button"
-                                aria-label={description}
-                                className="inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground [&>svg]:block"
-                            >
-                                <MdInfoOutline aria-hidden="true" size={16} />
-                            </button>
-                        </Tooltip>
+                        <p id={descriptionId(fieldId)} className="text-xs leading-4 text-muted-foreground">
+                            {description}
+                        </p>
                     )}
                 </div>
             )}
@@ -83,6 +92,7 @@ const FormField = ({
 
                 {error && (
                     <div
+                        id={errorId(fieldId)}
                         role="alert"
                         aria-live="polite"
                         className="flex items-center gap-1.5 mt-1.5 text-xs font-medium text-destructive animate-in fade-in-50 slide-in-from-top-0.5 duration-150"

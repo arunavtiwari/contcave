@@ -88,7 +88,7 @@ const SocialProof = () => {
         <div className="flex flex-col gap-8 lg:flex-row lg:items-center">
           <div className="w-full lg:w-85 lg:shrink-0">
             <div
-              className="relative overflow-hidden rounded-3xl aspect-9/16 max-h-120 shadow-sm"
+              className="relative overflow-hidden rounded-3xl aspect-9/16 max-h-120 "
             >
               <video
                 src="/videos/shoot_1.mp4"
@@ -118,7 +118,6 @@ const SocialProof = () => {
             </div>
           </div>
 
-          {/* RIGHT: Reviews column */}
           <motion.div
             initial={{ opacity: 0, x: 16 }}
             whileInView={{ opacity: 1, x: 0 }}

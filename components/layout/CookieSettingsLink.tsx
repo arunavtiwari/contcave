@@ -1,15 +1,10 @@
 "use client";
 
 import { useConsent } from "@/components/providers/ConsentProvider";
-import { textLinkVariants } from "@/components/ui/TextLink";
-import { cn } from "@/lib/utils";
+import Button from "@/components/ui/Button";
 
 export default function CookieSettingsLink() {
   const { openPreferences } = useConsent();
 
-  return (
-    <button type="button" onClick={openPreferences} className={cn(textLinkVariants({ variant: "muted" }), "cursor-pointer text-center md:text-left")}>
-      Cookie settings
-    </button>
-  );
+  return <Button variant="link" tone="muted" label="Cookie settings" onClick={openPreferences} className="self-center md:self-start" />;
 }

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
-import { type AdminBookingTab, bookingTabFor } from "@/lib/admin/bookingTabs";
+import { getBookingDownloads } from "@/lib/admin/bookingDownloadsQuery";
+import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { requirePermission } from "@/lib/admin/guard";
 import {
   createOfflineBooking,
@@ -13,6 +14,7 @@ import {
   getAdminStudiosForOfflineBooking,
 } from "@/lib/admin/offlineBooking";
 import { UserFacingError } from "@/lib/errors";
+import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { PayoutService } from "@/lib/payout/service";
@@ -21,13 +23,7 @@ import { rolesWith } from "@/lib/user/permissions";
 import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
 
 type AdminGstModel = "GST_STUDIO_AGENT" | "NON_GST_PRINCIPAL" | "UNKNOWN";
-export type { AdminBookingTab } from "@/lib/admin/bookingTabs";
 
-/**
- * Everything the booking drawer shows and the table does not. Kept out of the list
- * response because addon lists, pricing snapshots, sets and packages are large per row
- * and only ever read for the one booking an admin opens.
- */
 export type AdminBookingDetail = {
   createdAt: string;
   gstModel: AdminGstModel;
@@ -78,7 +74,6 @@ export type AdminBookingDetail = {
   }>;
 };
 
-/** Exactly the columns the bookings table renders — nothing is fetched to be discarded. */
 export type AdminBookingRow = {
   id: string;
   bookingId: string;
@@ -167,12 +162,11 @@ function readBillingSnapshot(value: unknown) {
   };
 }
 
-const OWNER_INVOICE_TYPES = ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"];
 const CUSTOMER_INVOICE_TYPES = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"];
 const FAILED_INVOICE_STATUSES = ["EMAIL_FAILED", "DELIVERY_BLOCKED", "RETRYING"];
 
 const ownerInvoiceWhere: Prisma.InvoiceWhereInput = {
-  documentType: { in: ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"] },
+  documentType: { in: [...OWNER_MONTHLY_INVOICE_TYPES] },
 };
 const visibleFailureWhere: Prisma.InvoiceWhereInput = {
   OR: [
@@ -196,16 +190,12 @@ type InvoiceCounts = {
   pendingCustomerInvoices: number;
 };
 
-/**
- * The four invoice tallies behind the stat cards and tab badges differ only by their
- * filter, so a single `$facet` answers all of them in one round trip instead of four.
- */
 async function getInvoiceCounts(): Promise<InvoiceCounts> {
   const result = (await prisma.invoice.aggregateRaw({
     pipeline: [
       {
         $facet: {
-          ownerInvoices: [{ $match: { documentType: { $in: OWNER_INVOICE_TYPES } } }, { $count: "total" }],
+          ownerInvoices: [{ $match: { documentType: { $in: OWNER_MONTHLY_INVOICE_TYPES } } }, { $count: "total" }],
           failures: [
             {
               $match: {
@@ -254,7 +244,10 @@ export async function getAdminBookingOperations(
   const pageSize = typeof params.pageSize === "number" && Number.isFinite(params.pageSize)
     ? Math.min(100, Math.max(10, Math.floor(params.pageSize)))
     : 20;
+  const allowedTabs = bookingTabsFor(currentUser.role);
+  const allows = (key: AdminBookingTab) => allowedTabs.some((allowed) => allowed.key === key);
   const tab = bookingTabFor(currentUser.role, params.tab);
+  const withDownloads = showsBookingDownloads(currentUser.role);
   const invoiceWhere = tab === "ownerInvoices" ? ownerInvoiceWhere : visibleFailureWhere;
   const skip = (page - 1) * pageSize;
 
@@ -402,10 +395,12 @@ export async function getAdminBookingOperations(
       take: pageSize,
     }) : Promise.resolve([]),
     getInvoiceCounts(),
-    prisma.paymentVoucher.count(),
-    prisma.transaction.count({ where: payoutWhere }),
-    prisma.auditLog.count({ where: auditWhere }),
+    allows("vouchers") ? prisma.paymentVoucher.count() : Promise.resolve(0),
+    allows("payouts") ? prisma.transaction.count({ where: payoutWhere }) : Promise.resolve(0),
+    allows("audit") ? prisma.auditLog.count({ where: auditWhere }) : Promise.resolve(0),
   ]);
+
+  const downloadsByBooking = withDownloads ? await getBookingDownloads(reservations.map((reservation) => reservation.id)) : null;
 
   const bookingRows: AdminBookingRow[] = reservations.map((reservation) => {
     const transaction = reservation.Transaction[0];
@@ -497,7 +492,7 @@ export async function getAdminBookingOperations(
     return Boolean(invoice.bookingId) && invoice.reservationMarkedForDeletion !== true;
   });
 
-  const tabCounts = {
+  const countByTab: Record<AdminBookingTab, number> = {
     bookings: bookingTotal,
     ownerInvoices: invoiceCounts.ownerInvoices,
     vouchers: voucherTotal,
@@ -505,19 +500,20 @@ export async function getAdminBookingOperations(
     failures: invoiceCounts.failures,
     audit: auditTotal,
   };
+  const tabCounts: Partial<Record<AdminBookingTab, number>> = Object.fromEntries(
+    allowedTabs.map(({ key }) => [key, countByTab[key]])
+  );
 
   return {
     activeTab: tab,
     operationPage: page,
     operationPageSize: pageSize,
-    operationTotal: tabCounts[tab],
+    operationTotal: countByTab[tab],
     tabCounts,
     customerInvoiceTotal: invoiceCounts.customerInvoices,
     pendingCustomerInvoiceTotal: invoiceCounts.pendingCustomerInvoices,
     bookings: bookingRows,
-    bookingPage: page,
-    bookingPageSize: pageSize,
-    bookingTotal,
+    downloadsByBooking,
     ownerInvoices: ownerInvoiceRows,
     vouchers: voucherRows.filter((voucher) => voucher.reservationMarkedForDeletion !== true),
     failures: visibleFailureRows,
@@ -526,11 +522,6 @@ export async function getAdminBookingOperations(
   };
 }
 
-/**
- * Loads the drawer payload for one booking. Splitting this out of the list keeps the
- * table's response small and skips five nested relation fetches per page that only
- * mattered for a booking nobody had opened yet.
- */
 export const getAdminBookingDetailAction = createAction(
   z.object({ reservationId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid booking ID") }),
   { requireAuth: true, allowedRoles: rolesWith("bookings.view") },
@@ -599,8 +590,6 @@ export const getAdminBookingDetailAction = createAction(
 
     if (!reservation) throw new UserFacingError("Booking not found", 404);
 
-    // Only the sets and package this booking actually selected, rather than the studio's
-    // full catalogue filtered down in memory.
     const [selectedSets, selectedPackage] = await Promise.all([
       reservation.setIds.length
         ? prisma.listingSet.findMany({
@@ -748,7 +737,6 @@ export const getAdminStudiosForOfflineBookingAction = createAction(
   }
 );
 
-/** Loads sets, packages and host payout details for the one studio an admin picked. */
 export const getAdminStudioForOfflineBookingAction = createAction(
   z.object({ listingId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid studio ID") }),
   { requireAuth: true, allowedRoles: rolesWith("bookings.manage") },

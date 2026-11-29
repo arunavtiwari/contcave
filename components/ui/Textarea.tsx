@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FieldErrors } from "react-hook-form";
 
-import FormField from "@/components/ui/FormField";
+import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -13,7 +13,6 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
     error?: string;
     errors?: FieldErrors;
     variant?: "vertical" | "horizontal";
-    /** compact: a one-line box that grows as you type, e.g. a chat composer. */
     size?: "compact" | "sm" | "md";
 }
 
@@ -22,7 +21,6 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         const error = (errors?.[id]?.message as string) || propError;
 
         const sizeClasses = {
-            // 16px on phones so iOS does not zoom into the field.
             compact: "text-base sm:text-sm px-3.5 py-2.5 min-h-11",
             sm: "text-sm p-3 min-h-[80px]",
             md: "text-sm p-3.5 min-h-[100px]",
@@ -39,6 +37,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             >
                 <textarea
                     id={id}
+                    aria-describedby={fieldDescribedBy(id, { description, error })}
+                    aria-invalid={error ? true : undefined}
                     className={cn(
                         "w-full font-normal bg-background border rounded-xl transition-all duration-150 outline-none disabled:opacity-50 disabled:cursor-not-allowed text-foreground placeholder:text-muted-foreground/70 focus:ring-0",
                         sizeClasses[size],

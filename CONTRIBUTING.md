@@ -59,10 +59,7 @@ npm run dev
   This command will run `type-check` (`tsc --noEmit`) and `lint` (`eslint .`) together. Ensure there are **no warnings or errors**.
 - **Pull Request Checklist**:
   - [ ] Linting and type checks pass.
-  - [ ] E2E Playwright tests pass:
-    ```bash
-    npm run test:e2e
-    ```
+  - [ ] Unit tests pass (`npm run test:unit`); for booking, payment or access changes also `npm run test:integration` and `npm run test:e2e`.
   - [ ] Code follows the React 19 / Next.js 16 standards.
   - [ ] Database migrations are properly handled (if applicable).
 

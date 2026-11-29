@@ -25,9 +25,15 @@ import { IoMdClose } from "react-icons/io";
 
 import MediaButton from "@/components/ui/MediaButton";
 
-const isVideo = (url: string) => {
-    return /\.(mp4|webm|mov)$/i.test(url);
-};
+const isVideo = (url: string) => /\.(mp4|webm|mov)$/i.test(url);
+
+function MediaPreview({ url, alt }: { url: string; alt: string }) {
+    return isVideo(url) ? (
+        <video src={url} className="h-full w-full object-cover pointer-events-none" muted playsInline aria-label={alt} />
+    ) : (
+        <Image src={url} alt={alt} fill sizes="128px" className="object-cover pointer-events-none" unoptimized={url.startsWith("blob:")} />
+    );
+}
 
 interface SortablePhotoItemProps {
     id: string;
@@ -41,6 +47,7 @@ function SortablePhotoItem({ id, url, index, onRemove }: SortablePhotoItemProps)
         attributes,
         listeners,
         setNodeRef,
+        setActivatorNodeRef,
         transform,
         transition,
         isDragging,
@@ -54,69 +61,31 @@ function SortablePhotoItem({ id, url, index, onRemove }: SortablePhotoItemProps)
     };
 
     return (
-        <div
-            ref={setNodeRef}
-            style={style}
-            {...attributes}
-            {...listeners}
-            className="relative h-32 w-32 rounded-xl overflow-hidden border cursor-grab active:cursor-grabbing group touch-none"
-        >
-            {isVideo(url) ? (
-                <video
-                    src={url}
-                    className="h-full w-full object-cover pointer-events-none"
-                    muted
-                    playsInline
-                />
-            ) : (
-                <Image
-                    src={url}
-                    alt={`Media ${index}`}
-                    fill
-                    sizes="128px"
-                    className="object-cover pointer-events-none"
-                    unoptimized={url.startsWith("blob:")}
-                />
-            )}
+        <div ref={setNodeRef} style={style} className="relative h-32 w-32 group">
+            <div
+                ref={setActivatorNodeRef}
+                {...attributes}
+                {...listeners}
+                aria-label={`Media ${index + 1}, drag or use the keyboard to reorder`}
+                className="relative size-full overflow-hidden rounded-xl border cursor-grab touch-none outline-none focus-visible:border-foreground active:cursor-grabbing"
+            >
+                <MediaPreview url={url} alt={`Media ${index + 1}`} />
+            </div>
 
             {onRemove && (
                 <MediaButton icon={IoMdClose} tone="dark" size="xs" reveal
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        onRemove(index);
-                    }}
-                    onPointerDown={(e) => {
-                        e.stopPropagation();
-                    }}
+                    onClick={() => onRemove(index)}
                     className="absolute top-2 right-2 z-20"
-                    aria-label="Remove media" />
+                    aria-label={`Remove media ${index + 1}`} />
             )}
         </div>
     );
 }
 
-// Separate Photo for DragOverlay so it doesn't try to register as a sortable node
 function DraggingPhotoOverlay({ url }: { url: string }) {
     return (
-        <div className="relative h-32 w-32 rounded-xl overflow-hidden border  opacity-80 cursor-grabbing bg-background">
-            {isVideo(url) ? (
-                <video
-                    src={url}
-                    className="h-full w-full object-cover pointer-events-none"
-                    muted
-                    playsInline
-                />
-            ) : (
-                <Image
-                    src={url}
-                    alt="Dragging Media"
-                    fill
-                    sizes="128px"
-                    className="object-cover pointer-events-none"
-                    unoptimized={url.startsWith("blob:")}
-                />
-            )}
+        <div className="relative h-32 w-32 rounded-xl overflow-hidden border opacity-80 cursor-grabbing bg-background">
+            <MediaPreview url={url} alt="Dragging media" />
         </div>
     );
 }
@@ -130,14 +99,12 @@ interface ImageReorderGridProps {
 export default function ImageReorderGrid({ images, onReorder, onRemove }: ImageReorderGridProps) {
     const [activeId, setActiveId] = useState<string | null>(null);
 
-    // Items array mapping string URLs to IDs (since some URLs might be duplicated conceptually, 
-    // though realistically they shouldn't in an upload queue, we use the URL as ID for sortable).
     const items = useMemo(() => images, [images]);
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
-                distance: 5, // Requires minimum drag distance of 5px to activate, enabling clicks inside elements
+                distance: 5,
             },
         }),
         useSensor(KeyboardSensor, {
@@ -190,7 +157,6 @@ export default function ImageReorderGrid({ images, onReorder, onRemove }: ImageR
                 </div>
             </SortableContext>
 
-            {/* Overlay rendered cleanly over the whole app when active */}
             <DragOverlay adjustScale={true} zIndex={1000}>
                 {activeId ? <DraggingPhotoOverlay url={activeId} /> : null}
             </DragOverlay>

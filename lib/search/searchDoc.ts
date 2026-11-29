@@ -2,7 +2,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { unstable_cache } from "next/cache";
+
 import { loadAmenityNames } from "@/lib/listing/amenityNames";
+import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
 import { ListingService } from "@/lib/listing/service";
 import prisma from "@/lib/prismadb";
 import { getPlainTextFromHTML } from "@/lib/richText";
@@ -30,8 +33,10 @@ const SEARCH_DOC_SELECT = {
 type SearchDocSource = Awaited<ReturnType<typeof loadSources>>[number];
 
 async function loadSources(ids: string[]) {
-    const listings = await prisma.listing.findMany({ where: { id: { in: ids } }, select: SEARCH_DOC_SELECT });
-    const amenityNamesOf = await loadAmenityNames(listings);
+    const [listings, amenityNamesOf] = await Promise.all([
+        prisma.listing.findMany({ where: { id: { in: ids } }, select: SEARCH_DOC_SELECT }),
+        loadAmenityNames(),
+    ]);
     return listings.map((listing) => ({
         ...listing,
         amenityNames: amenityNamesOf(listing.amenities),
@@ -93,11 +98,19 @@ export async function refreshSearchDocs(listingIds?: string[]) {
     return results;
 }
 
+const cachedSearchDocs = unstable_cache(
+    async (listingIds: string[]) => {
+        const docs = await prisma.listingSearchDoc.findMany({
+            where: { listingId: { in: listingIds } },
+            select: { listingId: true, text: true },
+        });
+        return docs.map((doc): [string, string] => [doc.listingId, doc.text]);
+    },
+    ["search-docs-v1"],
+    { revalidate: SEARCH_CONFIG.studioCacheSeconds, tags: [STUDIOS_TAG] },
+);
+
 export async function loadSearchDocs(listingIds: string[]): Promise<Map<string, string>> {
     if (!listingIds.length) return new Map();
-    const docs = await prisma.listingSearchDoc.findMany({
-        where: { listingId: { in: listingIds } },
-        select: { listingId: true, text: true },
-    });
-    return new Map(docs.map((doc) => [doc.listingId, doc.text]));
+    return new Map(await cachedSearchDocs([...listingIds].sort()));
 }
