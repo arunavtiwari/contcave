@@ -438,24 +438,26 @@ function ListingClient({
               kind={kindLabel}
               breadcrumbs={breadcrumbs}
             />
-            <ListingQuickFacts
-              carpetArea={listing.carpetArea}
-              maximumPax={listing.maximumPax}
-              access={access}
-              equipment={equipment}
-            />
             <div className="grid grid-cols-1 md:grid-cols-12 md:gap-8 lg:gap-12 mt-6">
               <ListingInfo
                 header={
-                  <ListingTitle
-                    id={listing.id}
-                    title={listing.title}
-                    locationValue={listing.locationValue}
-                    locality={listing.locality}
-                    path={path}
-                    image={listing.imageSrc[0]}
-                    currentUser={currentUser}
-                  />
+                  <div className="space-y-4">
+                    <ListingTitle
+                      id={listing.id}
+                      title={listing.title}
+                      locationValue={listing.locationValue}
+                      locality={listing.locality}
+                      path={path}
+                      image={listing.imageSrc[0]}
+                      currentUser={currentUser}
+                    />
+                    <ListingQuickFacts
+                      carpetArea={listing.carpetArea}
+                      maximumPax={listing.maximumPax}
+                      access={access}
+                      equipment={equipment}
+                    />
+                  </div>
                 }
                 user={listing.user}
                 category={category}
