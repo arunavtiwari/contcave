@@ -920,10 +920,10 @@ export default function AdminListingsClient({
 
             <div className="space-y-6">
                 <StatGrid columns={4}>
-                    <StatCard label={viewMode === "CURATED" ? "All Curated" : "All Listings"} value={activeCounts?.ALL} icon={FiLayers} />
-                    <StatCard label="Pending" value={activeCounts?.PENDING} icon={FiClock} />
-                    <StatCard label="Approved" value={activeCounts?.VERIFIED} icon={FiCheck} />
-                    <StatCard label="Rejected" value={activeCounts?.REJECTED} icon={FiX} />
+                    <StatCard label={viewMode === "CURATED" ? "All Curated" : "All Listings"} value={activeCounts?.ALL} icon={FiLayers} tone="info" />
+                    <StatCard label="Pending" value={activeCounts?.PENDING} icon={FiClock} tone="warning" />
+                    <StatCard label="Approved" value={activeCounts?.VERIFIED} icon={FiCheck} tone="success" />
+                    <StatCard label="Rejected" value={activeCounts?.REJECTED} icon={FiX} tone="danger" />
                 </StatGrid>
 
                 <AdminFilterBar
@@ -947,16 +947,17 @@ export default function AdminListingsClient({
                         </Tabs>
                     )}
                 >
-                    <SearchInput
-                        id="admin-listing-search"
-                        aria-label="Search listings"
-                        value={searchInput}
-                        onChange={(event) => setSearchInput(event.target.value)}
-                        onClear={() => setSearchInput("")}
-                        placeholder="Search by studio name, owner name or email"
-                        className="sm:w-80"
-                        data-testid="admin-listing-search"
-                    />
+                    <div className="sm:w-72">
+                        <SearchInput
+                            id="admin-listing-search"
+                            aria-label="Search listings"
+                            value={searchInput}
+                            onChange={(event) => setSearchInput(event.target.value)}
+                            onClear={() => setSearchInput("")}
+                            placeholder="Search by studio, owner or email"
+                            data-testid="admin-listing-search"
+                        />
+                    </div>
                     <div className="sm:w-56">
                         <Select
                             id="admin-listing-city"

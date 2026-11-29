@@ -2,10 +2,10 @@ import "server-only";
 
 import { type ToolStat, toolStats } from "@/lib/admin/spotToolStats";
 import { claudeConfigured } from "@/lib/ai/claude";
-import { addUsage, cacheHitRate, emptyUsage, PRICES_CHECKED_ON, type TokenUsage, usageCostUsd } from "@/lib/ai/pricing";
+import { addUsage, cacheHitRate, emptyUsage, type TokenUsage, usageCostUsd } from "@/lib/ai/pricing";
 import { AI_FEATURES, type AiFeature } from "@/lib/ai/usage";
 import prisma from "@/lib/prismadb";
-import { getBooleanSetting, getSettingChange, SPOT_ENABLED_SETTING } from "@/lib/settings/appSettings";
+import { getBooleanSetting, SPOT_ENABLED_SETTING } from "@/lib/settings/appSettings";
 import { DAY_MS } from "@/lib/time";
 
 import type { SpotRange } from "./spotRanges";
@@ -16,7 +16,6 @@ export type SpotDashboard = {
     days: SpotRange;
     switchedOn: boolean;
     keyConfigured: boolean;
-    lastChange: { updatedAt: string; updatedBy: string | null } | null;
     conversations: number;
     turns: number;
     handoffs: number;
@@ -26,7 +25,6 @@ export type SpotDashboard = {
     spotUsd: number | null;
     spotCacheHitRate: number | null;
     trackingSince: string | null;
-    pricesCheckedOn: string;
     recentHandoffs: Array<{ at: string; reason: string | null; channel: string; turns: number }>;
 };
 
@@ -53,12 +51,11 @@ function spendByFeature(groups: UsageGroup[]): SpotFeatureSpend[] {
     return [...byFeature.values()].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
 }
 
-export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> {
+export async function getSpotDashboard(days: SpotRange, handoffPage = { page: 1, pageSize: 10 }): Promise<SpotDashboard> {
     const from = since(days);
     const created = { createdAt: { gte: from } };
-    const [switchedOn, lastChange, conversations, handoffs, shortlists, toolGroups, usageGroups, firstUsage, recentHandoffs] = await Promise.all([
+    const [switchedOn, conversations, handoffs, shortlists, toolGroups, usageGroups, firstUsage, recentHandoffs] = await Promise.all([
         getBooleanSetting(SPOT_ENABLED_SETTING, true),
-        getSettingChange(SPOT_ENABLED_SETTING),
         prisma.spotConversation.aggregate({ where: created, _count: { _all: true }, _sum: { turnCount: true } }),
         prisma.spotConversation.count({ where: { ...created, status: "HANDED_OFF" } }),
         prisma.spotShortlist.count({ where: created }),
@@ -94,7 +91,8 @@ export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> 
         prisma.spotConversation.findMany({
             where: { ...created, status: "HANDED_OFF" },
             orderBy: { lastMessageAt: "desc" },
-            take: 10,
+            skip: (handoffPage.page - 1) * handoffPage.pageSize,
+            take: handoffPage.pageSize,
             select: { lastMessageAt: true, handoffReason: true, channel: true, turnCount: true },
         }),
     ]);
@@ -108,7 +106,6 @@ export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> 
         days,
         switchedOn,
         keyConfigured: claudeConfigured(),
-        lastChange,
         conversations: conversations._count._all,
         turns: conversations._sum.turnCount ?? 0,
         handoffs,
@@ -118,7 +115,6 @@ export async function getSpotDashboard(days: SpotRange): Promise<SpotDashboard> 
         spotUsd: spotSpend.some((row) => row.usd === null) ? null : spotSpend.reduce((sum, row) => sum + (row.usd ?? 0), 0),
         spotCacheHitRate: cacheHitRate(spotTokens),
         trackingSince: firstUsage?.createdAt.toISOString() ?? null,
-        pricesCheckedOn: PRICES_CHECKED_ON,
         recentHandoffs: recentHandoffs.map((row) => ({
             at: row.lastMessageAt.toISOString(),
             reason: row.handoffReason,

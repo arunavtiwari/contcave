@@ -134,10 +134,10 @@ export function AdminListingsPageSkeleton() {
 
       {/* Metric Cards Row */}
       <StatGrid columns={4}>
-        <StatCardSkeleton hasIcon />
-        <StatCardSkeleton hasIcon />
-        <StatCardSkeleton hasIcon />
-        <StatCardSkeleton hasIcon />
+        <StatCardSkeleton />
+        <StatCardSkeleton />
+        <StatCardSkeleton />
+        <StatCardSkeleton />
       </StatGrid>
 
       {/* Status Filter Tabs */}

@@ -51,7 +51,6 @@ describe("Spot switch", () => {
 
         const dashboard = await getSpotDashboard(7);
         expect(dashboard.switchedOn).toBe(true);
-        expect(dashboard.lastChange?.updatedBy).toBe("QA Spot admin");
     });
 
     it("stays off without an Anthropic key whatever the switch says", async () => {
