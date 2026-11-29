@@ -155,7 +155,7 @@ function getSelectStyles<
       padding: "0",
       boxShadow: "none",
       minHeight: dims.height,
-      height: dims.height,
+      height: state.selectProps.isMulti ? "auto" : dims.height,
       fontSize: dims.fontSize,
       cursor: "pointer",
       transition: "border-color 0.15s ease",
@@ -175,9 +175,9 @@ function getSelectStyles<
       color: "var(--color-foreground)",
       fontWeight: 400,
     }),
-    valueContainer: (provided) => ({
+    valueContainer: (provided, state) => ({
       ...provided,
-      padding: dims.padding,
+      padding: state.isMulti && state.hasValue ? "4px 6px" : dims.padding,
       gap: size === "xs" ? "2px" : "4px",
     }),
     singleValue: (provided) => ({
@@ -251,12 +251,19 @@ function getSelectStyles<
     borderRadius: "0.375rem",
     border: "1px solid var(--color-border)",
     padding: "1px 4px",
+    margin: 0,
   }),
   multiValueLabel: (provided) => ({
     ...provided,
     color: "var(--color-foreground)",
     fontSize: "0.75rem",
     fontWeight: 500,
+  }),
+  multiValueRemove: (provided) => ({
+    ...provided,
+    borderRadius: "0.25rem",
+    cursor: "pointer",
+    ":hover": { backgroundColor: "transparent", color: "var(--color-foreground)" },
   }),
   };
 };
@@ -270,6 +277,7 @@ function Select<
   size = "sm",
   label,
   description,
+  hint,
   required,
   error,
   className,
@@ -284,6 +292,7 @@ function Select<
 }: CustomSelectProps<Option, IsMulti, Group> & {
   label?: string;
   description?: string;
+  hint?: string;
   required?: boolean;
 }) {
   const generatedId = React.useId();
@@ -327,6 +336,7 @@ function Select<
         id={reactSelectId}
         label={label}
         description={description}
+        hint={hint}
         error={error}
         required={required}
         variant={variant}
@@ -362,6 +372,7 @@ function Select<
       id={reactSelectId}
       label={label}
       description={description}
+      hint={hint}
       error={error}
       required={required}
       variant={variant}
