@@ -5,6 +5,7 @@ import { FiCrosshair, FiMapPin, FiX } from "react-icons/fi";
 import { HiLocationMarker } from "react-icons/hi";
 
 import LocationPickerBody from "@/components/listing/LocationPickerBody";
+import Kbd from "@/components/ui/Kbd";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover";
 import Spinner from "@/components/ui/Spinner";
 import { useBrowseLocation } from "@/hooks/useBrowseLocation";
@@ -122,7 +123,7 @@ export default function LocationCombobox() {
             <PopoverContent
                 align="start"
                 sideOffset={10}
-                className="z-50 w-[440px] max-w-[calc(100vw-2rem)] py-0"
+                className="w-(--radix-popper-anchor-width) py-0"
                 onOpenAutoFocus={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => event.preventDefault()}
                 onInteractOutside={(event) => {
@@ -143,8 +144,10 @@ export default function LocationCombobox() {
                         suggestionsFailed={picker.suggestionsFailed}
                         detectState={detectState}
                     />
-                    <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-                        ↑ ↓ to move · Enter to pick · Esc to close
+                    <p className="flex items-center gap-3 border-t border-border px-3 py-2 text-xs text-muted-foreground pointer-coarse:hidden">
+                        <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
+                        <span className="flex items-center gap-1"><Kbd>↵</Kbd> pick</span>
+                        <span className="flex items-center gap-1"><Kbd>Esc</Kbd> close</span>
                     </p>
             </PopoverContent>
         </Popover>

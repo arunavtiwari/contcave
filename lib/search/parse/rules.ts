@@ -1,6 +1,7 @@
 import { parseDates } from "@/lib/search/parse/dates";
 import { tokenize } from "@/lib/search/rank";
 import { extractTerms, normalizeText } from "@/lib/search/vocabulary";
+import { titleCase } from "@/lib/strings";
 import { EMPTY_QUERY, type ParsedQuery, type QueryField, sanitizeQuery } from "@/schemas/search";
 
 const SUFFIX = "(?:(k|thousand|grand|lakhs|lakh|lacs|lac|l)(?![a-z]))?";
@@ -48,8 +49,6 @@ const AREA_STOP = new Set([
 ]);
 
 const NUMBERED_PLACES = new Set(["sector", "phase", "block", "pocket", "plot", "gate", "stage"]);
-
-const titleCase = (text: string) => text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 const isCityName = (phrase: string) => {
     const terms = extractTerms(phrase);

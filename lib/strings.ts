@@ -1,5 +1,12 @@
 export const plural = (noun: string) => `${noun}s`;
 
+export const titleCase = (text: string) => text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
+export const tidyLabel = (text: string) => {
+    const trimmed = text.trim().replace(/\s+/g, " ");
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+};
+
 export const pluralWord = (count: number, noun: string) => (count === 1 ? noun : plural(noun));
 
 export const pluralize = (count: number, noun: string) => `${count} ${pluralWord(count, noun)}`;

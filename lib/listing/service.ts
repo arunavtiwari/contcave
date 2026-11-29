@@ -18,6 +18,7 @@ import {
     type PackageEquipmentRef,
     validPackageEquipment,
 } from "@/lib/listing/equipment";
+import { deriveLocality } from "@/lib/listing/locality";
 import { findShootPurpose } from "@/lib/listing/shootPurposes";
 import { loadStudioCards } from "@/lib/listing/studioCards";
 import prisma from "@/lib/prismadb";
@@ -1548,6 +1549,10 @@ export class ListingService {
             actualLocation: includePrivateLocation
                 ? castJson<ActualLocation | null>(l.actualLocation, null)
                 : sanitizePublicLocation(l.actualLocation),
+            locality: deriveLocality({
+                displayName: castJson<{ display_name?: string } | null>(l.actualLocation, null)?.display_name,
+                city: l.locationValue,
+            }),
             ...(includePrivateLocation ? { contactEmail: l.contactEmail } : {}),
             sets: l.sets?.map(set => ({
                 ...set,
