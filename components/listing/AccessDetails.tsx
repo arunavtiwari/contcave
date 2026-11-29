@@ -1,55 +1,47 @@
-import type { IconType } from "react-icons";
-import { LuBuilding2, LuCar, LuInfo, LuTruck } from "react-icons/lu";
+import { LuBuilding2, LuCar, LuTruck } from "react-icons/lu";
 
 import Heading from "@/components/ui/Heading";
+import IconList, { type IconListItem } from "@/components/ui/IconList";
 import { floorLabel, type ListingAccess, PARKING_LABELS, type ParkingType } from "@/lib/listing/equipment";
 import { tidyLabel } from "@/lib/strings";
 
 const LIFT_LABELS: Record<string, string> = {
-    none: "No lift",
-    passenger: "Passenger lift",
-    goods: "Goods lift",
+    none: "no lift",
+    passenger: "passenger lift",
+    goods: "goods lift",
 };
 
-type Row = { icon: IconType; title: string; detail?: string };
-
-function accessRows(access: ListingAccess): Row[] {
-    const rows: Array<Row | null> = [
-        access.floor != null || access.lift
-            ? {
-                  icon: LuBuilding2,
-                  title: access.floor != null ? floorLabel(access.floor) : (LIFT_LABELS[access.lift ?? ""] ?? ""),
-                  detail: access.floor != null && access.lift ? LIFT_LABELS[access.lift] ?? access.lift : undefined,
-              }
-            : null,
-        access.parking ? { icon: LuCar, title: PARKING_LABELS[access.parking as ParkingType] ?? access.parking } : null,
-        access.vehicleLoadIn != null
-            ? { icon: LuTruck, title: access.vehicleLoadIn ? "Drive-up load-in" : "No drive-up load-in" }
-            : null,
-        access.loadInNote?.trim() ? { icon: LuInfo, title: tidyLabel(access.loadInNote), detail: "Load-in note" } : null,
-    ];
-    return rows.filter((row): row is Row => row !== null);
+function floorText(access: ListingAccess): string | null {
+    const parts = [
+        access.floor != null ? floorLabel(access.floor) : null,
+        access.lift ? (LIFT_LABELS[access.lift] ?? access.lift) : null,
+    ].filter(Boolean);
+    return parts.length ? tidyLabel(parts.join(" · ")) : null;
 }
 
-/** "Access and load-in" beside the map. Any unknown (null) value is left out. */
+function accessItems(access: ListingAccess): IconListItem[] {
+    const floor = floorText(access);
+    const items: Array<IconListItem | null> = [
+        floor ? { key: "floor", icon: LuBuilding2, label: floor } : null,
+        access.parking ? { key: "parking", icon: LuCar, label: PARKING_LABELS[access.parking as ParkingType] ?? access.parking } : null,
+        access.vehicleLoadIn != null
+            ? { key: "load-in", icon: LuTruck, label: access.vehicleLoadIn ? "Drive-up load-in" : "No drive-up load-in" }
+            : null,
+    ];
+    return items.filter((item): item is IconListItem => item !== null);
+}
+
+/** "Access and load-in" after the map. Any unknown (null) value is left out. */
 export default function AccessDetails({ access }: { access: ListingAccess }) {
-    const rows = accessRows(access);
-    if (rows.length === 0) return null;
+    const items = accessItems(access);
+    const note = access.loadInNote?.trim();
+    if (items.length === 0 && !note) return null;
 
     return (
         <section aria-labelledby="access-heading" className="space-y-4">
             <Heading as="h2" id="access-heading" title="Access and load-in" variant="h5" />
-            <ul className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-3">
-                {rows.map(({ icon: Icon, title, detail }) => (
-                    <li key={title} className="flex items-start gap-3">
-                        <Icon size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 text-sm">
-                            <span className="block font-medium text-foreground">{title}</span>
-                            {detail && <span className="block text-muted-foreground">{detail}</span>}
-                        </span>
-                    </li>
-                ))}
-            </ul>
+            {items.length > 0 && <IconList items={items} />}
+            {note && <p className="text-sm text-muted-foreground">Load-in: {tidyLabel(note)}</p>}
         </section>
     );
 }

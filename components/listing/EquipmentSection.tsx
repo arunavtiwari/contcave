@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IconType } from "react-icons";
-import { FiBox, FiCamera, FiImage, FiMic, FiPackage, FiSun, FiTool, FiUmbrella, FiUsers } from "react-icons/fi";
+import { LuBox, LuCamera, LuImage, LuMic, LuPackage, LuSun, LuUmbrella, LuUsers, LuWrench } from "react-icons/lu";
 
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
+import IconList from "@/components/ui/IconList";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import { useStudioPageUrl } from "@/hooks/useStudioPageUrl";
 import {
@@ -27,15 +28,15 @@ import { buildWhatsAppUrl, equipmentRequestMessage } from "@/lib/whatsapp/urls";
 import type { Addon } from "@/types/addon";
 
 const CATEGORY_ICONS: Record<EquipmentCategory, IconType> = {
-    lighting: FiSun,
-    modifiers: FiUmbrella,
-    backdrops: FiImage,
-    grip: FiTool,
-    audio: FiMic,
-    camera: FiCamera,
-    props: FiBox,
-    crew: FiUsers,
-    other: FiPackage,
+    lighting: LuSun,
+    modifiers: LuUmbrella,
+    backdrops: LuImage,
+    grip: LuWrench,
+    audio: LuMic,
+    camera: LuCamera,
+    props: LuBox,
+    crew: LuUsers,
+    other: LuPackage,
 };
 
 const PREVIEW_COUNT = 6;
@@ -57,29 +58,24 @@ type ItemListProps = {
     disabled?: boolean;
 };
 
-function ItemName({ item, category }: { item: EquipmentItem; category: EquipmentCategory }) {
-    const Icon = CATEGORY_ICONS[category];
-    return (
-        <span className="flex min-w-0 items-center gap-3">
-            <Icon size={20} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-            <span className="line-clamp-2 min-w-0 text-sm font-medium text-foreground">
-                {item.name}
-                {item.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{item.quantity}</span>}
-            </span>
-        </span>
-    );
-}
-
 function ItemList({ items, studioName, quantities, onQtyChange, disabled }: ItemListProps) {
     return (
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
-            {items.map((item) => (
-                <li key={item.id} id={equipmentAnchorId(item.id)} className="flex min-h-8 scroll-mt-28 items-center justify-between gap-3">
-                    <ItemName item={item} category={categoryOf(item)} />
+        <IconList
+            items={items.map((item) => ({
+                key: item.id,
+                id: equipmentAnchorId(item.id),
+                icon: CATEGORY_ICONS[categoryOf(item)],
+                label: (
+                    <>
+                        {item.name}
+                        {item.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{item.quantity}</span>}
+                    </>
+                ),
+                action: item.pricing === "included" ? undefined : (
                     <ItemAction item={item} studioName={studioName} qty={quantities[item.id] ?? 0} onQtyChange={(next) => onQtyChange(item, next)} disabled={disabled} />
-                </li>
-            ))}
-        </ul>
+                ),
+            }))}
+        />
     );
 }
 
