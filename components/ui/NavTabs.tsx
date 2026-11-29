@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
-import { type TabIcon, tabItemClass, tabListClass, TabPill } from "@/components/ui/TabPill";
+import { pointerFocusHandlers, type TabIcon, tabItemClass, tabListClass, TabPill } from "@/components/ui/TabPill";
 import { cn, isPlainClick } from "@/lib/utils";
 
 export interface NavTabItem {
@@ -52,6 +52,7 @@ export function NavTabs({ activeId, items, ariaLabel = "Navigation tabs", layout
               else startTransition(() => router.push(item.href));
             }}
             className={tabItemClass(isActive)}
+            {...pointerFocusHandlers<HTMLAnchorElement>()}
           >
             <TabPill isActive={isActive} layoutId={layoutId ?? `nav-tabs-${generatedId}`} icon={item.icon} count={item.count}>
               {item.label}

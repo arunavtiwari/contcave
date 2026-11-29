@@ -7,18 +7,11 @@ export type BookingDownload = { label: string; href: string };
 type DocumentRef = { id: string; purpose: TransactionPurpose | null; createdAt: Date };
 
 export type BookingDocuments = {
-    bookingId: string;
-    ownerId: string;
     vouchers: Array<DocumentRef & { voucherType: PaymentVoucherType }>;
     customerInvoices: DocumentRef[];
 };
 
-export type OwnerMonthlyInvoice = {
-    id: string;
-    documentType: OwnerMonthlyInvoiceType;
-    userId: string;
-    bookingRefs: string[];
-};
+export type OwnerMonthlyInvoice = { id: string; documentType: OwnerMonthlyInvoiceType };
 
 const DOCUMENT_NAMES = {
     RECEIPT_VOUCHER: "Payment voucher",
@@ -55,21 +48,7 @@ function numberRepeats(downloads: BookingDownload[]): BookingDownload[] {
     });
 }
 
-export function lineItemBookingRefs(lineItems: unknown): string[] {
-    if (!Array.isArray(lineItems)) return [];
-    return lineItems.flatMap((item: unknown) =>
-        item && typeof item === "object" && "description" in item && typeof item.description === "string" ? [item.description] : []
-    );
-}
-
-const coveringMonthlyInvoice = (booking: BookingDocuments, invoices: OwnerMonthlyInvoice[], documentType: OwnerMonthlyInvoiceType) =>
-    invoices.find((invoice) =>
-        invoice.documentType === documentType
-        && invoice.userId === booking.ownerId
-        && invoice.bookingRefs.includes(booking.bookingId)
-    );
-
-export function bookingDownloads(booking: BookingDocuments, monthlyInvoices: OwnerMonthlyInvoice[]): BookingDownload[] {
+export function bookingDownloads(booking: BookingDocuments): BookingDownload[] {
     const vouchers = (voucherType: PaymentVoucherType) =>
         byPurpose(booking.vouchers.filter((voucher) => voucher.voucherType === voucherType)).map((voucher) => ({
             label: documentLabel(voucherType, voucher.purpose),
@@ -81,10 +60,11 @@ export function bookingDownloads(booking: BookingDocuments, monthlyInvoices: Own
         href: downloadHref("invoices", invoice.id),
     }));
 
-    const monthly = OWNER_MONTHLY_INVOICE_TYPES.flatMap((documentType) => {
-        const invoice = coveringMonthlyInvoice(booking, monthlyInvoices, documentType);
+    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...customerInvoices]);
+}
+
+export const monthlyDocumentDownloads = (invoices: OwnerMonthlyInvoice[]): BookingDownload[] =>
+    OWNER_MONTHLY_INVOICE_TYPES.flatMap((documentType) => {
+        const invoice = invoices.find((candidate) => candidate.documentType === documentType);
         return invoice ? [{ label: documentLabel(documentType), href: downloadHref("invoices", invoice.id) }] : [];
     });
-
-    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...customerInvoices, ...monthly]);
-}

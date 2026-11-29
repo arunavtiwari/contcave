@@ -2,18 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { FiDownload, FiPlus } from "react-icons/fi";
 import { toast } from "sonner";
 
 import {
   AdminAuditRow,
-  AdminBookingDetail,
   AdminBookingRow,
   AdminInvoiceRow,
   AdminPayoutRow,
   AdminVoucherRow,
-  getAdminBookingDetailAction,
   getAdminBookingOperations,
   markPayoutPaidManuallyAction,
   retryAdminInvoiceEmailAction,
@@ -25,13 +23,13 @@ import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
 import BookingsTable from "@/components/admin/bookings/BookingsTable";
 import InvoicesTable from "@/components/admin/bookings/InvoicesTable";
 import PayoutsTable from "@/components/admin/bookings/PayoutsTable";
+import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
 import VouchersTable from "@/components/admin/bookings/VouchersTable";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import { TablePagination } from "@/components/ui/Table";
-import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { type AdminBookingTab, bookingTabsFor } from "@/lib/admin/bookingTabs";
 import { downloadCsv } from "@/lib/csv";
 import { can } from "@/lib/user/permissions";
@@ -45,7 +43,6 @@ const CreateOfflineBookingModal = dynamic(
 
 type Props = {
   bookings: AdminBookingRow[];
-  downloadsByBooking: Record<string, BookingDownload[]> | null;
   activeTab: Tab;
   operationPage: number;
   operationPageSize: number;
@@ -65,7 +62,6 @@ type Tab = AdminBookingTab;
 
 export default function AdminBookingsClient({
   bookings,
-  downloadsByBooking,
   activeTab: tab,
   operationPage,
   operationPageSize,
@@ -86,7 +82,6 @@ export default function AdminBookingsClient({
   const allows = (key: Tab) => tabs.some((item) => item.key === key);
   const [data, setData] = useState({
     bookings,
-    downloadsByBooking,
     activeTab: tab,
     operationPage,
     operationPageSize,
@@ -125,7 +120,6 @@ export default function AdminBookingsClient({
     });
     setData({
       bookings,
-      downloadsByBooking,
       activeTab: tab,
       operationPage,
       operationPageSize,
@@ -153,8 +147,6 @@ export default function AdminBookingsClient({
   const [pendingVoucherId, setPendingVoucherId] = useState<string | null>(null);
   const [manualPayout, setManualPayout] = useState<AdminPayoutRow | null>(null);
   const [manualPayoutReference, setManualPayoutReference] = useState("");
-  const [selectedBooking, setSelectedBooking] = useState<AdminBookingRow | null>(null);
-  const [bookingDetail, setBookingDetail] = useState<AdminBookingDetail | null>(null);
   const [isCreateOfflineBookingModalOpen, setIsCreateOfflineBookingModalOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -268,31 +260,7 @@ export default function AdminBookingsClient({
     });
   };
 
-  const openBookingIdRef = useRef<string | null>(null);
-
-  const openBookingDetail = useCallback(async (booking: AdminBookingRow) => {
-    openBookingIdRef.current = booking.id;
-    setSelectedBooking(booking);
-    setBookingDetail(null);
-
-    const res = await getAdminBookingDetailAction({ reservationId: booking.id });
-    if (openBookingIdRef.current !== booking.id) return;
-
-    if (!res.success || !res.data) {
-      toast.error(res.error || "Failed to load booking details");
-      openBookingIdRef.current = null;
-      setSelectedBooking(null);
-      return;
-    }
-
-    setBookingDetail(res.data as AdminBookingDetail);
-  }, []);
-
-  const closeBookingDetail = useCallback(() => {
-    openBookingIdRef.current = null;
-    setSelectedBooking(null);
-    setBookingDetail(null);
-  }, []);
+  const { selectedBooking, bookingDetail, openBookingDetail, closeBookingDetail } = useBookingDetail();
 
   const paginationFooter = (
     <TablePagination
@@ -360,7 +328,6 @@ export default function AdminBookingsClient({
           isLoading={isNavigating}
           pageSize={data.operationPageSize}
           onOpenDetail={openBookingDetail}
-          downloadsByBooking={data.downloadsByBooking}
         />
       )}
 

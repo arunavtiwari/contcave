@@ -341,7 +341,7 @@ function ListingInfo({
             title={<><span className="mb-0.5 block font-sans text-xs font-normal text-muted-foreground">Hosted by</span>{user?.name}</>}
           />
         </div>
-        {fullListing.avgReviewRating && fullListing.avgReviewRating !== 0 && (
+        {fullListing.avgReviewRating !== undefined && fullListing.avgReviewRating > 0 && (
           <StarRating
             rating={fullListing.avgReviewRating}
             size={20}
