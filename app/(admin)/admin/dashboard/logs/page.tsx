@@ -1,8 +1,8 @@
 import React, { Suspense } from "react";
 
 import { getAdminJobLogs } from "@/app/actions/adminJobLogActions";
+import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
 import AdminJobLogsClient from "@/components/admin/AdminJobLogsClient";
-import Skeleton from "@/components/ui/Skeleton";
 import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import {
   Table,
@@ -25,24 +25,13 @@ export const metadata = {
 function JobLogsSkeleton() {
   return (
     <div className="w-full space-y-6" aria-label="Loading job logs">
-      <div className="flex items-center justify-end gap-2">
-        <Skeleton className="h-8 w-20 rounded-lg" />
-        <Skeleton className="h-8 w-24 rounded-lg" />
-      </div>
-
       <StatGrid columns={4}>
         {Array.from({ length: 4 }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </StatGrid>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Skeleton className="h-4 w-16 rounded" />
-          <Skeleton className="h-9 w-60 rounded-lg" />
-          <Skeleton className="h-9 w-40 rounded-lg" />
-        </div>
-      </div>
+      <AdminFilterBarSkeleton filters={["w-64", "w-44"]} controls={["w-28", "w-32"]} />
 
       <Table
         footer={
