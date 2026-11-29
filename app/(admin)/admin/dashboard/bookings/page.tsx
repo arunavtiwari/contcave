@@ -3,10 +3,10 @@ import React, { Suspense } from "react";
 
 import { getAdminBookingOperations, getFinanceBookingsByOwner } from "@/app/actions/adminBookingActions";
 import AdminBookingsClient from "@/components/admin/AdminBookingsClient";
+import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
 import { BOOKING_COLUMNS, BookingsTableHeader } from "@/components/admin/bookings/BookingsTable";
 import FinanceBookingsClient from "@/components/admin/bookings/FinanceBookingsClient";
 import FinanceBookingsSkeleton from "@/components/admin/bookings/FinanceBookingsSkeleton";
-import Skeleton from "@/components/ui/Skeleton";
 import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
@@ -23,23 +23,13 @@ function BookingsSkeleton({ tabCount }: { tabCount: number }) {
   const statCount = tabCount > 1 ? 6 : 3;
   return (
     <div className="w-full space-y-6" aria-label="Loading bookings operations">
-      <div className="flex items-center justify-end">
-        <Skeleton className="h-8 w-24 rounded-lg" />
-      </div>
-
       <StatGrid columns={statCount}>
         {Array.from({ length: statCount }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </StatGrid>
 
-      {tabCount > 1 && (
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
-          {Array.from({ length: tabCount }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-24 rounded-lg" />
-          ))}
-        </div>
-      )}
+      <AdminFilterBarSkeleton tabs={tabCount > 1 ? tabCount : 0} controls={tabCount > 1 ? ["w-32", "w-40"] : ["w-32"]} />
 
       <Table
         footer={
