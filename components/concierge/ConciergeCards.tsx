@@ -40,7 +40,7 @@ function CardHeader({ eyebrow, title, meta }: { eyebrow: string; title: string; 
     return (
         <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{eyebrow}</p>
-            <h4 className="mt-1 line-clamp-2 text-base font-semibold leading-6 text-foreground">{title}</h4>
+            <h4 className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-foreground">{title}</h4>
             {meta && <p className="mt-0.5 text-sm text-muted-foreground">{meta}</p>}
         </div>
     );
@@ -188,7 +188,7 @@ function AmountRow({ label, amount, total = false }: { label: string; amount: nu
     return (
         <div className={cn("flex items-baseline justify-between gap-4", total && "border-t border-dashed border-border pt-3")}>
             <dt className={total ? "font-medium text-foreground" : "text-muted-foreground"}>{label}</dt>
-            <dd className={cn("tabular-nums text-foreground", total && "text-lg font-semibold tracking-tight")}>{formatINR(amount)}</dd>
+            <dd className={cn("tabular-nums text-foreground", total && "text-base font-semibold tracking-tight")}>{formatINR(amount)}</dd>
         </div>
     );
 }
@@ -224,7 +224,7 @@ function BookCard({ card }: { card: CardOf<"book"> }) {
 function PlanSection({ title, count, children, defaultOpen = false }: { title: string; count: number; children: React.ReactNode; defaultOpen?: boolean }) {
     return (
         <details className="group border-t border-border" open={defaultOpen}>
-            <summary className="border border-transparent flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-base font-medium text-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden focus-visible:border-foreground">
+            <summary className="border border-transparent flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-medium text-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden focus-visible:border-foreground">
                 <span>
                     {title} <span className="font-normal text-muted-foreground">· {count}</span>
                 </span>
@@ -251,14 +251,14 @@ function PlanCard({ card }: { card: CardOf<"plan"> }) {
                         <li key={`${block.time}-${block.what}`} className="relative pl-5">
                             <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-foreground bg-background" aria-hidden />
                             <p className="text-sm font-medium tabular-nums text-muted-foreground">{block.time}</p>
-                            <p className="text-base leading-6 text-foreground">{block.what}</p>
+                            <p className="text-sm leading-6 text-foreground">{block.what}</p>
                         </li>
                     ))}
                 </ol>
             </PlanSection>
 
             <PlanSection title="Shot list" count={card.shots.length}>
-                <ol className="list-decimal space-y-2 pl-5 text-base leading-6 text-foreground marker:text-sm marker:text-muted-foreground">
+                <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-foreground marker:text-xs marker:text-muted-foreground">
                     {card.shots.map((shot) => (
                         <li key={shot}>{shot}</li>
                     ))}

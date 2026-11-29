@@ -84,7 +84,7 @@ function TypingDots() {
     return (
         <span className="inline-flex items-center gap-1" aria-hidden>
             {[0, 1, 2].map((dot) => (
-                <span key={dot} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: `${dot * 120}ms`, animationDuration: "900ms" }} />
+                <span key={dot} className="size-1 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: `${dot * 120}ms`, animationDuration: "900ms" }} />
             ))}
         </span>
     );
@@ -103,7 +103,7 @@ function BriefStrip({ brief }: { brief: ConciergeBrief }) {
 
     if (facts.length === 0) return null;
     return (
-        <ul className="flex gap-1.5 overflow-x-auto border-b border-border px-5 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Your brief so far">
+        <ul className="flex gap-1.5 overflow-x-auto border-b border-border px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Your brief so far">
             {facts.map(({ icon, label }) => (
                 <li key={label} className="shrink-0">
                     <Pill size="sm" variant="outline" icon={icon} label={label} className="rounded-full capitalize tracking-normal text-foreground" />
@@ -122,7 +122,7 @@ function AssistantReply({ text, cards, status, streaming, onAsk, disabled }: Pen
                 <ConciergeCardView key={`${card.type}-${index}`} card={card} onAsk={onAsk} disabled={disabled} />
             ))}
             {streaming && (status || waiting) && (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
                     <TypingDots />
                     {status ?? "Thinking"}
                 </p>
@@ -135,18 +135,18 @@ function Starters({ onPick }: { onPick: (prompt: string) => void }) {
     return (
         <div className="flex min-h-full flex-col justify-end gap-6">
             <div className="space-y-2">
-                <Mark size={32} />
-                <h3 className="pt-2 text-lg font-semibold tracking-tight text-foreground">What are you shooting?</h3>
+                <Mark size={28} />
+                <h3 className="pt-1 text-base font-semibold tracking-tight text-foreground">What are you shooting?</h3>
                 <p className="text-sm leading-6 text-muted-foreground">I&apos;ll find studios that fit your budget, date and look, check live availability and plan the day.</p>
             </div>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
                 {STARTERS.map(({ icon: Icon, title, prompt }) => (
                     <li key={title}>
-                        <Button variant="ghost" onClick={() => onPick(prompt)} className="h-auto min-h-12 justify-start gap-3 rounded-none px-4 py-2.5 text-left font-normal">
-                            <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden />
+                        <Button variant="ghost" onClick={() => onPick(prompt)} className="h-auto min-h-12 justify-start gap-3 rounded-none px-3.5 py-2 text-left font-normal">
+                            <Icon size={16} className="shrink-0 text-muted-foreground" aria-hidden />
                             <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-medium text-foreground">{title}</span>
-                                <span className="block truncate text-sm text-muted-foreground">{prompt}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{prompt}</span>
                             </span>
                             <LuChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
                         </Button>
@@ -172,7 +172,7 @@ function Panel({ open, onOpenChange, onOpened, children }: PanelProps) {
             modal={false}
             modalOnly
             onOpenAutoFocus={focusComposer}
-            className="bottom-5 left-auto right-5 top-auto flex h-[min(600px,calc(100dvh-2.5rem))] w-[380px] translate-x-0 translate-y-0 flex-col overflow-hidden rounded-3xl border border-border bg-background"
+            className="bottom-5 left-auto right-5 top-auto flex h-[min(600px,calc(100dvh-2.5rem))] w-[400px] translate-x-0 translate-y-0 flex-col overflow-hidden rounded-2xl border border-border bg-background"
         >
             {children}
         </Dialog>
@@ -253,11 +253,11 @@ export default function ConciergeWidget({ compact = false }: { compact?: boolean
             </Button>
 
             <Panel open={open} onOpenChange={setOpen} onOpened={() => inputRef.current?.focus({ preventScroll: true })}>
-                <header className="flex items-center gap-3 border-b border-border py-3 pl-5 pr-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-                    <Mark size={32} />
+                <header className="flex items-center gap-2.5 border-b border-border py-2 pl-4 pr-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]">
+                    <Mark size={28} />
                     <div className="min-w-0 flex-1">
-                        <DialogTitle className="text-base font-semibold leading-5 text-foreground">{CONCIERGE_NAME}</DialogTitle>
-                        <p className="truncate text-sm leading-5 text-muted-foreground">ContCave&apos;s AI booking assistant</p>
+                        <DialogTitle className="text-sm font-semibold leading-5 text-foreground">{CONCIERGE_NAME}</DialogTitle>
+                        <p className="truncate text-xs leading-4 text-muted-foreground">ContCave&apos;s AI booking assistant</p>
                     </div>
                     {!empty && (
                         <Button
@@ -284,16 +284,16 @@ export default function ConciergeWidget({ compact = false }: { compact?: boolean
                     role="log"
                     aria-live="polite"
                     aria-relevant="additions"
-                    className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]"
+                    className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]"
                 >
                     {empty ? (
                         <Starters onPick={submit} />
                     ) : (
-                        <ol className="space-y-6">
+                        <ol className="space-y-5">
                             {chat.messages.map((message) => (
                                 <li key={message.id}>
                                     {message.role === "user" ? (
-                                        <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-base leading-6 text-foreground">
+                                        <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-sm leading-6 text-foreground">
                                             {message.text}
                                         </p>
                                     ) : (
@@ -315,12 +315,12 @@ export default function ConciergeWidget({ compact = false }: { compact?: boolean
                     )}
                 </div>
 
-                <div className="space-y-2 border-t border-border px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+                <div className="space-y-2 border-t border-border px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
                     {chat.suggestions.length > 0 && !chat.busy && (
-                        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Suggested replies">
+                        <ul className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Suggested replies">
                             {chat.suggestions.map((suggestion) => (
                                 <li key={suggestion} className="shrink-0">
-                                    <Button outline rounded fit label={suggestion} onClick={() => submit(suggestion)} />
+                                    <Button outline rounded fit label={suggestion} onClick={() => submit(suggestion)} className="h-8 px-3 text-xs font-normal pointer-coarse:h-11" />
                                 </li>
                             ))}
                         </ul>
@@ -351,7 +351,7 @@ export default function ConciergeWidget({ compact = false }: { compact?: boolean
                             }}
                             placeholder={chat.handedOff ? "Add anything else for the team" : `Message ${CONCIERGE_NAME}`}
                             size="compact"
-                            className="block resize-none pr-12"
+                            className="block resize-none rounded-2xl pr-12"
                             style={{ maxHeight: COMPOSER_MAX_HEIGHT }}
                         />
                         <Button
