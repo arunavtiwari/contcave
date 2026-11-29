@@ -43,7 +43,7 @@ export default function LocationCombobox() {
             <PopoverAnchor
                 ref={anchorRef}
                 className={cn(
-                    "flex h-12 w-full min-w-0 items-center gap-2 rounded-full border bg-background pl-4 pr-1.5 transition sm:max-w-90",
+                    "flex h-10 w-full min-w-0 items-center gap-2 rounded-full border bg-background pl-4 pr-1 transition sm:max-w-90",
                     pickerOpen
                         ? "border-2 border-foreground pl-[15px]"
                         : "border-border hover:border-foreground/40"
@@ -103,7 +103,7 @@ export default function LocationCombobox() {
                             type="button"
                             onClick={detect}
                             aria-label="Use my current location"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition hover:border-foreground hover:bg-muted"
+                            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition hover:border-foreground hover:bg-muted"
                         >
                             <FiCrosshair size={16} aria-hidden="true" />
                         </button>
@@ -112,7 +112,7 @@ export default function LocationCombobox() {
                     <button
                         type="button"
                         onClick={detect}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition hover:opacity-90"
+                        className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition hover:opacity-90"
                     >
                         <FiCrosshair size={15} aria-hidden="true" />
                         Near me
