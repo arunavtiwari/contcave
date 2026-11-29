@@ -104,7 +104,7 @@ Change the shared component, never one page. Before any UI change, look at the s
 - **Copy**: sentence case, no all-caps labels, no explanatory footnotes or disclaimers ("Estimated", pricing notes), no taglines.
 - **Links**: "Show all" and "Know more" actions use `Button variant="link" size="sm"`.
 - **Tooltips**: only from `Tooltip`, never the HTML `title` attribute.
-- **Menus**: `DropdownMenuItem` with `tone="destructive"` for sign-out and delete actions; the user menu uses `size="lg"`. Menus and popovers open `MENU_OFFSET` (4px, as shadcn) from their trigger; never pass a one-off `sideOffset`.
+- **Menus**: `DropdownMenuItem` text is always shadcn's `text-sm`, regular weight, 16px icons; `size="lg"` only adds roomier padding and is for the user menu. `tone="destructive"` for sign-out and delete actions. Menus and popovers open `MENU_OFFSET` (4px, as shadcn) from their trigger; never pass a one-off `sideOffset`.
 
 ## Caching studio data
 
