@@ -613,7 +613,7 @@ export default function ListingReservation({
         <>
           <div className="p-4">
             {!setValidation.valid && (
-              <p className="mt-2 text-sm text-destructive">{setValidation.error}</p>
+              <p className="mt-2 text-sm text-danger-text">{setValidation.error}</p>
             )}
           </div>
           <hr />
@@ -638,7 +638,7 @@ export default function ListingReservation({
         minBookingMinutes={minBookingMinutes}
       />
       {slotError && (
-        <p className="px-4 pt-2 text-sm text-destructive" role="alert">{slotError}</p>
+        <p className="px-4 pt-2 text-sm text-danger-text" role="alert">{slotError}</p>
       )}
       <hr />
 
@@ -652,7 +652,7 @@ export default function ListingReservation({
           className="font-bold text-base py-4"
         />
         {!!err && (
-          <p className="mt-4 text-sm text-destructive font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
+          <p className="mt-4 text-sm text-danger-text font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
             {err}
           </p>
         )}

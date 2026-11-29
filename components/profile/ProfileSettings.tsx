@@ -76,15 +76,15 @@ const ProfileSettings = ({ profile }: Props) => {
           </ul>
         </div>
         <div className="bg-destructive/5 p-6 rounded-2xl border border-destructive/20">
-          <Heading title="Danger Zone" variant="h5" className="mb-4 text-destructive" />
-          <p className="text-destructive text-base font-bold mb-1">Deactivate Account</p>
+          <Heading title="Danger Zone" variant="h5" className="mb-4 text-danger-text" />
+          <p className="text-danger-text text-base font-bold mb-1">Deactivate Account</p>
           <p className="text-muted-foreground font-medium text-sm">
             Deactivation signs you out and hides your active listings. Your account and records are retained,
             and signing in again restores the account and listings that were active when you deactivated it.
           </p>
 
           {profile?.markedForDeletion && (
-            <div className="mt-4 rounded-xl border border-dashed border-destructive/30 bg-background p-4 text-sm text-destructive">
+            <div className="mt-4 rounded-xl border border-dashed border-destructive/30 bg-background p-4 text-sm text-danger-text">
               Account deactivation requested
               {markedForDeletionAt ? (
                 <>

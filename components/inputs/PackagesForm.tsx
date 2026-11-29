@@ -117,10 +117,10 @@ export default function PackagesForm({
                 variant="ghost"
                 rounded
                 onClick={() => removePackage(idx)}
-                className="border-border bg-background text-destructive"
+                className="border-border bg-background text-danger-text"
                 icon={IoTrashOutline}
                 aria-label={`Remove package ${idx + 1}`}
-                title="Remove package"
+                tooltip="Remove package"
               />
             </div>
 

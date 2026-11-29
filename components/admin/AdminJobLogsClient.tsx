@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useOptimistic, useState, useTransition } from "react";
 import { FiActivity, FiAlertTriangle, FiCheckCircle, FiDownload, FiEdit3, FiEye, FiRefreshCw } from "react-icons/fi";
 
-import { type AdminJobLogRow, type AdminJobLogStats, getAdminJobLogs } from "@/app/actions/adminJobLogActions";
-import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import type { AdminJobLogRow, AdminJobLogStats } from "@/app/actions/adminJobLogActions";
+import AdminFilterBar, { toolbarGroupClass } from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
+import { CompactPill } from "@/components/admin/bookings/shared";
+import JobLogsTableHeader, { JOB_LOG_COLUMNS, JOB_LOG_TABLE_CLASS } from "@/components/admin/JobLogsTableHeader";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import RowActions from "@/components/ui/RowActions";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import {
@@ -16,15 +20,17 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
-  TableHeader,
   TablePagination,
   TableRow,
   TableSkeletonRows,
 } from "@/components/ui/Table";
-import { toast } from "@/components/ui/Toast";
+import Tooltip from "@/components/ui/Tooltip";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
 import { formatISTDateTime } from "@/lib/utils";
+
+const LOGS_PATH = "/admin/dashboard/logs";
+const ALL = "ALL";
 
 type Props = {
   logs: AdminJobLogRow[];
@@ -37,8 +43,10 @@ type Props = {
   availableJobs: string[];
 };
 
+type Filters = { job: string; status: string };
+
 const KNOWN_JOBS: SelectOption[] = [
-  { value: "ALL", label: "All Schedules & Jobs" },
+  { value: ALL, label: "All Schedules & Jobs" },
   { value: "post-booking-fast", label: "post-booking-fast (10m)" },
   { value: "post-booking-complete", label: "post-booking-complete (10m)" },
   { value: "payout-splits", label: "payout-splits (30m)" },
@@ -54,28 +62,11 @@ const KNOWN_JOBS: SelectOption[] = [
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
-  { value: "ALL", label: "All Statuses" },
+  { value: ALL, label: "All Statuses" },
   { value: "SUCCESS", label: "Success" },
   { value: "PARTIAL", label: "Partial" },
   { value: "FAILED", label: "Failed" },
 ];
-
-function CompactPill({
-  label,
-  variant,
-}: {
-  label: React.ReactNode;
-  variant: React.ComponentProps<typeof Pill>["variant"];
-}) {
-  return (
-    <Pill
-      label={<span className="whitespace-nowrap">{label}</span>}
-      variant={variant}
-      size="xs"
-      className="tracking-normal"
-    />
-  );
-}
 
 function handleExportCsv(logs: AdminJobLogRow[]) {
   const headers = [
@@ -103,6 +94,15 @@ function handleExportCsv(logs: AdminJobLogRow[]) {
   downloadCustomCsv("contcave-job-logs.csv", headers, rows);
 }
 
+function logsHref({ job, status }: Filters, page: number, pageSize: number) {
+  const params = new URLSearchParams();
+  if (job !== ALL) params.set("jobName", job);
+  if (status !== ALL) params.set("status", status);
+  params.set("page", String(page));
+  params.set("pageSize", String(pageSize));
+  return `${LOGS_PATH}?${params.toString()}`;
+}
+
 export default function AdminJobLogsClient({
   logs,
   total,
@@ -113,172 +113,25 @@ export default function AdminJobLogsClient({
   selectedStatus,
   availableJobs,
 }: Props) {
-  const [logsData, setLogsData] = useState({
-    logs,
-    total,
-    page,
-    pageSize,
-    stats,
-    selectedJob,
-    selectedStatus,
-    availableJobs,
-  });
-
-  const [prevProps, setPrevProps] = useState({
-    logs,
-    total,
-    page,
-    pageSize,
-    selectedJob,
-    selectedStatus,
-  });
-
-  if (
-    logs !== prevProps.logs ||
-    total !== prevProps.total ||
-    page !== prevProps.page ||
-    pageSize !== prevProps.pageSize ||
-    selectedJob !== prevProps.selectedJob ||
-    selectedStatus !== prevProps.selectedStatus
-  ) {
-    setPrevProps({
-      logs,
-      total,
-      page,
-      pageSize,
-      selectedJob,
-      selectedStatus,
-    });
-    setLogsData({
-      logs,
-      total,
-      page,
-      pageSize,
-      stats,
-      selectedJob,
-      selectedStatus,
-      availableJobs,
-    });
-  }
-
-  const [optimisticJob, setOptimisticJob] = useState(selectedJob);
-  const [prevJob, setPrevJob] = useState(selectedJob);
-  if (selectedJob !== prevJob) {
-    setPrevJob(selectedJob);
-    setOptimisticJob(selectedJob);
-  }
-
-  const [optimisticStatus, setOptimisticStatus] = useState(selectedStatus);
-  const [prevStatus, setPrevStatus] = useState(selectedStatus);
-  if (selectedStatus !== prevStatus) {
-    setPrevStatus(selectedStatus);
-    setOptimisticStatus(selectedStatus);
-  }
-
-  const [isNavigating, startNavTransition] = useTransition();
+  const router = useRouter();
+  const [filters, setOptimisticFilters] = useOptimistic<Filters>({ job: selectedJob, status: selectedStatus });
+  const [isNavigating, startNavigation] = useTransition();
   const [selectedLog, setSelectedLog] = useState<AdminJobLogRow | null>(null);
 
-  const navigateLogs = (
-    nextJob = optimisticJob,
-    nextStatus = optimisticStatus,
-    nextPage = 1,
-    nextPageSize = logsData.pageSize
-  ) => {
-    setOptimisticJob(nextJob);
-    setOptimisticStatus(nextStatus);
-    const search = new URLSearchParams();
-    if (nextJob && nextJob !== "ALL") search.set("jobName", nextJob);
-    if (nextStatus && nextStatus !== "ALL") search.set("status", nextStatus);
-    search.set("page", String(nextPage));
-    search.set("pageSize", String(nextPageSize));
-
-    window.history.pushState(null, "", `/admin/dashboard/logs?${search.toString()}`);
-
-    startNavTransition(async () => {
-      try {
-        const res = await getAdminJobLogs({
-          page: nextPage,
-          pageSize: nextPageSize,
-          jobName: nextJob,
-          status: nextStatus,
-        });
-        setLogsData({
-          logs: res.logs,
-          total: res.total,
-          page: res.page,
-          pageSize: res.pageSize,
-          stats: res.stats,
-          selectedJob: nextJob,
-          selectedStatus: nextStatus,
-          availableJobs: res.availableJobs,
-        });
-      } catch {
-        toast.error("Failed to load job logs");
-      }
+  const navigate = (next: Filters, nextPage: number, nextPageSize = pageSize) =>
+    startNavigation(() => {
+      setOptimisticFilters(next);
+      router.push(logsHref(next, nextPage, nextPageSize), { scroll: false });
     });
-  };
 
-  useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const job = params.get("jobName") || "ALL";
-      const status = params.get("status") || "ALL";
-      const p = Number(params.get("page")) || 1;
-      const ps = Number(params.get("pageSize")) || logsData.pageSize;
-      setOptimisticJob(job);
-      setOptimisticStatus(status);
-      startNavTransition(async () => {
-        try {
-          const res = await getAdminJobLogs({
-            page: p,
-            pageSize: ps,
-            jobName: job,
-            status,
-          });
-          setLogsData({
-            logs: res.logs,
-            total: res.total,
-            page: res.page,
-            pageSize: res.pageSize,
-            stats: res.stats,
-            selectedJob: job,
-            selectedStatus: status,
-            availableJobs: res.availableJobs,
-          });
-        } catch {
-          toast.error("Failed to load job logs");
-        }
-      });
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [logsData.pageSize]);
+  const refresh = () => startNavigation(() => router.refresh());
 
-  const applyFilters = (job: string, status: string) => {
-    navigateLogs(job, status, 1, logsData.pageSize);
-  };
-
-  const hrefForPage = (targetPage: number, targetSize?: number) => {
-    const params = new URLSearchParams();
-    if (optimisticJob && optimisticJob !== "ALL") params.set("jobName", optimisticJob);
-    if (optimisticStatus && optimisticStatus !== "ALL") params.set("status", optimisticStatus);
-    params.set("page", String(targetPage));
-    params.set("pageSize", String(targetSize || logsData.pageSize));
-    return `/admin/dashboard/logs?${params.toString()}`;
-  };
-
-  // Merge any distinct jobs from database into known jobs list
-  const allJobOptions: SelectOption[] = [...KNOWN_JOBS];
-  for (const job of logsData.availableJobs) {
-    if (!allJobOptions.some((item) => item.value === job)) {
-      allJobOptions.push({ value: job, label: job });
-    }
-  }
-
-  const currentJobOption =
-    allJobOptions.find((opt) => opt.value === optimisticJob) || allJobOptions[0];
-  const currentStatusOption =
-    STATUS_OPTIONS.find((opt) => opt.value === optimisticStatus) || STATUS_OPTIONS[0];
+  const allJobOptions: SelectOption[] = [
+    ...KNOWN_JOBS,
+    ...availableJobs.filter((job) => !KNOWN_JOBS.some((item) => item.value === job)).map((job) => ({ value: job, label: job })),
+  ];
+  const currentJobOption = allJobOptions.find((opt) => opt.value === filters.job) || allJobOptions[0];
+  const currentStatusOption = STATUS_OPTIONS.find((opt) => opt.value === filters.status) || STATUS_OPTIONS[0];
 
   return (
     <AdminPage
@@ -288,46 +141,41 @@ export default function AdminJobLogsClient({
           icon={FiActivity}
           tone="info"
           label="Runs logged"
-          value={logsData.stats.totalRecorded}
+          value={stats.totalRecorded}
           subtext="Runs modifying data or encountering errors"
         />
         <StatCard
           icon={FiEdit3}
           tone="neutral"
           label="Items modified"
-          value={logsData.stats.totalModified}
+          value={stats.totalModified}
           subtext="Bookings, charges, invoices, or reminders"
         />
         <StatCard
           icon={FiCheckCircle}
           tone="success"
           label="Successful runs"
-          value={logsData.stats.successCount}
+          value={stats.successCount}
           subtext="Runs completed without failures"
         />
         <StatCard
           icon={FiAlertTriangle}
           tone="danger"
           label="Issues"
-          value={logsData.stats.failedCount + logsData.stats.partialCount}
-          subtext={`${logsData.stats.failedCount} failed, ${logsData.stats.partialCount} partial`}
+          value={stats.failedCount + stats.partialCount}
+          subtext={`${stats.failedCount} failed, ${stats.partialCount} partial`}
         />
       </StatGrid>
       )}
       toolbar={(
       <AdminFilterBar
         tabs={(
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={toolbarGroupClass}>
           <div className="w-64">
             <Select
               options={allJobOptions}
               value={currentJobOption}
-              onChange={(opt) =>
-                applyFilters(
-                  opt ? (opt as SelectOption).value : "ALL",
-                  optimisticStatus
-                )
-              }
+              onChange={(opt) => navigate({ ...filters, job: opt ? (opt as SelectOption).value : ALL }, 1)}
               size="sm"
               isSearchable
               aria-label="Filter by schedule or job"
@@ -338,20 +186,15 @@ export default function AdminJobLogsClient({
             <Select
               options={STATUS_OPTIONS}
               value={currentStatusOption}
-              onChange={(opt) =>
-                applyFilters(
-                  optimisticJob,
-                  opt ? (opt as SelectOption).value : "ALL"
-                )
-              }
+              onChange={(opt) => navigate({ ...filters, status: opt ? (opt as SelectOption).value : ALL }, 1)}
               size="sm"
               isSearchable={false}
               aria-label="Filter by execution status"
             />
           </div>
 
-          {(optimisticJob !== "ALL" || optimisticStatus !== "ALL") && (
-            <Button variant="link" size="sm" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => applyFilters("ALL", "ALL")} label="Reset filters" />
+          {(filters.job !== ALL || filters.status !== ALL) && (
+            <Button variant="link" size="sm" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => navigate({ job: ALL, status: ALL }, 1)} label="Reset filters" />
           )}
         </div>
         )}
@@ -362,7 +205,8 @@ export default function AdminJobLogsClient({
           fit
           size="sm"
           outline
-          onClick={() => navigateLogs(optimisticJob, optimisticStatus, logsData.page, logsData.pageSize)}
+          loading={isNavigating}
+          onClick={refresh}
         />
         <Button
           label="Export CSV"
@@ -370,54 +214,35 @@ export default function AdminJobLogsClient({
           fit
           size="sm"
           outline
-          onClick={() => handleExportCsv(logsData.logs)}
-          disabled={logsData.logs.length === 0 || isNavigating}
+          onClick={() => handleExportCsv(logs)}
+          disabled={logs.length === 0 || isNavigating}
         />
       </AdminFilterBar>
       )}
     >
-      {logsData.logs.length > 0 || isNavigating ? (
+      {logs.length > 0 || isNavigating ? (
         <Table
-          className="min-w-230 table-fixed"
+          className={JOB_LOG_TABLE_CLASS}
           footer={
             <TablePagination
-              page={logsData.page}
-              pageSize={logsData.pageSize}
-              total={logsData.total}
-              pageSizeOptions={[10, 20, 50]}
-              hrefForPage={hrefForPage}
-              onPageChange={(page) => navigateLogs(optimisticJob, optimisticStatus, page, logsData.pageSize)}
-              onPageSizeChange={(newSize) => navigateLogs(optimisticJob, optimisticStatus, 1, newSize)}
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              pageSizeOptions={[...ADMIN_PAGE_SIZES]}
+              hrefForPage={(target, size) => logsHref(filters, target, size || pageSize)}
+              onPageChange={(target) => navigate(filters, target)}
+              onPageSizeChange={(size) => navigate(filters, 1, size)}
               label="logs"
             />
           }
         >
-          <colgroup>
-            <col className="w-50" />
-            <col className="w-27.5" />
-            <col className="w-80" />
-            <col className="w-25" />
-            <col className="w-40" />
-            <col className="w-20" />
-          </colgroup>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Schedule / Job</TableHead>
-              <TableHead className="text-center">Status</TableHead>
-              <TableHead>Summary of Changes</TableHead>
-              <TableHead className="text-center">Modified</TableHead>
-              <TableHead>Executed At</TableHead>
-              <TableHead className="text-right">Details</TableHead>
-            </TableRow>
-          </TableHeader>
+          <JobLogsTableHeader />
           <TableBody>
             {isNavigating ? (
-              <TableSkeletonRows rows={Math.min(logsData.pageSize, 10)} columns={6} />
+              <TableSkeletonRows rows={Math.min(pageSize, 10)} columns={JOB_LOG_COLUMNS.length} />
             ) : (
-              logsData.logs.map((job) => {
-                const isSuccess = job.status === "SUCCESS";
-                const isFailed = job.status === "FAILED";
-                const variant = isSuccess ? "success" : isFailed ? "destructive" : "warning";
+              logs.map((job) => {
+                const variant = job.status === "SUCCESS" ? "success" : job.status === "FAILED" ? "destructive" : "warning";
 
                 return (
                   <TableRow key={job.id} className="align-top">
@@ -431,9 +256,9 @@ export default function AdminJobLogsClient({
                     <TableCell>
                       <div className="text-xs font-medium text-foreground">{job.summary}</div>
                       {job.error ? (
-                        <div className="mt-1 truncate text-xs text-destructive" title={job.error}>
-                          {job.error}
-                        </div>
+                        <Tooltip content={job.error}>
+                          <div className="mt-1 truncate text-xs text-danger-text">{job.error}</div>
+                        </Tooltip>
                       ) : null}
                     </TableCell>
                     <TableCell className="text-center">
@@ -443,13 +268,9 @@ export default function AdminJobLogsClient({
                       {formatISTDateTime(job.createdAt)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        icon={FiEye}
-                        isIconOnly
-                        outline
-                        aria-label="View job mutation details"
-                        tooltip="View Details"
-                        onClick={() => setSelectedLog(job)}
+                      <RowActions
+                        ariaLabel={`Actions for ${job.jobName} run`}
+                        actions={[{ label: "View details", icon: FiEye, onSelect: () => setSelectedLog(job) }]}
                       />
                     </TableCell>
                   </TableRow>
@@ -462,7 +283,6 @@ export default function AdminJobLogsClient({
         <EmptyTable label="No job logs recorded yet." />
       )}
 
-      {/* Detail Inspection Modal */}
       {selectedLog ? (
         <Modal
           isOpen={Boolean(selectedLog)}
@@ -499,7 +319,7 @@ export default function AdminJobLogsClient({
               </div>
 
               {selectedLog.error ? (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive">
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-danger-text">
                   <div className="font-semibold">Error Message:</div>
                   <div className="mt-1 font-mono">{selectedLog.error}</div>
                 </div>

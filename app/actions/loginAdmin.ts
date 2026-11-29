@@ -26,7 +26,8 @@ export async function loginAdmin(prevState: unknown, formData: FormData) {
     const ip = getClientIp(await headers());
     const ipLimit = rateLimit({ key: `admin-login:ip:${ip}`, limit: 20, windowMs: LOGIN_WINDOW_MS });
     const identityLimit = rateLimit({ key: `admin-login:identity:${ip}:${email}`, limit: 8, windowMs: LOGIN_WINDOW_MS });
-    if (!ipLimit.allowed || !identityLimit.allowed) {
+    const accountLimit = rateLimit({ key: `admin-login:account:${email}`, limit: 20, windowMs: LOGIN_WINDOW_MS });
+    if (!ipLimit.allowed || !identityLimit.allowed || !accountLimit.allowed) {
         return { error: "Too many sign-in attempts. Try again in a few minutes." };
     }
 

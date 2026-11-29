@@ -6,10 +6,9 @@ import ListingCard from "@/components/listing/ListingCard";
 import NoNearbyStudiosBanner from "@/components/listing/NoNearbyStudiosBanner";
 import { useFeedSummary } from "@/hooks/useFeedSummary";
 import { type BrowseSort, DEFAULT_BROWSE_SORT } from "@/lib/listing/browseSort";
+import { FEED_PRIORITY_CARDS } from "@/lib/listing/feedPages";
 import type { StudioFeedPage } from "@/types/listing";
 import type { SafeUser } from "@/types/user";
-
-const PRIORITY_CARDS = 4;
 
 type Props = {
   page: StudioFeedPage;
@@ -35,7 +34,7 @@ function ListingFeed({ page, currentUser, nearLabel, order = DEFAULT_BROWSE_SORT
             <ListingCard
               data={item}
               currentUser={currentUser}
-              priority={index < PRIORITY_CARDS}
+              priority={index < FEED_PRIORITY_CARDS}
               showListingBadge
               showDistance={order === "distance"}
             />

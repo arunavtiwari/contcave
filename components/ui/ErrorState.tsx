@@ -112,7 +112,7 @@ export default function ErrorState({
 
           {showDetails && (
             <div className="mt-2.5 p-3 rounded-xl bg-muted/60 border border-border text-xs font-mono text-foreground wrap-break-word overflow-x-auto max-h-48 leading-relaxed">
-              <p className="font-semibold text-destructive mb-1">{error.name}: {error.message}</p>
+              <p className="font-semibold text-danger-text mb-1">{error.name}: {error.message}</p>
               {error.stack && (
                 <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap">{error.stack}</pre>
               )}

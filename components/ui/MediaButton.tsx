@@ -7,7 +7,7 @@ import type { IconType } from "react-icons";
 import { cn } from "@/lib/utils";
 
 const mediaButton = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors after:absolute after:content-[''] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
   {
     variants: {
       tone: {
@@ -16,9 +16,9 @@ const mediaButton = cva(
         clear: "border-background/25 bg-background/5 text-background backdrop-blur-sm hover:border-background/50 hover:bg-background/15 focus-visible:border-background",
       },
       size: {
-        xs: "relative size-8 after:absolute after:-inset-1.5 after:content-[''] sm:size-6 sm:after:hidden [&_svg]:size-4 sm:[&_svg]:size-3.5",
-        sm: "size-8 [&_svg]:size-4",
-        md: "size-10 [&_svg]:size-5",
+        xs: "size-8 after:-inset-1.5 sm:size-6 sm:after:hidden [&_svg]:size-4 sm:[&_svg]:size-3.5",
+        sm: "size-8 pointer-coarse:after:-inset-1.5 [&_svg]:size-4",
+        md: "size-10 pointer-coarse:after:-inset-0.5 [&_svg]:size-5",
         lg: "size-12 [&_svg]:size-5",
       },
       reveal: {

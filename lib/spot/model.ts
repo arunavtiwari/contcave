@@ -107,16 +107,23 @@ export async function chatStream(options: RequestOptions): Promise<ChatResult> {
     );
     stream.on("text", (delta) => options.onText?.(delta));
 
-    const message = await stream.finalMessage();
-    const toolCalls = message.content
-        .filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use")
-        .map((block) => ({ id: block.id, name: block.name, arguments: JSON.stringify(block.input) }));
-    const text = message.content
-        .filter((block): block is Anthropic.TextBlock => block.type === "text")
-        .map((block) => block.text)
-        .join("");
+    let billed: Anthropic.Usage | null = null;
+    stream.on("streamEvent", (event) => {
+        if (event.type === "message_start") billed = event.message.usage;
+        else if (event.type === "message_delta" && billed) billed = { ...billed, output_tokens: event.usage.output_tokens };
+    });
 
-    await recordAiUsage({ feature: "spot.chat", model: CLAUDE_MODEL, usage: tokenUsageOf(message.usage), conversationId: options.conversationId });
-
-    return { text, toolCalls, stopReason: message.stop_reason };
+    try {
+        const message = await stream.finalMessage();
+        const toolCalls = message.content
+            .filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use")
+            .map((block) => ({ id: block.id, name: block.name, arguments: JSON.stringify(block.input) }));
+        const text = message.content
+            .filter((block): block is Anthropic.TextBlock => block.type === "text")
+            .map((block) => block.text)
+            .join("");
+        return { text, toolCalls, stopReason: message.stop_reason };
+    } finally {
+        if (billed) await recordAiUsage({ feature: "spot.chat", model: CLAUDE_MODEL, usage: tokenUsageOf(billed), conversationId: options.conversationId });
+    }
 }

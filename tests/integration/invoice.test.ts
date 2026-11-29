@@ -1,12 +1,80 @@
 import crypto from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import type { AdditionalChargeStatus } from "@prisma/client";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { trackCreated } from "../support/run-state";
+
+const createdChargeIds: string[] = [];
+
+afterAll(async () => {
+  await prisma.additionalCharge.deleteMany({ where: { id: { in: createdChargeIds } } });
+});
+
+function financialYearCode(date = new Date()) {
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" })
+    .format(date)
+    .split("-")
+    .map(Number);
+  const start = month >= 4 ? year : year - 1;
+  return `${String(start).slice(-2)}${String(start + 1).slice(-2)}`;
+}
+
+type InvoiceFixture = Awaited<ReturnType<typeof createInvoiceFixture>>;
+
+async function addChargePayment(fixture: InvoiceFixture, params: {
+  amount: number;
+  gstOwnedBy: "STUDIO" | "ARKANET";
+  chargeStatus?: AdditionalChargeStatus;
+}) {
+  const charge = await prisma.additionalCharge.create({
+    data: {
+      reservationId: fixture.reservation.id,
+      type: "SERVICE",
+      items: [{ name: "QA extra", qty: 1, unitPrice: params.amount }],
+      totalAmount: params.amount,
+      status: params.chargeStatus ?? "PAID",
+      paidAt: new Date(),
+    },
+  });
+  createdChargeIds.push(charge.id);
+  const suffix = crypto.randomUUID();
+  const transaction = await prisma.transaction.create({
+    data: {
+      userId: fixture.customer.id,
+      listingId: fixture.listing.id,
+      reservationId: fixture.reservation.id,
+      bookingId: fixture.reservation.bookingId,
+      additionalChargeId: charge.id,
+      purpose: "ADDITIONAL_CHARGE",
+      amount: params.amount,
+      currency: "INR",
+      status: "SUCCESS",
+      description: "QA additional charge",
+      paymentMethod: "Cashfree",
+      cfTxnRef: `qa_charge_txn_${suffix}`,
+      cfOrderId: `qa_charge_order_${suffix}`,
+      gstOwnedBy: params.gstOwnedBy,
+      baseAmountBeforeGst: params.amount / 1.18,
+      metadata: { type: "SERVICE" },
+    },
+  });
+  trackCreated("transaction", transaction.id);
+  return transaction;
+}
+
+async function customerInvoicesFor(reservationId: string) {
+  const invoices = await prisma.invoice.findMany({
+    where: { reservationId, documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] } },
+    orderBy: { createdAt: "asc" },
+  });
+  invoices.forEach((invoice) => trackCreated("invoice", invoice.id));
+  return invoices;
+}
 
 function ymd(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -155,36 +223,85 @@ async function createInvoiceFixture(params: {
 }
 
 describe("enterprise invoice service", () => {
-  it("concurrent customer invoice generation is idempotent and stores one invoice", async () => {
+  it("concurrent booking-end and payment invoicing store one invoice per payment", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `cust-${Date.now()}`,
       ownerHasGst: true,
     });
 
-    const results = await Promise.all([
-      InvoiceService.ensureCustomerInvoiceForTransaction(fixture.transaction.id),
+    const [first, second, ensured] = await Promise.all([
+      InvoiceService.issueBookingEndInvoices(fixture.reservation.id),
+      InvoiceService.issueBookingEndInvoices(fixture.reservation.id),
       InvoiceService.ensureCustomerInvoiceForTransaction(fixture.transaction.id),
     ]);
-    results.forEach((result) => trackCreated("invoice", result.invoice.id));
+    const invoices = await customerInvoicesFor(fixture.reservation.id);
 
-    expect(results[0].invoice.id).toBe(results[1].invoice.id);
-    expect(results[0].invoice.invoiceNumber).toBe(results[1].invoice.invoiceNumber);
-    expect(results[0].invoice.documentType).toBe("CUSTOMER_STUDIO_TAX_INVOICE");
-    expect(results[0].invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-\d{3,}$/);
-    expect(results[0].invoice.igstAmount).toBe(180);
-    expect(results[0].invoice.cgstAmount).toBe(0);
-    expect(results[0].invoice.sgstAmount).toBe(0);
-    expect(results[0].invoice.invoiceUrl).toMatch(new RegExp(`^r2-private://users/${fixture.customer.id}/billing/invoices/`));
+    expect([...first, ...second].every((result) => result.ok)).toBe(true);
+    expect(invoices).toHaveLength(1);
+    const [invoice] = invoices;
+    expect(ensured.invoice.id).toBe(invoice.id);
+    expect(invoice.transactionIds).toEqual([fixture.transaction.id]);
+    expect(invoice.documentType).toBe("CUSTOMER_STUDIO_TAX_INVOICE");
+    expect(invoice.invoiceNumber).toMatch(new RegExp(`^ST[0-9A-Z]{4}-${financialYearCode()}-\\d{3,}$`));
+    expect(invoice.igstAmount).toBe(180);
+    expect(invoice.cgstAmount).toBe(0);
+    expect(invoice.sgstAmount).toBe(0);
+    expect(invoice.invoiceUrl).toMatch(new RegExp(`^r2-private://users/${fixture.customer.id}/billing/invoices/`));
 
-    const invoiceCount = await prisma.invoice.count({
-      where: { transactionId: fixture.transaction.id },
-    });
-    expect(invoiceCount).toBe(1);
+    expect(await prisma.invoiceIdempotencyLock.count({
+      where: { idempotencyKey: `customer:final:${fixture.reservation.id}` },
+    })).toBe(1);
+    expect(await prisma.invoiceIdempotencyLock.count({
+      where: { idempotencyKey: `customer:${fixture.reservation.id}` },
+    })).toBe(0);
+  });
 
-    const lockCount = await prisma.invoiceIdempotencyLock.count({
-      where: { idempotencyKey: `CUSTOMER_STUDIO_TAX_INVOICE:${fixture.transaction.id}` },
-    });
-    expect(lockCount).toBe(1);
+  it("the customer invoice issuer comes from the GST status recorded on the payment", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `recorded-gst-${Date.now()}`, ownerHasGst: true });
+    await prisma.transaction.update({ where: { id: fixture.transaction.id }, data: { gstOwnedBy: "ARKANET" } });
+
+    const results = await InvoiceService.issueBookingEndInvoices(fixture.reservation.id);
+    const invoices = await customerInvoicesFor(fixture.reservation.id);
+
+    expect(results).toEqual([{ invoiceId: invoices[0].id, ok: true }]);
+    expect(invoices[0].documentType).toBe("CUSTOMER_ARKANET_TAX_INVOICE");
+    expect(invoices[0].issuerType).toBe("ARKANET");
+  });
+
+  it("a combined invoice is refused when its payments were recorded under different GST status", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `mixed-gst-${Date.now()}`, ownerHasGst: true });
+    await addChargePayment(fixture, { amount: 590, gstOwnedBy: "ARKANET" });
+
+    const results = await InvoiceService.issueBookingEndInvoices(fixture.reservation.id);
+
+    expect(results).toHaveLength(1);
+    expect(results[0].ok).toBe(false);
+    expect(results[0].error).toMatch(/different GST status/);
+    expect(await customerInvoicesFor(fixture.reservation.id)).toHaveLength(0);
+  });
+
+  it("a charge paid after a failed booking-end attempt joins the final invoice, and a later charge gets its own", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `late-charge-${Date.now()}`, ownerHasGst: false });
+    await prisma.listing.update({ where: { id: fixture.listing.id }, data: { propertyStateCode: null } });
+    expect((await InvoiceService.issueBookingEndInvoices(fixture.reservation.id))[0].ok).toBe(false);
+    await prisma.listing.update({ where: { id: fixture.listing.id }, data: { propertyStateCode: "07" } });
+
+    const charge = await addChargePayment(fixture, { amount: 590, gstOwnedBy: "ARKANET" });
+    const sent = await InvoiceService.sendCustomerInvoice(charge.id);
+    const [final] = await customerInvoicesFor(fixture.reservation.id);
+    expect(sent.id).toBe(final.id);
+    expect(final.transactionIds).toEqual([fixture.transaction.id, charge.id]);
+    expect(final.totalAmount).toBe(1770);
+
+    const laterCharge = await addChargePayment(fixture, { amount: 118, gstOwnedBy: "ARKANET" });
+    await InvoiceService.sendCustomerInvoice(laterCharge.id);
+    expect(await InvoiceService.issueMissingBookingEndInvoices(1, fixture.reservation.id)).toEqual([]);
+
+    const invoices = await customerInvoicesFor(fixture.reservation.id);
+    expect(invoices).toHaveLength(2);
+    expect(invoices[1].transactionId).toBe(laterCharge.id);
+    expect(invoices[1].transactionIds).toEqual([]);
+    expect(invoices[1].totalAmount).toBe(118);
   });
 
   it("two studios whose ids end the same still get their own invoice series", async () => {
@@ -198,8 +315,9 @@ describe("enterprise invoice service", () => {
     trackCreated("invoice", firstInvoice.invoice.id);
     trackCreated("invoice", secondInvoice.invoice.id);
 
-    expect(firstInvoice.invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-001$/);
-    expect(secondInvoice.invoice.invoiceNumber).toMatch(/^ST[0-9A-Z]{4}-2627-001$/);
+    const firstOfSeries = new RegExp(`^ST[0-9A-Z]{4}-${financialYearCode()}-001$`);
+    expect(firstInvoice.invoice.invoiceNumber).toMatch(firstOfSeries);
+    expect(secondInvoice.invoice.invoiceNumber).toMatch(firstOfSeries);
     expect(secondInvoice.invoice.invoiceNumber).not.toBe(firstInvoice.invoice.invoiceNumber);
     expect(secondInvoice.invoice.invoiceNumber.length).toBeLessThanOrEqual(16);
     await prisma.invoiceSeriesCode.deleteMany({ where: { ownerId: { in: [first.owner.id, second.owner.id] } } });
@@ -242,7 +360,7 @@ describe("enterprise invoice service", () => {
 
     expect(result.invoice.documentType).toBe("CUSTOMER_ARKANET_TAX_INVOICE");
     expect(result.invoice.issuerType).toBe("ARKANET");
-    expect(result.invoice.invoiceNumber).toMatch(/^CC-2627-\d{3,}$/);
+    expect(result.invoice.invoiceNumber).toMatch(new RegExp(`^CC-${financialYearCode()}-\\d{3,}$`));
     expect(result.invoice.igstAmount).toBe(180);
     expect(result.invoice.cgstAmount).toBe(0);
     expect(result.invoice.sgstAmount).toBe(0);
@@ -352,7 +470,7 @@ describe("enterprise invoice service", () => {
 
     expect(first!.invoice.id).toBe(second!.invoice.id);
     expect(first!.invoice.documentType).toBe("OWNER_MONTHLY_COMMISSION_INVOICE");
-    expect(first!.invoice.invoiceNumber).toMatch(/^CCM-2627-\d{3,}$/);
+    expect(first!.invoice.invoiceNumber).toMatch(new RegExp(`^CCM-${financialYearCode(monthEnd)}-\\d{3,}$`));
     expect(first!.invoice.igstAmount).toBe(21.6);
     expect(first!.invoice.cgstAmount).toBe(0);
     expect(first!.invoice.sgstAmount).toBe(0);
@@ -404,6 +522,27 @@ describe("enterprise invoice service", () => {
     })).toBe(1);
   });
 
+  it("monthly commission leaves out a payment still under review", async () => {
+    const bookingDate = new Date("2026-08-12T05:30:00.000Z");
+    const fixture = await createInvoiceFixture({ suffix: `month-review-${Date.now()}`, ownerHasGst: true, bookingDate });
+    await prisma.reservation.update({
+      where: { id: fixture.reservation.id },
+      data: { checkedInAt: bookingDate, completedAt: new Date("2026-08-12T07:30:00.000Z") },
+    });
+    await addChargePayment(fixture, { amount: 5900, gstOwnedBy: "STUDIO", chargeStatus: "PAYMENT_REVIEW_REQUIRED" });
+
+    const result = await InvoiceService.ensureMonthlyOwnerInvoice({
+      ownerId: fixture.owner.id,
+      periodStart: new Date("2026-07-31T18:30:00.000Z"),
+      periodEnd: new Date("2026-08-31T18:29:59.999Z"),
+      documentType: "OWNER_MONTHLY_COMMISSION_INVOICE",
+    });
+    trackCreated("invoice", result!.invoice.id);
+
+    expect(result!.invoice.amount).toBe(120);
+    expect((result!.invoice.totals as { bookingCount: number }).bookingCount).toBe(1);
+  });
+
   it("non-GST owner bill of supply is generated without tax invoice commission type", async () => {
     const fixture = await createInvoiceFixture({
       suffix: `nongst-${Date.now()}`,
@@ -419,17 +558,18 @@ describe("enterprise invoice service", () => {
       },
     });
 
+    const periodEnd = new Date("2026-07-31T18:20:00.000Z");
     const statement = await InvoiceService.ensureMonthlyOwnerInvoice({
       ownerId: fixture.owner.id,
       periodStart: new Date("2026-06-30T18:30:00.000Z"),
-      periodEnd: new Date("2026-07-31T18:20:00.000Z"),
+      periodEnd,
       documentType: "OWNER_MONTHLY_BILL_OF_SUPPLY",
     });
 
     expect(statement).not.toBeNull();
     trackCreated("invoice", statement!.invoice.id);
     expect(statement!.invoice.documentType).toBe("OWNER_MONTHLY_BILL_OF_SUPPLY");
-    expect(statement!.invoice.invoiceNumber).toMatch(/^BOS[0-9A-Z]{4}-2627-\d{3,}$/);
+    expect(statement!.invoice.invoiceNumber).toMatch(new RegExp(`^BOS[0-9A-Z]{4}-${financialYearCode(periodEnd)}-\\d{3,}$`));
     expect(statement!.invoice.gstAmount).toBe(0);
     expect(JSON.stringify(statement!.invoice.lineItems)).not.toMatch(/TDS|194C|194H|Form 16A/i);
   });

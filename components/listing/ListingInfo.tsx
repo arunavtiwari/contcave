@@ -290,6 +290,7 @@ function ListingInfo({
   const maximumPax = fullListing?.maximumPax ?? 0;
   const minimumBookingHours = fullListing?.minimumBookingHours ?? "";
   const type = Array.isArray(fullListing?.type) ? fullListing.type : [];
+  const ratingCount = Math.max(fullListing.reviewCount ?? 0, reviews.length);
 
   const handleReviewSubmit = async () => {
     if (isReviewSubmitting) return;
@@ -535,8 +536,8 @@ function ListingInfo({
           <div className="flex items-center justify-between">
             <Heading as="h2" title="Reviews" variant="h5" />
             <div className="text-lg font-semibold flex items-center gap-1.5">
-              <span className="text-2xl">{reviews.length}</span>
-              <span className="text-muted-foreground text-sm font-medium uppercase tracking-wider">Ratings</span>
+              <span className="text-2xl">{ratingCount}</span>
+              <span className="text-muted-foreground text-sm font-medium">{ratingCount === 1 ? "Rating" : "Ratings"}</span>
             </div>
           </div>
 

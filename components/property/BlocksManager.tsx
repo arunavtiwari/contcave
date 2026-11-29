@@ -240,7 +240,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                                     variant="ghost"
                                     icon={IoTrashOutline}
                                     onClick={() => handleDeleteBlock(block.id)}
-                                    className="text-destructive hover:bg-destructive/10"
+                                    className="text-danger-text hover:bg-destructive/10"
                                     aria-label="Delete block"
                                 />
                             </div>

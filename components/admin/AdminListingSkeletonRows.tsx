@@ -1,6 +1,5 @@
 import React from "react";
 
-import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
 import Skeleton from "@/components/ui/Skeleton";
 import {
@@ -15,6 +14,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export const NAME_COLUMN_WIDTH = "w-80";
+
+const RowActionsSkeleton = () => <Skeleton className="ml-auto size-11 rounded-xl sm:size-9" />;
 
 export function AdminListingSkeletonRows({ count = 6 }: { count?: number }) {
   return (
@@ -47,10 +48,7 @@ export function AdminListingSkeletonRows({ count = 6 }: { count?: number }) {
             <Skeleton className="h-4 w-24 rounded-md" />
           </TableCell>
           <TableCell className="text-right">
-            <div className="flex items-center justify-end gap-1.5">
-              <Skeleton className="size-8 rounded-lg" />
-              <Skeleton className="size-8 rounded-lg" />
-            </div>
+            <RowActionsSkeleton />
           </TableCell>
         </TableRow>
       ))}
@@ -81,10 +79,7 @@ export function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
             <Skeleton className="h-5 w-24 rounded-full" />
           </TableCell>
           <TableCell className="text-right">
-            <div className="flex items-center justify-end gap-2">
-              <Skeleton className="h-4 w-12 rounded-md" />
-              <Skeleton className="h-4 w-14 rounded-md" />
-            </div>
+            <RowActionsSkeleton />
           </TableCell>
         </TableRow>
       ))}
@@ -92,48 +87,47 @@ export function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
   );
 }
 
-function AdminListingsTableSkeleton({ count = 10 }: { count?: number }) {
-  return (
-    <Table
-      footer={
-        <TablePagination
-          page={1}
-          pageSize={count}
-          total={0}
-          label="listings"
-          className="opacity-50 pointer-events-none"
-        />
-      }
-    >
-      <TableHeader>
-        <TableRow>
-          <TableHead className={NAME_COLUMN_WIDTH}>Name</TableHead>
-          <TableHead>Host</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Price</TableHead>
-          <TableHead>Submitted</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <AdminListingSkeletonRows count={count} />
-      </TableBody>
-    </Table>
-  );
-}
+const LISTING_COLUMNS = {
+  STANDARD: ["Name", "Host", "Status", "Price", "Submitted", "Actions"],
+  CURATED: ["Name", "City", "Enquiries", "Status", "Outreach status", "Actions"],
+} as const;
 
-export function AdminListingsPageSkeleton() {
+type ListingView = keyof typeof LISTING_COLUMNS;
+
+const LISTING_COLUMN_ALIGN: Record<string, string | undefined> = {
+  Status: "text-center",
+  "Outreach status": "text-center",
+  Price: "text-right",
+  Enquiries: "text-right",
+  Actions: "text-right",
+};
+
+const SKELETON_ROWS = 10;
+
+export function AdminListingsPageSkeleton({ view }: { view: ListingView }) {
+  const columns = LISTING_COLUMNS[view];
+  const Rows = view === "CURATED" ? CuratedListingSkeletonRows : AdminListingSkeletonRows;
   return (
-    <div className="w-full space-y-6" aria-label="Loading listings">
-      <AdminFilterBarSkeleton tabs={2} controls={[]} />
-      <AdminPageSkeleton
-        label="Loading listings"
-        stats={{ count: 4, columns: 4 }}
-        toolbar={{ tabs: 4, controls: ["w-full sm:w-72", "w-full sm:w-56"] }}
+    <AdminPageSkeleton
+      label="Loading listings"
+      stats={{ count: 4, columns: 4 }}
+      toolbar={{ tabs: [2, 4], controls: ["w-full sm:w-72", "w-full sm:w-56", ...(view === "CURATED" ? ["w-full sm:w-36"] : [])] }}
+    >
+      <Table
+        footer={<TablePagination page={1} pageSize={SKELETON_ROWS} total={0} label="listings" className="pointer-events-none opacity-50" />}
       >
-        <AdminListingsTableSkeleton count={10} />
-      </AdminPageSkeleton>
-    </div>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column) => (
+              <TableHead key={column} className={column === "Name" ? NAME_COLUMN_WIDTH : LISTING_COLUMN_ALIGN[column]}>{column}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <Rows count={SKELETON_ROWS} />
+        </TableBody>
+      </Table>
+    </AdminPageSkeleton>
   );
 }
 

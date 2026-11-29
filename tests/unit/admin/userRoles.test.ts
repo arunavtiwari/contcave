@@ -85,8 +85,8 @@ describe("users page URLs", () => {
         expect(adminUsersQuerySchema.parse({ tab: "FINANCE", page: "2", pageSize: "50", search: " priya " }))
             .toEqual({ tab: "FINANCE", page: 2, pageSize: 50, search: "priya" });
         expect(adminUsersQuerySchema.parse({ tab: "ROOT", page: "-3", pageSize: "5000", search: ["a", "b"] }))
-            .toEqual({ tab: "all", page: 1, pageSize: 20, search: undefined });
-        expect(adminUsersQuerySchema.parse({})).toEqual({ tab: "all", page: 1, pageSize: 20, search: undefined });
+            .toEqual({ tab: "all", page: 1, pageSize: 10, search: undefined });
+        expect(adminUsersQuerySchema.parse({})).toEqual({ tab: "all", page: 1, pageSize: 10, search: undefined });
     });
 });
 

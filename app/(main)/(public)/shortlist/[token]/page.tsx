@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowUpRight, LuBadgeCheck, LuCalendarDays, LuMapPin, LuMaximize2, LuUsers } from "react-icons/lu";
+import { LuCalendarDays } from "react-icons/lu";
 
+import getCurrentUser from "@/app/actions/getCurrentUser";
 import Container from "@/components/layout/Container";
 import PublicPageShell from "@/components/layout/PublicPageShell";
-import { listingPath } from "@/lib/listing/seo";
+import ListingCard from "@/components/listing/ListingCard";
+import { FEED_PRIORITY_CARDS } from "@/lib/listing/feedPages";
 import { ListingService } from "@/lib/listing/service";
+import { loadStudioCards } from "@/lib/listing/studioCards";
 import prisma from "@/lib/prismadb";
 import { pluralize } from "@/lib/strings";
-import { formatINR, formatNumber } from "@/lib/utils";
 
 export const metadata: Metadata = {
     title: "Your studio shortlist",
@@ -30,41 +30,24 @@ async function loadShortlist(token: string) {
     const shortlist = await prisma.spotShortlist.findUnique({ where: { token } });
     if (!shortlist || shortlist.expiresAt < new Date()) return null;
 
-    const publicIds = await ListingService.getPublicListingIds(shortlist.listingIds);
-    const listings = await prisma.listing.findMany({
-        where: { id: { in: publicIds } },
-        select: {
-            id: true,
-            slug: true,
-            title: true,
-            imageSrc: true,
-            locationValue: true,
-            price: true,
-            priceRangeMin: true,
-            priceRangeMax: true,
-            maximumPax: true,
-            carpetArea: true,
-            listingType: true,
-        },
-    });
-    const order = new Map(shortlist.listingIds.map((id, index) => [id, index]));
-    listings.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    return { shortlist, listings };
+    const publicIds = new Set(await ListingService.getPublicListingIds(shortlist.listingIds));
+    const studios = await loadStudioCards(shortlist.listingIds.filter((id) => publicIds.has(id)));
+    return { shortlist, studios };
 }
 
 export default async function ShortlistPage({ params }: { params: Promise<{ token: string }> }) {
     const { token } = await params;
-    const data = await loadShortlist(token);
+    const [data, currentUser] = await Promise.all([loadShortlist(token), getCurrentUser()]);
     if (!data) notFound();
-    const { shortlist, listings } = data;
+    const { shortlist, studios } = data;
 
     return (
         <PublicPageShell>
             <Container>
                 <header className="max-w-2xl py-10 md:py-14">
-                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Shortlist</p>
+                    <p className="text-sm font-medium text-muted-foreground">Shortlist</p>
                     <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-                        {pluralize(listings.length, "studio")} picked for your shoot
+                        {pluralize(studios.length, "studio")} picked for your shoot
                     </h1>
                     {shortlist.note && <p className="mt-3 text-base leading-7 text-muted-foreground">{shortlist.note}</p>}
                     {shortlist.date && (
@@ -75,72 +58,20 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                     )}
                 </header>
 
-                {listings.length === 0 ? (
+                {studios.length === 0 ? (
                     <p className="pb-20 text-muted-foreground">These studios are no longer listed. Start a new search to see what&apos;s available now.</p>
                 ) : (
-                    <ol className="grid gap-6 pb-20 sm:grid-cols-2 lg:grid-cols-3">
-                        {listings.map((listing, index) => {
-                            const curated = listing.listingType === "CURATED";
-                            const price = listing.price
-                                ? formatINR(listing.price)
-                                : listing.priceRangeMin && listing.priceRangeMax
-                                    ? `${formatINR(listing.priceRangeMin)}–${formatINR(listing.priceRangeMax)}`
-                                    : null;
-                            return (
-                                <li key={listing.id}>
-                                    <Link
-                                        href={listingPath(listing)}
-                                        className="group block overflow-hidden rounded-2xl border border-border bg-background transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground"
-                                    >
-                                        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                                            {listing.imageSrc[0] ? (
-                                                <Image
-                                                    src={listing.imageSrc[0]}
-                                                    alt={listing.title}
-                                                    fill
-                                                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                                                    priority={index < 3}
-                                                />
-                                            ) : null}
-                                            <span className="absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-xs font-semibold tabular-nums text-foreground backdrop-blur">
-                                                {index + 1}
-                                            </span>
-                                            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-foreground backdrop-blur">
-                                                {!curated && <LuBadgeCheck size={12} aria-hidden />}
-                                                {curated ? "Curated" : "Verified"}
-                                            </span>
-                                        </div>
-                                        <div className="p-4">
-                                            <div className="flex items-start justify-between gap-3">
-                                                <h2 className="line-clamp-2 text-base font-semibold leading-6 text-foreground">{listing.title}</h2>
-                                                <LuArrowUpRight size={18} className="mt-0.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
-                                            </div>
-                                            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                                                <LuMapPin size={13} aria-hidden />
-                                                {listing.locationValue}
-                                            </p>
-                                            <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-4">
-                                                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                                    {listing.maximumPax ? (
-                                                        <li className="flex items-center gap-1.5"><LuUsers size={12} aria-hidden />Up to {listing.maximumPax}</li>
-                                                    ) : null}
-                                                    {listing.carpetArea ? (
-                                                        <li className="flex items-center gap-1.5"><LuMaximize2 size={12} aria-hidden />{formatNumber(listing.carpetArea)} sq ft</li>
-                                                    ) : null}
-                                                </ul>
-                                                {price && (
-                                                    <p className="shrink-0 text-base font-semibold tabular-nums text-foreground">
-                                                        {price}
-                                                        <span className="text-sm font-normal text-muted-foreground">/hr</span>
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </Link>
-                                </li>
-                            );
-                        })}
+                    <ol className="grid grid-cols-1 gap-8 pb-20 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {studios.map((studio, index) => (
+                            <li key={studio.id}>
+                                <ListingCard
+                                    data={studio}
+                                    currentUser={currentUser}
+                                    priority={index < FEED_PRIORITY_CARDS}
+                                    showListingBadge
+                                />
+                            </li>
+                        ))}
                     </ol>
                 )}
             </Container>

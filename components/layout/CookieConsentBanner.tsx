@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuCookie, LuSettings } from "react-icons/lu";
 
 import { useConsent } from "@/components/providers/ConsentProvider";
@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button";
 import Switch from "@/components/ui/Switch";
 
 const CONSENT_TYPES = [
-    { type: "necessary", label: "Strictly Necessary", description: "Required for technical site operation." },
+    { type: "necessary", label: "Strictly necessary", description: "Required for technical site operation." },
     { type: "analytics", label: "Analytics", description: "Help us optimize the user experience." },
     { type: "marketing", label: "Marketing", description: "Personalized content and advertising." },
 ] as const;
@@ -19,6 +19,8 @@ const CookieConsentBanner = () => {
     const [isVisible, setIsVisible] = useState(false);
     const [isManaging, setIsManaging] = useState(false);
     const [tempConsent, setTempConsent] = useState(consent);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const [focusRequest, setFocusRequest] = useState(0);
 
     useEffect(() => {
         if (isInitialized) {
@@ -38,8 +40,18 @@ const CookieConsentBanner = () => {
         if (isPreferencesOpen) {
             setIsManaging(true);
             setIsVisible(true);
+            setFocusRequest((request) => request + 1);
         }
     }, [isPreferencesOpen]);
+
+    useEffect(() => {
+        if (focusRequest) panelRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    }, [focusRequest]);
+
+    const showManage = (managing: boolean) => {
+        setIsManaging(managing);
+        setFocusRequest((request) => request + 1);
+    };
 
     if (!isInitialized) return null;
 
@@ -68,16 +80,16 @@ const CookieConsentBanner = () => {
                     role="dialog"
                     aria-label="Cookie preferences"
                 >
-                    <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-background/70 p-4 backdrop-blur-md">
+                    <div ref={panelRef} className="relative overflow-hidden rounded-2xl border border-border bg-background p-4">
                         <div className="relative z-10">
                             {!isManaging ? (
                                 <>
                                     <div className="mb-1.5 flex items-center gap-2">
-                                        <LuCookie size={18} className="shrink-0 text-foreground/80" aria-hidden="true" />
-                                        <p className="text-sm font-semibold text-foreground">Cookie Preferences</p>
+                                        <LuCookie size={18} className="shrink-0 text-foreground" aria-hidden="true" />
+                                        <p className="text-sm font-semibold text-foreground">Cookie preferences</p>
                                     </div>
                                     <div className="mb-3">
-                                        <p className="text-xs leading-relaxed text-foreground/70">
+                                        <p className="text-xs leading-relaxed text-foreground">
                                             We use cookies to run the site, understand traffic and measure our ads. Choose what you&apos;re happy with.
                                         </p>
                                     </div>
@@ -88,7 +100,7 @@ const CookieConsentBanner = () => {
                                             size="sm"
                                             variant="outline"
                                             icon={LuSettings}
-                                            onClick={() => setIsManaging(true)}
+                                            onClick={() => showManage(true)}
                                         />
                                     </div>
                                 </>
@@ -117,13 +129,13 @@ const CookieConsentBanner = () => {
                                     </div>
                                     <div className="flex gap-3 pt-4">
                                         <Button
-                                            label="Save Preferences"
+                                            label="Save preferences"
                                             onClick={handleSaveSettings}
                                         />
                                         <Button
                                             label="Back"
                                             variant="outline"
-                                            onClick={() => setIsManaging(false)}
+                                            onClick={() => showManage(false)}
                                         />
                                     </div>
                                 </motion.div>

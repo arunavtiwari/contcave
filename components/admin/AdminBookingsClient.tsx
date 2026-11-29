@@ -2,17 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { FiAlertCircle, FiCalendar, FiDownload, FiFileText, FiPlus, FiRepeat, FiSend, FiTrendingUp } from "react-icons/fi";
 import { toast } from "sonner";
 
 import {
-  AdminAuditRow,
-  AdminBookingRow,
-  AdminInvoiceRow,
-  AdminPayoutRow,
-  AdminVoucherRow,
-  getAdminBookingOperations,
+  type AdminDocumentRow,
+  type AdminPayoutRow,
+  type getAdminBookingOperations,
   markPayoutPaidManuallyAction,
   retryAdminInvoiceEmailAction,
   retryAdminVoucherEmailAction,
@@ -23,16 +20,16 @@ import AdminTabs from "@/components/admin/AdminTabs";
 import AuditTable from "@/components/admin/bookings/AuditTable";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
 import BookingsTable from "@/components/admin/bookings/BookingsTable";
-import InvoicesTable from "@/components/admin/bookings/InvoicesTable";
+import DocumentsTable from "@/components/admin/bookings/DocumentsTable";
 import PayoutsTable from "@/components/admin/bookings/PayoutsTable";
 import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
-import VouchersTable from "@/components/admin/bookings/VouchersTable";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import { TablePagination } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabsFor } from "@/lib/admin/bookingTabs";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCsv } from "@/lib/csv";
 import { can } from "@/lib/user/permissions";
 import { formatINR } from "@/lib/utils";
@@ -43,39 +40,29 @@ const CreateOfflineBookingModal = dynamic(
   { ssr: false }
 );
 
-type Props = {
-  bookings: AdminBookingRow[];
-  activeTab: Tab;
-  operationPage: number;
-  operationPageSize: number;
-  operationTotal: number;
-  tabCounts: Partial<Record<Tab, number>>;
-  customerInvoiceTotal: number;
-  pendingCustomerInvoiceTotal: number;
-  ownerInvoices: AdminInvoiceRow[];
-  vouchers: AdminVoucherRow[];
-  failures: AdminInvoiceRow[];
-  failedVouchers: AdminVoucherRow[];
-  payouts: AdminPayoutRow[];
-  audits: AdminAuditRow[];
-  role: UserRole;
+const BOOKINGS_PATH = "/admin/dashboard/bookings";
+
+const DOCUMENT_EMPTY_LABELS: Partial<Record<AdminBookingTab, string>> = {
+  ownerInvoices: "No owner invoices yet.",
+  vouchers: "No receipts or refunds yet.",
+  failures: "No failed documents.",
 };
 
-type Tab = AdminBookingTab;
+type Props = Awaited<ReturnType<typeof getAdminBookingOperations>> & { role: UserRole };
+
+const bookingsHref = (tab: AdminBookingTab, page: number, pageSize: number) =>
+  `${BOOKINGS_PATH}?${new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) }).toString()}`;
 
 export default function AdminBookingsClient({
-  bookings,
-  activeTab: tab,
+  activeTab,
   operationPage,
   operationPageSize,
   operationTotal,
   tabCounts,
   customerInvoiceTotal,
   pendingCustomerInvoiceTotal,
-  ownerInvoices,
-  vouchers,
-  failures,
-  failedVouchers,
+  bookings,
+  documents,
   payouts,
   audits,
   role,
@@ -83,147 +70,37 @@ export default function AdminBookingsClient({
   const router = useRouter();
   const canManage = can(role, "bookings.manage");
   const tabs = bookingTabsFor(role);
-  const allows = (key: Tab) => tabs.some((item) => item.key === key);
-  const [data, setData] = useState({
-    bookings,
-    activeTab: tab,
-    operationPage,
-    operationPageSize,
-    operationTotal,
-    tabCounts,
-    customerInvoiceTotal,
-    pendingCustomerInvoiceTotal,
-    ownerInvoices,
-    vouchers,
-    failures,
-    failedVouchers,
-    payouts,
-    audits,
-  });
-
-  const [prevProps, setPrevProps] = useState({
-    bookings,
-    activeTab: tab,
-    operationPage,
-    operationPageSize,
-    operationTotal,
-  });
-
-  if (
-    bookings !== prevProps.bookings ||
-    tab !== prevProps.activeTab ||
-    operationPage !== prevProps.operationPage ||
-    operationPageSize !== prevProps.operationPageSize ||
-    operationTotal !== prevProps.operationTotal
-  ) {
-    setPrevProps({
-      bookings,
-      activeTab: tab,
-      operationPage,
-      operationPageSize,
-      operationTotal,
-    });
-    setData({
-      bookings,
-      activeTab: tab,
-      operationPage,
-      operationPageSize,
-      operationTotal,
-      tabCounts,
-      customerInvoiceTotal,
-      pendingCustomerInvoiceTotal,
-      ownerInvoices,
-      vouchers,
-      failures,
-      failedVouchers,
-      payouts,
-      audits,
-    });
-  }
-
-  const [optimisticTab, setOptimisticTab] = useState<Tab>(tab);
-  const [prevTab, setPrevTab] = useState<Tab>(tab);
-  if (tab !== prevTab) {
-    setPrevTab(tab);
-    setOptimisticTab(tab);
-  }
-
-  const [isNavigating, startNavTransition] = useTransition();
-  const [pendingInvoiceId, setPendingInvoiceId] = useState<string | null>(null);
-  const [pendingVoucherId, setPendingVoucherId] = useState<string | null>(null);
+  const allows = (key: AdminBookingTab) => tabs.some((item) => item.key === key);
+  const [tab, setOptimisticTab] = useOptimistic(activeTab);
+  const [isNavigating, startNavigation] = useTransition();
+  const [pendingDocumentId, setPendingDocumentId] = useState<string | null>(null);
   const [manualPayout, setManualPayout] = useState<AdminPayoutRow | null>(null);
   const [manualPayoutReference, setManualPayoutReference] = useState("");
   const [isCreateOfflineBookingModalOpen, setIsCreateOfflineBookingModalOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const { selectedBooking, bookingDetail, openBookingDetail, closeBookingDetail } = useBookingDetail();
 
-  const navigateTab = (
-    nextTab: Tab,
-    nextPage = 1,
-    nextPageSize = data.operationPageSize
-  ) => {
-    setOptimisticTab(nextTab);
-    const search = new URLSearchParams({
-      tab: nextTab,
-      page: String(nextPage),
-      pageSize: String(nextPageSize),
+  const navigate = (nextTab: AdminBookingTab, page: number, pageSize: number) =>
+    startNavigation(() => {
+      setOptimisticTab(nextTab);
+      router.push(bookingsHref(nextTab, page, pageSize), { scroll: false });
     });
-    window.history.pushState(null, "", `/admin/dashboard/bookings?${search.toString()}`);
 
-    startNavTransition(async () => {
-      try {
-        const res = await getAdminBookingOperations({
-          tab: nextTab,
-          page: nextPage,
-          pageSize: nextPageSize,
-        });
-        setData(res);
-        setOptimisticTab(res.activeTab);
-      } catch {
-        toast.error("Failed to load booking operations");
-      }
-    });
-  };
+  const activeRows: Array<Record<string, unknown>> =
+    tab === "bookings" ? bookings : tab === "payouts" ? payouts : tab === "audit" ? audits : documents;
 
-  useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const t = (params.get("tab") as Tab) || "bookings";
-      const p = Number(params.get("page")) || 1;
-      const ps = Number(params.get("pageSize")) || data.operationPageSize;
-      setOptimisticTab(t);
-      startNavTransition(async () => {
-        try {
-          const res = await getAdminBookingOperations({ tab: t, page: p, pageSize: ps });
-          setData(res);
-          setOptimisticTab(res.activeTab);
-        } catch {
-          toast.error("Failed to load booking operations");
-        }
-      });
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [data.operationPageSize]);
-
-  const activeRows = useMemo(() => {
-    if (optimisticTab === "bookings") return data.bookings;
-    if (optimisticTab === "ownerInvoices") return data.ownerInvoices;
-    if (optimisticTab === "vouchers") return data.vouchers;
-    if (optimisticTab === "payouts") return data.payouts;
-    if (optimisticTab === "failures") return data.failures;
-    return data.audits;
-  }, [data.audits, data.bookings, data.failures, data.ownerInvoices, data.payouts, data.vouchers, optimisticTab]);
-
-  const retryInvoice = (invoiceId: string) => {
-    setPendingInvoiceId(invoiceId);
+  const retryDocument = (document: AdminDocumentRow) => {
+    setPendingDocumentId(document.id);
     startTransition(async () => {
-      const res = await retryAdminInvoiceEmailAction({ invoiceId });
-      setPendingInvoiceId(null);
+      const res = document.kind === "invoice"
+        ? await retryAdminInvoiceEmailAction({ invoiceId: document.id })
+        : await retryAdminVoucherEmailAction({ voucherId: document.id });
+      setPendingDocumentId(null);
       if (!res.success) {
-        toast.error(res.error || "Invoice retry failed");
+        toast.error(res.error || "Email retry failed");
         return;
       }
-      toast.success("Invoice email retry queued");
+      toast.success("Email retry queued");
       router.refresh();
     });
   };
@@ -240,11 +117,6 @@ export default function AdminBookingsClient({
         toast.error(res.error || "Couldn't mark the payout as paid");
         return;
       }
-      const paidAt = res.data.paidAt;
-      setData((current) => ({
-        ...current,
-        payouts: current.payouts.map((row) => (row.id === payout.id ? { ...row, payoutSplitAt: paidAt, payoutDoneAt: paidAt } : row)),
-      }));
       setManualPayout(null);
       setManualPayoutReference("");
       toast.success("Payout marked as paid. It won't be paid out automatically.");
@@ -252,141 +124,110 @@ export default function AdminBookingsClient({
     });
   };
 
-  const retryVoucher = (voucherId: string) => {
-    setPendingVoucherId(voucherId);
-    startTransition(async () => {
-      const res = await retryAdminVoucherEmailAction({ voucherId });
-      setPendingVoucherId(null);
-      if (!res.success) {
-        toast.error(res.error || "Receipt/refund retry failed");
-        return;
-      }
-      toast.success("Receipt/refund email retry queued");
-      router.refresh();
-    });
-  };
-
-  const { selectedBooking, bookingDetail, openBookingDetail, closeBookingDetail } = useBookingDetail();
-
+  const isLoading = isNavigating || tab !== activeTab;
   const paginationFooter = (
     <TablePagination
-      page={data.operationPage}
-      pageSize={data.operationPageSize}
-      total={data.operationTotal}
-      pageSizeOptions={[10, 20, 50]}
-      label={optimisticTab === "bookings" ? "bookings" : optimisticTab === "payouts" ? "payouts" : "records"}
-      hrefForPage={(page, size) => `/admin/dashboard/bookings?tab=${optimisticTab}&page=${page}&pageSize=${size || data.operationPageSize}`}
-      onPageSizeChange={(newSize) => navigateTab(optimisticTab, 1, newSize)}
-      onPageChange={(page) => navigateTab(optimisticTab, page, data.operationPageSize)}
+      page={operationPage}
+      pageSize={operationPageSize}
+      total={operationTotal}
+      pageSizeOptions={[...ADMIN_PAGE_SIZES]}
+      label={tab === "bookings" ? "bookings" : tab === "payouts" ? "payouts" : "records"}
+      hrefForPage={(page, size) => bookingsHref(tab, page, size || operationPageSize)}
+      onPageSizeChange={(size) => navigate(tab, 1, size)}
+      onPageChange={(page) => navigate(tab, page, operationPageSize)}
     />
   );
+  const documentEmptyLabel = DOCUMENT_EMPTY_LABELS[tab];
 
   return (
     <AdminPage
       stats={(
-      <StatGrid columns={tabs.length > 1 ? 6 : 3}>
-        <StatCard icon={FiCalendar} tone="info" label="Bookings" value={data.tabCounts.bookings ?? 0} />
-        <StatCard icon={FiFileText} tone="success" label="Customer invoices" value={data.customerInvoiceTotal} />
-        <StatCard icon={FiAlertCircle} tone="warning" label="Pending invoices" value={data.pendingCustomerInvoiceTotal} />
-        {allows("ownerInvoices") && <StatCard icon={FiTrendingUp} tone="neutral" label="Owner invoices" value={data.tabCounts.ownerInvoices ?? 0} />}
-        {allows("vouchers") && <StatCard icon={FiRepeat} tone="neutral" label="Receipts & refunds" value={data.tabCounts.vouchers ?? 0} />}
-        {allows("payouts") && <StatCard icon={FiSend} tone="success" label="Payouts" value={data.tabCounts.payouts ?? 0} />}
-      </StatGrid>
+        <StatGrid columns={6}>
+          <StatCard icon={FiCalendar} tone="info" label="Bookings" value={tabCounts.bookings ?? 0} />
+          <StatCard icon={FiFileText} tone="success" label="Customer invoices" value={customerInvoiceTotal} />
+          <StatCard icon={FiAlertCircle} tone="warning" label="Pending invoices" value={pendingCustomerInvoiceTotal} />
+          {allows("ownerInvoices") && <StatCard icon={FiTrendingUp} tone="neutral" label="Owner invoices" value={tabCounts.ownerInvoices ?? 0} />}
+          {allows("vouchers") && <StatCard icon={FiRepeat} tone="neutral" label="Receipts & refunds" value={tabCounts.vouchers ?? 0} />}
+          {allows("payouts") && <StatCard icon={FiSend} tone="success" label="Payouts" value={tabCounts.payouts ?? 0} />}
+        </StatGrid>
       )}
       toolbar={(
-      <AdminFilterBar
-        tabs={tabs.length > 1 && (
-          <AdminTabs
-            activeId={optimisticTab}
-            ariaLabel="Booking operations views"
-            onSelect={(nextTab) => navigateTab(nextTab as Tab, 1, data.operationPageSize)}
-            items={tabs.map((item) => ({
-              id: item.key,
-              label: item.label,
-              count: data.tabCounts[item.key],
-              href: `/admin/dashboard/bookings?tab=${item.key}&page=1`,
-            }))}
-          />
-        )}
-      >
-        <Button
-          label="Export CSV"
-          icon={FiDownload}
-          fit
-          size="sm"
-          outline
-          onClick={() => downloadCsv(`contcave-${optimisticTab}.csv`, activeRows as Array<Record<string, unknown>>)}
-          disabled={activeRows.length === 0 || isNavigating}
-        />
-        {canManage && (
+        <AdminFilterBar
+          tabs={(
+            <AdminTabs
+              activeId={tab}
+              ariaLabel="Booking operations views"
+              onSelect={(nextTab) => navigate(nextTab as AdminBookingTab, 1, operationPageSize)}
+              items={tabs.map((item) => ({
+                id: item.key,
+                label: item.label,
+                count: tabCounts[item.key],
+                href: bookingsHref(item.key, 1, operationPageSize),
+              }))}
+            />
+          )}
+        >
           <Button
-            label="Create booking"
-            icon={FiPlus}
+            label="Export CSV"
+            icon={FiDownload}
             fit
             size="sm"
-            onClick={() => setIsCreateOfflineBookingModalOpen(true)}
+            outline
+            onClick={() => downloadCsv(`contcave-${tab}.csv`, activeRows)}
+            disabled={activeRows.length === 0 || isLoading}
           />
-        )}
-      </AdminFilterBar>
+          {canManage && (
+            <Button
+              label="Create booking"
+              icon={FiPlus}
+              fit
+              size="sm"
+              onClick={() => setIsCreateOfflineBookingModalOpen(true)}
+            />
+          )}
+        </AdminFilterBar>
       )}
     >
-      {optimisticTab === "bookings" && (
+      {tab === "bookings" && (
         <BookingsTable
-          rows={data.bookings}
+          rows={bookings}
           footer={paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
+          isLoading={isLoading}
+          pageSize={operationPageSize}
           onOpenDetail={openBookingDetail}
         />
       )}
 
-      {(optimisticTab === "ownerInvoices" || optimisticTab === "failures") && (
-        <InvoicesTable
-          rows={activeRows as AdminInvoiceRow[]}
-          footer={optimisticTab === "failures" && data.failedVouchers.length > 0 ? undefined : paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
-          canManage={canManage}
-          isPending={isPending}
-          pendingId={pendingInvoiceId}
-          onRetry={retryInvoice}
-        />
-      )}
-
-      {optimisticTab === "failures" && data.failedVouchers.length > 0 && (
-        <VouchersTable
-          rows={data.failedVouchers}
+      {documentEmptyLabel && (
+        <DocumentsTable
+          rows={documents}
           footer={paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
+          isLoading={isLoading}
+          pageSize={operationPageSize}
+          emptyLabel={documentEmptyLabel}
           canManage={canManage}
-          isPending={isPending}
-          pendingId={pendingVoucherId}
-          onRetry={retryVoucher}
+          pendingId={isPending ? pendingDocumentId : null}
+          onRetry={retryDocument}
         />
       )}
 
-      {optimisticTab === "vouchers" && (
-        <VouchersTable
-          rows={data.vouchers}
-          footer={paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
-          canManage={canManage}
-          isPending={isPending}
-          pendingId={pendingVoucherId}
-          onRetry={retryVoucher}
-        />
-      )}
-
-      {optimisticTab === "payouts" && (
+      {tab === "payouts" && (
         <PayoutsTable
-          rows={data.payouts}
+          rows={payouts}
           footer={paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
+          isLoading={isLoading}
+          pageSize={operationPageSize}
           canManage={canManage}
           onMarkPaid={(payout) => { setManualPayout(payout); setManualPayoutReference(""); }}
+        />
+      )}
+
+      {tab === "audit" && (
+        <AuditTable
+          rows={audits}
+          footer={paginationFooter}
+          isLoading={isLoading}
+          pageSize={operationPageSize}
         />
       )}
 
@@ -418,15 +259,6 @@ export default function AdminBookingsClient({
           </div>
         }
       />
-
-      {optimisticTab === "audit" && (
-        <AuditTable
-          rows={data.audits}
-          footer={paginationFooter}
-          isLoading={isNavigating}
-          pageSize={data.operationPageSize}
-        />
-      )}
 
       <BookingDetailModal
         booking={selectedBooking}

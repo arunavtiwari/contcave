@@ -59,7 +59,7 @@ const ProductionConcierge = () => {
             </div>
 
             <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-background/50">
+              <p className="mb-3 text-sm font-semibold text-background/70">
                 Included
               </p>
               <ul className="flex flex-col gap-2.5">

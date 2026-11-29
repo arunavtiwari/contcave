@@ -48,9 +48,13 @@ export async function loadConversation(params: {
     visitorId: string;
     userId?: string | null;
 }): Promise<ConversationState | null> {
+    const unclaimedOnThisBrowser: Prisma.SpotConversationWhereInput = {
+        visitorId: params.visitorId,
+        OR: [{ userId: null }, { userId: { isSet: false } }],
+    };
     const owner: Prisma.SpotConversationWhereInput = params.userId
-        ? { OR: [{ visitorId: params.visitorId }, { userId: params.userId }] }
-        : { visitorId: params.visitorId };
+        ? { OR: [{ userId: params.userId }, unclaimedOnThisBrowser] }
+        : unclaimedOnThisBrowser;
 
     if (params.conversationId) {
         if (!isObjectId(params.conversationId)) return null;

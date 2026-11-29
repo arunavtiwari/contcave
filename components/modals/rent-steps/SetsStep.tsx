@@ -84,7 +84,7 @@ const SetsStep: React.FC<SetsStepProps> = ({
         onUniformPriceChange={(p) => setCustomValue("unifiedSetPrice", p)}
       />
       {setsError && (
-        <div role="alert" className="flex items-center gap-1.5 text-xs font-medium text-destructive animate-in fade-in-50 slide-in-from-top-0.5">
+        <div role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger-text animate-in fade-in-50 slide-in-from-top-0.5">
           <FiAlertCircle className="size-3.5 shrink-0 stroke-[2.25]" />
           <span>{setsError}</span>
         </div>

@@ -42,7 +42,7 @@ const TIERS: Tier[] = [
     label: "Verified",
     pillVariant: "verified-button",
     icon: FaShieldAlt,
-    tone: "text-success bg-success/10",
+    tone: "text-success-text bg-success/10",
     title: "Confirmed by the studio",
     summary: "The owner manages the listing and keeps pricing, photos and availability up to date.",
     howYouBook: "Book instantly",
@@ -52,7 +52,7 @@ const TIERS: Tier[] = [
     label: "Curated",
     pillVariant: "curated-button",
     icon: IoInformationCircleOutline,
-    tone: "text-warning bg-warning/10",
+    tone: "text-warning-text bg-warning/10",
     title: "Discovered by ContCave",
     summary: "Our team found the space and compiled its details from public sources, so you can discover more options.",
     howYouBook: "Enquire",
@@ -113,8 +113,8 @@ export default async function VerifiedVsCuratedPage() {
                   <thead className="bg-muted/40">
                     <tr>
                       <th scope="col" className="px-6 py-3 font-medium text-muted-foreground"><span className="sr-only">Detail</span></th>
-                      <th scope="col" className="px-6 py-3 font-semibold text-success">Verified</th>
-                      <th scope="col" className="px-6 py-3 font-semibold text-warning">Curated</th>
+                      <th scope="col" className="px-6 py-3 font-semibold text-success-text">Verified</th>
+                      <th scope="col" className="px-6 py-3 font-semibold text-warning-text">Curated</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

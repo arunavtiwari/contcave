@@ -11,6 +11,8 @@ export function sha256(value: string): string {
     .digest("hex");
 }
 
+export const metaCapiConfigured = () => Boolean(META_PIXEL_ID && process.env.META_CAPI_ACCESS_TOKEN);
+
 export async function sendServerEvent(payload: CAPIEventPayload): Promise<CAPIResponse | null> {
   const accessToken = process.env.META_CAPI_ACCESS_TOKEN;
   if (!META_PIXEL_ID || !accessToken) {

@@ -36,6 +36,7 @@ import {
   FaUnderline
 } from "react-icons/fa6";
 
+import Tooltip from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 
 const theme = {
@@ -63,7 +64,7 @@ const editorConfig = {
 interface ToolbarButtonProps {
   onClick: () => void;
   active?: boolean;
-  title: string;
+  label: string;
   children: React.ReactNode;
   disabled?: boolean;
   className?: string;
@@ -73,29 +74,32 @@ interface ToolbarButtonProps {
 const ToolbarButton = ({
   onClick,
   active,
-  title,
+  label,
   children,
   disabled,
   className,
   size = "md"
 }: ToolbarButtonProps) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={disabled}
-    className={cn(
-      "rounded-lg transition-all duration-200 flex items-center justify-center shrink-0",
-      size === "md" ? "p-2" : "p-1 w-8 h-8 text-center",
-      active
-        ? "bg-foreground text-background  scale-105"
-        : "hover:bg-foreground/5 text-foreground/70 hover:text-foreground",
-      disabled && "opacity-20 pointer-events-none",
-      className
-    )}
-    title={title}
-  >
-    {children}
-  </button>
+  <Tooltip content={label}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={active}
+      className={cn(
+        "rounded-lg transition-all duration-200 flex items-center justify-center shrink-0",
+        size === "md" ? "p-2" : "p-1 w-8 h-8 text-center",
+        active
+          ? "bg-foreground text-background  scale-105"
+          : "hover:bg-foreground/5 text-foreground/70 hover:text-foreground",
+        disabled && "opacity-20 pointer-events-none",
+        className
+      )}
+    >
+      {children}
+    </button>
+  </Tooltip>
 );
 
 function ToolbarPlugin() {
@@ -170,21 +174,21 @@ function ToolbarPlugin() {
       <ToolbarButton
         onClick={() => onFormat(FORMAT_TEXT_COMMAND, "bold")}
         active={isBold}
-        title="Bold"
+        label="Bold"
       >
         <FaBold size={12} />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => onFormat(FORMAT_TEXT_COMMAND, "italic")}
         active={isItalic}
-        title="Italic"
+        label="Italic"
       >
         <FaItalic size={12} />
       </ToolbarButton>
       <ToolbarButton
         onClick={() => onFormat(FORMAT_TEXT_COMMAND, "underline")}
         active={isUnderline}
-        title="Underline"
+        label="Underline"
       >
         <FaUnderline size={12} />
       </ToolbarButton>
@@ -194,14 +198,14 @@ function ToolbarPlugin() {
       <ToolbarButton
         onClick={toggleBulletList}
         active={isBulletList}
-        title="Bullet List"
+        label="Bullet list"
       >
         <FaListUl size={12} />
       </ToolbarButton>
       <ToolbarButton
         onClick={toggleOrderedList}
         active={isNumberedList}
-        title="Numbered List"
+        label="Numbered list"
       >
         <FaListOl size={12} />
       </ToolbarButton>
@@ -211,7 +215,7 @@ function ToolbarPlugin() {
       <div className="flex items-center gap-1">
         <ToolbarButton
           onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
-          title="Undo"
+          label="Undo"
           size="sm"
           className="text-foreground/50"
         >
@@ -219,7 +223,7 @@ function ToolbarPlugin() {
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
-          title="Redo"
+          label="Redo"
           size="sm"
           className="text-foreground/50"
         >

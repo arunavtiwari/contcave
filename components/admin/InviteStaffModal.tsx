@@ -14,7 +14,7 @@ import { STAFF_ROLES } from "@/lib/user/permissions";
 import { type InviteStaffInput, inviteStaffSchema } from "@/schemas/adminUsers";
 
 const ROLE_HINTS = {
-  FINANCE: "Bookings, invoices, receipts and payouts. Read-only.",
+  FINANCE: "Monthly bookings by studio owner with their invoices and vouchers. Read-only.",
   ADMIN: "Everything, including users and settings.",
 } as const;
 

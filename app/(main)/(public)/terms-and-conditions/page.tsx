@@ -143,7 +143,7 @@ const TermsAndConditions = () => {
                                         </tr>
                                         <tr>
                                             <td className="px-4 py-3">Less than 24 hours before booking start time</td>
-                                            <td className="px-4 py-3 text-destructive font-medium">No refund (0%)</td>
+                                            <td className="px-4 py-3 text-danger-text font-medium">No refund (0%)</td>
                                         </tr>
                                     </tbody>
                                 </table>

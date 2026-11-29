@@ -9,6 +9,7 @@ import {
     buildFbc,
     extractFbc,
     extractFbp,
+    metaCapiConfigured,
     normalizeIndianPhone,
     sendServerEvent,
     sha256,
@@ -28,6 +29,7 @@ const eventSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+    if (!metaCapiConfigured()) return new NextResponse(null, { status: 204 });
     try {
         if (!request.headers.get("content-type")?.includes("application/json")) {
             return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });

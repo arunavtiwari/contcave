@@ -24,7 +24,7 @@ const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput({ o
                     type="button"
                     onClick={onClear}
                     aria-label="Clear search"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground pointer-fine:hover:bg-muted pointer-coarse:-mr-2 pointer-coarse:size-11"
                 >
                     <FiX size={15} aria-hidden="true" />
                 </button>

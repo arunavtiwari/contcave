@@ -50,8 +50,8 @@ const buttonVariants = cva(
     },
     compoundVariants: [
       { variant: "default", outline: true, className: "border-border bg-background text-foreground hover:bg-muted" },
-      { variant: "success", outline: true, className: "bg-background border-success text-success hover:bg-success/2" },
-      { variant: "destructive", outline: true, className: "bg-background border-destructive text-destructive hover:bg-destructive/2" },
+      { variant: "success", outline: true, className: "bg-background border-success text-success-text hover:bg-success/2" },
+      { variant: "destructive", outline: true, className: "bg-background border-destructive text-danger-text hover:bg-destructive/2" },
       { variant: "ghost", outline: true, className: "bg-transparent border-border text-foreground" },
       { variant: "secondary", outline: true, className: "border-background/20 text-background" },
       { isIconOnly: true, outline: true, className: "border-border bg-background text-foreground hover:bg-muted" },

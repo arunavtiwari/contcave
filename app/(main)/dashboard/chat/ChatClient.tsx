@@ -327,7 +327,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
           <div className="grow overflow-y-auto p-4">
             <div className="flex flex-col space-y-4">
               {error && (
-                <div className="rounded-xl border border-destructive/10 bg-destructive/5 px-4 py-3 text-sm text-destructive font-medium">
+                <div className="rounded-xl border border-destructive/10 bg-destructive/5 px-4 py-3 text-sm text-danger-text font-medium">
                   {error}
                 </div>
               )}

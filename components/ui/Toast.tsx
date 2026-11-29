@@ -1,26 +1,43 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { toast, Toaster as SonnerToaster } from "sonner";
 
 export { toast };
+
+const tone = (color: string, text: string) => ({
+  bg: `color-mix(in srgb, var(${color}) 8%, var(--color-background))`,
+  border: `color-mix(in srgb, var(${color}) 25%, var(--color-background))`,
+  text: `var(${text})`,
+});
+
+const tones = {
+  success: tone("--color-success", "--color-success-text"),
+  warning: tone("--color-warning", "--color-warning-text"),
+  error: tone("--color-danger", "--color-danger-text"),
+  info: tone("--color-info", "--color-info"),
+};
+
+const toasterStyle = {
+  "--border-radius": "1rem",
+  "--normal-bg": "var(--color-background)",
+  "--normal-border": "var(--color-border)",
+  "--normal-text": "var(--color-foreground)",
+  ...Object.fromEntries(
+    Object.entries(tones).flatMap(([type, { bg, border, text }]) => [
+      [`--${type}-bg`, bg],
+      [`--${type}-border`, border],
+      [`--${type}-text`, text],
+    ])
+  ),
+} as CSSProperties;
 
 export function Toaster() {
   return (
     <SonnerToaster
       position="top-center"
       richColors
-      toastOptions={{
-        classNames: {
-          toast:
-            "bg-background/90 backdrop-blur-md border border-border rounded-2xl text-foreground font-medium p-4 flex items-center gap-3 min-w-[340px]",
-          description: "text-muted-foreground text-xs",
-          error: "border-destructive/30 bg-destructive/10 text-destructive",
-          success:
-            "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-          warning: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-          info: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
-        },
-      }}
+      style={toasterStyle}
     />
   );
 }

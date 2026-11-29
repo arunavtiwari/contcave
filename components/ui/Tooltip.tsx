@@ -23,7 +23,7 @@ export default function Tooltip({
   content,
   side = "top",
   align = "center",
-  sideOffset = 6,
+  sideOffset = 4,
   delayDuration = DEFAULT_DELAY_MS,
   className,
   disabled = false,
@@ -41,11 +41,12 @@ export default function Tooltip({
             sideOffset={sideOffset}
             collisionPadding={8}
             className={cn(
-              "z-100003 select-none rounded-md border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-xs font-medium text-neutral-50 data-[state=closed]:animate-menu-out data-[state=delayed-open]:animate-menu-in data-[state=instant-open]:animate-menu-in",
+              "z-100003 w-fit max-w-xs select-none rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background data-[state=closed]:animate-menu-out data-[state=delayed-open]:animate-menu-in data-[state=instant-open]:animate-menu-in",
               className
             )}
           >
             {content}
+            <Radix.Arrow className="z-100003 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
           </Radix.Content>
         </Radix.Portal>
       </Radix.Root>

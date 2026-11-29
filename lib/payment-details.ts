@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { PaymentDetails } from '@prisma/client';
+import type { PaymentDetails, Prisma } from '@prisma/client';
 
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
@@ -63,6 +63,34 @@ export interface DecryptedPaymentDetails extends Omit<PaymentDetails, 'accountNu
     ifscCode: string;
     gstin: string | null;
     cashfreeVendorId: string | null;
+}
+
+export const ownerGstSelect = {
+    companyName: true,
+    companyAddress: true,
+    gstin: true,
+    gstinIV: true,
+} satisfies Prisma.PaymentDetailsSelect;
+
+export type OwnerGstFields = Pick<PaymentDetails, 'companyName' | 'companyAddress' | 'gstin' | 'gstinIV'>;
+
+export interface OwnerGstProfile {
+    companyName: string | null;
+    companyAddress: string | null;
+    gstin: string | null;
+}
+
+export function decryptOwnerGstProfile(details: OwnerGstFields | null | undefined): OwnerGstProfile | null {
+    if (!details) return null;
+    let gstin = details.gstin;
+    if (details.gstin && details.gstinIV) {
+        try {
+            gstin = encryptionService.decrypt({ encrypted: details.gstin, iv: details.gstinIV });
+        } catch (error) {
+            throw new Error('Critical: Failed to decrypt owner GSTIN', { cause: error });
+        }
+    }
+    return { companyName: details.companyName, companyAddress: details.companyAddress, gstin };
 }
 
 export function decryptOwnerPaymentDetails(paymentDetails: PaymentDetails | null | undefined): DecryptedPaymentDetails | null {

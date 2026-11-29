@@ -108,7 +108,7 @@ export default function PackageList({ packages, onSelect, selectedPackageId, has
                     return (
                       <div className="mt-2 flex flex-col gap-1.5">
                         {coversAll ? (
-                          <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+                          <p className="flex items-center gap-1.5 text-sm font-medium text-success-text">
                             <IoCheckmark size={16} aria-hidden="true" />
                             {lightingTier(equipmentItems) === "pro" ? "All pro equipment included" : "All equipment included"}
                           </p>
@@ -165,7 +165,7 @@ export default function PackageList({ packages, onSelect, selectedPackageId, has
                     {(pkg.fixedAddOn || 0) > 0 && (
                       <>
                         <span className="text-muted-foreground/30">•</span>
-                        <span className="text-success font-bold">
+                        <span className="text-success-text font-bold">
                           + {INR.format(pkg.fixedAddOn || 0)} flat fee
                         </span>
                       </>

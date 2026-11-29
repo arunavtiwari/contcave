@@ -64,7 +64,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
         return (
             <div className="flex flex-col w-full gap-5">
                 <div className="text-center py-10">
-                    <p className="text-destructive mb-4">{error}</p>
+                    <p className="text-danger-text mb-4">{error}</p>
                     {onRetry && (
                         <div className="flex justify-center">
                             <Button

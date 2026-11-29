@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import {
     FiCheck,
     FiClock,
@@ -12,8 +12,10 @@ import {
     FiEdit,
     FiExternalLink,
     FiFileText,
+    FiGlobe,
     FiLayers,
     FiMapPin,
+    FiMessageCircle,
     FiPlus,
     FiShield,
     FiStar,
@@ -26,16 +28,16 @@ import {
     type AdminListingReviewSummary,
     approveListingAction,
     getAdminListingReviewDetail,
-    getAdminListingReviewPage,
     markInConversationAction,
     rejectListingAction,
 } from "@/app/actions/listingActions";
-import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminFilterBar, { toolbarGroupClass } from "@/components/admin/AdminFilterBar";
 import { AdminListingSkeletonRows, CuratedListingSkeletonRows, NAME_COLUMN_WIDTH } from "@/components/admin/AdminListingSkeletonRows";
 import AdminPage from "@/components/admin/AdminPage";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import SafeHtml from "@/components/ui/SafeHtml";
 import SearchInput from "@/components/ui/SearchInput";
 import Select, { type SelectOption } from "@/components/ui/Select";
@@ -53,8 +55,10 @@ import {
 } from "@/components/ui/Table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import Textarea from "@/components/ui/Textarea";
+import Tooltip from "@/components/ui/Tooltip";
 import { adminEditListingHref } from "@/constants/adminNav";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
 
 // Only opened from a row action, so its bundle loads on first use rather than with the
@@ -607,50 +611,20 @@ export default function AdminListingsClient({
 }: AdminListingsClientProps) {
     const router = useRouter();
     const publicUrl = usePublicSiteUrl();
-    const [pageData, setPageData] = useState({
-        listings,
-        total,
-        counts,
-        curatedCounts,
-        curatedTotal,
-        page,
-        pageSize,
-    });
-
-    const [prevProps, setPrevProps] = useState({ listings, total, counts, curatedCounts, curatedTotal, page, pageSize });
-    if (
-        listings !== prevProps.listings ||
-        page !== prevProps.page ||
-        total !== prevProps.total ||
-        curatedTotal !== prevProps.curatedTotal ||
-        counts !== prevProps.counts ||
-        curatedCounts !== prevProps.curatedCounts
-    ) {
-        setPrevProps({ listings, total, counts, curatedCounts, curatedTotal, page, pageSize });
-        setPageData({ listings, total, counts, curatedCounts, curatedTotal, page, pageSize });
-    }
-
-    const [optimisticView, setOptimisticView] = useState<ViewMode>(listingType);
-    const [optimisticStatus, setOptimisticStatus] = useState<"ALL" | ListingStatus>(selectedStatus);
+    const pageData = { listings, total, counts, curatedCounts, curatedTotal, page, pageSize };
+    const filters: ListingFilters = { search, city };
+    const [optimistic, setOptimistic] = useOptimistic<{ view: ViewMode; status: "ALL" | ListingStatus }>({ view: listingType, status: selectedStatus });
     const [isNavigating, startNavTransition] = useTransition();
-    const [filters, setFilters] = useState<ListingFilters>({ search, city });
     const [searchInput, setSearchInput] = useState(search);
-    const [cityOptions, setCityOptions] = useState<string[]>(cities);
 
-    const [prevListingType, setPrevListingType] = useState(listingType);
-    if (listingType !== prevListingType) {
-        setPrevListingType(listingType);
-        setOptimisticView(listingType);
+    const [prevSearch, setPrevSearch] = useState(search);
+    if (search !== prevSearch) {
+        setPrevSearch(search);
+        setSearchInput(search);
     }
 
-    const [prevSelectedStatus, setPrevSelectedStatus] = useState(selectedStatus);
-    if (selectedStatus !== prevSelectedStatus) {
-        setPrevSelectedStatus(selectedStatus);
-        setOptimisticStatus(selectedStatus);
-    }
-
-    const viewMode = optimisticView;
-    const status = optimisticStatus;
+    const viewMode = optimistic.view;
+    const status = optimistic.status;
     const [selected, setSelected] = useState<AdminListingReview | null>(null);
     // Set the moment a row is clicked so the dialog can open on its skeleton.
     const [pendingReviewId, setPendingReviewId] = useState<string | null>(null);
@@ -754,86 +728,16 @@ export default function AdminListingsClient({
 
     const navigate = (
         nextView: ViewMode,
-        nextStatus = optimisticStatus,
+        nextStatus = status,
         nextPage = 1,
-        nextPageSize = pageData.pageSize,
+        nextPageSize = pageSize,
         nextFilters = filters
-    ) => {
-        setOptimisticView(nextView);
-        setOptimisticStatus(nextStatus);
-        setFilters(nextFilters);
-
-        window.history.pushState(null, "", listingsHref(nextView, nextStatus, nextPage, nextPageSize, nextFilters));
-
-        startNavTransition(async () => {
-            try {
-                const res = await getAdminListingReviewPage({
-                    page: nextPage,
-                    pageSize: nextPageSize,
-                    status: nextStatus === "ALL" ? undefined : nextStatus,
-                    listingType: nextView,
-                    search: nextFilters.search,
-                    city: nextFilters.city,
-                });
-                setCityOptions(res.cities);
-                setPageData({
-                    listings: res.listings,
-                    total: res.total,
-                    counts: res.counts,
-                    curatedCounts: res.curatedCounts,
-                    curatedTotal: res.curatedTotal,
-                    page: res.page,
-                    pageSize: res.pageSize,
-                });
-            } catch {
-                toast.error("Failed to load listings");
-            }
+    ) =>
+        startNavTransition(() => {
+            setOptimistic({ view: nextView, status: nextStatus });
+            router.push(listingsHref(nextView, nextStatus, nextPage, nextPageSize, nextFilters), { scroll: false });
         });
-    };
 
-    useEffect(() => {
-        const handlePopState = () => {
-            const params = new URLSearchParams(window.location.search);
-            const view = params.get("view") === "CURATED" ? "CURATED" : "STANDARD";
-            const s = ["ALL", "PENDING", "VERIFIED", "REJECTED"].includes(params.get("status") || "")
-                ? params.get("status") as "ALL" | ListingStatus
-                : "PENDING";
-            const p = Number(params.get("page")) || 1;
-            const ps = Number(params.get("pageSize")) || pageData.pageSize;
-            const f = { search: params.get("q") || "", city: params.get("city") || "" };
-            setOptimisticView(view);
-            setOptimisticStatus(s);
-            setFilters(f);
-            setSearchInput(f.search);
-            startNavTransition(async () => {
-                try {
-                    const res = await getAdminListingReviewPage({
-                        page: p,
-                        pageSize: ps,
-                        status: s === "ALL" ? undefined : s,
-                        listingType: view,
-                        search: f.search,
-                        city: f.city,
-                    });
-                    setPageData({
-                        listings: res.listings,
-                        total: res.total,
-                        counts: res.counts,
-                        curatedCounts: res.curatedCounts,
-                        curatedTotal: res.curatedTotal,
-                        page: res.page,
-                        pageSize: res.pageSize,
-                    });
-                } catch {
-                    toast.error("Failed to load listings");
-                }
-            });
-        };
-        window.addEventListener("popstate", handlePopState);
-        return () => window.removeEventListener("popstate", handlePopState);
-    }, [pageData.pageSize]);
-
-    // Typing searches after a short pause, from page 1.
     useEffect(() => {
         const next = searchInput.trim();
         if (next === filters.search) return;
@@ -843,8 +747,8 @@ export default function AdminListingsClient({
     }, [searchInput]);
 
     const cityChoices: SelectOption[] = useMemo(
-        () => cityOptions.map((name) => ({ value: name, label: name })),
-        [cityOptions]
+        () => cities.map((name) => ({ value: name, label: name })),
+        [cities]
     );
     const hasFilters = Boolean(filters.search || filters.city);
 
@@ -869,27 +773,7 @@ export default function AdminListingsClient({
                 toast.success(confirmAction === "approve" ? "Listing approved" : "Listing rejected");
                 resetConfirm();
                 closeReview();
-                try {
-                    const res = await getAdminListingReviewPage({
-                        page: pageData.page,
-                        pageSize: pageData.pageSize,
-                        status: optimisticStatus === "ALL" ? undefined : optimisticStatus,
-                        listingType: optimisticView,
-                        search: filters.search,
-                        city: filters.city,
-                    });
-                    setPageData({
-                        listings: res.listings,
-                        total: res.total,
-                        counts: res.counts,
-                        curatedCounts: res.curatedCounts,
-                        curatedTotal: res.curatedTotal,
-                        page: res.page,
-                        pageSize: res.pageSize,
-                    });
-                } catch {
-                    router.refresh();
-                }
+                router.refresh();
             } else {
                 toast.error(result.error || "Failed to update listing");
             }
@@ -898,28 +782,23 @@ export default function AdminListingsClient({
 
     const activeCounts = viewMode === "CURATED" ? (pageData.curatedCounts || DEFAULT_STATUS_COUNTS) : pageData.counts;
 
-    return (
-        <div className="w-full space-y-6">
-            <div className="flex items-center justify-between gap-4">
-                <Tabs
-                    value={viewMode}
-                    onValueChange={(m) => navigate(m as ViewMode, status)}
-                    className="w-fit gap-0"
-                >
-                    <TabsList>
-                        <TabsTrigger value="STANDARD" count={pageData.counts.ALL}>
-                            Verified
-                        </TabsTrigger>
-                        <TabsTrigger value="CURATED" count={pageData.curatedCounts?.ALL ?? pageData.curatedTotal}>
-                            Curated
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
-                {viewMode === "CURATED" && (
-                    <Button label="New curated" icon={FiPlus} href="/admin/dashboard/listings/curated" size="sm" fit />
-                )}
-            </div>
+    const listingActions = (listing: AdminListingReviewSummary): RowAction[] => [
+        { label: "Open details", icon: FiExternalLink, onSelect: () => openReview(listing.id) },
+        { label: "Edit studio", icon: FiEdit, href: adminEditListingHref(listing.id) },
+        { label: "Reviews", icon: FiStar, onSelect: () => setReviewsFor({ id: listing.id, title: listing.title }) },
+    ];
 
+    const markInConversation = (listingId: string) => startTransition(async () => {
+        const result = await markInConversationAction({ listingId, inConversation: true });
+        if (!result.success) {
+            toast.error(result.error || "Failed to update outreach status");
+            return;
+        }
+        toast.success("Listing marked in conversation");
+        router.refresh();
+    });
+
+    return (
             <AdminPage
                 stats={(
                 <StatGrid columns={4}>
@@ -932,23 +811,39 @@ export default function AdminListingsClient({
                 toolbar={(
                 <AdminFilterBar
                     tabs={(
-                        <Tabs
-                            value={status}
-                            onValueChange={(val) => navigate(viewMode, val as "ALL" | ListingStatus)}
-                            className="w-fit gap-0"
-                        >
-                            <TabsList aria-label="Listing status filters">
-                                {STATUS_OPTIONS.map((option) => (
-                                    <TabsTrigger
-                                        key={option.value}
-                                        value={option.value}
-                                        count={activeCounts[option.value]}
-                                    >
-                                        {option.label}
+                        <div className={toolbarGroupClass}>
+                            <Tabs
+                                value={viewMode}
+                                onValueChange={(m) => navigate(m as ViewMode, status)}
+                                className="w-fit gap-0"
+                            >
+                                <TabsList aria-label="Listing type">
+                                    <TabsTrigger value="STANDARD" count={pageData.counts.ALL}>
+                                        Verified
                                     </TabsTrigger>
-                                ))}
-                            </TabsList>
-                        </Tabs>
+                                    <TabsTrigger value="CURATED" count={pageData.curatedCounts?.ALL ?? pageData.curatedTotal}>
+                                        Curated
+                                    </TabsTrigger>
+                                </TabsList>
+                            </Tabs>
+                            <Tabs
+                                value={status}
+                                onValueChange={(val) => navigate(viewMode, val as "ALL" | ListingStatus)}
+                                className="w-fit gap-0"
+                            >
+                                <TabsList aria-label="Listing status filters">
+                                    {STATUS_OPTIONS.map((option) => (
+                                        <TabsTrigger
+                                            key={option.value}
+                                            value={option.value}
+                                            count={activeCounts[option.value]}
+                                        >
+                                            {option.label}
+                                        </TabsTrigger>
+                                    ))}
+                                </TabsList>
+                            </Tabs>
+                        </div>
                     )}
                 >
                     <div className="sm:w-72">
@@ -989,6 +884,9 @@ export default function AdminListingsClient({
                             }}
                         />
                     )}
+                    {viewMode === "CURATED" && (
+                        <Button label="New curated" icon={FiPlus} href="/admin/dashboard/listings/curated" size="sm" fit />
+                    )}
                 </AdminFilterBar>
                 )}
             >
@@ -997,7 +895,7 @@ export default function AdminListingsClient({
                         <EmptyTable
                             icon={FiLayers}
                             label={hasFilters ? "No curated listings match these filters" : "No curated listings in this view"}
-                            description={hasFilters ? "Try another name or city, or clear the filters." : status === "ALL" ? "Create one using the button above." : "Change the status filter to review another queue."}
+                            description={hasFilters ? "Try another name or city, or clear the filters." : status === "ALL" ? "Create one with New curated." : "Change the status filter to review another queue."}
                         />
                     ) : (
                         <Table
@@ -1006,7 +904,7 @@ export default function AdminListingsClient({
                                     page={pageData.page}
                                     pageSize={pageData.pageSize}
                                     total={pageData.total}
-                                    pageSizeOptions={[10, 20, 50]}
+                                    pageSizeOptions={[...ADMIN_PAGE_SIZES]}
                                     onPageSizeChange={(newSize) => navigate(viewMode, status, 1, newSize)}
                                     label="curated listings"
                                     hrefForPage={(nextPage, nextSize) => listingsHref(viewMode, status, nextPage, nextSize || pageData.pageSize, filters)}
@@ -1032,6 +930,7 @@ export default function AdminListingsClient({
                                         City
                                     </TableHead>
                                     <TableHead
+                                        className="text-right"
                                         sortable
                                         sortDirection={sortField === "enquiries" ? sortDirection : false}
                                         onSort={() => handleSort("enquiries")}
@@ -1039,13 +938,14 @@ export default function AdminListingsClient({
                                         Enquiries
                                     </TableHead>
                                     <TableHead
+                                        className="text-center"
                                         sortable
                                         sortDirection={sortField === "status" ? sortDirection : false}
                                         onSort={() => handleSort("status")}
                                     >
                                         Status
                                     </TableHead>
-                                    <TableHead>Outreach Status</TableHead>
+                                    <TableHead className="text-center">Outreach status</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -1070,65 +970,29 @@ export default function AdminListingsClient({
                                                             />
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <div className="truncate text-sm font-semibold text-foreground" title={listing.title}>{listing.title}</div>
+                                                            <Tooltip content={listing.title}><div className="truncate text-sm font-semibold text-foreground">{listing.title}</div></Tooltip>
                                                             {isHighPriority && <Pill label="High Priority" variant="destructive" size="xs" className="mt-1" />}
                                                         </div>
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="text-sm text-muted-foreground">{listing.locationValue}</TableCell>
-                                                <TableCell className="text-sm font-semibold text-foreground">{listing.enquiryCount ?? 0}</TableCell>
-                                                <TableCell>
+                                                <TableCell className="text-right text-sm font-semibold text-foreground tabular-nums">{listing.enquiryCount ?? 0}</TableCell>
+                                                <TableCell className="text-center">
                                                     <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="xs" />
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="text-center">
                                                     <Pill label={label} variant={variant} size="xs" />
                                                 </TableCell>
                                                 <TableCell className="text-right">
-                                                    <div className="flex items-center justify-end gap-2">
-                                                        <a href={publicUrl(listing.share.path)} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2">View</a>
-                                                        <Button
-                                                            icon={FiEdit}
-                                                            isIconOnly
-                                                            outline
-                                                            aria-label={`Edit studio: ${listing.title}`}
-                                                            tooltip="Edit Studio"
-                                                            data-testid={`edit-curated-${listing.id}`}
-                                                            onClick={() => router.push(adminEditListingHref(listing.id))}
-                                                        />
-                                                        <Button
-                                                            icon={FiStar}
-                                                            isIconOnly
-                                                            outline
-                                                            aria-label={`Manage reviews: ${listing.title}`}
-                                                            tooltip="Reviews"
-                                                            data-testid={`reviews-curated-${listing.id}`}
-                                                            onClick={() => setReviewsFor({ id: listing.id, title: listing.title })}
-                                                        />
-                                                        <Button
-                                                            icon={FiExternalLink}
-                                                            isIconOnly
-                                                            outline
-                                                            aria-label={`Open listing details: ${listing.title}`}
-                                                            tooltip="Open details"
-                                                            data-testid={`review-curated-${listing.id}`}
-                                                            onClick={() => openReview(listing.id)}
-                                                            disabled={isPending}
-                                                        />
-                                                        {!listing.inConversation && (
-                                                            <Button variant="link" size="sm" className="text-xs text-success hover:text-success/70"
-                                                                onClick={() => startTransition(async () => {
-                                                                    const result = await markInConversationAction({ listingId: listing.id, inConversation: true });
-                                                                    if (!result.success) {
-                                                                        toast.error(result.error || "Failed to update outreach status");
-                                                                        return;
-                                                                    }
-                                                                    toast.success("Listing marked in conversation");
-                                                                    router.refresh();
-                                                                })}>
-                                                                Mark In Conversation
-                                                            </Button>
-                                                        )}
-                                                    </div>
+                                                    <RowActions
+                                                        ariaLabel={`Actions for ${listing.title}`}
+                                                        disabled={isPending}
+                                                        actions={[
+                                                            ...listingActions(listing),
+                                                            { label: "View public page", icon: FiGlobe, onSelect: () => window.open(publicUrl(listing.share.path), "_blank", "noopener,noreferrer") },
+                                                            ...(listing.inConversation ? [] : [{ label: "Mark in conversation", icon: FiMessageCircle, onSelect: () => markInConversation(listing.id) }]),
+                                                        ]}
+                                                    />
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -1151,7 +1015,7 @@ export default function AdminListingsClient({
                                     page={pageData.page}
                                     pageSize={pageData.pageSize}
                                     total={pageData.total}
-                                    pageSizeOptions={[10, 20, 50]}
+                                    pageSizeOptions={[...ADMIN_PAGE_SIZES]}
                                     onPageSizeChange={(newSize) => navigate(viewMode, status, 1, newSize)}
                                     label="listings"
                                     hrefForPage={(nextPage, nextSize) => listingsHref(viewMode, status, nextPage, nextSize || pageData.pageSize, filters)}
@@ -1177,6 +1041,7 @@ export default function AdminListingsClient({
                                         Host
                                     </TableHead>
                                     <TableHead
+                                        className="text-center"
                                         sortable
                                         sortDirection={sortField === "status" ? sortDirection : false}
                                         onSort={() => handleSort("status")}
@@ -1184,6 +1049,7 @@ export default function AdminListingsClient({
                                         Status
                                     </TableHead>
                                     <TableHead
+                                        className="text-right"
                                         sortable
                                         sortDirection={sortField === "price" ? sortDirection : false}
                                         onSort={() => handleSort("price")}
@@ -1218,7 +1084,7 @@ export default function AdminListingsClient({
                                                         />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <div className="truncate text-sm font-semibold text-foreground" title={listing.title}>{listing.title}</div>
+                                                        <Tooltip content={listing.title}><div className="truncate text-sm font-semibold text-foreground">{listing.title}</div></Tooltip>
                                                         <div className="truncate text-xs text-muted-foreground">{listing.category} • {listing.locationValue}</div>
                                                     </div>
                                                 </div>
@@ -1230,46 +1096,21 @@ export default function AdminListingsClient({
                                                     <KycPill verified={Boolean(listing.user?.is_verified)} size="xs" />
                                                 </div>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-center">
                                                 <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="xs" />
                                             </TableCell>
-                                            <TableCell className="whitespace-nowrap text-sm font-semibold text-foreground">
+                                            <TableCell className="whitespace-nowrap text-right text-sm font-semibold text-foreground tabular-nums">
                                                 {listing.price != null ? formatINR(listing.price) : "—"}
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                                                 {formatISTDate(listing.createdAt, { day: "numeric", month: "short", year: "numeric" })}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <div className="flex justify-end gap-2">
-                                                    <Button
-                                                        icon={FiEdit}
-                                                        isIconOnly
-                                                        outline
-                                                        aria-label={`Edit studio: ${listing.title}`}
-                                                        tooltip="Edit Studio"
-                                                        data-testid={`edit-listing-${listing.id}`}
-                                                        onClick={() => router.push(adminEditListingHref(listing.id))}
-                                                    />
-                                                    <Button
-                                                        icon={FiStar}
-                                                        isIconOnly
-                                                        outline
-                                                        aria-label={`Manage reviews: ${listing.title}`}
-                                                        tooltip="Reviews"
-                                                        data-testid={`reviews-listing-${listing.id}`}
-                                                        onClick={() => setReviewsFor({ id: listing.id, title: listing.title })}
-                                                    />
-                                                    <Button
-                                                        icon={FiExternalLink}
-                                                        isIconOnly
-                                                        outline
-                                                        aria-label={`Open listing details: ${listing.title}`}
-                                                        tooltip="Open details"
-                                                        data-testid={`review-listing-${listing.id}`}
-                                                        onClick={() => openReview(listing.id)}
-                                                        disabled={isPending}
-                                                    />
-                                                </div>
+                                                <RowActions
+                                                    ariaLabel={`Actions for ${listing.title}`}
+                                                    disabled={isPending}
+                                                    actions={listingActions(listing)}
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))
@@ -1335,6 +1176,5 @@ export default function AdminListingsClient({
                     />
                 )}
             </AdminPage>
-        </div>
     );
 }

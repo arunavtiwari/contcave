@@ -3,16 +3,10 @@ import React, { Suspense } from "react";
 import { getAdminJobLogs } from "@/app/actions/adminJobLogActions";
 import AdminJobLogsClient from "@/components/admin/AdminJobLogsClient";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TablePagination,
-  TableRow,
-  TableSkeletonRows,
-} from "@/components/ui/Table";
+import JobLogsTableHeader, { JOB_LOG_COLUMNS, JOB_LOG_TABLE_CLASS } from "@/components/admin/JobLogsTableHeader";
+import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { requireAdminPage } from "@/lib/admin/guard";
+import { parseAdminPage } from "@/lib/admin/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +24,7 @@ function JobLogsSkeleton() {
     >
 
       <Table
+        className={JOB_LOG_TABLE_CLASS}
         footer={
           <TablePagination
             page={1}
@@ -40,19 +35,9 @@ function JobLogsSkeleton() {
           />
         }
       >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Status</TableHead>
-            <TableHead>Job Name</TableHead>
-            <TableHead>Outcome</TableHead>
-            <TableHead>Trigger</TableHead>
-            <TableHead>Executed At</TableHead>
-            <TableHead>Duration</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
+        <JobLogsTableHeader />
         <TableBody>
-          <TableSkeletonRows rows={10} columns={7} />
+          <TableSkeletonRows rows={10} columns={JOB_LOG_COLUMNS.length} />
         </TableBody>
       </Table>
     </AdminPageSkeleton>
@@ -99,17 +84,10 @@ export default async function AdminJobLogsPage({
   await requireAdminPage("logs.view");
 
   const { page, pageSize, jobName = "ALL", status = "ALL" } = await searchParams;
-  const currentPage = Number(page) || 1;
-  const currentPageSize = Number(pageSize) || 10;
 
   return (
     <Suspense fallback={<JobLogsSkeleton />}>
-      <JobLogsData
-        page={currentPage}
-        pageSize={currentPageSize}
-        jobName={jobName}
-        status={status}
-      />
+      <JobLogsData jobName={jobName} status={status} {...parseAdminPage({ page, pageSize })} />
     </Suspense>
   );
 }

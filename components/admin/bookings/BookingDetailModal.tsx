@@ -1,9 +1,10 @@
 
 import type { AdminBookingDetail, AdminBookingPayment, AdminBookingRow } from "@/app/actions/adminBookingActions";
-import { bookingStatus, CompactPill, MutedDash, PdfActions, voucherTypeLabel } from "@/components/admin/bookings/shared";
+import { bookingStatus, CompactPill, documentTypeLabel, MutedDash, PdfActions } from "@/components/admin/bookings/shared";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import Modal from "@/components/modals/Modal";
 import Skeleton from "@/components/ui/Skeleton";
+import Tooltip from "@/components/ui/Tooltip";
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import type { PayoutBreakdown } from "@/lib/payout/breakdown";
 import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
@@ -93,7 +94,9 @@ function PaymentCard({ payment }: { payment: AdminBookingPayment }) {
       <div className="mt-2 space-y-2">
         {payment.invoices.length > 0 ? payment.invoices.map((invoice) => (
           <div key={invoice.id} className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs" title={invoice.label}>{invoice.invoiceNumber}</span>
+            <Tooltip content={invoice.label}>
+              <span className="font-mono text-xs">{invoice.invoiceNumber}</span>
+            </Tooltip>
             <CompactPill label={invoice.status} variant={statusVariant(invoice.status)} />
             {invoice.url ? (
               <div className="flex gap-2">
@@ -308,7 +311,7 @@ export default function BookingDetailModal({
                     {detail.vouchers.map((voucher) => (
                       <tr key={voucher.id} className="hover:bg-muted/20">
                         <td className="px-3 py-2 font-mono text-foreground">{voucher.voucherNumber}</td>
-                        <td className="px-3 py-2">{voucherTypeLabel(voucher.voucherType)}</td>
+                        <td className="px-3 py-2">{documentTypeLabel(voucher.voucherType)}</td>
                         <td className="px-3 py-2 text-right font-medium text-foreground">{formatINR(voucher.amount)}</td>
                         <td className="px-3 py-2 text-center">
                           <CompactPill label={voucher.status} variant={statusVariant(voucher.status)} />

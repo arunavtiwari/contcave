@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import React, { useOptimistic, useState, useTransition } from "react";
 import {
   FiActivity,
   FiAlertCircle,
@@ -17,14 +18,12 @@ import {
   FiUsers,
   FiX,
 } from "react-icons/fi";
-import { toast } from "sonner";
 
 import {
   type AdminOwnerRow,
   type AdminOwnersPageData,
   type AdminOwnerTab,
   getAdminOwnerDetailAction,
-  getAdminOwnersOperations,
 } from "@/app/actions/adminOwnerActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
@@ -32,6 +31,7 @@ import AdminTabs from "@/components/admin/AdminTabs";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
@@ -48,12 +48,15 @@ import {
 } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
 import { cn, formatINR, formatISTDate } from "@/lib/utils";
 
 interface AdminOwnersClientProps extends AdminOwnersPageData {
   searchQuery: string;
 }
+
+const OWNERS_PATH = "/admin/dashboard/owners";
 
 const OWNER_TABS: Array<{ key: AdminOwnerTab; label: string }> = [
   { key: "all", label: "All Owners" },
@@ -86,10 +89,16 @@ interface OwnerDetailState {
   error: string | null;
 }
 
-export default function AdminOwnersClient(props: AdminOwnersClientProps) {
-  const [data, setData] = useState<AdminOwnersPageData>(props);
-  const [optimisticTab, setOptimisticTab] = useState<AdminOwnerTab>(props.activeTab);
-  const [search, setSearch] = useState<string>(props.searchQuery);
+function ownersHref(tab: AdminOwnerTab, page: number, pageSize: number, query: string) {
+  const params = new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) });
+  if (query.trim()) params.set("q", query.trim());
+  return `${OWNERS_PATH}?${params.toString()}`;
+}
+
+export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersClientProps) {
+  const router = useRouter();
+  const [optimisticTab, setOptimisticTab] = useOptimistic<AdminOwnerTab>(data.activeTab);
+  const [search, setSearch] = useState<string>(searchQuery);
   const [isNavigating, startNavTransition] = useTransition();
 
   const [detailModal, setDetailModal] = useState<OwnerDetailState>({
@@ -99,13 +108,10 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
     error: null,
   });
 
-  // Pre-paint state sync pattern (prevents post-paint flicker and wasted renders)
-  const [prevProps, setPrevProps] = useState(props);
-  if (props !== prevProps) {
-    setPrevProps(props);
-    setData(props);
-    setOptimisticTab(props.activeTab);
-    setSearch(props.searchQuery);
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery);
+    setSearch(searchQuery);
   }
 
   const navigateTab = (
@@ -113,33 +119,11 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
     nextPage = 1,
     nextPageSize = data.pageSize,
     nextSearch = search
-  ) => {
-    setOptimisticTab(nextTab);
-    const searchParams = new URLSearchParams({
-      tab: nextTab,
-      page: String(nextPage),
-      pageSize: String(nextPageSize),
+  ) =>
+    startNavTransition(() => {
+      setOptimisticTab(nextTab);
+      router.push(ownersHref(nextTab, nextPage, nextPageSize, nextSearch), { scroll: false });
     });
-    if (nextSearch.trim()) {
-      searchParams.set("q", nextSearch.trim());
-    }
-
-    window.history.pushState(null, "", `/admin/dashboard/owners?${searchParams.toString()}`);
-
-    startNavTransition(async () => {
-      try {
-        const res = await getAdminOwnersOperations({
-          tab: nextTab,
-          page: nextPage,
-          pageSize: nextPageSize,
-          search: nextSearch.trim(),
-        });
-        setData(res);
-      } catch {
-        toast.error("Failed to load space owners");
-      }
-    });
-  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,13 +212,9 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
-      pageSizeOptions={[10, 20, 50]}
+      pageSizeOptions={[...ADMIN_PAGE_SIZES]}
       label="space owners"
-      hrefForPage={(page, size) =>
-        `/admin/dashboard/owners?tab=${optimisticTab}&page=${page}&pageSize=${size || data.pageSize}${
-          search ? `&q=${encodeURIComponent(search)}` : ""
-        }`
-      }
+      hrefForPage={(page, size) => ownersHref(optimisticTab, page, size || data.pageSize, searchQuery)}
       onPageSizeChange={(newSize) => navigateTab(optimisticTab, 1, newSize, search)}
       onPageChange={(page) => navigateTab(optimisticTab, page, data.pageSize, search)}
     />
@@ -263,9 +243,7 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
               id: item.key,
               label: item.label,
               count: data.tabCounts[item.key],
-              href: `/admin/dashboard/owners?tab=${item.key}&page=1${
-                search ? `&q=${encodeURIComponent(search)}` : ""
-              }`,
+              href: ownersHref(item.key, 1, data.pageSize, searchQuery),
             }))}
           />
         )}
@@ -395,13 +373,9 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
 
                     {/* Actions */}
                     <TableCell className="text-right whitespace-nowrap">
-                      <Button
-                        label="View"
-                        icon={FiEye}
-                        size="sm"
-                        outline
-                        fit
-                        onClick={() => openOwnerDetail(owner.id)}
+                      <RowActions
+                        ariaLabel={`Actions for ${owner.name}`}
+                        actions={[{ label: "View details", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) }]}
                       />
                     </TableCell>
                   </TableRow>
@@ -548,7 +522,7 @@ function OwnerDetailModal({
       {state.isLoading && <OwnerDetailSkeleton />}
 
       {state.error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-danger-text">
           <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
           <span>{state.error}</span>
         </div>

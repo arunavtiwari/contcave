@@ -115,6 +115,7 @@ Here are the primary commands configured in `package.json`:
 | `npm run test:unit` | Runs the Vitest unit tests (no database or browser) |
 | `npm run test:integration` | Runs the Vitest integration tests against the guarded E2E test database |
 | `npm run test:e2e` | Runs the Playwright smoke tests against `E2E_BASE_URL` |
+| `npm run ensure:indexes` | Lists missing MongoDB indexes; `-- --execute` creates them (the only way indexes reach production) |
 | `npx prisma generate` | Re-generates the database client mapping after prisma updates |
 | `npx prisma studio` | Launches the interactive Prisma graphical DB viewer |
 
@@ -135,6 +136,7 @@ We use Prisma with MongoDB. Important structures include:
 ## Project Documentation
 
 For architectural deep-dives and specific setups, refer to the documentation:
+* [Production Release](docs/DEPLOY.md) — Release checklist: indexes, data backfills, and what never runs against production.
 * [Storage Architecture](docs/STORAGE_ARCHITECTURE.md) — Presigned upload flow structures and Cloudflare R2 configurations.
 * [Email Templates](docs/EMAIL_TEMPLATES.md) — MailerSend transactional templates.
 * [WhatsApp Templates](docs/WHATSAPP_TEMPLATES.md) — Meta WhatsApp webhook integration message templates.

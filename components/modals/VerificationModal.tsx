@@ -287,7 +287,7 @@ const VerificationModal: React.FC<Props> = ({
                 register={register("email")}
                 errors={errors}
                 disabled={!!userState?.email_verified || isBusy}
-                className={userState?.email_verified ? "border-success bg-success/10 text-success-900" : ""}
+                className={userState?.email_verified ? "border-success bg-success/10 text-success-text" : ""}
               />
             </div>
             <div className="min-w-30">
@@ -342,8 +342,8 @@ const VerificationModal: React.FC<Props> = ({
             <div className="bg-success/10 border border-success/20 rounded-2xl p-6 flex items-center gap-4">
               <FaCheckCircle className="text-success text-2xl" />
               <div>
-                <Heading title="Aadhaar Verified" variant="h6" className="text-success-900" />
-                <p className="text-sm text-success-700 font-medium">Identity confirmed securely.</p>
+                <Heading title="Aadhaar Verified" variant="h6" className="text-success-text" />
+                <p className="text-sm text-success-text font-medium">Identity confirmed securely.</p>
               </div>
             </div>
           ) : (
@@ -388,9 +388,9 @@ const VerificationModal: React.FC<Props> = ({
             <div className="bg-success/10 border border-success/20 rounded-2xl p-6">
               <div className="flex items-center gap-3">
                 <FaCheckCircle className="text-success text-2xl" />
-                <Heading title="Bank Verified" variant="h6" className="text-success-900" />
+                <Heading title="Bank Verified" variant="h6" className="text-success-text" />
               </div>
-              <p className="ml-9 text-sm text-success-700 font-medium mt-1">Holder: {userState.bank_verified_name}</p>
+              <p className="ml-9 text-sm text-success-text font-medium mt-1">Holder: {userState.bank_verified_name}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
