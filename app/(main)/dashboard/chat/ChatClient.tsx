@@ -6,20 +6,15 @@ import { FC, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { IoChatbubblesOutline, IoLockClosedOutline, IoSend } from "react-icons/io5";
 
+import BookingBreakdown from "@/components/listing/BookingBreakdown";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import Tooltip from "@/components/ui/Tooltip";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
-import {
-  calculateDurationHours,
-  formatBookingDate,
-  formatTimeString,
-  normalizeAddons,
-} from "@/lib/chat/bookingDisplay";
 import type { ChatBooking } from "@/lib/chat/types";
-import { cn, formatINR, formatISTDate, formatISTTime } from "@/lib/utils";
+import { cn, formatISTDate, formatISTTime } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 interface ChatClientProps {
@@ -298,28 +293,6 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
     }
   };
 
-  const addons = normalizeAddons(initialBooking.selectedAddons);
-  const addonsCharge = addons.reduce((acc, value) => acc + value.qty * value.price, 0);
-  const duration = calculateDurationHours(initialBooking.startTime, initialBooking.endTime);
-  const propertyCharge = Math.max(0, initialBooking.totalPrice - addonsCharge);
-  const bookingDetails = [
-    { label: "Date", value: formatBookingDate(initialBooking.startDate) },
-    {
-      label: "Time",
-      value:
-        initialBooking.startTime && initialBooking.endTime
-          ? `${formatTimeString(initialBooking.startTime)} – ${formatTimeString(initialBooking.endTime)}`
-          : "—",
-    },
-    { label: "Duration", value: duration > 0 ? `${duration} ${duration === 1 ? "hour" : "hours"}` : "—" },
-  ];
-  const priceLines = [
-    { label: "Studio", value: propertyCharge },
-    ...addons.map((addon) => ({
-      label: addon.qty > 1 ? `${addon.name} × ${addon.qty}` : addon.name,
-      value: addon.qty * addon.price,
-    })),
-  ];
   const listingTitle = initialBooking.listing?.title ?? initialBooking.counterpartName;
   const propertyImage = initialBooking.listing?.imageSrc?.find(
     (image): image is string => typeof image === "string" && image.trim().length > 0
@@ -489,26 +462,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
             />
           ) : null}
           <h2 className="mt-3 text-lg font-semibold leading-snug text-foreground">{listingTitle}</h2>
-          <dl className="mt-3 flex flex-col gap-2 text-sm">
-            {bookingDetails.map((item) => (
-              <div key={item.label} className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">{item.label}</dt>
-                <dd className="text-right font-medium text-foreground">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-          <dl className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-sm">
-            {priceLines.map((line) => (
-              <div key={line.label} className="flex items-start justify-between gap-4">
-                <dt className="text-muted-foreground">{line.label}</dt>
-                <dd className="text-right tabular-nums text-foreground">{formatINR(line.value)}</dd>
-              </div>
-            ))}
-            <div className="flex items-center justify-between gap-4 text-base font-semibold text-foreground">
-              <dt>Total</dt>
-              <dd className="tabular-nums">{formatINR(initialBooking.totalPrice)}</dd>
-            </div>
-          </dl>
+          <BookingBreakdown booking={initialBooking} className="mt-3" />
           <Button variant="outline" href={initialBooking.bookingHref} label="View booking" className="mt-4 w-full" />
         </aside>
       </div>
