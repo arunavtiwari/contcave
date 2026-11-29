@@ -23,10 +23,7 @@ Fixes # (issue)
 Please describe the tests that you ran to verify your changes. Provide instructions so we can reproduce.
 
 - [ ] **Lint and Type Checks**: Passed `npm run check` locally.
-- [ ] **End-to-End Tests**: Verified changes with Playwright:
-  ```bash
-  npm run test:e2e
-  ```
+- [ ] **Tests**: Passed `npm run test:unit`; for booking, payment or access changes also `npm run test:integration` and `npm run test:e2e`.
 
 ### Visual Verification (if UI changes were made)
 Please attach screenshots or recordings showing the visual changes before and after the modification.

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { resetPasswordAction } from "@/app/actions/authActions";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
-import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 import Skeleton from "@/components/ui/Skeleton";
 import useUIStore from "@/hooks/useUIStore";
 
@@ -53,6 +53,11 @@ const ResetPasswordContent = () => {
 
             if (response.success) {
                 toast.success("Password reset successfully");
+                const staffSignInUrl = response.data?.staffSignInUrl;
+                if (staffSignInUrl) {
+                    window.location.assign(staffSignInUrl);
+                    return;
+                }
                 uiStore.onOpen("login");
                 router.push("/");
             } else {
@@ -79,10 +84,10 @@ const ResetPasswordContent = () => {
                         />
                     </div>
                     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
-                        <Input
+                        <PasswordInput
                             id="password"
                             label="New Password"
-                            type="password"
+                            autoComplete="new-password"
                             disabled={isLoading}
                             register={register("password", {
                                 required: "Password is required",
@@ -93,10 +98,10 @@ const ResetPasswordContent = () => {
                             })}
                             errors={errors}
                         />
-                        <Input
+                        <PasswordInput
                             id="confirmPassword"
                             label="Confirm Password"
-                            type="password"
+                            autoComplete="new-password"
                             disabled={isLoading}
                             register={register("confirmPassword", {
                                 required: "Please confirm your password",

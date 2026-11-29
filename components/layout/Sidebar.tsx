@@ -58,7 +58,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({ listingId, menuType = "mai
                                     href={href}
                                     scroll={false}
                                     aria-current={isActive ? "page" : undefined}
-                                    className={`flex h-11 items-center gap-2.5 rounded-full border px-4 text-sm transition-colors sm:h-auto sm:gap-3 sm:border-0 sm:px-4 sm:py-3 sm:hover:bg-muted ${isActive ? "border-foreground bg-foreground text-background shadow-sm sm:border-0 sm:bg-muted sm:text-foreground sm:shadow-none sm:font-semibold" : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground sm:bg-transparent sm:font-medium"
+                                    className={`flex h-11 items-center gap-2.5 rounded-full border px-4 text-sm transition-colors sm:h-auto sm:gap-3 sm:border-0 sm:px-4 sm:py-3 sm:hover:bg-muted ${isActive ? "border-foreground bg-foreground text-background  sm:border-0 sm:bg-muted sm:text-foreground  sm:font-semibold" : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground sm:bg-transparent sm:font-medium"
                                         }`}
                                 >
                                     <span className="shrink-0 text-base sm:text-inherit">{item.icon}</span>

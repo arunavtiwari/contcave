@@ -62,7 +62,8 @@ export function useAiSearch() {
                 }
             }
         } catch {
-            if (!controller.signal.aborted) setState({ status: "error", request, message: SEARCH_FAILED });
+            if (controller.signal.aborted) return;
+            setState((current) => (current.status === "done" && current.request === request ? current : { status: "error", request, message: SEARCH_FAILED }));
         }
     }, []);
 

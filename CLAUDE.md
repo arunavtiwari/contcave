@@ -16,7 +16,8 @@ npm run check         # type-check + lint together
 npm run lint:fix      # Auto-fix lint issues
 npm run test:unit     # Vitest unit tests (pure logic, no DB or browser)
 npm run eval:search   # Score the AI search parser on labelled queries
-npm run test:e2e      # Playwright end-to-end tests
+npm run test:integration  # Vitest against the guarded E2E test DB (services that move money or bookings)
+npm run test:e2e      # Playwright smoke: paid booking, listing create/edit, admin staff access
 npx prisma studio     # Open Prisma database GUI
 npx prisma generate   # Regenerate client after schema changes
 ```
@@ -46,11 +47,11 @@ app/
   api/               # API Routes for webhooks, Cashfree payments, uploads, Ably auth
 ```
 
-Middleware in `auth.config.ts` enforces route protection. `PROTECTED_ROUTES` requires auth; `ADMIN_ROUTES` requires a staff role (`ADMIN` or `FINANCE`).
+Route protection is server-side and reads the user from the database on every request: `app/(main)/dashboard/layout.tsx` requires a signed-in user, the admin dashboard layout requires a staff role (`ADMIN` or `FINANCE`) and each admin page checks its permission. `proxy.ts` handles headers, rate limits and the admin host, not sessions.
 
 ## Admin permissions
 
-Staff access is permission-based, from one map in `lib/user/permissions.ts`: `ADMIN` holds every permission, `FINANCE` holds `bookings.view` and `documents.view` (read-only bookings, owner invoices, receipts and payouts, plus PDF downloads). Never compare roles directly for admin features:
+Staff access is permission-based, from one map in `lib/user/permissions.ts`: `ADMIN` holds every permission, `FINANCE` holds `bookings.view` and `documents.view`: the bookings page shows them only the Bookings table (no other tabs), and each row has a downloads menu with every voucher (payment and refund) and customer invoice for each of the booking's payments, plus the owner's monthly commission invoice or bill of supply whose stored line items list the booking (`lib/admin/bookingDownloads.ts`). Never compare roles directly for admin features:
 
 - Pages: `await requireAdminPage("permission")` from `lib/admin/guard.ts` (redirects to the user's own admin home).
 - Server functions: `requirePermission("permission")`; actions: `createAction(schema, { requireAuth: true, allowedRoles: rolesWith("permission") }, ...)`.

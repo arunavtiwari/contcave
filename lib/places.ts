@@ -17,7 +17,7 @@ const MAX_BIAS_METRES = 50_000;
 
 export const placesApiKey = () => process.env.GOOGLE_MAPS_SERVER_API_KEY || null;
 
-export function textSearchUrl(query: string, apiKey: string, bias: SearchBias | null = null): string {
+function textSearchUrl(query: string, apiKey: string, bias: SearchBias | null = null): string {
     const params = new URLSearchParams({ query, region: "in", language: "en", key: apiKey });
     if (bias) {
         params.set("location", `${bias.centre[0]},${bias.centre[1]}`);

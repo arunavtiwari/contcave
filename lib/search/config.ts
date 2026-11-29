@@ -1,9 +1,9 @@
-const MINUTE_MS = 60_000;
-const DAY_SECONDS = 86_400;
+import { DAY_MS, DAY_SECONDS, MINUTE_MS } from "@/lib/time";
 
 export const SEARCH_CONFIG = {
     cacheVersion: "ai-search-v1",
     cacheSeconds: DAY_SECONDS,
+    studioCacheSeconds: 300,
     rateWindowMs: MINUTE_MS,
     searchPerMinute: 30,
     maxQueryLength: 600,
@@ -20,11 +20,11 @@ export const SEARCH_CONFIG = {
     areaCaveatKm: 3,
     timeoutsMs: { parse: 6000, reasons: 9000 },
     ai: {
-        maxTokens: { parse: 800, reasons: 1200 },
+        maxTokens: { parse: 2000, reasons: 2500 },
         perClientPerMinute: 6,
         reasonsTopN: 3,
     },
-    sessionTtlMs: 90 * DAY_SECONDS * 1000,
+    sessionTtlMs: 90 * DAY_MS,
     reindexDebounceMs: MINUTE_MS,
     suggest: { minChars: 2, limit: 6, debounceMs: 200, perMinute: 240, indexSeconds: 600, prefixExpansions: 3, recentLimit: 5 },
     prompt: "Describe your shoot, or search a studio or area",

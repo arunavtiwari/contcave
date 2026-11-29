@@ -23,7 +23,6 @@ export interface TabsProps extends Omit<React.ComponentPropsWithoutRef<typeof Ra
   layoutId?: string;
 }
 
-/** Accessible tabs (Radix: arrow keys, Home/End, ARIA tabs pattern) with the sliding pill. */
 export function Tabs({ value, defaultValue = "", onValueChange, layoutId, className, ...props }: TabsProps) {
   const [internalValue, setInternalValue] = React.useState(defaultValue);
   const activeValue = value ?? internalValue;
@@ -50,7 +49,7 @@ export function TabsList({ className, ...props }: React.ComponentPropsWithoutRef
   return <Radix.List className={cn(tabListClass, "text-muted-foreground", className)} {...props} />;
 }
 
-export interface TabsTriggerProps extends React.ComponentPropsWithoutRef<typeof Radix.Trigger> {
+interface TabsTriggerProps extends React.ComponentPropsWithoutRef<typeof Radix.Trigger> {
   count?: number;
   icon?: TabIcon;
 }
@@ -67,8 +66,7 @@ export function TabsTrigger({ value, count, icon, className, children, ...props 
   );
 }
 
-export interface TabsContentProps extends Omit<React.ComponentPropsWithoutRef<typeof Radix.Content>, "forceMount"> {
-  /** Keep inactive panels in the HTML (hidden), e.g. so crawlers can follow every panel's links. */
+interface TabsContentProps extends Omit<React.ComponentPropsWithoutRef<typeof Radix.Content>, "forceMount"> {
   keepMounted?: boolean;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { adminHomeFor, navItemsFor } from "@/constants/adminNav";
-import { bookingTabFor, bookingTabsFor } from "@/lib/admin/bookingTabs";
+import { bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { canReadBookingDocument } from "@/lib/storage/privatePdfResponse";
 import { can, isStaff, type Permission, rolesWith } from "@/lib/user/permissions";
 import { UserRole } from "@/types/user";
@@ -59,15 +59,19 @@ describe("admin navigation", () => {
 });
 
 describe("booking tabs", () => {
-    it("hides failures and the document audit from finance", () => {
-        expect(bookingTabsFor(UserRole.FINANCE).map((tab) => tab.key)).toEqual(["bookings", "ownerInvoices", "vouchers", "payouts"]);
-        expect(bookingTabFor(UserRole.FINANCE, "audit")).toBe("bookings");
-        expect(bookingTabFor(UserRole.FINANCE, "ownerInvoices")).toBe("ownerInvoices");
+    it("gives finance only the bookings tab, with per-booking downloads", () => {
+        expect(bookingTabsFor(UserRole.FINANCE).map((tab) => tab.key)).toEqual(["bookings"]);
+        for (const tab of ["ownerInvoices", "vouchers", "payouts", "failures", "audit"]) {
+            expect(bookingTabFor(UserRole.FINANCE, tab), tab).toBe("bookings");
+        }
+        expect(showsBookingDownloads(UserRole.FINANCE)).toBe(true);
     });
 
-    it("gives admins every tab", () => {
+    it("gives admins every tab and keeps their row actions", () => {
+        expect(bookingTabsFor(UserRole.ADMIN).map((tab) => tab.key)).toEqual(["bookings", "ownerInvoices", "vouchers", "payouts", "failures", "audit"]);
         expect(bookingTabFor(UserRole.ADMIN, "audit")).toBe("audit");
         expect(bookingTabFor(UserRole.ADMIN, "nonsense")).toBe("bookings");
+        expect(showsBookingDownloads(UserRole.ADMIN)).toBe(false);
     });
 });
 
@@ -79,6 +83,11 @@ describe("canReadBookingDocument", () => {
         expect(canReadBookingDocument({ id: "a", role: UserRole.ADMIN }, document)).toBe(true);
         expect(canReadBookingDocument({ id: "guest", role: UserRole.CUSTOMER }, document)).toBe(true);
         expect(canReadBookingDocument({ id: "host", role: UserRole.OWNER }, document)).toBe(true);
+    });
+
+    it("lets finance read monthly owner invoices, which have no booking", () => {
+        expect(canReadBookingDocument({ id: "f", role: UserRole.FINANCE }, { userId: "host", reservation: null })).toBe(true);
+        expect(canReadBookingDocument({ id: "other", role: UserRole.OWNER }, { userId: "host", reservation: null })).toBe(false);
     });
 
     it("refuses other users and missing documents", () => {

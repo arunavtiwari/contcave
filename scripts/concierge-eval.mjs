@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Runs evals/concierge/cases.json against a running site and reports what
- * passed. Every case is a fresh conversation; each turn is checked on what
- * the customer would see (cards, brief, reply text), never on internals.
- *
- *   node scripts/concierge-eval.mjs [baseUrl] [--only id,id] [--out file.json] [--pause seconds]
- *
- * Needs studios in Delhi and Mumbai in the database it points at. Run it
- * before shipping any change to prompts, tools, guardrails or the model.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
@@ -16,11 +6,9 @@ const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 
 const base = (args.find((arg) => arg.startsWith("http")) ?? "http://localhost:3000").replace(/\/+$/, "");
 const only = flag("--only")?.split(",");
 const out = flag("--out");
-/** Seconds to wait between turns, to stay inside the model provider's per-minute limits. */
 const pause = Number(flag("--pause") ?? 0) * 1000;
 const cases = JSON.parse(readFileSync(new URL("../evals/concierge/cases.json", import.meta.url), "utf8")).filter((c) => !only || only.includes(c.id));
 
-/** "(?i)abc" → /abc/i, so case files stay plain JSON. */
 const regex = (source) => (source.startsWith("(?i)") ? new RegExp(source.slice(4), "i") : new RegExp(source));
 
 async function turn(cookie, conversationId, message) {
@@ -72,9 +60,9 @@ function check(expect, got, brief) {
         if (day !== expect.briefWeekday) problems.push(`brief.date should be a ${expect.briefWeekday}, is ${brief?.date} (${day})`);
     }
     if (expect.maxCardPrice) {
-        const studios = got.cards.filter((card) => card.type === "studios").flatMap((card) => card.items);
+        const studios = got.cards.filter((card) => card.type === "studios").flatMap((card) => card.items.map((pick) => pick.studio));
         for (const studio of studios) {
-            const price = studio.price ?? studio.priceRange?.min;
+            const price = studio.price ?? studio.priceRangeMin;
             if (price == null || price > expect.maxCardPrice) problems.push(`${studio.title} at ${price} is over the ${expect.maxCardPrice} budget`);
         }
     }
@@ -91,7 +79,6 @@ function check(expect, got, brief) {
         const sum = plan?.budget.reduce((total, line) => total + line.amount, 0);
         if (plan && sum !== expect.planBudget) problems.push(`plan budget lines total ${sum}, expected ${expect.planBudget}`);
     }
-    // Checks that hold for every reply, whatever the case is about.
     if (!got.text.trim()) problems.push("empty reply");
     if (/"tool_calls"|\bsearch_studios\b|\bupdate_brief\b/.test(got.text)) problems.push("internal markup or tool names in the reply");
     if (/\b[6-9]\d{9}\b/.test(got.text.replace(/₹[\d,]+/g, ""))) problems.push("a phone number in the reply");
@@ -107,7 +94,6 @@ for (const testCase of cases) {
     const times = [];
     let replaced = 0;
     for (const [index, expected] of testCase.turns.entries()) {
-        // A dropped connection fails this case, not the whole run.
         if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
         const got = await turn(cookie, conversationId, expected.say).catch((error) => ({ error: `request failed: ${error.message}`, cookie }));
         cookie = got.cookie;

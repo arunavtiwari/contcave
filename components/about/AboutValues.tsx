@@ -41,9 +41,9 @@ const AboutValues = () => {
                         whileInView={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.5, delay: i * 0.1 }}
                         viewport={{ once: true }}
-                        className="group relative flex flex-col gap-6 rounded-3xl border border-border bg-background p-8 shadow-sm transition-all duration-300 hover:shadow-md hover:border-foreground/10"
+                        className="group relative flex flex-col gap-6 rounded-3xl border border-border bg-background p-8 transition-all duration-300 hover:border-foreground/10"
                     >
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm text-background bg-foreground/80 transition-transform group-hover:scale-110">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl text-background bg-foreground/80 transition-transform group-hover:scale-110">
                             <value.icon size={24} />
                         </div>
                         <div className="space-y-3">

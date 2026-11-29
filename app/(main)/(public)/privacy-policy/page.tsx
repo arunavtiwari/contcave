@@ -3,7 +3,7 @@ import Image from "next/image";
 import React from "react";
 
 import Container from "@/components/layout/Container";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
   "Learn how ContCave handles your personal information, data security, and privacy across our platform and services." as const;
@@ -12,29 +12,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: DESCRIPTION,
   alternates: { canonical: "/privacy-policy" },
-  openGraph: {
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    url: `${SITE_URL}/privacy-policy`,
-    siteName: BRAND_NAME,
-    type: "article",
-    images: [
-      {
-        url: `${SITE_URL}${OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "Privacy Policy",
-      },
-    ],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
+  ...socialMetadata({ title: "Privacy Policy", description: DESCRIPTION, path: "/privacy-policy", article: {} }),
   robots: {
     index: true,
     follow: true,
@@ -76,9 +54,8 @@ const PrivacyPolicy = () => {
 
       <Container>
         <div className="max-w-3xl mx-auto py-10">
-          <div className="bg-background rounded-2xl shadow-sm border border-border p-6 md:p-8 space-y-5">
+          <div className="bg-background rounded-2xl border border-border p-6 md:p-8 space-y-5">
 
-            {/* Preamble */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span>Last Updated: 20 October 2025</span>
@@ -88,7 +65,6 @@ const PrivacyPolicy = () => {
               </p>
             </div>
 
-            {/* 1. Information We Collect */}
             <SectionTitle number={1} title="Information We Collect" />
             <div className="space-y-2">
               <Clause>
@@ -96,7 +72,6 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            {/* 2. How We Use Information */}
             <SectionTitle number={2} title="How We Use Your Information" />
             <div className="space-y-2">
               <Clause>
@@ -110,7 +85,6 @@ const PrivacyPolicy = () => {
               </ul>
             </div>
 
-            {/* 3. Sharing Information */}
             <SectionTitle number={3} title="Sharing Your Information" />
             <div className="space-y-2">
               <Clause>
@@ -118,7 +92,6 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            {/* 4. Cookie Policy */}
             <SectionTitle number={4} title="Cookie Policy" />
             <div className="space-y-2">
               <Clause>
@@ -126,7 +99,6 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            {/* 5. Data Security */}
             <SectionTitle number={5} title="Data Security" />
             <div className="space-y-2">
               <Clause>
@@ -134,7 +106,6 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            {/* 6. Information About Third-Party Studios */}
             <SectionTitle number={6} title="Information About Third-Party Studios" />
             <div className="space-y-2">
               <Clause>
@@ -145,7 +116,6 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            {/* 7. Contact Us */}
             <SectionTitle number={7} title="Contact Us" />
             <div className="space-y-2">
               <Clause>
@@ -156,7 +126,6 @@ const PrivacyPolicy = () => {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="border-t border-border pt-4 mt-6">
               <p className="text-xs text-muted-foreground text-center">
                 Your privacy is important to us. These policies describe how your data is handled.

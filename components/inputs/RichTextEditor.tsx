@@ -60,8 +60,6 @@ const editorConfig = {
   },
 };
 
-/* ---------------- COMPONENTS ---------------- */
-
 interface ToolbarButtonProps {
   onClick: () => void;
   active?: boolean;
@@ -89,7 +87,7 @@ const ToolbarButton = ({
       "rounded-lg transition-all duration-200 flex items-center justify-center shrink-0",
       size === "md" ? "p-2" : "p-1 w-8 h-8 text-center",
       active
-        ? "bg-foreground text-background shadow-sm scale-105"
+        ? "bg-foreground text-background  scale-105"
         : "hover:bg-foreground/5 text-foreground/70 hover:text-foreground",
       disabled && "opacity-20 pointer-events-none",
       className
@@ -99,8 +97,6 @@ const ToolbarButton = ({
     {children}
   </button>
 );
-
-/* ---------------- TOOLBAR PLUGIN ---------------- */
 
 function ToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
@@ -234,8 +230,6 @@ function ToolbarPlugin() {
   );
 }
 
-/* ---------------- LOAD INITIAL HTML ---------------- */
-
 function LoadInitialValue({ value, onInitialized }: { value?: string; onInitialized: () => void }) {
   const [editor] = useLexicalComposerContext();
   const isInitialized = useRef(false);
@@ -273,8 +267,6 @@ function LoadInitialValue({ value, onInitialized }: { value?: string; onInitiali
   return null;
 }
 
-/* ---------------- MAIN EDITOR ---------------- */
-
 import FormField from "@/components/ui/FormField";
 
 interface Props {
@@ -305,9 +297,6 @@ export default function RichTextEditor({
   align = "start",
 }: Props) {
   const [hasInitialized, setHasInitialized] = useState(false);
-  // Do not echo the initial HTML hydration through the controlled form. Doing
-  // so can cause the parent to rerender while Lexical is replacing its
-  // contenteditable node, producing a transient detached-editor race.
   const isHydrating = useRef(Boolean(value));
   const [_isMounted, setIsMounted] = useState(false);
 
@@ -334,7 +323,6 @@ export default function RichTextEditor({
           <ToolbarPlugin />
 
           <div className="relative min-h-40">
-            {/* SSR & Initial Loading Preview */}
             {(!hasInitialized) && value && (
               <div
                 className="absolute inset-0 p-4 prose prose-sm max-w-none z-0 pointer-events-none opacity-40"

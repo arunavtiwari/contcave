@@ -1,10 +1,8 @@
-import { FiEye } from "react-icons/fi";
 
 import type { AdminBookingDetail, AdminBookingRow } from "@/app/actions/adminBookingActions";
-import { bookingStatus, CompactPill, DownloadPdfButton, MutedDash, voucherTypeLabel } from "@/components/admin/bookings/shared";
+import { bookingStatus, CompactPill, MutedDash, PdfActions, voucherTypeLabel } from "@/components/admin/bookings/shared";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import Modal from "@/components/modals/Modal";
-import Button from "@/components/ui/Button";
 import Skeleton from "@/components/ui/Skeleton";
 import type { PayoutBreakdown } from "@/lib/payout/breakdown";
 import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
@@ -81,10 +79,6 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
   );
 }
 
-/**
- * Lays out the same sections as the loaded drawer — and keeps the header real, since the
- * table row already has those values — so the dialog doesn't reflow when the rest lands.
- */
 function BookingDetailSkeleton({ booking }: { booking: AdminBookingRow }) {
   const status = bookingStatus(booking);
 
@@ -102,22 +96,18 @@ function BookingDetailSkeleton({ booking }: { booking: AdminBookingRow }) {
         </div>
       </div>
 
-      {/* Parties & studio location / Payment & invoicing */}
       <div className="grid gap-4 lg:grid-cols-2">
         {Array.from({ length: 2 }).map((_, section) => (
           <SkeletonDetailSection key={section} fields={4} columns="sm:grid-cols-2" />
         ))}
       </div>
 
-      {/* Tax & GST information */}
       <SkeletonDetailSection fields={3} columns="sm:grid-cols-3" />
 
-      {/* Receipts & refund vouchers */}
       <SkeletonDetailSection>
         <Skeleton className="h-24 w-full rounded-lg" />
       </SkeletonDetailSection>
 
-      {/* Booking composition: package / sets / add-ons */}
       <SkeletonDetailSection>
         <div className="grid gap-4 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -129,7 +119,6 @@ function BookingDetailSkeleton({ booking }: { booking: AdminBookingRow }) {
         </div>
       </SkeletonDetailSection>
 
-      {/* Operational notes & pricing snapshot */}
       <SkeletonDetailSection>
         <Skeleton className="h-28 w-full rounded-lg" />
       </SkeletonDetailSection>
@@ -176,8 +165,6 @@ export default function BookingDetailModal({
 }) {
   if (!booking) return null;
 
-  // The drawer payload is fetched when the row is opened, so the shell renders first and
-  // fills in once it lands.
   if (!detail) {
     return (
       <Modal
@@ -194,7 +181,6 @@ export default function BookingDetailModal({
   const addons = normalizeAddons(detail.selectedAddons);
   const pricingSnapshot = asRecord(detail.pricingSnapshot);
   const hasPricingSnapshot = Object.keys(pricingSnapshot).length > 0;
-  // Stored on offline bookings at creation; it is the payout and tax record for those bookings.
   const storedBreakdown = asRecord(pricingSnapshot.payoutBreakdown);
   const payoutBreakdown = typeof storedBreakdown.model === "string" && typeof storedBreakdown.payout === "number"
     ? (storedBreakdown as unknown as PayoutBreakdown)
@@ -248,19 +234,7 @@ export default function BookingDetailModal({
                       {booking.customerInvoiceStatus ? (
                         <CompactPill label={booking.customerInvoiceStatus} variant={statusVariant(booking.customerInvoiceStatus)} />
                       ) : null}
-                      {booking.customerInvoiceUrl ? (
-                        <Button
-                          href={booking.customerInvoiceUrl}
-                          target="_blank"
-                          icon={FiEye}
-                          isIconOnly
-                          outline
-                          size="sm"
-                          aria-label="View invoice PDF"
-                          tooltip="View invoice PDF"
-                        />
-                      ) : null}
-                      {booking.customerInvoiceUrl ? <DownloadPdfButton href={booking.customerInvoiceUrl} label="invoice" size="sm" /> : null}
+                      {booking.customerInvoiceUrl ? <PdfActions href={booking.customerInvoiceUrl} label="invoice" size="sm" /> : null}
                     </div>
                   ) : <CompactPill label="Pending" variant="warning" />}
                 />
@@ -268,7 +242,6 @@ export default function BookingDetailModal({
             </DetailSection>
           </div>
 
-          {/* Tax & GST Section - details moved from table column */}
           <DetailSection title="Tax & GST Information">
             <div className="grid gap-3 sm:grid-cols-3">
               <DetailItem
@@ -291,7 +264,6 @@ export default function BookingDetailModal({
             </div>
           </DetailSection>
 
-          {/* Receipts & Refunds - details moved from table column */}
           <DetailSection title="Receipts & Refund Vouchers">
             {detail.vouchers.length > 0 ? (
               <div className="overflow-hidden rounded-lg border border-border">
@@ -320,16 +292,9 @@ export default function BookingDetailModal({
                         </td>
                         <td className="px-3 py-2 text-right">
                           {voucher.voucherUrl ? (
-                            <Button
-                              href={voucher.voucherUrl}
-                              target="_blank"
-                              icon={FiEye}
-                              isIconOnly
-                              outline
-                              size="sm"
-                              aria-label="View voucher PDF"
-                              tooltip="View PDF"
-                            />
+                            <div className="flex justify-end gap-2">
+                              <PdfActions href={voucher.voucherUrl} label="voucher" size="sm" />
+                            </div>
                           ) : (
                             <MutedDash />
                           )}

@@ -4,7 +4,7 @@ import React from "react";
 
 import Container from "@/components/layout/Container";
 import EmailShield from "@/components/ui/EmailShield";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
   "Understand ContCave's cancellation windows, refund rules, and how to manage changes to your booking with confidence." as const;
@@ -13,29 +13,7 @@ export const metadata: Metadata = {
   title: "Cancellation Policy",
   description: DESCRIPTION,
   alternates: { canonical: "/cancellation" },
-  openGraph: {
-    title: "Cancellation Policy",
-    description: DESCRIPTION,
-    url: `${SITE_URL}/cancellation`,
-    siteName: BRAND_NAME,
-    type: "article",
-    images: [
-      {
-        url: `${SITE_URL}${OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "Cancellation Policy",
-      },
-    ],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Cancellation Policy",
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
+  ...socialMetadata({ title: "Cancellation Policy", description: DESCRIPTION, path: "/cancellation", article: {} }),
   robots: {
     index: true,
     follow: true,
@@ -77,9 +55,8 @@ const CancellationPolicy = () => {
 
       <Container>
         <div className="max-w-3xl mx-auto py-10">
-          <div className="bg-background rounded-2xl shadow-sm border border-border p-6 md:p-8 space-y-5">
+          <div className="bg-background rounded-2xl border border-border p-6 md:p-8 space-y-5">
 
-            {/* Preamble */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span>Last Updated: 20 January 2026</span>
@@ -89,7 +66,6 @@ const CancellationPolicy = () => {
               </p>
             </div>
 
-            {/* 1. Cancellation Timeframes */}
             <SectionTitle number={1} title="Cancellation Timeframes" />
             <div className="space-y-2">
               <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
@@ -105,7 +81,6 @@ const CancellationPolicy = () => {
               </ul>
             </div>
 
-            {/* 2. Special Considerations */}
             <SectionTitle number={2} title="Special Considerations" />
             <div className="space-y-2">
               <Clause>
@@ -113,7 +88,6 @@ const CancellationPolicy = () => {
               </Clause>
             </div>
 
-            {/* 3. How to Cancel */}
             <SectionTitle number={3} title="How to Cancel a Booking" />
             <div className="space-y-2">
               <ol className="pl-6 space-y-1 list-decimal text-muted-foreground text-sm">
@@ -125,7 +99,6 @@ const CancellationPolicy = () => {
               </ol>
             </div>
 
-            {/* 4. Refund Process */}
             <SectionTitle number={4} title="Refund Process" />
             <div className="space-y-2">
               <Clause>
@@ -133,7 +106,6 @@ const CancellationPolicy = () => {
               </Clause>
             </div>
 
-            {/* 5. Contact Us */}
             <SectionTitle number={5} title="Contact Us" />
             <div className="space-y-2">
               <Clause>
@@ -144,7 +116,6 @@ const CancellationPolicy = () => {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="border-t border-border pt-4 mt-6">
               <p className="text-xs text-muted-foreground text-center">
                 Cancellation and refund policies are designed to be fair to both Hosts and Clients.

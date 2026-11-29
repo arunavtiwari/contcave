@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IconType } from "react-icons";
 import { FiBox, FiCamera, FiChevronDown, FiImage, FiMic, FiPackage, FiSun, FiTool, FiUmbrella, FiUsers } from "react-icons/fi";
 
+import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import { useStudioPageUrl } from "@/hooks/useStudioPageUrl";
@@ -42,11 +43,8 @@ type Props = {
     policy: EquipmentPolicy | null;
     items: EquipmentItem[];
     studioName: string;
-    /** Curated listings show "Listed as included" until the owner confirms. */
     includedLabel: string;
-    /** Indicative-info note for curated listings. */
     note?: string | null;
-    /** Selected paid items, in the add-on shape the booking flow expects. */
     onAddonsChange: (selected: Addon[]) => void;
     disabled?: boolean;
 };
@@ -80,7 +78,6 @@ export default function EquipmentSection({ policy, items, studioName, includedLa
         setQuantities((prev) => ({ ...prev, [item.id]: Math.max(0, Math.min(next, cap)) }));
     }, []);
 
-    // Package chips ask to reveal an item; open the section (and the full list) before scrolling.
     useEffect(() => {
         const reveal = (event: Event) => {
             const id = (event as CustomEvent<string>).detail;
@@ -205,22 +202,23 @@ function EquipmentStatus({
 
     if (item.pricing === "on_request") {
         return (
-            <a
+            <Button
                 href={buildWhatsAppUrl(equipmentRequestMessage(studioName, item.name, studioUrl))}
                 target="_blank"
-                rel="noopener noreferrer"
                 data-tracking-source="equipment_on_request"
-                aria-disabled={disabled}
-                className={cn("shrink-0", disabled && "pointer-events-none opacity-50")}
-            >
-                <Pill label="On request" variant="card-muted" size="xs" clickable />
-            </a>
+                aria-disabled={disabled || undefined}
+                tabIndex={disabled ? -1 : undefined}
+                variant="outline"
+                rounded
+                fit
+                label="On request"
+                className="h-11 shrink-0 px-3 text-xs sm:h-8"
+            />
         );
     }
 
     const cap = item.availableQty ?? Number.POSITIVE_INFINITY;
     const priceLabel = `${formatINR(item.price ?? 0)}${item.priceUnit === "per_hour" ? " / hr" : ""}`;
-    // Per-hour pricing isn't bookable yet; show the price without an Add button.
     const bookable = item.priceUnit !== "per_hour";
 
     return (

@@ -1,4 +1,3 @@
-/** A shuffled copy (Fisher-Yates); the input is left untouched. */
 export function shuffleCopy<T>(items: readonly T[]): T[] {
     const shuffled = [...items];
     for (let index = shuffled.length - 1; index > 0; index--) {

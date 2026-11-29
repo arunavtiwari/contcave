@@ -1,6 +1,6 @@
 "use server";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 import { createAction } from "@/lib/actions-utils";
@@ -12,8 +12,9 @@ import { UserFacingError } from "@/lib/errors";
 import prisma from "@/lib/prismadb";
 import { sendPasswordLink } from "@/lib/user/passwordLink";
 import { isStaff, rolesWith } from "@/lib/user/permissions";
-import { changeUserRoleSchema, inviteStaffSchema, userIdSchema } from "@/schemas/adminUsers";
+import { type AdminUsersQuery, adminUsersQuerySchema, changeUserRoleSchema, inviteStaffSchema, staffUserSchema } from "@/schemas/adminUsers";
 import { UserRole } from "@/types/user";
+
 const MANAGE_USERS = { requireAuth: true, allowedRoles: rolesWith("users.manage") };
 
 export type AdminUserRow = {
@@ -34,27 +35,26 @@ export type AdminUsersPageData = {
     pageSize: number;
     tab: UserRoleTab;
     tabCounts: Record<UserRoleTab, number>;
+    adminCount: number;
 };
 
 const ACTIVE_USER: Prisma.UserWhereInput = { markedForDeletion: false };
+const ACTIVE_ADMIN: Prisma.UserWhereInput = { ...ACTIVE_USER, role: UserRole.ADMIN };
 
 const tabWhere = (tab: UserRoleTab): Prisma.UserWhereInput => (tab === "all" ? {} : { role: tab });
 
-export async function getAdminUsers(params: { tab: UserRoleTab; page: number; pageSize: number; search?: string }): Promise<AdminUsersPageData> {
+export async function getAdminUsers(query: AdminUsersQuery): Promise<AdminUsersPageData> {
     await requirePermission("users.manage");
 
-    const page = Math.max(1, Math.floor(params.page) || 1);
-    const pageSize = Math.min(100, Math.max(10, Math.floor(params.pageSize) || 20));
-    const search = params.search?.trim();
+    const { tab, page, pageSize, search } = adminUsersQuerySchema.parse(query);
     const insensitive = containsText(search ?? "");
     const searchWhere: Prisma.UserWhereInput = search
         ? { OR: [{ name: insensitive }, { email: insensitive }, { phone: insensitive }] }
         : {};
-    const where: Prisma.UserWhereInput = { AND: [ACTIVE_USER, searchWhere, tabWhere(params.tab)] };
 
-    const [rows, total, counts] = await Promise.all([
+    const [rows, counts, adminCount] = await Promise.all([
         prisma.user.findMany({
-            where,
+            where: { AND: [ACTIVE_USER, searchWhere, tabWhere(tab)] },
             orderBy: { createdAt: "desc" },
             skip: (page - 1) * pageSize,
             take: pageSize,
@@ -69,10 +69,10 @@ export async function getAdminUsers(params: { tab: UserRoleTab; page: number; pa
                 _count: { select: { listings: true } },
             },
         }),
-        prisma.user.count({ where }),
-        // One count per tab: groupBy on this Mongo setup is unreliable.
-        Promise.all(USER_ROLE_TABS.map((tab) => prisma.user.count({ where: { AND: [ACTIVE_USER, searchWhere, tabWhere(tab)] } }))),
+        Promise.all(USER_ROLE_TABS.map((roleTab) => prisma.user.count({ where: { AND: [ACTIVE_USER, searchWhere, tabWhere(roleTab)] } }))),
+        prisma.user.count({ where: ACTIVE_ADMIN }),
     ]);
+    const tabCounts = Object.fromEntries(USER_ROLE_TABS.map((roleTab, index) => [roleTab, counts[index]])) as Record<UserRoleTab, number>;
 
     return {
         users: rows.map(({ hashedPassword, _count, createdAt, ...user }) => ({
@@ -81,12 +81,32 @@ export async function getAdminUsers(params: { tab: UserRoleTab; page: number; pa
             hasPassword: Boolean(hashedPassword),
             listingCount: _count.listings,
         })),
-        total,
+        total: tabCounts[tab],
         page,
         pageSize,
-        tab: params.tab,
-        tabCounts: Object.fromEntries(USER_ROLE_TABS.map((tab, index) => [tab, counts[index]])) as Record<UserRoleTab, number>,
+        tab,
+        tabCounts,
+        adminCount,
     };
+}
+
+const STAFF_SELECT = { id: true, name: true, email: true, hashedPassword: true } satisfies Prisma.UserSelect;
+
+const isWriteConflict = (error: unknown) =>
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+
+async function saveRole(userId: string, role: UserRole) {
+    try {
+        return await prisma.$transaction(async (tx) => {
+            await tx.user.updateMany({ where: ACTIVE_ADMIN, data: { updatedAt: new Date() } });
+            const user = await tx.user.update({ where: { id: userId }, data: { role }, select: STAFF_SELECT });
+            if ((await tx.user.count({ where: ACTIVE_ADMIN })) === 0) throw new UserFacingError("Keep at least one admin.");
+            return user;
+        });
+    } catch (error) {
+        if (isWriteConflict(error)) throw new UserFacingError("Someone else changed staff roles at the same time. Try again.", 409);
+        throw error;
+    }
 }
 
 export const inviteStaffUserAction = createAction(inviteStaffSchema, MANAGE_USERS, async ({ name, email, role }, { user: actor }) => {
@@ -97,14 +117,14 @@ export const inviteStaffUserAction = createAction(inviteStaffSchema, MANAGE_USER
 
     if (existing?.markedForDeletion) throw new UserFacingError("This account is scheduled for deletion.");
     if (existing) {
-        const adminCount = await prisma.user.count({ where: { ...ACTIVE_USER, role: UserRole.ADMIN } });
+        const adminCount = await prisma.user.count({ where: ACTIVE_ADMIN });
         const error = roleChangeError({ actorId: actor.id, target: existing, change: role, ownsListings: existing._count.listings > 0, adminCount });
         if (error) throw new UserFacingError(error);
     }
 
     const staff = existing
-        ? await prisma.user.update({ where: { id: existing.id }, data: { role }, select: { id: true, name: true, email: true, hashedPassword: true } })
-        : await prisma.user.create({ data: { name, email, role }, select: { id: true, name: true, email: true, hashedPassword: true } });
+        ? await saveRole(existing.id, role)
+        : await prisma.user.create({ data: { name, email, role }, select: STAFF_SELECT });
 
     const needsPassword = !staff.hashedPassword;
     const emailSent = needsPassword && staff.email
@@ -121,7 +141,7 @@ export const changeUserRoleAction = createAction(changeUserRoleSchema, MANAGE_US
             where: { id: userId, ...ACTIVE_USER },
             select: { id: true, role: true, _count: { select: { listings: true } } },
         }),
-        prisma.user.count({ where: { ...ACTIVE_USER, role: UserRole.ADMIN } }),
+        prisma.user.count({ where: ACTIVE_ADMIN }),
     ]);
     if (!target) throw new UserFacingError("User not found.", 404);
 
@@ -130,18 +150,19 @@ export const changeUserRoleAction = createAction(changeUserRoleSchema, MANAGE_US
     if (error) throw new UserFacingError(error);
 
     const role = roleAfter(change, ownsListings);
-    await prisma.user.update({ where: { id: target.id }, data: { role } });
+    await saveRole(target.id, role);
 
     revalidatePath(USERS_PATH);
     return { role };
 });
 
-export const resendStaffInviteAction = createAction(userIdSchema, MANAGE_USERS, async ({ userId }) => {
+export const resendStaffInviteAction = createAction(staffUserSchema, MANAGE_USERS, async ({ userId }) => {
     const staff = await prisma.user.findFirst({
         where: { id: userId, ...ACTIVE_USER },
-        select: { id: true, name: true, email: true, role: true },
+        select: { id: true, name: true, email: true, role: true, hashedPassword: true },
     });
     if (!staff?.email || !isStaff(staff.role)) throw new UserFacingError("Only staff accounts get a setup email.");
+    if (staff.hashedPassword) throw new UserFacingError("This account already has a password.");
 
     const emailSent = await sendPasswordLink({ id: staff.id, name: staff.name, email: staff.email }, "invite");
     if (!emailSent) throw new UserFacingError("The email couldn't be sent. Try again shortly.", 502);

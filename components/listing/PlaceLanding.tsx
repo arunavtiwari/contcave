@@ -64,7 +64,7 @@ export default async function PlaceLanding({ slug, categorySlug, pageNumber, sea
             currentUser={currentUser}
             page={pageNumber}
             path={page.path}
-            searchParams={searchParams}
+            searchParams={{ sort: searchParams.sort }}
             landing={{ place: slug, category: categorySlug }}
           />
         )}

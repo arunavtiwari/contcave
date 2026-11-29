@@ -18,7 +18,6 @@
 		to { opacity: 1; }
 	}
 
-	/* 1. Core Primitives */
 	--color-black: #000000;
 	--color-white: #FFFFFF;
 
@@ -34,7 +33,6 @@
 	--color-neutral-900: #171717;
 	--color-neutral-950: #0A0A0A;
 
-	/* 2. Semantic Mappings (Functional Tokens) */
 	--color-background: var(--color-white);
 	--color-foreground: var(--color-black);
 
@@ -52,7 +50,9 @@
 	--color-info: #2563EB;
 	--color-info-foreground: var(--color-white);
 
-	/* shadcn/ui semantic tokens, mapped onto the palette above (components/ui). */
+	--color-whatsapp: #25D366;
+	--color-whatsapp-hover: #1EBE5D;
+
 	--color-accent: var(--color-muted);
 	--color-accent-foreground: var(--color-foreground);
 	--color-primary: var(--color-foreground);
@@ -64,23 +64,15 @@
 	--color-card: var(--color-background);
 	--color-card-foreground: var(--color-foreground);
 	--color-input: var(--color-border);
-	--color-ring: var(--color-neutral-400);
 	--tracking-wide: 0.1em;
 	--tracking-widest: 0.25em;
 
-	/* 3. Elevation — per enterprise rules, hierarchy is defined by
-	   borders, background tints, and whitespace rather than shadows. */
-
-	/* 4. Layout & Spacing Tokens */
 	--spacing-section: 4rem;
 	--spacing-card-p: 2rem;
 	--font-serif: Georgia, serif;
 }
 
 @layer utilities {
-	/* Sections stack directly against each other with no margin between
-	   them, so this padding is paid twice at every boundary (bottom of one
-	   section + top of the next) — keep the base value modest. */
 	.py-section {
 		padding-top: 3rem;
 		padding-bottom: 3rem;
@@ -112,7 +104,6 @@
 		color: var(--color-foreground);
 	}
 
-	/* Autofill Reset */
 	input:-webkit-autofill,
 	input:-webkit-autofill:hover,
 	input:-webkit-autofill:focus,
@@ -136,7 +127,6 @@ select,
 	--tw-ring-color: transparent !important;
 }
 
-/* Scrollbar */
 *,
 *::before,
 *::after {
@@ -145,7 +135,7 @@ select,
 
 *:hover,
 *:focus-within {
-	--scrollbar-thumb-color: var(--color-accent);
+	--scrollbar-thumb-color: var(--color-neutral-300);
 }
 
 ::-webkit-scrollbar {
@@ -172,7 +162,6 @@ select,
 	scrollbar-gutter: stable;
 }
 
-/* Hide scrollbar utility */
 .hide-scrollbar {
 	-ms-overflow-style: none;
 	scrollbar-width: none !important;
@@ -182,12 +171,6 @@ select,
 	display: none !important;
 }
 
-
-/* ============================================================
-   react-date-range — brand-aligned overrides
-   ============================================================ */
-
-/* 1. Layout: stretch grid to container width */
 .rdrCalendarWrapper,
 .rdrMonth,
 .rdrMonthAndYearWrapper,
@@ -202,14 +185,12 @@ span.rdrWeekDay {
 	width: 14.28% !important;
 }
 
-/* 2. Base: font, color, no border */
 .rdrCalendarWrapper {
 	font-family: inherit;
 	font-size: 14px !important;
 	color: var(--color-foreground);
 }
 
-/* 3. Day cells */
 .rdrDay {
 	color: var(--color-foreground) !important;
 	border: none !important;
@@ -226,18 +207,15 @@ span.rdrWeekDay {
 	font-weight: 500 !important;
 }
 
-/* 4. Today indicator */
 .rdrDayToday .rdrDayNumber span:after {
 	background: var(--color-foreground) !important;
 }
 
-/* 5. Disabled days */
 .rdrDayDisabled {
 	background-color: transparent !important;
 	opacity: 0.3 !important;
 }
 
-/* 6. Highlight geometry */
 .rdrSelected,
 .rdrInRange,
 .rdrStartEdge,
@@ -258,7 +236,6 @@ span.rdrWeekDay {
 	border-radius: 12px !important;
 }
 
-/* 7. Highlight colors */
 .rdrSelected,
 .rdrInRange,
 .rdrStartEdge,
@@ -272,7 +249,6 @@ span.rdrWeekDay {
 	background-color: rgba(0, 0, 0, 0.06) !important;
 }
 
-/* 8. Hover highlight */
 .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrDayNumber:after {
 	content: '' !important;
 	position: absolute !important;
@@ -289,7 +265,6 @@ span.rdrWeekDay {
 	z-index: 1 !important;
 }
 
-/* 8. Navigation buttons */
 .rdrNextPrevButton {
 	background-color: var(--color-muted) !important;
 	border-radius: 8px !important;
@@ -307,7 +282,6 @@ span.rdrWeekDay {
 	border-color: transparent var(--color-foreground) transparent transparent !important;
 }
 
-/* FullCalendar */
 .fc-button {
 	padding: 0.4rem 1.5rem !important;
 	text-transform: capitalize !important;
@@ -317,7 +291,6 @@ span.rdrWeekDay {
 	background-color: var(--color-foreground) !important;
 	border-radius: 9999px !important;
 }
-
 
 .fc {
 	font-family: inherit;

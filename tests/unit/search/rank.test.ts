@@ -19,6 +19,7 @@ const candidate = (overrides: Partial<SearchCandidate> = {}): SearchCandidate =>
     slug: "studio",
     title: "Studio",
     imageSrc: [],
+    photoCount: 0,
     locationValue: "Lucknow",
     listingType: "STANDARD",
     category: "Shoot Studio",

@@ -19,6 +19,7 @@ import {
   OG_IMAGE,
   ORGANIZATION_ID,
   SITE_URL,
+  socialMetadata,
   toPlainText,
   WEBSITE_ID,
 } from "@/lib/seo";
@@ -45,7 +46,6 @@ const authorsJsonLd = (post: BlogPost) => {
 const INLINE_LINK = /\[([^\]]+)\]\(((?:\/|https?:\/\/)[^\s)]+)\)/g;
 const LINK_CLASS = "font-medium text-foreground underline underline-offset-4 hover:text-foreground/70";
 
-// Renders `[text](url)` inside block content as links; internal paths stay client-side.
 const renderInline = (content?: string) => {
   if (!content) return content;
   const parts: React.ReactNode[] = [];
@@ -100,32 +100,13 @@ export async function generateMetadata({
       description,
       keywords: post.tags?.length ? post.tags : undefined,
       alternates: { canonical },
-      openGraph: {
-        type: "article",
+      ...socialMetadata({
         title,
         description,
-        url: `${SITE_URL}${canonical}`,
-        siteName: BRAND_NAME,
-        images: [
-          {
-            url: image,
-            width: 1200,
-            height: 630,
-            alt: post.title,
-          },
-        ],
-        publishedTime: published,
-        modifiedTime: updated,
-        locale: "en_IN",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        description,
-        site: "@ContCave",
-        creator: "@ContCave",
-        images: [image],
-      },
+        path: canonical,
+        image: { url: image, width: 1200, height: 630, alt: post.title },
+        article: { publishedTime: published, modifiedTime: updated },
+      }),
       robots: {
         index: true,
         follow: true,
@@ -197,10 +178,9 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
         gradient={getBlogGradient(post.id)}
       />
 
-      {/* Article Content */}
       <section className="py-20 -mt-10 relative z-20">
         <Container>
-          <article className="bg-background rounded-3xl border border-border p-8 md:p-12 lg:p-16 shadow-sm max-w-5xl mx-auto space-y-8">
+          <article className="bg-background rounded-3xl border border-border p-8 md:p-12 lg:p-16 max-w-5xl mx-auto space-y-8">
             {post.layout.map((block) => {
               switch (block.blockType) {
                 case "heading":

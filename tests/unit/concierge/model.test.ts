@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { type ChatMessage, toClaudeMessages } from "@/lib/concierge/model";
+import { type ChatMessage, chatStream, toClaudeMessages } from "@/lib/concierge/model";
+
+const { stream } = vi.hoisted(() => ({ stream: vi.fn() }));
+
+vi.mock("@/lib/ai/claude", () => ({ CLAUDE_MODEL: "claude-test", claudeClient: () => ({ messages: { stream } }) }));
+
+const SILENCE_MS = 50;
 
 const call = (id: string, name: string, args: Record<string, unknown>) => ({
     id,
@@ -46,14 +52,27 @@ describe("toClaudeMessages", () => {
         expect(messages).toHaveLength(3);
     });
 
-    it("keeps tool-call ids from older conversations valid", () => {
+    it("drops stored tool calls whose ids Claude can't accept, with their results", () => {
         const { messages } = toClaudeMessages([
             { role: "user", content: "x" },
-            { role: "assistant", content: "", tool_calls: [call("call:1/x", "search_studios", {})] },
+            { role: "assistant", content: "Looking.", tool_calls: [call("call:1/x", "search_studios", {})] },
             { role: "tool", tool_call_id: "call:1/x", content: "{}" },
+            { role: "assistant", content: "Done." },
         ]);
-        expect(messages[1]).toMatchObject({ content: [{ type: "tool_use", id: "call_1_x" }] });
-        expect(messages[2]).toMatchObject({ content: [{ type: "tool_result", tool_use_id: "call_1_x" }] });
+        expect(messages).toEqual([
+            { role: "user", content: "x" },
+            { role: "assistant", content: [{ type: "text", text: "Looking." }] },
+            { role: "assistant", content: [{ type: "text", text: "Done." }] },
+        ]);
+    });
+
+    it("marks failed tool results as errors", () => {
+        const { messages } = toClaudeMessages([
+            { role: "user", content: "x" },
+            { role: "assistant", content: "", tool_calls: [call("a1", "get_studio", {})] },
+            { role: "tool", tool_call_id: "a1", content: '{"error":"studio_id: Use the studio id"}', is_error: true },
+        ]);
+        expect(messages[2]).toEqual({ role: "user", content: [{ type: "tool_result", tool_use_id: "a1", content: '{"error":"studio_id: Use the studio id"}', is_error: true }] });
     });
 
     it("drops empty assistant turns and survives malformed stored arguments", () => {
@@ -66,5 +85,25 @@ describe("toClaudeMessages", () => {
             { role: "user", content: "x" },
             { role: "assistant", content: [{ type: "tool_use", id: "b", name: "t", input: {} }] },
         ]);
+    });
+});
+
+describe("chatStream", () => {
+    it("keeps waiting on a silent reply until the turn's signal ends it", async () => {
+        stream.mockImplementation((_params: unknown, { signal }: { signal: AbortSignal }) => ({
+            on: () => undefined,
+            finalMessage: () => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+        }));
+        const turn = new AbortController();
+        let settled = false;
+        const reply = chatStream({ messages: [{ role: "user", content: "Hi" }], maxTokens: 10, signal: turn.signal }).finally(() => {
+            settled = true;
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, SILENCE_MS));
+        expect(settled).toBe(false);
+
+        turn.abort(new Error("turn deadline"));
+        await expect(reply).rejects.toThrow("turn deadline");
     });
 });

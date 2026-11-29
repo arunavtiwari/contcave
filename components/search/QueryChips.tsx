@@ -8,10 +8,11 @@ import ChoicePills from "@/components/inputs/ChoicePills";
 import TaxonomyPillSelect from "@/components/inputs/TaxonomyPillSelect";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import Pill from "@/components/ui/Pill";
+import ToggleChip from "@/components/ui/ToggleChip";
 import { addDaysToDateKey, BOOKING_HORIZON_DAYS, istDateKey } from "@/lib/booking/dayAvailability";
 import { queryChips } from "@/lib/search/explain";
 import { AESTHETICS, FACILITY_AMENITIES, SET_FEATURES, type TaxonomyItem, USE_CASES, VENUE_TYPES } from "@/lib/taxonomy";
+import { cn } from "@/lib/utils";
 import {
     OVERRIDE_FIELD_MAP,
     overridesToParams,
@@ -123,14 +124,15 @@ export default function QueryChips({ parsed, cityOptions, onApply }: QueryChipsP
         <div className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
                 {chips.map((chip) => (
-                    <button key={chip.field} type="button" onClick={() => open(chip.field)} aria-expanded={editing === chip.field} className="rounded-full">
-                        <Pill
-                            size="sm"
-                            variant={!chip.value ? "outline" : editing === chip.field ? "solid" : chip.inferred ? "neutral" : "secondary"}
-                            className={chip.inferred && chip.value ? "border-dashed border-neutral-300 tracking-normal" : "tracking-normal"}
-                            label={chip.value ? `${chip.label}: ${chip.value}${chip.inferred ? " ?" : ""}` : `+ ${chip.label}`}
-                        />
-                    </button>
+                    <ToggleChip
+                        key={chip.field}
+                        selected={editing === chip.field}
+                        onClick={() => open(chip.field)}
+                        aria-expanded={editing === chip.field}
+                        className={cn(!chip.value && editing !== chip.field && "text-muted-foreground", chip.inferred && chip.value && "border-dashed")}
+                    >
+                        {chip.value ? `${chip.label}: ${chip.value}${chip.inferred ? " ?" : ""}` : `+ ${chip.label}`}
+                    </ToggleChip>
                 ))}
             </div>
             {editing && (

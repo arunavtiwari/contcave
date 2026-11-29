@@ -19,7 +19,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post }) => {
     return (
         <Link
             href={`/blog/${post.id}`}
-            className="group flex flex-col bg-background rounded-2xl shadow-sm transition-all duration-500 overflow-hidden h-full"
+            className="group flex flex-col bg-background rounded-2xl transition-all duration-500 overflow-hidden h-full"
         >
             <div className="relative h-60 overflow-hidden rounded-t-2xl">
                 {post.meta.image ? (

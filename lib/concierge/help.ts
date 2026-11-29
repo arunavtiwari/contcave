@@ -1,16 +1,7 @@
-/**
- * The concierge's policy and how-it-works answers. Small enough to search by
- * keyword, with no embedding call: each article is a few sentences taken from
- * the public pages it links to. When a page changes, change it here too.
- *
- * Prices and availability are never in here; those are read live by tools.
- */
-
 export type HelpArticle = {
     id: string;
     title: string;
     body: string;
-    /** Site-relative page the answer comes from, when there is one. */
     path: string | null;
     keywords: string[];
 };
@@ -76,7 +67,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
 const tokens = (text: string) => text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
 
-/** The best-matching articles for a question; empty when nothing matches at all. */
 export function searchHelp(query: string, limit = 2): HelpArticle[] {
     const lower = query.toLowerCase();
     const words = new Set(tokens(query));
@@ -85,8 +75,6 @@ export function searchHelp(query: string, limit = 2): HelpArticle[] {
         for (const keyword of article.keywords) {
             if (keyword.includes(" ") ? lower.includes(keyword) : words.has(keyword)) score += 3;
         }
-        // Shared wording only breaks ties between articles a keyword already matched;
-        // on its own it would match any question that contains "the" or "what".
         if (score > 0) {
             for (const word of new Set(tokens(`${article.title} ${article.body}`))) if (words.has(word)) score += 0.2;
         }

@@ -8,6 +8,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const envFile = `${root}.env`;
 const localEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const EVAL_TIMEOUT_MS = 30 * 60_000;
+const INTEGRATION_TIMEOUT_MS = 2 * 60_000;
 
 export default defineConfig({
     resolve: {
@@ -20,6 +21,18 @@ export default defineConfig({
         environment: "node",
         projects: [
             { extends: true, test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },
+            {
+                extends: true,
+                test: {
+                    name: "integration",
+                    include: ["tests/integration/**/*.test.ts"],
+                    globalSetup: ["tests/integration/global-setup.ts"],
+                    setupFiles: ["tests/integration/setup.ts"],
+                    fileParallelism: false,
+                    testTimeout: INTEGRATION_TIMEOUT_MS,
+                    hookTimeout: INTEGRATION_TIMEOUT_MS,
+                },
+            },
             {
                 extends: true,
                 test: {

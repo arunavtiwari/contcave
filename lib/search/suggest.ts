@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { istDateKey } from "@/lib/booking/dayAvailability";
+import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
 import { citySlug } from "@/lib/listing/cityPaths";
 import { compareStudios, type ListingKind } from "@/lib/listing/ranking";
 import { ListingService } from "@/lib/listing/service";
@@ -36,15 +37,14 @@ export type SuggestEntry = {
 };
 
 async function loadEntries(): Promise<SuggestEntry[]> {
-    const ids = await ListingService.getHydratableListingIds({ active: true, status: "VERIFIED" });
-    if (!ids.length) return [];
+    const covers = await ListingService.getPublicListingCovers();
+    if (!covers.size) return [];
     const listings = await prisma.listing.findMany({
-        where: { id: { in: ids } },
+        where: { id: { in: [...covers.keys()] } },
         select: {
             id: true,
             slug: true,
             title: true,
-            imageSrc: true,
             locationValue: true,
             category: true,
             venueTypes: true,
@@ -72,7 +72,7 @@ async function loadEntries(): Promise<SuggestEntry[]> {
                 id: listing.id,
                 slug: listing.slug,
                 title: listing.title,
-                image: listing.imageSrc[0] ?? null,
+                image: covers.get(listing.id)?.imageSrc[0] ?? null,
                 locationValue: listing.locationValue,
                 category: listing.category,
                 venueTypes: listing.venueTypes,
@@ -80,7 +80,7 @@ async function loadEntries(): Promise<SuggestEntry[]> {
                 tags,
                 price: listing.price,
                 listingType: listing.listingType,
-                photoCount: listing.imageSrc.length,
+                photoCount: covers.get(listing.id)?.photoCount ?? 0,
                 rating: listing.avgReviewRating,
                 reviewCount: listing.reviewCount ?? 0,
             };
@@ -89,6 +89,7 @@ async function loadEntries(): Promise<SuggestEntry[]> {
 
 const loadSuggestIndex = unstable_cache(loadEntries, [SEARCH_CONFIG.cacheVersion, "suggest-index"], {
     revalidate: SEARCH_CONFIG.suggest.indexSeconds,
+    tags: [STUDIOS_TAG],
 });
 
 function withPrefixMatches(text: string, documents: string[]) {

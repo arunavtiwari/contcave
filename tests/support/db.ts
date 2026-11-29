@@ -3,17 +3,16 @@ import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-import type { LatLng } from "../../../lib/geo";
-import { toGeoPoint } from "../../../lib/listing/location";
+import type { LatLng } from "../../lib/geo";
+import { toGeoPoint } from "../../lib/listing/location";
 import { getE2EConnectionEnv } from "./env";
 import { readRunState, trackCreated } from "./run-state";
 
 const env = getE2EConnectionEnv();
-process.env.DATABASE_URL = env.databaseUrl;
 
 export const prisma = new PrismaClient();
 
-export const CONNAUGHT_PLACE: LatLng = [28.62868, 77.21905];
+const CONNAUGHT_PLACE: LatLng = [28.62868, 77.21905];
 
 export type QAAccount = {
   email: string;
@@ -71,15 +70,6 @@ export function qaAccount(role: "owner" | "customer", suffix = ""): QAAccount {
     name: `QA ${role} ${displaySeed}`,
     phone: qaPhone(role),
   };
-}
-
-export async function trackUserByEmail(email: string) {
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
-  trackCreated("user", user?.id);
-  return user;
 }
 
 export async function waitForUserByEmail(email: string, timeoutMs = 30_000) {
@@ -279,9 +269,6 @@ export async function createStaffUserFixture(role: "ADMIN" | "FINANCE", suffix: 
   return { account, user };
 }
 
-export const createAdminUserFixture = (suffix: string) => createStaffUserFixture("ADMIN", suffix);
-
-/** An invoice and a receipt voucher for a guest, pointing at an external PDF so no storage is needed. */
 export async function createGuestDocumentsFixture(guestId: string, suffix: string) {
   const state = readRunState();
   const pdfUrl = "https://example.com/contcave-e2e.pdf";
@@ -310,151 +297,5 @@ export async function createGuestDocumentsFixture(guestId: string, suffix: strin
   });
   trackCreated("voucher", voucher.id);
 
-  return { invoice, voucher, pdfUrl };
-}
-
-/**
- * Real amenity ids for these names, checked the same way the listing form checks them, so fixture
- * listings never carry values other code reads as ObjectIds.
- */
-async function fixtureAmenityIds(names: string[]) {
-  const amenities = await prisma.amenities.findMany({ where: { name: { in: names } }, select: { id: true } });
-  const { assertDefaultAmenitiesExist } = require("../../../lib/listing/service") as typeof import("../../../lib/listing/service");
-  return assertDefaultAmenitiesExist(amenities.map((amenity) => amenity.id));
-}
-
-export async function createReviewListingFixture(params: {
-  ownerId: string;
-  suffix: string;
-  status?: "PENDING" | "VERIFIED" | "REJECTED";
-}) {
-  const state = readRunState();
-  const status = params.status ?? "PENDING";
-  const title = `${state.runId} Review Studio ${params.suffix}`;
-  const paymentDetails = await prisma.paymentDetails.upsert({
-    where: { userId: params.ownerId },
-    update: {},
-    create: {
-      userId: params.ownerId,
-      accountHolderName: "QA Verified Host",
-      bankName: "QA Bank",
-      accountNumber: "123456789012",
-      ifscCode: "HDFC0001234",
-      companyName: "QA Studios LLP",
-      gstin: "29ABCDE1234F1Z5",
-      cashfreeVendorId: `qa_vendor_${params.suffix}`,
-    },
-  });
-  trackCreated("paymentDetails", paymentDetails.id);
-
-  const listing = await prisma.listing.create({
-    data: {
-      slug: `${state.runId}-review-studio-${params.suffix}`.toLowerCase(),
-      title,
-      description:
-        "<p>QA review studio with complete moderation details, verification documents, agreement PDF, amenities, add-ons, and package data.</p>",
-      imageSrc: ["https://assets.contcave.com/e2e/placeholder-studio.png"],
-      videoSrc: "https://assets.contcave.com/e2e/video-tour.mp4",
-      category: "Indoor Studio",
-      locationValue: "Delhi",
-      actualLocation: {
-        latlng: CONNAUGHT_PLACE,
-        label: "Delhi",
-        display_name: "Connaught Place, New Delhi, Delhi, India",
-      },
-      locationPoint: toGeoPoint(CONNAUGHT_PLACE),
-      price: 2200,
-      userId: params.ownerId,
-      amenities: await fixtureAmenityIds(["WiFi", "Changing Room"]),
-      otherAmenities: ["QA cyclorama"],
-      addons: [{ name: "Continuous LED Light", price: 250, qty: 2 }],
-      carpetArea: 1400,
-      operationalDays: { start: "Mon", end: "Sat" },
-      operationalHours: { start: "9:00 AM", end: "9:00 PM" },
-      minimumBookingHours: 2,
-      maximumPax: 10,
-      instantBooking: false,
-      type: ["Fashion Shoot", "Product Shoot"],
-      verifications: {
-        documents: [
-          {
-            original_filename: "ownership-proof.pdf",
-            bytes: 2048,
-            format: "pdf",
-            storageRef: `r2-private://users/${params.ownerId}/listings/e2e-fixture/compliance/verification/ownership-proof.pdf`,
-          },
-        ],
-        agreementPdf: {
-          storageRef: `r2-private://users/${params.ownerId}/listings/e2e-fixture/compliance/agreements/agreement-fixture/signed.pdf`,
-          public_id: "agreement-fixture",
-        },
-      },
-      terms: true,
-      status,
-      active: status === "VERIFIED",
-      hasSets: true,
-      setsHaveSamePrice: false,
-      customTerms: "<p>QA custom moderation terms.</p>",
-    },
-  });
-
-  await prisma.listingSet.create({
-    data: {
-      listingId: listing.id,
-      name: "Main Set",
-      description: "Fixture set",
-      images: ["https://assets.contcave.com/e2e/set.png"],
-      price: 500,
-      position: 0,
-    },
-  });
-
-  await prisma.package.create({
-    data: {
-      listingId: listing.id,
-      title: "QA Review Package",
-      description: "Moderation package",
-      originalPrice: 4500,
-      offeredPrice: 3900,
-      features: ["Two hour shoot", "Basic lighting"],
-      durationHours: 2,
-      eligibleSetIds: [],
-      isActive: true,
-    },
-  });
-
-  trackCreated("listing", listing.id);
-  return listing;
-}
-
-export async function promoteListingForBooking(listingId: string) {
-  const listing = await prisma.listing.update({
-    where: { id: listingId },
-    data: {
-      status: "VERIFIED",
-      active: true,
-      instantBooking: true,
-    },
-  });
-  trackCreated("listing", listing.id);
-  return listing;
-}
-
-export async function assertOwnerFullyVerified(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { paymentDetails: true },
-  });
-
-  if (!user) throw new Error(`User not found: ${userId}`);
-  if (!user.email_verified) throw new Error("Expected email_verified=true");
-  if (!user.phone_verified) throw new Error("Expected phone_verified=true");
-  if (!user.aadhaar_verified) throw new Error("Expected aadhaar_verified=true");
-  if (!user.bank_verified) throw new Error("Expected bank_verified=true");
-  if (!user.is_verified) throw new Error("Expected is_verified=true");
-  if (user.verification_stage !== 3) throw new Error(`Expected verification_stage=3, got ${user.verification_stage}`);
-  if (!user.paymentDetails) throw new Error("Expected encrypted paymentDetails to exist");
-
-  trackCreated("paymentDetails", user.paymentDetails.id);
-  return user;
+  return { invoice, voucher };
 }

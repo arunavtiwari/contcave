@@ -7,9 +7,10 @@ import { getSortedPostsData, groupPostsByCategory, toBlogCard } from "@/lib/post
 import {
   absoluteUrl,
   BRAND_NAME,
-  OG_IMAGE,
+  brandSocialImage,
   ORGANIZATION_ID,
   SITE_URL,
+  socialMetadata,
 } from "@/lib/seo";
 import { BlogPost } from "@/types/blog";
 
@@ -33,30 +34,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/blog",
   },
-  openGraph: {
-    title: "Blogs: Insights & Tips",
-    description: DESCRIPTION,
-    url: `${SITE_URL}/blog`,
-    siteName: BRAND_NAME,
-    type: "website",
-    images: [
-      {
-        url: `${SITE_URL}${OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "ContCave Blog",
-      },
-    ],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Blogs: Insights & Tips",
-    description: DESCRIPTION,
-    site: "@ContCave",
-    creator: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
+  ...socialMetadata({ title: "Blogs: Insights & Tips", description: DESCRIPTION, path: "/blog", image: brandSocialImage("ContCave Blog") }),
   robots: {
     index: true,
     follow: true,
@@ -105,7 +83,6 @@ export default function BlogPage() {
         subtitle="Insights, tips, and updates from the ContCave team."
       />
 
-      {/* Blog Cards */}
       <section className="py-20 -mt-10 relative z-20">
         <Container>
           <div className="space-y-24 max-w-6xl mx-auto ">

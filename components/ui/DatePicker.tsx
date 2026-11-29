@@ -18,7 +18,9 @@ import {
 import * as React from "react";
 import { FiCalendar, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
-import FormField from "@/components/ui/FormField";
+import Button from "@/components/ui/Button";
+import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import { cn } from "@/lib/utils";
 
 export interface DatePickerProps {
@@ -65,7 +67,6 @@ export default function DatePicker({
   className,
   size = "sm",
 }: DatePickerProps) {
-  const containerRef = React.useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = React.useState(false);
 
   const selectedDate = React.useMemo(() => parseDateValue(value), [value]);
@@ -73,7 +74,6 @@ export default function DatePicker({
     () => selectedDate || new Date()
   );
 
-  // Sync current visible month if selected date changes
   const [prevSelectedDate, setPrevSelectedDate] = React.useState(selectedDate);
   if (selectedDate !== prevSelectedDate) {
     setPrevSelectedDate(selectedDate);
@@ -81,23 +81,6 @@ export default function DatePicker({
       setCurrentMonth(selectedDate);
     }
   }
-
-  // Close popover when clicking outside
-  React.useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(monthStart);
@@ -138,132 +121,109 @@ export default function DatePicker({
       error={error}
       required={required}
     >
-      <div ref={containerRef} className={cn("relative w-full", className)}>
-        {/* TRIGGER BUTTON */}
-        <button
-          id={id}
-          type="button"
-          disabled={disabled}
-          onClick={() => setIsOpen((prev) => !prev)}
-          className={cn(
-            "flex w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-background px-3.5 text-left transition-all duration-150 select-none",
-            heightClass,
-            error && "border-destructive text-destructive",
-            disabled && "cursor-not-allowed opacity-50",
-            !disabled && "hover:border-foreground/40",
-            isOpen && "border-foreground"
-          )}
-          style={{ outline: "none", boxShadow: "none" }}
-        >
-          <div className="flex items-center gap-2.5 min-w-0 truncate">
-            <FiCalendar className="shrink-0 text-muted-foreground" size={15} />
-            <span
-              className={cn("truncate", !selectedDate && "text-muted-foreground")}
-            >
-              {selectedDate ? format(selectedDate, "dd MMM yyyy") : placeholder}
-            </span>
-          </div>
-        </button>
-
-        {/* POPOVER CALENDAR */}
-        {isOpen && (
-          <div
-            className="absolute top-full left-0 z-50 mt-1.5 w-72 rounded-xl border border-border bg-background p-3.5 select-none"
-            style={{ outline: "none", boxShadow: "none" }}
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <button
+            id={id}
+            type="button"
+            disabled={disabled}
+            aria-describedby={fieldDescribedBy(id, { description, error })}
+            className={cn(
+              "flex w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-background px-3.5 text-left transition-colors duration-150 select-none focus-visible:outline-none focus-visible:border-foreground",
+              heightClass,
+              error && "border-destructive text-destructive",
+              disabled && "cursor-not-allowed opacity-50",
+              !disabled && "hover:border-foreground/40",
+              isOpen && "border-foreground",
+              className
+            )}
           >
-            {/* MONTH HEADER & NAV */}
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <span className="text-sm font-semibold text-foreground">
-                {format(currentMonth, "MMMM yyyy")}
+            <span className="flex items-center gap-2.5 min-w-0 truncate">
+              <FiCalendar aria-hidden="true" className="shrink-0 text-muted-foreground" size={15} />
+              <span className={cn("truncate", !selectedDate && "text-muted-foreground")}>
+                {selectedDate ? format(selectedDate, "dd MMM yyyy") : placeholder}
               </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  style={{ outline: "none", boxShadow: "none" }}
-                  title="Previous month"
-                >
-                  <FiChevronLeft size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  style={{ outline: "none", boxShadow: "none" }}
-                  title="Next month"
-                >
-                  <FiChevronRight size={14} />
-                </button>
-              </div>
-            </div>
+            </span>
+          </button>
+        </PopoverTrigger>
 
-            {/* WEEKDAYS ROW */}
-            <div className="grid grid-cols-7 gap-1 pt-2 pb-1 text-center">
-              {WEEKDAY_NAMES.map((name) => (
-                <div
-                  key={name}
-                  className="text-[11px] font-medium text-muted-foreground"
-                >
-                  {name}
-                </div>
-              ))}
-            </div>
-
-            {/* DAYS GRID */}
-            <div className="grid grid-cols-7 gap-1">
-              {calendarDays.map((day) => {
-                const isCurrentMonth = isSameMonth(day, currentMonth);
-                const isSelected = selectedDate && isSameDay(day, selectedDate);
-                const isCurrentDay = isToday(day);
-                const isBeforeMin = minDate && day < minDate;
-                const isAfterMax = maxDate && day > maxDate;
-                const isDayDisabled = Boolean(isBeforeMin || isAfterMax);
-
-                return (
-                  <button
-                    key={day.toISOString()}
-                    type="button"
-                    disabled={isDayDisabled}
-                    onClick={() => handleSelectDay(day)}
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-lg text-xs transition-colors",
-                      !isCurrentMonth && "text-muted-foreground/40",
-                      isCurrentMonth && !isSelected && "text-foreground hover:bg-muted",
-                      isCurrentDay && !isSelected && "border border-foreground/30 font-semibold",
-                      isSelected && "bg-foreground text-background font-semibold hover:bg-foreground/90",
-                      isDayDisabled && "cursor-not-allowed opacity-30 hover:bg-transparent"
-                    )}
-                    style={{ outline: "none", boxShadow: "none" }}
-                  >
-                    {format(day, "d")}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* QUICK ACTIONS FOOTER */}
-            <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs">
-              <button
-                type="button"
-                onClick={handleTodayClick}
-                className="text-primary hover:underline font-medium"
-                style={{ outline: "none" }}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
+        <PopoverContent
+          surface="solid"
+          align="start"
+          sideOffset={6}
+          aria-label={label ?? "Choose a date"}
+          className="w-72 rounded-xl p-3.5 select-none"
+        >
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <span className="text-sm font-semibold text-foreground" aria-live="polite">
+              {format(currentMonth, "MMMM yyyy")}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                isIconOnly
+                outline
+                icon={FiChevronLeft}
+                aria-label="Previous month"
+                onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
                 className="text-muted-foreground hover:text-foreground"
-                style={{ outline: "none" }}
-              >
-                Close
-              </button>
+              />
+              <Button
+                isIconOnly
+                outline
+                icon={FiChevronRight}
+                aria-label="Next month"
+                onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+                className="text-muted-foreground hover:text-foreground"
+              />
             </div>
           </div>
-        )}
-      </div>
+
+          <div className="grid grid-cols-7 gap-1 pt-2 pb-1 text-center" aria-hidden="true">
+            {WEEKDAY_NAMES.map((name) => (
+              <div key={name} className="text-[11px] font-medium text-muted-foreground">
+                {name}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {calendarDays.map((day) => {
+              const isCurrentMonth = isSameMonth(day, currentMonth);
+              const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate));
+              const isCurrentDay = isToday(day);
+              const isBeforeMin = minDate && day < minDate;
+              const isAfterMax = maxDate && day > maxDate;
+              const isDayDisabled = Boolean(isBeforeMin || isAfterMax);
+
+              return (
+                <button
+                  key={day.toISOString()}
+                  type="button"
+                  disabled={isDayDisabled}
+                  aria-pressed={isSelected}
+                  aria-label={format(day, "EEEE d MMMM yyyy")}
+                  onClick={() => handleSelectDay(day)}
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-xs transition-colors focus-visible:outline-none focus-visible:border-foreground",
+                    !isCurrentMonth && "text-muted-foreground/40",
+                    isCurrentMonth && !isSelected && "text-foreground hover:bg-muted",
+                    isCurrentDay && !isSelected && "border-foreground/30 font-semibold",
+                    isSelected && "bg-foreground text-background font-semibold hover:bg-foreground/90 focus-visible:border-neutral-500",
+                    isDayDisabled && "cursor-not-allowed opacity-30 hover:bg-transparent"
+                  )}
+                >
+                  {format(day, "d")}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between">
+            <Button variant="link" tone="muted" label="Today" onClick={handleTodayClick} className="text-xs text-foreground" />
+            <Button variant="link" tone="muted" label="Close" onClick={() => setIsOpen(false)} className="text-xs" />
+          </div>
+        </PopoverContent>
+      </Popover>
     </FormField>
   );
 }

@@ -23,9 +23,8 @@ export default function PaymentAnimation({ status }: { status: PaymentStatus }) 
         style={{ transformStyle: "preserve-3d" }}
       >
 
-        {/* Front Face: Tick / Error */}
         <div
-          className={`absolute inset-0 flex items-center justify-center rounded-full backface-hidden ${status === "success" ? "bg-success shadow-lg shadow-success/20" : "bg-warning shadow-lg shadow-warning/20"
+          className={`absolute inset-0 flex items-center justify-center rounded-full backface-hidden ${status === "success" ? "bg-success" : "bg-warning"
             }`}
         >
           <Image
@@ -42,8 +41,6 @@ export default function PaymentAnimation({ status }: { status: PaymentStatus }) 
           />
         </div>
 
-
-        {/* Back Face: ContCave Logo (Shows when flipped) */}
         <div className="absolute inset-0 flex items-center justify-center rounded-full backface-hidden transform-[rotateY(180deg)]">
           <Image
             src="/images/logo/logo_small.png"

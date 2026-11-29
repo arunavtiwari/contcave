@@ -1,5 +1,5 @@
 "use client";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
 import Container from "@/components/layout/Container";
@@ -10,14 +10,12 @@ import Heading from "@/components/ui/Heading";
 const Hero = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMounted, setIsMounted] = useState(false);
-  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // The server can't know the motion preference, so scroll effects only attach after mount.
-  const scrollMotion = isMounted && !prefersReducedMotion;
+  const scrollMotion = isMounted;
 
   const { scrollYProgress } = useScroll({
     target: isMounted ? containerRef : undefined,

@@ -14,7 +14,7 @@ import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import SearchInput from "@/components/ui/SearchInput";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TablePagination, TableRow } from "@/components/ui/Table";
-import { ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
+import { allowedRoleChanges, ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
 import { USERS_PATH, usersHref } from "@/lib/admin/usersHref";
 import { isStaff } from "@/lib/user/permissions";
 import { formatISTDate } from "@/lib/utils";
@@ -31,20 +31,12 @@ const TAB_LABELS: Record<UserRoleTab, string> = {
   CUSTOMER: "Customers",
 };
 
-/** The role changes an admin can make from a row: grants first, then removing staff access. */
-function changesFor(user: AdminUserRow): RoleChange[] {
-  const grants = (["FINANCE", "ADMIN"] as const).filter(
-    (role) => role !== user.role && !(role === "FINANCE" && user.listingCount > 0)
-  );
-  return isStaff(user.role) ? [...grants, "revoke"] : grants;
-}
-
 const changeLabel = (change: RoleChange) =>
   change === "revoke" ? "Remove staff access" : `Make ${ROLE_LABELS[change].toLowerCase()}`;
 
 const displayName = (user: AdminUserRow) => user.name || user.email || "This user";
 
-export default function AdminUsersClient({ users, total, page, pageSize, tab, tabCounts, search, currentUserId }: Props) {
+export default function AdminUsersClient({ users, total, page, pageSize, tab, tabCounts, adminCount, search, currentUserId }: Props) {
   const router = useRouter();
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [pending, setPending] = useState<PendingChange | null>(null);
@@ -164,7 +156,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
                             onClick={() => resendInvite(user)}
                           />
                         )}
-                        {changesFor(user).map((change) => (
+                        {allowedRoleChanges({ actorId: currentUserId, target: user, ownsListings: user.listingCount > 0, adminCount }).map((change) => (
                           <Button
                             key={change}
                             label={changeLabel(change)}

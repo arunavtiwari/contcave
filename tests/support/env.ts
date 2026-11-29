@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { loadE2EProcessEnv } from "./load-env";
 
-export type CashfreePaymentMethod =
+type CashfreePaymentMethod =
   | {
       type: "upi";
       vpa: string;
@@ -21,10 +21,6 @@ export type E2EEnv = {
   databaseUrl: string;
   runId: string;
   emailDomain: string;
-  bankAccountNumber: string;
-  bankIfsc: string;
-  bankName: string;
-  bankHolder: string;
   cashfreePaymentMethod: CashfreePaymentMethod;
 };
 
@@ -134,9 +130,6 @@ export function getE2EConnectionEnv(): E2EConnectionEnv {
   cachedConnectionEnv = {
     baseUrl,
     databaseUrl,
-    // A timestamp alone can be reused by an interrupted or closely repeated run
-    // against the same test database. Keep an explicit E2E_RUN_ID reproducible,
-    // but make automatically generated fixture namespaces collision-resistant.
     runId: process.env.E2E_RUN_ID || `qa-e2e-${Date.now()}-${randomUUID().slice(0, 8)}`,
     emailDomain: required("E2E_EMAIL_DOMAIN"),
   };
@@ -151,10 +144,6 @@ export function getE2EEnv(): E2EEnv {
 
   cachedEnv = {
     ...connectionEnv,
-    bankAccountNumber: required("E2E_BANK_ACCOUNT_NUMBER"),
-    bankIfsc: required("E2E_BANK_IFSC").toUpperCase(),
-    bankName: required("E2E_BANK_NAME"),
-    bankHolder: required("E2E_BANK_HOLDER"),
     cashfreePaymentMethod: parsePaymentMethod(required("E2E_CASHFREE_PAYMENT_METHOD")),
   };
 

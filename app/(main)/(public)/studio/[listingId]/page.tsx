@@ -5,7 +5,6 @@ import { cache } from "react";
 import getAmenities from "@/app/actions/getAmenities";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import { getListingAccess } from "@/app/actions/getListingById";
-import getReviewCount from "@/app/actions/getReviewCount";
 import getReviews from "@/app/actions/getReviews";
 import { getPublicDayStatuses, getReservations } from "@/app/actions/reservationActions";
 import ListingClient from "@/components/listing/ListingClient";
@@ -66,7 +65,6 @@ export async function generateMetadata({
   return buildListingMetadata(access.listing);
 }
 
-/** Only the fields related studios are matched on, so the cache key stays small and stable. */
 const relatedSubjectOf = ({ id, locationValue, category, type, venueTypes, setFeatures }: FullListing) => ({
   id,
   locationValue,
@@ -80,12 +78,10 @@ async function loadAvailability(listing: FullListing): Promise<ListingAvailabili
   const [reservations, dayStatuses, googleCalendarEvents] = await Promise.all([
     getReservations({ listingId: listing.id }).catch(() => []),
     getPublicDayStatuses(listing.id).catch(() => []),
-    listing.user?.googleCalendarConnected
-      ? Promise.race([
-        fetchListingCalendarEvents(listing.id),
-        new Promise<[]>((resolve) => setTimeout(() => resolve([]), 5000)),
-      ]).catch(() => [])
-      : Promise.resolve([]),
+    Promise.race([
+      fetchListingCalendarEvents(listing.id),
+      new Promise<[]>((resolve) => setTimeout(() => resolve([]), 5000)),
+    ]).catch(() => []),
   ]);
 
   return { reservations, dayStatuses, googleCalendarEvents };
@@ -110,10 +106,9 @@ export default async function ListingPage(props: {
   const prefill = parseBookingPrefill(searchParams, listing.hasSets ? (listing.sets ?? []).map((set) => set.id) : [], istDateKey(new Date()));
 
   const availability = loadAvailability(listing);
-  const [currentUser, reviews, reviewCount, amenities, city, related] = await Promise.all([
+  const [currentUser, reviews, amenities, city, related] = await Promise.all([
     getCurrentUser().catch(() => null),
     getReviews(listing.id),
-    getReviewCount(listing.id),
     getAmenities(),
     landingPlaceFor(listing.locationValue ?? "").catch(() => undefined),
     getRelatedStudios(relatedSubjectOf(listing)).catch(() => []),
@@ -121,13 +116,12 @@ export default async function ListingPage(props: {
 
   const breadcrumbs: BreadcrumbItem[] = [...(city ? cityTrail(city.city) : STUDIOS_TRAIL), { name: listing.title }];
 
-
   return (
     <main>
       {!isPreview && (
         <JsonLd
           id={`listing-jsonld-${listing.id}`}
-          data={buildListingJsonLd(listing, { amenities, reviews, reviewCount, breadcrumbs })}
+          data={buildListingJsonLd(listing, { amenities, reviews, reviewCount: listing.reviewCount ?? 0, breadcrumbs })}
         />
       )}
       <ListingClient

@@ -88,12 +88,10 @@ export type FullListing = Omit<safeListing, "addons" | "packages" | "operational
     blocks?: ListingBlock[];
     videoSrc?: string | null;
 
-    // Taxonomy axes
     venueTypes?: string[];
     aesthetics?: string[];
     setFeatures?: string[];
 
-    // Curated listing fields
     listingType?: "STANDARD" | "CURATED";
     mapsUrl?: string | null;
     websiteUrl?: string | null;
@@ -130,24 +128,17 @@ export type StudioFeedItem = Pick<
 > & {
     avgReviewRating?: number;
     actualLocation: { state: string } | null;
-    /** Confirmed: equipment comes with every booking and includes at least one light. */
     lightsIncluded?: boolean;
-    /** The area, e.g. "Siri Fort, New Delhi"; null when the address yields nothing dependable. */
     locality: string | null;
-    /** How far from the visitor's location, when there is one and this studio is on the map. */
     distanceKm?: number | null;
 };
 
 export type StudioFeedPage = {
     items: StudioFeedItem[];
-    /** How many studios match in total; null for lists that aren't a counted feed. */
     total: number | null;
     totalPages: number;
-    /** Closest located studio on the first page, for the "nothing near you" banner. */
-    nearestKm: number | null;
-    /** Precise location the order was built from (GPS / entered place), never IP. */
+    nearest: { km: number; city: string } | null;
     origin: LatLng | null;
-    /** Region the order was grouped by, e.g. "delhi-ncr". */
     region: string | null;
 };
 

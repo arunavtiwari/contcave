@@ -1,6 +1,6 @@
 "use client";
 
-import ToggleChip from "@/components/ui/ToggleChip";
+import RadioGroup from "@/components/ui/RadioGroup";
 
 type ChoicePillsProps<T extends string> = {
     label: string;
@@ -10,13 +10,5 @@ type ChoicePillsProps<T extends string> = {
 };
 
 export default function ChoicePills<T extends string>({ label, options, value, onChange }: ChoicePillsProps<T>) {
-    return (
-        <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-            {options.map((option) => (
-                <ToggleChip key={option.value} selected={option.value === value} onClick={() => onChange(option.value)}>
-                    {option.label}
-                </ToggleChip>
-            ))}
-        </div>
-    );
+    return <RadioGroup layout="chips" aria-label={label} options={options} value={value} onChange={onChange} />;
 }

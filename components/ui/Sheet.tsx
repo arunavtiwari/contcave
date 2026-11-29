@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 
 export const SheetTitle = DialogTitle;
 
-/** A phone panel that rises from the bottom, built on the shared Dialog. */
 export default function Sheet({ className, overlayClassName, ...props }: ComponentProps<typeof Dialog>) {
   return (
     <Dialog

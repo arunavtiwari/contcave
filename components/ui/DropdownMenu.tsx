@@ -10,10 +10,6 @@ import { FiCheck } from "react-icons/fi";
 import { MENU_OFFSET, menuSurface, type MenuSurfaceProps } from "@/components/ui/menuSurface";
 import { cn } from "@/lib/utils";
 
-/**
- * Accessible dropdown menu (Radix): arrow keys, type-ahead, Escape, outside click, focus return
- * and menu roles. Non-modal, so the page keeps scrolling while it's open.
- */
 export function DropdownMenu(props: ComponentProps<typeof Radix.Root>) {
   return <Radix.Root modal={false} {...props} />;
 }
@@ -52,9 +48,7 @@ const itemVariants = cva("flex w-full cursor-pointer items-center text-left outl
 type ItemProps = VariantProps<typeof itemVariants> & {
   label: string;
   icon?: IconType;
-  /** Navigates; the menu closes on its own. */
   href?: string;
-  /** Runs an action; the menu closes on its own. */
   onSelect?: () => void;
 };
 
@@ -73,7 +67,7 @@ export function DropdownMenuItem({ label, icon: Icon, href, onSelect, size, tone
 
   return (
     <Radix.Item asChild onSelect={onSelect} className={itemVariants({ size, tone })}>
-      {href ? <Link href={href}>{content}</Link> : <button type="button">{content}</button>}
+      {href?.startsWith("/api/") ? <a href={href}>{content}</a> : href ? <Link href={href}>{content}</Link> : <button type="button">{content}</button>}
     </Radix.Item>
   );
 }
@@ -84,7 +78,6 @@ type RadioItemProps = {
   hint?: ReactNode;
 };
 
-/** One choice in a DropdownMenuRadioGroup, with a check mark on the selected one. */
 export function DropdownMenuRadioItem({ value, label, hint }: RadioItemProps) {
   return (
     <Radix.RadioItem

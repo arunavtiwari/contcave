@@ -1,7 +1,7 @@
 import { UserFacingError } from "@/lib/errors";
 import type { LatLng } from "@/lib/geo";
 import type { StudioFeedFilters } from "@/schemas/listing";
-import type { StudioFeedItem } from "@/types/listing";
+import type { StudioFeedItem, StudioFeedPage } from "@/types/listing";
 
 import type { BrowseSort } from "./browseSort";
 import { categoryMatch, findCategory } from "./categories";
@@ -16,6 +16,8 @@ type RawId = string | { $oid?: unknown };
 
 export type FeedRow = {
     _id?: RawId;
+    imageSrc?: unknown;
+    photoCount?: unknown;
     regionMatch?: unknown;
     bucket?: unknown;
     hasPoint?: unknown;
@@ -27,11 +29,6 @@ export type FeedRow = {
     present?: unknown;
 };
 
-/**
- * How the visitor is located and how they asked for the feed to be ordered. `region` comes from
- * a saved/entered location, GPS or the IP city; `origin` only from a precise location (GPS or an
- * entered place), never from IP.
- */
 export type FeedSortContext = { region: string | null; origin: LatLng | null; order: BrowseSort };
 
 export const UNLOCATED_SORT: FeedSortContext = { region: null, origin: null, order: "recommended" };
@@ -55,11 +52,6 @@ export const FEED_PAGE_SIZE = 20;
 
 const MONGO_EARTH_RADIUS_KM = 6378.1;
 
-/**
- * Relevance order. Steps that don't apply are projected as a constant, so they're no-ops:
- * no region known → regionMatch is 0 for everyone; no precise location → bucket and distance are 0.
- * Location comes first in 0.5 km steps; verified and quality only order studios within a step.
- */
 const RECOMMENDED_SORT: FeedSortSpec = [
     ["regionMatch", -1],
     ["bucket", 1],
@@ -69,14 +61,6 @@ const RECOMMENDED_SORT: FeedSortSpec = [
     ["_id", 1],
 ];
 
-/**
- * The explicit orders. Each leads with `present`, the flag for "this studio has the thing we're
- * ordering by", so studios with no map point, no price or no rating sort last instead of
- * pretending to be at zero. `_id` closes every order to keep paging stable through ties.
- *
- * `distance` is a plain distance sort: it deliberately drops the region grouping and the curated
- * weight that `recommended` applies, because "Nearest first" has to mean nearest.
- */
 const FEED_SORTS: Record<BrowseSort, FeedSortSpec> = {
     recommended: RECOMMENDED_SORT,
     distance: [["present", -1], ["distance", 1], ["_id", 1]],
@@ -125,6 +109,8 @@ const TAXONOMY_FILTERS = ["type", "venueTypes", "aesthetics", "setFeatures"] as 
 
 const WEIGHT = { $cond: [{ $eq: ["$listingType", "CURATED"] }, LISTING_KIND_RANK.CURATED, LISTING_KIND_RANK.STANDARD] };
 
+export const PUBLIC_STUDIO = { active: true, status: "VERIFIED" } as const;
+
 export function hydratableListingFilter(
     params: { active?: boolean; status?: string; listingType?: "STANDARD" | "CURATED" } = { active: true }
 ): MongoDocument {
@@ -156,8 +142,30 @@ export const readRawNumber = (value: unknown): number => {
     return Number(wrapped?.$numberDouble ?? wrapped?.$numberInt ?? wrapped?.$numberLong);
 };
 
+const IMAGES = { $ifNull: ["$imageSrc", []] };
+
+export const COVER_FIELDS = { imageSrc: { $slice: [IMAGES, 1] }, photoCount: { $size: IMAGES } };
+
+export type ListingCover = { imageSrc: string[]; photoCount: number };
+
+const readCover = (row: FeedRow): ListingCover => ({
+    imageSrc: Array.isArray(row.imageSrc) ? row.imageSrc.filter((src): src is string => typeof src === "string") : [],
+    photoCount: readRawNumber(row.photoCount) || 0,
+});
+
+export const coversOf = (rows: FeedRow[]) =>
+    new Map(rows.flatMap((row): [string, ListingCover][] => {
+        const id = readRawId(row);
+        return id ? [[id, readCover(row)]] : [];
+    }));
+
+export const publicCoverPipeline = (): MongoDocument[] => [
+    { $match: hydratableListingFilter(PUBLIC_STUDIO) },
+    { $project: { _id: 1, ...COVER_FIELDS } },
+];
+
 function publicListingMatch(filters: StudioFeedFilters, excludeIds: string[] = []): MongoDocument {
-    const clauses: MongoDocument[] = [hydratableListingFilter({ active: true, status: "VERIFIED" })];
+    const clauses: MongoDocument[] = [hydratableListingFilter(PUBLIC_STUDIO)];
 
     if (excludeIds.length) clauses.push({ _id: { $nin: excludeIds.map((id) => ({ $oid: id })) } });
     if (filters.locationValues) clauses.push({ locationValue: { $in: filters.locationValues } });
@@ -165,8 +173,6 @@ function publicListingMatch(filters: StudioFeedFilters, excludeIds: string[] = [
     for (const field of TAXONOMY_FILTERS) {
         const terms = filters[field];
         if (!terms) continue;
-        // Studios with sets keep aesthetics and set features on each set, not on the listing,
-        // so those filters also match listings whose sets carry the tag (resolved by the caller).
         const setListingIds = field === "aesthetics"
             ? filters.aestheticSetListingIds
             : field === "setFeatures"
@@ -209,10 +215,6 @@ const DISTANCE_BUCKET = {
     $cond: [NO_DISTANCE, NO_POINT_RANK, { $floor: { $divide: ["$distance", DISTANCE_STEP_KM * 1000] } }],
 };
 
-/**
- * What a card shows as the price, and what the price sorts on: the hourly rate for bookable
- * studios, and the bottom of the quoted range for curated ones, which carry no `price`.
- */
 const SORT_PRICE = {
     $let: {
         vars: { hourly: { $ifNull: ["$price", 0] }, quoted: { $ifNull: ["$priceRangeMin", 0] } },
@@ -220,10 +222,8 @@ const SORT_PRICE = {
     },
 };
 
-/** Rating as an integer, so equal ratings sort as ties instead of by float noise. */
 const SORT_RATING = { $round: [{ $multiply: [{ $ifNull: ["$avgReviewRating", 0] }, 100] }, 0] };
 
-/** "Has the thing this order sorts by", so studios that don't sort last rather than first. */
 function presentExpression(order: BrowseSort, hasOrigin: boolean): MongoDocument {
     switch (order) {
         case "distance":
@@ -243,13 +243,12 @@ type FeedPipelineParams = {
     sort: FeedSortContext;
     limit?: number;
     excludeIds?: string[];
+    fields?: MongoDocument;
 };
 
-export function buildFeedPipeline({ filters, sort, limit, excludeIds }: FeedPipelineParams): MongoDocument[] {
+export function buildFeedPipeline({ filters, sort, limit, excludeIds, fields }: FeedPipelineParams): MongoDocument[] {
     const match = publicListingMatch(filters, excludeIds);
     const { origin, order } = sort;
-    // $geoNear runs whenever there's an origin, even under a price or rating order: the cards
-    // show how far away each studio is regardless of what the list is sorted by.
     const source = !origin
         ? [{ $match: match }]
         : [
@@ -281,6 +280,7 @@ export function buildFeedPipeline({ filters, sort, limit, excludeIds }: FeedPipe
                 price: SORT_PRICE,
                 rating: SORT_RATING,
                 present: presentExpression(order, Boolean(origin)),
+                ...fields,
             },
         },
         { $sort: Object.fromEntries(spec) },
@@ -291,10 +291,11 @@ export function buildFeedPipeline({ filters, sort, limit, excludeIds }: FeedPipe
 export const distanceKmOf = (row: FeedRow | undefined) =>
     row && readRawNumber(row.hasPoint) === 1 ? readRawNumber(row.distance) / 1000 : null;
 
-/** Closest located studio among the rows; verified-first ordering means it may not be the first row. */
-export function nearestKmOf(rows: FeedRow[]): number | null {
-    const distances = rows.map(distanceKmOf).filter((km): km is number => km !== null);
-    return distances.length ? Math.min(...distances) : null;
+export function nearestStudio(items: StudioFeedItem[]): StudioFeedPage["nearest"] {
+    const located = items.filter((item): item is StudioFeedItem & { distanceKm: number } => typeof item.distanceKm === "number");
+    if (!located.length) return null;
+    const closest = located.reduce((best, item) => (item.distanceKm < best.distanceKm ? item : best));
+    return { km: closest.distanceKm, city: closest.locationValue };
 }
 
 export const buildFeedPagePipeline = ({ skip, limit, ...params }: FeedPipelineParams & { skip: number; limit: number }): MongoDocument[] => [

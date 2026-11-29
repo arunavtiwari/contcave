@@ -3,8 +3,11 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
 import { UserFacingError } from "@/lib/errors";
+import { adminOrigin } from "@/lib/http/adminHost";
 import db from "@/lib/prismadb";
 import { dispatchMediaDeletion } from "@/lib/storage/mediaDeletion";
+import { isStaff } from "@/lib/user/permissions";
+import { getValidatedBaseUrl } from "@/lib/utils";
 import { UserUpdateSchema, userUpdateSchema } from "@/schemas/user";
 import { RegisterData, SafeUser } from "@/types/user";
 
@@ -141,26 +144,28 @@ export class UserService {
 
     static async resetPasswordByToken(token: string, password: string) {
         const hashedPassword = await bcrypt.hash(password, 12);
-        const hashedToken = this.hashResetToken(token);
-        const result = await db.user.updateMany({
-            where: {
-                resetToken: hashedToken,
-                resetTokenExpiry: { gt: new Date() }
-            },
-            data: {
-                hashedPassword,
-                resetToken: null,
-                resetTokenExpiry: null,
-                // The token arrived by email, so using it proves the address is theirs.
-                email_verified: true,
-            }
-        });
+        const tokenWhere: Prisma.UserWhereInput = {
+            resetToken: this.hashResetToken(token),
+            resetTokenExpiry: { gt: new Date() },
+        };
+        const user = await db.user.findFirst({ where: tokenWhere, select: { id: true, role: true } });
+        const result = user
+            ? await db.user.updateMany({
+                where: { ...tokenWhere, id: user.id },
+                data: {
+                    hashedPassword,
+                    resetToken: null,
+                    resetTokenExpiry: null,
+                    email_verified: true,
+                },
+            })
+            : { count: 0 };
 
-        if (result.count !== 1) {
+        if (!user || result.count !== 1) {
             throw new UserFacingError("Invalid or expired reset token.");
         }
 
-        return { success: true };
+        return { success: true, staffSignInUrl: isStaff(user.role) ? adminOrigin(getValidatedBaseUrl()) : null };
     }
 
     static async toggleFavorite(userId: string, listingId: string) {

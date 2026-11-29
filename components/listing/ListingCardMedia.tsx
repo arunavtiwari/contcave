@@ -34,6 +34,8 @@ interface ListingCardMediaProps {
     priority?: boolean;
     showListingBadge?: boolean;
     distanceLabel?: string | null;
+    linkTarget?: "_blank";
+    imageSizes?: string;
 }
 
 const POSITIVE_STATUSES = new Set(["CONFIRMED", "CHECKED_IN", "COMPLETED"]);
@@ -68,6 +70,8 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
     priority = false,
     showListingBadge = false,
     distanceLabel,
+    linkTarget,
+    imageSizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isImageLoaded, setIsImageLoaded] = useState(false);
@@ -142,7 +146,6 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
         >
-            {/* Image shimmer loading state */}
             <div
                 className={cn(
                     "absolute inset-0 z-0 bg-muted/70 transition-opacity duration-500 pointer-events-none",
@@ -150,7 +153,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                 )}
             />
 
-            <Link href={cardHref} className="block h-full w-full relative">
+            <Link href={cardHref} target={linkTarget} rel={linkTarget ? "noopener" : undefined} className="block h-full w-full relative">
                 <div
                     className={cn(
                         "absolute inset-0 transition-transform duration-400 ease-out",
@@ -161,7 +164,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                         <Image
                             key={index}
                             fill
-                            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                            sizes={imageSizes}
                             className={cn(
                                 "object-cover transition-opacity duration-500 ease-out",
                                 index === currentIndex ? "opacity-100" : "opacity-0"
@@ -235,8 +238,6 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                 className="absolute bottom-3 right-3 z-20"
             />
 
-            {/* On mobile the meta row is too tight to carry the distance as well, so it rides on
-                the photo instead - opposite the price, which keeps its corner. */}
             {distanceLabel && (
                 <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1 rounded-full bg-foreground/80 px-2 py-1 text-[11px] font-semibold text-background backdrop-blur-md md:hidden">
                     <FiMapPin size={11} aria-hidden="true" />

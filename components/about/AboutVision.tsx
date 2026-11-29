@@ -37,7 +37,6 @@ const AboutVision = () => {
             />
 
             <div className="relative max-w-4xl mx-auto">
-                {/* Timeline Line */}
                 <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-linear-to-b from-border via-border/60 to-transparent md:left-1/2 md:-ml-px" />
 
                 <div className="space-y-16">
@@ -51,10 +50,8 @@ const AboutVision = () => {
                             className={`relative flex flex-col md:flex-row items-center gap-8 ${item.side === "right" ? "md:flex-row-reverse" : ""
                                 }`}
                         >
-                            {/* Timeline Dot */}
-                            <div className="absolute left-8 md:left-1/2 -ml-2.25 w-4 h-4 rounded-full bg-foreground border-4 border-background shadow-sm z-10" />
+                            <div className="absolute left-8 md:left-1/2 -ml-2.25 w-4 h-4 rounded-full bg-foreground border-4 border-background z-10" />
 
-                            {/* Content Card */}
                             <div
                                 className={`ml-16 md:ml-0 md:w-1/2 ${item.side === "left" ? "md:text-right md:pr-16" : "md:pl-16"
                                     }`}

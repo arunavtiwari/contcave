@@ -119,9 +119,6 @@ export default function SetsEditor({
         [sets, onChange]
     );
 
-
-
-
     const priceLabel =
         pricingType === "HOURLY"
             ? "Additional set price per hour"
@@ -190,18 +187,18 @@ export default function SetsEditor({
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
+                                        <Button
+                                            variant="ghost"
+                                            isIconOnly
+                                            icon={IoTrash}
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 removeSet(index);
                                             }}
                                             disabled={disabled}
-                                            className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition disabled:opacity-50"
+                                            className="rounded-lg text-destructive hover:bg-destructive/10"
                                             aria-label="Remove set"
-                                        >
-                                            <IoTrash size={18} />
-                                        </button>
+                                        />
                                     </div>
                                 </div>
 
@@ -235,7 +232,6 @@ export default function SetsEditor({
                                                 placeholder="Describe what's included in this set..."
                                             />
                                         </div>
-
 
                                         {!isPricingUniform && (
 
@@ -332,7 +328,6 @@ export default function SetsEditor({
 }
 
 export type { SetEditorItem };
-
 
 export const SAME_PRICE_OPTIONS = [
   { value: "yes", label: "Yes, same price" },

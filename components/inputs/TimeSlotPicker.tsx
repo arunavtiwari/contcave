@@ -2,6 +2,11 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 
+import RadioGroup from "@/components/ui/RadioGroup";
+import ToggleChip from "@/components/ui/ToggleChip";
+import { TIME_SLOTS } from "@/constants/timeSlots";
+import { asEndOfDayMinutes } from "@/lib/scheduling";
+
 type TimeLabel = string;
 type TimeSlot = TimeLabel | null;
 type TimeHM = `${number}${number}:${number}${number}`;
@@ -20,10 +25,6 @@ interface TimeSlotPickerProps {
     operationalTimings?: ReservationOperationalTimings;
     minBookingMinutes?: number;
 }
-
-import ToggleChip from "@/components/ui/ToggleChip";
-import { TIME_SLOTS } from "@/constants/timeSlots";
-import { asEndOfDayMinutes } from "@/lib/scheduling";
 
 const ampmToMinutes = (label: string): number => {
     const m = label.match(/^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i);
@@ -167,7 +168,6 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
     const normStart = to12hLabel(selectedStart);
     const normEnd = to12hLabel(selectedEnd);
 
-
     const handleClick = useCallback(
         (label: TimeLabel) => {
             const normalized = to12hLabel(label);
@@ -195,32 +195,17 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
     return (
         <div className="p-4 pb-0" role="group" aria-label="Time slot picker">
 
-            <div className="flex justify-between bg-muted p-1.5 rounded-xl">
-                <button
-                    type="button"
-                    className={`flex-1 px-4 py-1 text-center font-medium rounded-xl ${activeSegment === "start" ? "bg-background " : "bg-transparent"
-                        }`}
-                    onClick={() => setActiveSegment("start")}
-                    disabled={noDatePicked}
-                >
-                    Start
-                    <span className="block text-xs text-muted-foreground">
-                        {normStart || (noDatePicked ? "Pick a date first" : "Please select")}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    className={`flex-1 px-4 py-1 text-center font-medium rounded-xl ${activeSegment === "end" ? "bg-background " : "bg-transparent"
-                        }`}
-                    onClick={() => setActiveSegment("end")}
-                    disabled={noDatePicked}
-                >
-                    End
-                    <span className="block text-xs text-muted-foreground">
-                        {normEnd || (noDatePicked ? "Pick a date first" : "Please select")}
-                    </span>
-                </button>
-            </div>
+            <RadioGroup
+                layout="segmented"
+                aria-label="Time to choose"
+                disabled={noDatePicked}
+                value={activeSegment}
+                onChange={setActiveSegment}
+                options={[
+                    { value: "start", label: "Start", hint: normStart || (noDatePicked ? "Pick a date first" : "Please select") },
+                    { value: "end", label: "End", hint: normEnd || (noDatePicked ? "Pick a date first" : "Please select") },
+                ]}
+            />
 
             {noDatePicked ? (
                 <div className="p-4 text-sm text-muted-foreground">

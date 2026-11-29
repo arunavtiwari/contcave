@@ -4,7 +4,6 @@ import { isDateKey } from "@/lib/booking/dayAvailability";
 
 import type { ConciergeBrief } from "./types";
 
-/** What update_brief accepts. Unknown keys are dropped; bad values are ignored field by field. */
 export const briefPatchSchema = z.object({
     city: z.string().trim().min(2).max(60).optional(),
     date: z.string().refine(isDateKey, "Use YYYY-MM-DD").optional(),
