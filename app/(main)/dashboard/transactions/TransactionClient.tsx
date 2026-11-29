@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
 import React from "react";
 
 import { loadTransactionsPageAction } from "@/app/actions/dashboardListActions";
 import TransactionHistory, { type TransactionAudience } from "@/components/profile/ManagePayments/TransactionHistory";
+import Button from "@/components/ui/Button";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
@@ -25,12 +25,7 @@ const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, firs
     <div className="flex flex-col w-full gap-8">
       {currentUser && audience === "owner" && (
         <div className="flex justify-end">
-          <Link
-            href="/dashboard/payments"
-            className="rounded-full border border-neutral-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-neutral-100"
-          >
-            Go to Payment Details
-          </Link>
+          <Button variant="outline" size="sm" fit href="/dashboard/payments" label="Payment details" />
         </div>
       )}
       <div>
