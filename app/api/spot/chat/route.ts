@@ -83,6 +83,18 @@ export async function POST(request: NextRequest) {
 
         const visitor = await visitorId();
         const ip = getClientIp(request.headers);
+        const user = await getCurrentUser();
+
+        if (!user) {
+            const anonymous = [
+                rateLimit({ key: `spot:anon:v:${visitor}`, limit: RATE_LIMITS.anonymousPerDay, windowMs: DAY_MS }),
+                rateLimit({ key: `spot:anon:ip:${ip}`, limit: RATE_LIMITS.anonymousPerDay * 3, windowMs: DAY_MS }),
+            ];
+            if (anonymous.some((limit) => !limit.allowed)) {
+                return createErrorResponse("You've used today's free messages. Sign in to keep planning with Spot.", 401);
+            }
+        }
+
         const limits = [
             rateLimit({ key: `spot:m:v:${visitor}`, limit: RATE_LIMITS.perMinute, windowMs: MINUTE_MS }),
             rateLimit({ key: `spot:m:ip:${ip}`, limit: RATE_LIMITS.perMinute * 3, windowMs: MINUTE_MS }),
@@ -95,8 +107,6 @@ export async function POST(request: NextRequest) {
             response.headers.set("Retry-After", formatRetryAfterMs(blocked.resetAt));
             return response;
         }
-
-        const user = await getCurrentUser();
         const state =
             (startNew ? null : await loadConversation({ conversationId: requestedId, visitorId: visitor, userId: user?.id })) ??
             (await createConversation({ visitorId: visitor, userId: user?.id }));

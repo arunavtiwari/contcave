@@ -27,6 +27,7 @@ import Pill from "@/components/ui/Pill";
 import Sheet from "@/components/ui/Sheet";
 import Textarea from "@/components/ui/Textarea";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import useUIStore from "@/hooks/useUIStore";
 import { isSiteUrl } from "@/lib/spot/guardrails";
 import type { SpotBrief } from "@/lib/spot/types";
 import { MAX_USER_MESSAGE_LENGTH,SPOT_NAME } from "@/lib/spot/types";
@@ -187,6 +188,7 @@ export default function SpotWidget({ compact = false }: { compact?: boolean }) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState("");
     const chat = useSpot();
+    const uiStore = useUIStore();
     const { restore, send, restored } = chat;
 
     const inputId = useId();
@@ -308,7 +310,11 @@ export default function SpotWidget({ compact = false }: { compact?: boolean }) {
                             )}
                             {chat.error && (
                                 <li role="alert">
-                                    <Callout icon={FiAlertCircle} title={chat.error} />
+                                    <Callout
+                                        icon={FiAlertCircle}
+                                        title={chat.error}
+                                        action={chat.signInRequired ? <Button label="Sign in" fit size="sm" onClick={() => uiStore.onOpen("login")} /> : undefined}
+                                    />
                                 </li>
                             )}
                         </ol>

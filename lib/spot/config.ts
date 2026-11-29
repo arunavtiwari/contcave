@@ -20,6 +20,7 @@ export const MAX_TURNS_PER_CONVERSATION = 40;
 export const RATE_LIMITS = {
     perMinute: 8,
     perDay: 120,
+    anonymousPerDay: 30,
 } as const;
 
 export const MAX_PLANS_PER_CONVERSATION = 3;

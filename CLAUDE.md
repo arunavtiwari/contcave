@@ -9,16 +9,12 @@ Contcave is a studio booking marketplace. The platform enables hosts to list and
 ## Commands
 
 ```bash
-npm run dev           # Start dev server
-npm run build         # Production build
 npm run type-check    # tsc --noEmit (run this before committing)
 npm run check         # type-check + lint together
-npm run lint:fix      # Auto-fix lint issues
 npm run test:unit     # Vitest unit tests (pure logic, no DB or browser)
 npm run eval:search   # Score the AI search parser on labelled queries
 npm run test:integration  # Vitest against the guarded E2E test DB (services that move money or bookings)
 npm run test:e2e      # Playwright smoke: paid booking, listing create/edit, admin staff access
-npx prisma studio     # Open Prisma database GUI
 npx prisma generate   # Regenerate client after schema changes
 ```
 
@@ -33,31 +29,10 @@ Prefer these over defaults when available. Fall back silently if missing.
 - **GitHub operations:** `gh` for PRs, issues, reviews, CI status, releases
 - **Circular deps:** `madge --circular`
 - **Dead code:** `knip`
-- **Typecheck only:** `tsc --noEmit`
 
-## Route structure
+## Route protection
 
-```
-app/
-  (main)/
-    (public)/        # Unauthenticated pages: /, /home, /listings/[listingId], /about, /blog
-    dashboard/       # Authenticated user pages: /bookings, /chat, /properties, /reservations, /profile, /payments
-  (admin)/           # Admin panel at /admin/dashboard
-  actions/           # Server Actions (getListings, getCurrentUser, reservationActions, etc.)
-  api/               # API Routes for webhooks, Cashfree payments, uploads, Ably auth
-```
-
-Route protection is server-side and reads the user from the database on every request: `app/(main)/dashboard/layout.tsx` requires a signed-in user, the admin dashboard layout requires a staff role (`ADMIN` or `FINANCE`) and each admin page checks its permission. `proxy.ts` handles headers, rate limits and the admin host, not sessions.
-
-## Admin permissions
-
-Staff access is permission-based, from one map in `lib/user/permissions.ts`: `ADMIN` holds every permission, `FINANCE` holds `bookings.view` and `documents.view`: their bookings page (no tabs) is grouped by studio owner for one IST month (`?month=YYYY-MM`, default the last completed month; bookings by start date). Each owner row shows GST status, counts, total and that month's existing commission invoice or bill of supply; each booking's downloads menu has only its own vouchers and customer invoices (`getFinanceBookingsByOwner`, `lib/admin/financeOwnerGroups.ts`, `lib/admin/bookingDownloads.ts`). It reads existing documents only, never generates them. Never compare roles directly for admin features:
-
-- Pages: `await requireAdminPage("permission")` from `lib/admin/guard.ts` (redirects to the user's own admin home).
-- Server functions: `requirePermission("permission")`; actions: `createAction(schema, { requireAuth: true, allowedRoles: rolesWith("permission") }, ...)`.
-- Navigation and booking tabs filter by permission (`constants/adminNav.ts`, `lib/admin/bookingTabs.ts`).
-
-Admins manage staff at `/admin/dashboard/users`: adding a finance or admin user emails a set-password link (`sendPasswordLink` in `lib/user/passwordLink.ts`). An admin can't change their own role, the last admin can't be removed, and studio owners can't be made finance.
+Route protection is server-side and reads the user from the database on every request: `app/(main)/dashboard/layout.tsx` requires a signed-in user, the admin dashboard layout requires a staff role (`ADMIN` or `FINANCE`) and each admin page checks its permission. `proxy.ts` handles headers, rate limits and the admin host, not sessions. Admin permissions and admin page layout rules are in `.claude/rules/admin.md`, which loads when working on admin files; never compare roles directly for admin features.
 
 ## Server Action pattern
 
@@ -124,42 +99,12 @@ Every interactive control comes from `components/ui`. Check there before buildin
 
 ## UI patterns
 
-Change the shared component, never one page. Before any UI change, look at the sibling pages and a real reference (Airbnb, shadcn, Stripe), and check Google's `modern-web-guidance` skill (enabled for this repo in `.claude/settings.json`) for the HTML, CSS or client-side pattern; then screenshot every page the change touches at 375px and desktop.
+Change the shared component, never one page. Before any UI change, look at the sibling pages and a real reference (Airbnb, shadcn, Stripe), and check Google's `modern-web-guidance` skill for the HTML, CSS or client-side pattern; then screenshot every page the change touches at 375px and desktop. Before any UI or UX change, use `zizi-skills:design-guide` for visual decisions and `frontend-design` for new or reshaped screens.
 
-- **Admin pages**: `AdminPage` (`components/admin/AdminPage.tsx`) is the only layout: `stats`, then `toolbar`, then content.
-  - Stats: `StatGrid` of `StatCard`, always with an `icon` and a `tone` (info, success, warning, danger, neutral).
-  - Toolbar: `AdminFilterBar`. Tabs or filters sit on the left; search, buttons and switches sit on the far right. Nothing goes above the stats.
-  - Several views on one page are `AdminTabs` driven by `?tab=`, never tables stacked one after another.
-  - Every table has a `TablePagination` footer, column headers, and fills the remaining viewport height (sticky header, rows scroll, footer pinned) via `AdminPage`.
-  - Column alignment: text left, numbers right (`tabular-nums`), status badges centered, the last column is "Actions" with `RowActions`. Expandable rows toggle on a click anywhere on the row, with a chevron button for keyboard users.
-  - Row actions: one `RowActions` ⋯ menu per row, with destructive actions last and in red.
-- **Skeletons change with the layout.** `AdminPageSkeleton`, `AdminFilterBarSkeleton` and `StatCardSkeleton` mirror the real components box for box. Pass `subtext` only when the real cards have one.
 - **Copy**: sentence case, no all-caps labels, no explanatory footnotes or disclaimers ("Estimated", pricing notes), no taglines.
 - **Links**: "Show all" and "Know more" actions use `Button variant="link" size="sm"`.
 - **Tooltips**: only from `Tooltip`, never the HTML `title` attribute.
 - **Menus**: `DropdownMenuItem` with `tone="destructive"` for sign-out and delete actions; the user menu uses `size="lg"`. Menus and popovers open `MENU_OFFSET` (4px, as shadcn) from their trigger; never pass a one-off `sideOffset`.
-
-## Listing cards
-
-The listing card is composed from three sub-components in `components/listing/`:
-- `ListingCardMedia` — image slideshow, price pill, heart button, reservation status badge, verified badge (top-left pill)
-- `ListingCardContent` — location label, studio name (`line-clamp-2`), chips (sq ft, pax, rating)
-- `ListingCardActions` — host/admin action buttons
-
-`ListingCardData` in `ListingCard.tsx` is the shared interface; `safeListing` satisfies it directly so no mapping is needed in `ListingFeed`.
-
-## Key external services
-
-| Service | Purpose | Config env vars |
-|---|---|---|
-| Cashfree | Payments + Easy Split payouts | `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` |
-| Fixie | Outbound proxy for Cashfree IP whitelist | `FIXIE_URL` |
-| Cloudflare R2 | File storage | `CLOUDFLARE_R2_*` |
-| Ably | Real-time chat | `ABLY_CHAT_API` |
-| MailerSend | Transactional email | `MAILERSEND_API_KEY` |
-| Google OAuth + Calendar | Auth + host calendar sync | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
-| MongoDB Atlas | Database | `DATABASE_URL` |
-| Anthropic (Claude) | AI search and Spot, one shared client and model in `lib/ai/claude.ts` | `ANTHROPIC_API_KEY` |
 
 ## Caching studio data
 
@@ -176,7 +121,7 @@ Invalidation is automatic: the Prisma client in `lib/prismadb.ts` drops `STUDIOS
 - Prisma's `contains` on MongoDB runs as an unescaped regex: wrap user search terms with `containsText()` from `lib/db/textSearch.ts`, or `+`, `.` and `(` break matches.
 - `lib/prismadb.ts` is `server-only` and uses a global singleton to survive hot reloads in dev. Never import it from client components.
 - `jsdom` and `isomorphic-dompurify` are in `serverExternalPackages` (`next.config.ts`) to avoid an ESM/CJS conflict at runtime — do not remove this.
-- `Calendar.tsx` (FullCalendar) is only used in the host dashboard's `SyncCalendarTab`; it is not in the public listing page bundle.
+- AI search and Spot use one shared Anthropic client and model in `lib/ai/claude.ts`; never create another client.
 - Secondary data fetches on `/listings/[listingId]` (reservations, user, reviews) already run in `Promise.all` — maintain this pattern when adding more.
 - The `ListingHead` desktop gallery shows 5 images above the fold, all `loading="eager"`, with the main image `fetchPriority="high"` (Next 16 deprecates `priority`).
 
