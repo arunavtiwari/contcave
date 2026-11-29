@@ -281,7 +281,7 @@ export async function getOwnerFyGrossSoFar(ownerId: string): Promise<number> {
  * 3. Generates unique booking ID and Reservation record (CONFIRMED)
  * 4. Creates calendar slot blocks (skipping already reserved slots)
  * 5. Creates Transaction record (SUCCESS)
- * 6. Generates customer tax invoice and dispatches it via email
+ * 6. Generates the payment receipt and emails it (the tax invoice follows when the booking ends)
  * 7. Dispatches WhatsApp confirmation to customer (no host message needed)
  * 8. Triggers Google Calendar sync
  */

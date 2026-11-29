@@ -292,7 +292,7 @@ export default function CashfreeReturnStatusClient({
               <h3 className="font-semibold text-foreground text-sm tracking-wide uppercase">What happens next</h3>
               <ul className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground">
                 <li>The studio owner has been notified and will review your request shortly.</li>
-                <li>You'll receive the tax invoice only after the studio approves your booking.</li>
+                <li>Your tax invoice will be emailed when your booking ends.</li>
                 <li>
                   {isGuest
                     ? "We'll email you when the studio responds, and the link in your email shows the latest status."

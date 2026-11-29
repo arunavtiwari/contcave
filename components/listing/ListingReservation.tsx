@@ -731,7 +731,6 @@ export default function ListingReservation({
         gstAmount={gstAmount}
         gstDetails={gstDetails}
         setGstDetailsAction={setGstDetails}
-        instantBooking={instantBooking}
         contcaveNote={contcaveNote}
         maximumPax={maximumPax}
         isGuest={!isAuthenticated}

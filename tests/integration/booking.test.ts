@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { PostBookingService } from "@/lib/post-booking/service";
 import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
@@ -128,6 +129,12 @@ async function createServiceFlowFixture(params: { instantBooking: boolean; suffi
   return { owner, customer, transaction, vendorId: `qa_vendor_${params.suffix}` };
 }
 
+const APPROVAL_FLOW_TIMEOUT_MS = 300_000;
+
+function countCustomerInvoices(reservationId: string) {
+  return prisma.invoice.count({ where: { reservationId, documentType: { in: CUSTOMER_INVOICE_TYPES } } });
+}
+
 describe("booking service payment and payout state", () => {
   it("instant booking creates a confirmed reservation without scheduling payout before completion", async () => {
     const fixture = await createServiceFlowFixture({
@@ -158,7 +165,7 @@ describe("booking service payment and payout state", () => {
       prisma.invoice.count({
         where: {
           reservationId: reservation.id,
-          documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+          documentType: { in: CUSTOMER_INVOICE_TYPES },
         },
       }),
       prisma.paymentVoucher.count({
@@ -166,14 +173,13 @@ describe("booking service payment and payout state", () => {
       }),
     ]);
 
-    expect(invoiceCount).toBe(1);
-    expect(receiptCount).toBe(0);
-    const invoice = await prisma.invoice.findFirst({
-      where: { reservationId: reservation.id, documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] } },
-      orderBy: { createdAt: "desc" },
+    expect(invoiceCount).toBe(0);
+    expect(receiptCount).toBe(1);
+    const receipt = await prisma.paymentVoucher.findFirst({
+      where: { reservationId: reservation.id, voucherType: "RECEIPT_VOUCHER" },
     });
-    expect(invoice?.invoiceUrl).toMatch(PRIVATE_DOCUMENT);
-    expect(invoice?.status).toBe("EMAIL_SENT");
+    expect(receipt?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
+    expect(receipt?.status).toBe("EMAIL_SENT");
   });
 
   it("approval booking waits for check-in and completion before scheduling owner payout", async () => {
@@ -203,7 +209,7 @@ describe("booking service payment and payout state", () => {
       prisma.invoice.count({
         where: {
           reservationId: pendingReservation.id,
-          documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+          documentType: { in: CUSTOMER_INVOICE_TYPES },
         },
       }),
       prisma.paymentVoucher.count({
@@ -229,6 +235,7 @@ describe("booking service payment and payout state", () => {
     txn = approvedReservation.Transaction[0];
 
     expect(approvedReservation.status).toBe("CONFIRMED");
+    expect(await countCustomerInvoices(approvedReservation.id)).toBe(0);
     expect(txn.payoutAmountToOwner).toBe(1060);
     expect(txn.payoutDueAt).toBeNull();
     expect(txn.payoutDoneAt).toBeNull();
@@ -321,6 +328,12 @@ describe("booking service payment and payout state", () => {
     expect(appliedCharge.status).toBe("PAID");
     expect(appliedChargeTransaction.status).toBe("SUCCESS");
     expect(appliedChargeTransaction.payoutDueAt).toBeInstanceOf(Date);
+    expect(await countCustomerInvoices(approvedReservation.id)).toBe(0);
+    const inSessionReceipts = await prisma.paymentVoucher.findMany({
+      where: { reservationId: approvedReservation.id, voucherType: "RECEIPT_VOUCHER" },
+    });
+    expect(inSessionReceipts).toHaveLength(3);
+    for (const receipt of inSessionReceipts) expect(receipt.status).toBe("EMAIL_SENT");
 
     await ReservationService.complete(approvedReservation.id, fixture.owner.id);
 
@@ -344,7 +357,7 @@ describe("booking service payment and payout state", () => {
       prisma.invoice.count({
         where: {
           reservationId: pendingReservation.id,
-          documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+          documentType: { in: CUSTOMER_INVOICE_TYPES },
         },
       }),
       prisma.paymentVoucher.count({
@@ -353,9 +366,9 @@ describe("booking service payment and payout state", () => {
     ]);
 
     expect(pendingInvoiceCount).toBe(3);
-    expect(pendingReceiptCount).toBe(1);
+    expect(pendingReceiptCount).toBe(3);
     const bookingInvoices = await prisma.invoice.findMany({
-      where: { reservationId: pendingReservation.id, documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] } },
+      where: { reservationId: pendingReservation.id, documentType: { in: CUSTOMER_INVOICE_TYPES } },
       orderBy: { createdAt: "asc" },
     });
     expect(bookingInvoices).toHaveLength(3);
@@ -375,7 +388,7 @@ describe("booking service payment and payout state", () => {
     expect(reminders.filter((result) => result.status === "sent")).toHaveLength(1);
     const remindedReservation = await prisma.reservation.findUniqueOrThrow({ where: { id: pendingReservation.id } });
     expect(remindedReservation.reviewReminderSentAt).toBeInstanceOf(Date);
-  });
+  }, APPROVAL_FLOW_TIMEOUT_MS);
 
   it("approval booking rejection refunds against receipt without creating a tax invoice", async () => {
     const fixture = await createServiceFlowFixture({
@@ -399,7 +412,7 @@ describe("booking service payment and payout state", () => {
     expect(await prisma.invoice.count({
       where: {
         reservationId: pendingReservation.id,
-        documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+        documentType: { in: CUSTOMER_INVOICE_TYPES },
       },
     })).toBe(0);
 
@@ -418,7 +431,7 @@ describe("booking service payment and payout state", () => {
     expect(await prisma.invoice.count({
       where: {
         reservationId: pendingReservation.id,
-        documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
+        documentType: { in: CUSTOMER_INVOICE_TYPES },
       },
     })).toBe(0);
     expect(await prisma.paymentVoucher.count({

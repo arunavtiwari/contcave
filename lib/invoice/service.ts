@@ -11,16 +11,17 @@ import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
-import { sendCustomerPaymentInvoice, sendReservationConfirmationCustomer } from "@/lib/email/templates";
+import { sendCustomerPaymentInvoice } from "@/lib/email/templates";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import { hasValidGST } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
-import { isInvoiceEligible } from "@/lib/reservation/status";
+import { isInvoiceEligible, PAYOUT_ELIGIBLE_RESERVATION_STATUSES } from "@/lib/reservation/status";
 import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
+import { CUSTOMER_INVOICE_TYPES } from "./documentTypes";
 import {
   monthlyBillableReservationWhere,
   monthlyBillableTransactionWhere,
@@ -35,6 +36,16 @@ const DELIVERY_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const MAX_GST_INVOICE_NUMBER_LENGTH = 16;
+const BOOKING_END_INVOICE_SWEEP_DAYS = 7;
+
+const invoiceableTransactionWhere: Prisma.TransactionWhereInput = {
+  status: "SUCCESS",
+  OR: [
+    { purpose: "BASE_BOOKING" },
+    { purpose: "EXTENSION", extensionRequest: { is: { status: "PAID" } } },
+    { purpose: "ADDITIONAL_CHARGE", additionalCharge: { is: { status: "PAID" } } },
+  ],
+};
 
 type TxClient = Prisma.TransactionClient;
 
@@ -538,9 +549,7 @@ export class InvoiceService {
     const existing = await prisma.invoice.findFirst({
       where: {
         transactionId,
-        documentType: {
-          in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"],
-        },
+        documentType: { in: CUSTOMER_INVOICE_TYPES },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -568,8 +577,8 @@ export class InvoiceService {
     if (!transaction) throw new Error("Transaction not found");
     if (!transaction.reservation) throw new Error("Reservation not found");
     if (transaction.status !== "SUCCESS") throw new Error("Cannot invoice an unsuccessful transaction");
-    if (!isInvoiceEligible(transaction.reservation)) {
-      throw new Error("Cannot create a customer tax invoice before booking confirmation");
+    if (!existing && !isInvoiceEligible(transaction.reservation)) {
+      throw new Error("Customer tax invoices are issued once the booking has ended");
     }
 
     const reservation = transaction.reservation;
@@ -723,7 +732,7 @@ export class InvoiceService {
     return await renderAndStore(invoice, pdfData);
   }
 
-  static async sendCustomerPostBookingInvoice(transactionIdInput: string): Promise<Invoice> {
+  static async sendCustomerInvoice(transactionIdInput: string): Promise<Invoice> {
     const transactionId = assertObjectId(transactionIdInput, "transactionId");
     const ensured = await this.ensureCustomerInvoiceForTransaction(transactionId);
     const invoice = await prisma.invoice.findUnique({
@@ -1150,106 +1159,57 @@ export class InvoiceService {
 
       throw new Error("Invoice PDF is not stored and cannot be regenerated");
     }
-    if (invoice.documentType === "CUSTOMER_ARKANET_TAX_INVOICE" || invoice.documentType === "CUSTOMER_STUDIO_TAX_INVOICE") {
-      return await this.sendCustomerBookingConfirmationWithInvoice(invoice.id);
+    if (
+      (invoice.documentType === "CUSTOMER_ARKANET_TAX_INVOICE" || invoice.documentType === "CUSTOMER_STUDIO_TAX_INVOICE")
+      && invoice.transactionId
+    ) {
+      return await this.sendCustomerInvoice(invoice.transactionId);
     }
     return await this.sendInvoiceEmail(invoice.id);
   }
 
-  static async sendCustomerBookingConfirmationWithInvoice(invoiceIdInput: string): Promise<Invoice> {
-    const invoiceId = assertObjectId(invoiceIdInput, "invoiceId");
-    const invoice = await prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      include: {
-        user: true,
-        reservation: { include: { listing: true } },
-      },
+  static async issueBookingEndInvoices(reservationIdInput: string) {
+    const reservationId = assertObjectId(reservationIdInput, "reservationId");
+    const transactions = await prisma.transaction.findMany({
+      where: { reservationId, ...invoiceableTransactionWhere },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
     });
 
-    if (!invoice) throw new Error("Invoice not found");
-    if (!invoice.reservation) throw new Error("Reservation not found");
-    if (!isInvoiceEligible(invoice.reservation)) throw new Error("Cannot send customer invoice before booking confirmation");
-    if (invoice.emailSentAt) return invoice;
-    if (!invoice.invoiceUrl) throw new Error("Invoice PDF is not stored");
-    if (!deliverableEmail(invoice.user.email)) {
-      return await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: "DELIVERY_BLOCKED", emailError: "Recipient email is missing" },
-      });
+    const results: Array<{ transactionId: string; ok: boolean; error?: string }> = [];
+    for (const transaction of transactions) {
+      try {
+        await this.sendCustomerInvoice(transaction.id);
+        results.push({ transactionId: transaction.id, ok: true });
+      } catch (error) {
+        console.error("[InvoiceService] Booking-end invoice failed", { reservationId, transactionId: transaction.id, error });
+        results.push({ transactionId: transaction.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
     }
+    return results;
+  }
 
-    const claim = await prisma.invoice.updateMany({
+  static async issueMissingBookingEndInvoices(limit = 100, reservationId?: string) {
+    const since = new Date(Date.now() - BOOKING_END_INVOICE_SWEEP_DAYS * 24 * 60 * 60 * 1000);
+    const reservations = await prisma.reservation.findMany({
       where: {
-        id: invoice.id,
-        AND: [
-          { OR: [{ emailSentAt: null }, { emailSentAt: { isSet: false } }] },
-          {
-            OR: [
-              { status: { not: "RETRYING" } },
-              { status: "RETRYING", updatedAt: { lte: new Date(Date.now() - DELIVERY_CLAIM_TIMEOUT_MS) } },
-            ],
-          },
+        ...(reservationId ? { id: reservationId } : {}),
+        OR: [
+          { status: "COMPLETED", completedAt: { gte: since } },
+          { status: "NO_SHOW", noShowAt: { gte: since } },
         ],
+        Transaction: { some: { ...invoiceableTransactionWhere, invoices: { none: { documentType: { in: CUSTOMER_INVOICE_TYPES } } } } },
       },
-      data: {
-        status: "RETRYING",
-        emailError: null,
-      },
+      select: { id: true },
+      take: limit,
     });
-    if (claim.count !== 1) {
-      const latest = await prisma.invoice.findUnique({ where: { id: invoice.id } });
-      if (latest?.emailSentAt) return latest;
-      throw new Error("Invoice email delivery is already in progress");
-    }
 
-    if (isE2eEffectDisabled("E2E_DISABLE_EMAIL_SEND")) {
-      const sent = await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: "EMAIL_SENT", emailSentAt: new Date(), emailError: null },
-      });
-      await auditInvoice(sent, "INVOICE_EMAIL_SENT", { invoiceNumber: sent.invoiceNumber, skipped: true, bookingConfirmation: true });
-      return sent;
+    const results: Array<{ reservationId: string; ok: boolean }> = [];
+    for (const reservation of reservations) {
+      const issued = await this.issueBookingEndInvoices(reservation.id);
+      results.push({ reservationId: reservation.id, ok: issued.every((item) => item.ok) });
     }
-
-    try {
-      const attachment = await downloadInvoiceAttachment(invoice);
-      if (!attachment) throw new Error("Invoice attachment unavailable");
-      await sendReservationConfirmationCustomer({
-        toEmail: invoice.user.email as string,
-        toName: invoice.user.name || "Valued Customer",
-        studioName: invoice.reservation.listing.title,
-        bookingId: invoice.reservation.bookingId,
-        startDate: formatDateIST(invoice.reservation.startDate),
-        startTime: invoice.reservation.startTime,
-        endTime: invoice.reservation.endTime,
-        totalPrice: invoice.reservation.totalPrice,
-        studioLocation: actualLocationLabel(invoice.reservation.listing.actualLocation) || invoice.reservation.listing.locationValue,
-        attachments: [attachment],
-      });
-
-      const sent = await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: { status: "EMAIL_SENT", emailSentAt: new Date(), emailError: null },
-      });
-      await auditInvoice(sent, "INVOICE_EMAIL_SENT", { invoiceNumber: sent.invoiceNumber, bookingConfirmation: true });
-      return sent;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Invoice email failed";
-      const failed = await prisma.invoice.update({
-        where: { id: invoice.id },
-        data: {
-          status: "EMAIL_FAILED",
-          emailError: message.slice(0, 500),
-          retryCount: { increment: 1 },
-        },
-      });
-      await auditInvoice(failed, "INVOICE_EMAIL_FAILED", {
-        invoiceNumber: failed.invoiceNumber,
-        error: message.slice(0, 300),
-        bookingConfirmation: true,
-      });
-      throw error;
-    }
+    return results;
   }
 
   static async processMonthlyOwnerInvoices(params: {
@@ -1316,13 +1276,9 @@ export class InvoiceService {
             OR: [
               { documentType: { in: ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"] } },
               {
-                documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
-                transaction: { is: { purpose: { in: ["EXTENSION", "ADDITIONAL_CHARGE"] } } },
-              },
-              {
-                documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"] },
-                transaction: { is: { purpose: "BASE_BOOKING" } },
-                reservation: { is: { status: { in: ["CONFIRMED", "CHECKED_IN", "COMPLETED"] } } },
+                documentType: { in: CUSTOMER_INVOICE_TYPES },
+                transactionId: { not: null },
+                reservation: { is: { status: { in: PAYOUT_ELIGIBLE_RESERVATION_STATUSES } } },
               },
             ],
           },
@@ -1333,7 +1289,6 @@ export class InvoiceService {
         ],
         retryCount: { lt: MAX_RETRY_COUNT },
       },
-      include: { transaction: { select: { purpose: true } } },
       take: limit,
       orderBy: { updatedAt: "asc" },
     });
@@ -1341,10 +1296,8 @@ export class InvoiceService {
     const results: Array<{ invoiceId: string; ok: boolean; error?: string }> = [];
     for (const invoice of invoices) {
       try {
-        if (invoice.transaction?.purpose === "BASE_BOOKING") {
-          await this.sendCustomerBookingConfirmationWithInvoice(invoice.id);
-        } else if (invoice.transaction?.purpose === "EXTENSION" || invoice.transaction?.purpose === "ADDITIONAL_CHARGE") {
-          await this.sendCustomerPostBookingInvoice(invoice.transactionId!);
+        if (invoice.transactionId && CUSTOMER_INVOICE_TYPES.includes(invoice.documentType)) {
+          await this.sendCustomerInvoice(invoice.transactionId);
         } else {
           await this.sendInvoiceEmail(invoice.id);
         }

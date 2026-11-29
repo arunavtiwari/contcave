@@ -10,11 +10,12 @@ import { deliverableEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
 import { InvoiceService } from "@/lib/invoice/service";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { calculatePayoutDetails, hasValidGST } from "@/lib/payout/utils";
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
-import { canCreatePostBookingCharge } from "@/lib/reservation/status";
+import { canCreatePostBookingCharge, isInvoiceEligible } from "@/lib/reservation/status";
 import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { asEndOfDayMinutes } from "@/lib/scheduling";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -130,6 +131,19 @@ function isUniqueConstraintError(error: unknown) {
     "code" in error &&
     (error as { code?: string }).code === "P2002"
   );
+}
+
+async function sendPaymentDocument(txnId: string) {
+  const txn = await prisma.transaction.findUnique({
+    where: { id: txnId },
+    select: { reservation: { select: { status: true } } },
+  });
+  if (!txn?.reservation) throw new Error("Payment has no reservation");
+  if (isInvoiceEligible(txn.reservation)) {
+    await InvoiceService.sendCustomerInvoice(txnId);
+    return;
+  }
+  await PaymentVoucherService.sendReceiptForTransaction(txnId);
 }
 
 export class PostBookingService {
@@ -773,8 +787,8 @@ export class PostBookingService {
     const reservation = extension?.reservation;
     if (!txn || !extension || !reservation) return;
     if (extension.status === "PAID") {
-      await InvoiceService.sendCustomerPostBookingInvoice(txn.id).catch((error) => {
-        console.error("[PostBookingService] Extension invoice recovery failed:", error);
+      await sendPaymentDocument(txn.id).catch((error) => {
+        console.error("[PostBookingService] Extension payment document recovery failed:", error);
       });
       return;
     }
@@ -882,8 +896,8 @@ export class PostBookingService {
       new Date(endTimeForDate(reservation.startDate, extension.requestedEndTime).getTime() + 2 * 60 * 60 * 1000),
     );
 
-    await InvoiceService.sendCustomerPostBookingInvoice(txn.id).catch((error) => {
-      console.error("[PostBookingService] Extension invoice generation failed:", error);
+    await sendPaymentDocument(txn.id).catch((error) => {
+      console.error("[PostBookingService] Extension payment document failed:", error);
     });
   }
 
@@ -910,8 +924,8 @@ export class PostBookingService {
     const reservation = charge?.reservation;
     if (!txn || !charge || !reservation) return;
     if (charge.status === "PAID") {
-      await InvoiceService.sendCustomerPostBookingInvoice(txn.id).catch((error) => {
-        console.error("[PostBookingService] Charge invoice recovery failed:", error);
+      await sendPaymentDocument(txn.id).catch((error) => {
+        console.error("[PostBookingService] Charge payment document recovery failed:", error);
       });
       return;
     }
@@ -968,8 +982,8 @@ export class PostBookingService {
     });
     if (!applied) return;
 
-    await InvoiceService.sendCustomerPostBookingInvoice(txn.id).catch((error) => {
-      console.error("[PostBookingService] Charge invoice generation failed:", error);
+    await sendPaymentDocument(txn.id).catch((error) => {
+      console.error("[PostBookingService] Charge payment document failed:", error);
     });
   }
 

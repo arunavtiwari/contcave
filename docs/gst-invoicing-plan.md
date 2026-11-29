@@ -31,6 +31,8 @@ The customer can be an individual (no GSTIN) or a business (with GSTIN). That on
 | Booking ends (marked complete) | Nothing | **One final tax invoice** for everything supplied (booking, extensions, extra hours), adjusting the advances | A service invoice may be issued after the service, within 30 days. One invoice per booking is cleaner. CGST s.31(2), Rule 47 |
 | Booking never marked complete | Nothing | An automatic job issues the final invoice after the session's end time | So no booking misses the 30-day limit. Rule 47 |
 
+**Built (29 Nov 2026):** the timing above is live using the existing invoice engine. Every payment gets a receipt voucher; when the booking is completed or marked no-show, each payment gets its own tax invoice (booking, extension and each extra charge separately), and an hourly job issues any that are missing. Combining them into one final invoice per booking is not built yet.
+
 ## 3. Worked example: ₹2,400 booking (2 hours × ₹1,200)
 
 Studio in the same state as its GSTIN, so GST shows as CGST + SGST. For a studio in another state it shows as IGST, with the same totals.
