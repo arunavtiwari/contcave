@@ -785,6 +785,13 @@ model InvoiceSequence {
   @@index([financialYear, series])
 }
 
+model InvoiceSeriesCode {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId   String   @unique @db.ObjectId
+  code      String   @unique
+  createdAt DateTime @default(now())
+}
+
 model InvoiceIdempotencyLock {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   idempotencyKey String   @unique

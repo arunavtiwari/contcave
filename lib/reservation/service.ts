@@ -1,6 +1,7 @@
 import { Prisma, ReservationStatus } from "@prisma/client";
 import crypto from "crypto";
 
+import { bookingDownloads } from "@/lib/admin/bookingDownloads";
 import { checkBookingSlot, findActiveReservations, parseTimeToMinutes } from "@/lib/availability";
 import { guestBookingUrl, readGuestCheckoutMeta } from "@/lib/booking/guestAccess";
 import { ensureCalendarEventForUser } from "@/lib/calendar/createEvent";
@@ -65,7 +66,11 @@ const safeReservationInclude = {
             documentType: { in: CUSTOMER_INVOICE_TYPES },
             invoiceUrl: { not: "" },
         },
-        orderBy: { createdAt: "desc" },
+        select: { id: true, createdAt: true, transactionIds: true, transaction: { select: { purpose: true } } },
+    },
+    paymentVouchers: {
+        where: { voucherUrl: { not: "" } },
+        select: { id: true, createdAt: true, voucherType: true, transaction: { select: { purpose: true } } },
     },
 } satisfies Prisma.ReservationInclude;
 
@@ -206,6 +211,17 @@ async function markDocumentDeliveryBlocked(document: DocumentAttachment | undefi
     }).catch((error) => {
         console.error("[ReservationService] Voucher delivery-blocked status update failed:", toNotificationError(error));
     });
+}
+
+async function issueSlotConflictVouchers(txnId: string): Promise<DocumentAttachment[]> {
+    try {
+        const receipt = await PaymentVoucherService.ensureReceiptVoucherForTransaction(txnId);
+        const refund = await PaymentVoucherService.ensureRefundVoucherForTransaction(txnId, "Refunded: slot was reserved by another booking");
+        return [receipt, refund].map(({ voucher, attachment }) => ({ id: voucher.id, emailSentAt: voucher.emailSentAt, attachment }));
+    } catch (error) {
+        console.error("[ReservationService] Slot-conflict vouchers failed:", toNotificationError(error));
+        return [];
+    }
 }
 
 function requireDocumentAttachment(document: DocumentAttachment | undefined, label: string) {
@@ -508,7 +524,8 @@ export class ReservationService {
                         where: { id: txnId },
                         data: { status: "REFUNDED", description: "Refunded: slot was reserved by another booking" },
                     });
-                    await this.handleFailedPayment(txnId).catch((notifyError) => {
+                    const vouchers = await issueSlotConflictVouchers(txnId);
+                    await this.handleFailedPayment(txnId, vouchers).catch((notifyError) => {
                         console.error("[ReservationService] Failed to notify customer after slot conflict:", notifyError);
                     });
                 } else if (txn && !txn.cfOrderId) {
@@ -1551,7 +1568,7 @@ export class ReservationService {
         return txn;
     }
 
-    static async handleFailedPayment(txnId: string): Promise<void> {
+    static async handleFailedPayment(txnId: string, vouchers: DocumentAttachment[] = []): Promise<void> {
         const txn = await prisma.transaction.findUnique({
             where: { id: txnId },
             include: { user: true }
@@ -1569,13 +1586,16 @@ export class ReservationService {
             await sendReservationFailedEmail({
                 toEmail: txn.user.email as string,
                 toName: txn.user.name || "Customer",
-                orderId: txn.cfOrderId || "N/A"
+                orderId: txn.cfOrderId || "N/A",
+                attachments: vouchers.flatMap((voucher) => (voucher.attachment ? [voucher.attachment] : [])),
             });
+            await Promise.all(vouchers.map((voucher) => markDocumentEmailSent(voucher)));
         } catch (e) {
             await prisma.transaction.update({
                 where: { id: txnId },
                 data: { emailSentFailed: false }
             });
+            await Promise.all(vouchers.map((voucher) => markDocumentEmailFailed(voucher, e)));
             throw e;
         }
     }
@@ -1872,6 +1892,7 @@ export class ReservationService {
             extensionRequests,
             additionalCharges,
             invoices,
+            paymentVouchers,
             listing,
             user: guest,
             ...reservation
@@ -1945,10 +1966,19 @@ export class ReservationService {
                 status: item.status,
                 note: item.note,
             })) || [],
-            receipts: invoices?.map((invoice) => ({
-                invoiceNumber: invoice.invoiceNumber,
-                invoiceUrl: `/api/documents/invoices/${invoice.id}`,
-            })) || [],
+            documents: bookingDownloads({
+                vouchers: paymentVouchers.map((voucher) => ({
+                    id: voucher.id,
+                    createdAt: voucher.createdAt,
+                    voucherType: voucher.voucherType,
+                    purpose: voucher.transaction?.purpose ?? null,
+                })),
+                customerInvoices: invoices.map((invoice) => ({
+                    id: invoice.id,
+                    createdAt: invoice.createdAt,
+                    purpose: invoice.transactionIds.length > 0 ? "BASE_BOOKING" : invoice.transaction?.purpose ?? null,
+                })),
+            }),
             bookedSets,
             bookingAmenities,
             listing: normalizedListing,

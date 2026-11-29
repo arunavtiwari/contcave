@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { FiChevronRight, FiDownload } from "react-icons/fi";
 import { toast } from "sonner";
 
-import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv } from "@/app/actions/adminBookingActions";
+import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv, getFinanceRegisterCsv } from "@/app/actions/adminBookingActions";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
 import BookingsTable from "@/components/admin/bookings/BookingsTable";
 import { FinanceOwnerRowsSkeleton } from "@/components/admin/bookings/FinanceBookingsSkeleton";
@@ -112,6 +112,7 @@ export default function FinanceBookingsClient({
   const router = useRouter();
   const [isNavigating, startNavigation] = useTransition();
   const [isExporting, startExport] = useTransition();
+  const [isExportingRegister, startRegisterExport] = useTransition();
   const { selectedBooking, bookingDetail, openBookingDetail, closeBookingDetail } = useBookingDetail();
 
   const selectedMonth = monthOptions.find((option) => option.value === month) ?? null;
@@ -134,6 +135,19 @@ export default function FinanceBookingsClient({
     }
   });
 
+  const exportRegister = () => startRegisterExport(async () => {
+    try {
+      const { month: exportedMonth, rows } = await getFinanceRegisterCsv({ month });
+      if (rows.length === 0) {
+        toast.info(`No documents were issued in ${selectedMonth?.label ?? exportedMonth}`);
+        return;
+      }
+      downloadCsv(`contcave-document-register-${exportedMonth}.csv`, rows);
+    } catch {
+      toast.error("Couldn't export the document register");
+    }
+  });
+
   return (
     <div className="space-y-6">
       <div className={OWNER_ROW_LAYOUT.toolbar}>
@@ -148,16 +162,28 @@ export default function FinanceBookingsClient({
             isDisabled={isNavigating}
           />
         </div>
-        <Button
-          label="Export CSV"
-          icon={FiDownload}
-          size="md"
-          outline
-          className="sm:w-fit"
-          loading={isExporting}
-          onClick={exportCsv}
-          disabled={ownerTotal === 0 || isNavigating}
-        />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            label="Export CSV"
+            icon={FiDownload}
+            size="md"
+            outline
+            className="sm:w-fit"
+            loading={isExporting}
+            onClick={exportCsv}
+            disabled={ownerTotal === 0 || isNavigating}
+          />
+          <Button
+            label="Export register"
+            icon={FiDownload}
+            size="md"
+            outline
+            className="sm:w-fit"
+            loading={isExportingRegister}
+            onClick={exportRegister}
+            disabled={isNavigating}
+          />
+        </div>
       </div>
 
       {groups.length === 0 && !isNavigating ? (

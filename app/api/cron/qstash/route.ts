@@ -3,12 +3,13 @@ import { formatInTimeZone } from "date-fns-tz";
 import { NextResponse } from "next/server";
 
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
-import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
+import { getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { sendBookingReminderForReservation, sendBookingReminders } from "@/lib/maintenance/bookingReminders";
 import { processAndRecordMaintenanceJob } from "@/lib/maintenance/logger";
 import { runDueSplits } from "@/lib/maintenance/payoutSplits";
 import { autoCompleteEndedReservations, expireAdditionalCharges, expireExtensionRequests, sendExtensionNudges } from "@/lib/maintenance/postBooking";
 import { assertNoFailedMaintenanceResults } from "@/lib/maintenance/results";
+import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
 import { refreshSearchDocs } from "@/lib/search/searchDoc";
@@ -43,12 +44,6 @@ function isQstashJob(value: unknown): value is QstashJob {
 
 function isObjectId(value: unknown): value is string {
   return typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
-}
-
-function isLastDayInIndia(date = new Date()) {
-  const today = formatInTimeZone(date, "Asia/Kolkata", "yyyy-MM-dd");
-  const tomorrow = formatInTimeZone(new Date(date.getTime() + 24 * 60 * 60 * 1000), "Asia/Kolkata", "yyyy-MM-dd");
-  return today.slice(0, 7) !== tomorrow.slice(0, 7);
 }
 
 function isFirstDayInIndia(date = new Date()) {
@@ -141,8 +136,9 @@ async function handleQstashJob(body: {
         case "invoice-retry": {
           const issued = await InvoiceService.issueMissingBookingEndInvoices(100);
           const retried = await InvoiceService.retryPendingInvoiceEmails(100);
-          assertNoFailedMaintenanceResults([...issued, ...retried]);
-          rawResult = { issued, retried };
+          const vouchers = await PaymentVoucherService.retryPendingVoucherEmails(100);
+          assertNoFailedMaintenanceResults([...issued, ...retried, ...vouchers]);
+          rawResult = { issued, retried, vouchers };
           break;
         }
         case "delete-media": {
@@ -160,11 +156,10 @@ async function handleQstashJob(body: {
           break;
         }
         case "month-end-invoices": {
-          const isMonthEndRetry = isFirstDayInIndia();
-          if (!isLastDayInIndia() && !isMonthEndRetry) {
-            return NextResponse.json({ success: true, job: body.job, skipped: "Not the last day of the month in Asia/Kolkata" });
+          if (!isFirstDayInIndia()) {
+            return NextResponse.json({ success: true, job: body.job, skipped: "Monthly documents are issued on the 1st for the previous month" });
           }
-          const period = isMonthEndRetry ? getPreviousMonthPeriod() : getCurrentMonthToDatePeriod();
+          const period = getPreviousMonthPeriod();
           const results = await InvoiceService.processMonthlyOwnerInvoices({
             periodStart: period.start,
             periodEnd: period.end,

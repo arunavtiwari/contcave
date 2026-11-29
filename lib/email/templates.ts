@@ -779,6 +779,7 @@ export async function sendReservationFailedEmail(input: {
     toEmail: string;
     toName?: string;
     orderId: string;
+    attachments?: AttachmentInput[];
 }) {
     await sendEmail({
         toEmail: input.toEmail,
@@ -788,5 +789,6 @@ export async function sendReservationFailedEmail(input: {
             input.toName || "there",
             input.orderId,
         ),
+        attachments: input.attachments,
     });
 }

@@ -15,6 +15,10 @@ const INDEXES = {
   Invoice: [
     { name: "Invoice_transactionIds_idx", key: { transactionIds: 1 } },
   ],
+  InvoiceSeriesCode: [
+    { name: "InvoiceSeriesCode_ownerId_key", key: { ownerId: 1 }, unique: true },
+    { name: "InvoiceSeriesCode_code_key", key: { code: 1 }, unique: true },
+  ],
 };
 const NAMESPACE_NOT_FOUND = 26;
 
