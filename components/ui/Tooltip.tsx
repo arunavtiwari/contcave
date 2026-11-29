@@ -1,7 +1,7 @@
 "use client";
 
 import * as Radix from "@radix-ui/react-tooltip";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,8 @@ type TooltipProps = {
   delayDuration?: number;
   className?: string;
   disabled?: boolean;
+  /** For purely informational triggers (an info icon): a tap toggles the tooltip on touch screens. */
+  openOnTap?: boolean;
 };
 
 export default function Tooltip({
@@ -27,13 +29,31 @@ export default function Tooltip({
   delayDuration = DEFAULT_DELAY_MS,
   className,
   disabled = false,
+  openOnTap = false,
 }: TooltipProps) {
+  const [open, setOpen] = useState(false);
+  const tapped = useRef(false);
+
   if (disabled || !content) return <>{children}</>;
+
+  const tapHandlers = openOnTap
+    ? {
+        onPointerDown: (event: React.PointerEvent) => {
+          tapped.current = event.pointerType === "touch";
+          if (!tapped.current) return;
+          event.preventDefault();
+          setOpen((isOpen) => !isOpen);
+        },
+        onClick: (event: React.MouseEvent) => {
+          if (tapped.current) event.preventDefault();
+        },
+      }
+    : {};
 
   return (
     <Radix.Provider delayDuration={delayDuration}>
-      <Radix.Root>
-        <Radix.Trigger asChild>{children}</Radix.Trigger>
+      <Radix.Root open={open} onOpenChange={setOpen}>
+        <Radix.Trigger asChild {...tapHandlers}>{children}</Radix.Trigger>
         <Radix.Portal>
           <Radix.Content
             side={side}
