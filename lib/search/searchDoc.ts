@@ -51,7 +51,9 @@ function buildSearchText(source: SearchDocSource) {
         getPlainTextFromHTML(source.description, SEARCH_CONFIG.searchDocMaxChars),
         [...source.type, ...source.venueTypes, ...source.aesthetics, ...source.setFeatures].join(", "),
         [...source.amenityNames, ...source.otherAmenities].join(", "),
-        ...source.sets.map((set) => [set.name, set.description ?? "", ...set.aesthetics, ...set.setFeatures].join(", ")),
+        ...source.sets.map((set) =>
+            [set.name, getPlainTextFromHTML(set.description, SEARCH_CONFIG.searchDocMaxChars), ...set.aesthetics, ...set.setFeatures].join(", ")
+        ),
         ...source.reviews.map((review) => review.comment),
     ];
     return redactPersonalData(parts.filter(Boolean).join(". ")).slice(0, SEARCH_CONFIG.searchDocMaxChars);
