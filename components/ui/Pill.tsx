@@ -17,6 +17,7 @@ const pillVariants = cva(
                 destructive: "bg-destructive text-destructive-foreground",
                 success: "bg-success/10 text-success-text",
                 warning: "bg-warning/10 text-warning-text",
+                danger: "bg-destructive/10 text-danger-text",
                 info: "bg-info/10 text-info",
                 "card-feature": "bg-muted text-muted-foreground",
                 "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",

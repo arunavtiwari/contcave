@@ -5,13 +5,11 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useCallback, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import { FcGoogle } from "react-icons/fc";
 import { toast } from "sonner";
 
 import { registerUserAction } from "@/app/actions/authActions";
+import AuthFooter from "@/components/modals/AuthFooter";
 import Modal from "@/components/modals/Modal";
-import Button from "@/components/ui/Button";
-import Divider from "@/components/ui/Divider";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -133,28 +131,12 @@ function RegisterModal() {
         </div>
       }
       footer={
-        <div className="flex flex-col gap-4 mt-6">
-          <Divider />
-          <Button
-            outline
-            rounded
-            label="Continue with Google"
-            icon={FcGoogle}
-            onClick={() => signIn("google")}
-          />
-          <div className="text-muted-foreground text-center mt-4 font-light">
-            <div>
-              Already have an account{" "}
-              <Button variant="link" label="Log in" onClick={toggle} className="inline-flex" />
-            </div>
-          </div>
-          <div className="text-muted-foreground text-center mt-4 font-light">
-            <div>
-              Are you a space owner{" "}
-              <Button variant="link" label="Register here" onClick={ownertoggle} className="inline-flex" />
-            </div>
-          </div>
-        </div>
+        <AuthFooter
+          links={[
+            { prompt: "Already have an account?", label: "Log in", onClick: toggle },
+            { prompt: "Are you a space owner?", label: "Register here", onClick: ownertoggle },
+          ]}
+        />
       }
       customHeight="h-auto"
     />

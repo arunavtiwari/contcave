@@ -123,7 +123,7 @@ function Modal({
               </div>
             )}
 
-      {footer && <div className="shrink-0 px-6 pb-6">{footer}</div>}
+      {footer && <div className="shrink-0 px-5 pb-5">{footer}</div>}
     </Dialog>
   );
 }
