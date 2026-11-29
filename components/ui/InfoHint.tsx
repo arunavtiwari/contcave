@@ -11,7 +11,7 @@ type InfoHintProps = {
 
 export default function InfoHint({ label, children }: InfoHintProps) {
   return (
-    <Tooltip content={children} align="start">
+    <Tooltip content={children} align="start" openOnTap>
       <button
         type="button"
         aria-label={`About ${label.toLowerCase()}`}
