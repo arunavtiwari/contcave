@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { FiActivity, FiAlertTriangle, FiCheckCircle, FiDownload, FiEdit3, FiEye, FiRefreshCw } from "react-icons/fi";
 
 import { type AdminJobLogRow, type AdminJobLogStats, getAdminJobLogs } from "@/app/actions/adminJobLogActions";
+import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
@@ -312,7 +313,8 @@ export default function AdminJobLogsClient({
         />
       </StatGrid>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <AdminFilterBar
+        tabs={(
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-64">
             <Select
@@ -350,27 +352,26 @@ export default function AdminJobLogsClient({
             <Button variant="link" size="sm" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => applyFilters("ALL", "ALL")} label="Reset filters" />
           )}
         </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            label="Refresh"
-            icon={FiRefreshCw}
-            fit
-            size="sm"
-            outline
-            onClick={() => navigateLogs(optimisticJob, optimisticStatus, logsData.page, logsData.pageSize)}
-          />
-          <Button
-            label="Export CSV"
-            icon={FiDownload}
-            fit
-            size="sm"
-            outline
-            onClick={() => handleExportCsv(logsData.logs)}
-            disabled={logsData.logs.length === 0 || isNavigating}
-          />
-        </div>
-      </div>
+        )}
+      >
+        <Button
+          label="Refresh"
+          icon={FiRefreshCw}
+          fit
+          size="sm"
+          outline
+          onClick={() => navigateLogs(optimisticJob, optimisticStatus, logsData.page, logsData.pageSize)}
+        />
+        <Button
+          label="Export CSV"
+          icon={FiDownload}
+          fit
+          size="sm"
+          outline
+          onClick={() => handleExportCsv(logsData.logs)}
+          disabled={logsData.logs.length === 0 || isNavigating}
+        />
+      </AdminFilterBar>
 
       {logsData.logs.length > 0 || isNavigating ? (
         <Table

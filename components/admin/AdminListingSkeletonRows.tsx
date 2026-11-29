@@ -1,5 +1,6 @@
 import React from "react";
 
+import { AdminFilterBarSkeleton } from "@/components/admin/AdminFilterBar";
 import Skeleton from "@/components/ui/Skeleton";
 import { StatCardSkeleton, StatGrid } from "@/components/ui/StatCard";
 import {
@@ -124,7 +125,6 @@ function AdminListingsTableSkeleton({ count = 10 }: { count?: number }) {
 export function AdminListingsPageSkeleton() {
   return (
     <div className="w-full space-y-6" aria-label="Loading listings">
-      {/* View Mode Tabs */}
       <div className="flex items-center justify-between gap-4">
         <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
           <Skeleton className="h-8 w-24 rounded-lg" />
@@ -132,7 +132,6 @@ export function AdminListingsPageSkeleton() {
         </div>
       </div>
 
-      {/* Metric Cards Row */}
       <StatGrid columns={4}>
         <StatCardSkeleton />
         <StatCardSkeleton />
@@ -140,15 +139,8 @@ export function AdminListingsPageSkeleton() {
         <StatCardSkeleton />
       </StatGrid>
 
-      {/* Status Filter Tabs */}
-      <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
-        <Skeleton className="h-8 w-16 rounded-lg" />
-        <Skeleton className="h-8 w-20 rounded-lg" />
-        <Skeleton className="h-8 w-20 rounded-lg" />
-        <Skeleton className="h-8 w-20 rounded-lg" />
-      </div>
+      <AdminFilterBarSkeleton tabs={4} controls={["w-full sm:w-72", "w-full sm:w-56"]} />
 
-      {/* Encapsulated Component-Level Table Skeleton */}
       <AdminListingsTableSkeleton count={10} />
     </div>
   );

@@ -177,7 +177,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
               ) : sortDirection === "desc" ? (
                 <LuArrowDown className="size-3.5 text-foreground" />
               ) : (
-                <LuArrowUpDown className="size-3.5 text-muted-foreground/50 transition-opacity group-hover:text-foreground group-hover:opacity-100" />
+                <LuArrowUpDown className="size-3.5 text-muted-foreground/50 transition-colors group-hover:text-foreground" />
               )}
             </span>
           </div>
