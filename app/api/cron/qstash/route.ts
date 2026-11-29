@@ -11,42 +11,34 @@ import { autoCompleteEndedReservations, expireAdditionalCharges, expireExtension
 import { assertNoFailedMaintenanceResults } from "@/lib/maintenance/results";
 import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
+import { refreshSearchDocs } from "@/lib/search/searchDoc";
 import { executeMediaDeletion } from "@/lib/storage/mediaDeletion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type QstashJob =
-  | "pending-approval-expiry"
-  | "extension-expiry"
-  | "additional-charge-expiry"
-  | "auto-complete"
-  | "booking-reminder"
-  | "review-reminder"
-  | "post-booking-fast"
-  | "post-booking-complete"
-  | "booking-reminders"
-  | "payout-splits"
-  | "invoice-retry"
-  | "month-end-invoices"
-  | "delete-media";
+const QSTASH_JOBS = [
+  "pending-approval-expiry",
+  "extension-expiry",
+  "additional-charge-expiry",
+  "auto-complete",
+  "booking-reminder",
+  "review-reminder",
+  "post-booking-fast",
+  "post-booking-complete",
+  "booking-reminders",
+  "payout-splits",
+  "invoice-retry",
+  "month-end-invoices",
+  "delete-media",
+  "search-index-refresh",
+  "search-index-listing",
+] as const;
+
+type QstashJob = (typeof QSTASH_JOBS)[number];
 
 function isQstashJob(value: unknown): value is QstashJob {
-  return [
-    "pending-approval-expiry",
-    "extension-expiry",
-    "additional-charge-expiry",
-    "auto-complete",
-    "booking-reminder",
-    "review-reminder",
-    "post-booking-fast",
-    "post-booking-complete",
-    "booking-reminders",
-    "payout-splits",
-    "invoice-retry",
-    "month-end-invoices",
-    "delete-media",
-  ].includes(value as string);
+  return (QSTASH_JOBS as readonly unknown[]).includes(value);
 }
 
 function isObjectId(value: unknown): value is string {
@@ -71,6 +63,7 @@ async function handleQstashJob(body: {
   chargeId?: unknown;
   refs?: unknown;
   ownerId?: unknown;
+  listingId?: unknown;
 } | null) {
   if (!body || !isQstashJob(body.job)) {
     return NextResponse.json({ success: false, error: "Unknown QStash job" }, { status: 400 });
@@ -105,6 +98,9 @@ async function handleQstashJob(body: {
     } else if (body.job === "review-reminder") {
       if (!isObjectId(body.reservationId)) return NextResponse.json({ success: false, error: "A valid reservationId is required" }, { status: 400 });
       rawResult = await ReviewReminderService.sendForReservation(body.reservationId);
+    } else if (body.job === "search-index-listing") {
+      if (!isObjectId(body.listingId)) return NextResponse.json({ success: false, error: "A valid listingId is required" }, { status: 400 });
+      rawResult = await refreshSearchDocs([body.listingId]);
     } else if (
       isE2eEffectDisabled("E2E_DISABLE_RECURRING_QSTASH")
       || isE2eEffectDisabled("E2E_DISABLE_EMAIL_SEND")
@@ -156,6 +152,10 @@ async function handleQstashJob(body: {
           }
           const outcome = await executeMediaDeletion({ refs: rawRefs, ownerId });
           rawResult = outcome;
+          break;
+        }
+        case "search-index-refresh": {
+          rawResult = await refreshSearchDocs();
           break;
         }
         case "month-end-invoices": {
