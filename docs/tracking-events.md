@@ -11,6 +11,7 @@ funnel that Google Analytics, Google Ads and Meta can all optimise against: **pa
 | dataLayer events | `lib/analytics/tracking.ts` | One function per event. Never push to `dataLayer` anywhere else. |
 | Meta Pixel | `components/analytics/MetaPixelScript.tsx` | Loaded after hydration. Events raised earlier are queued in `lib/metaPixel.ts`. |
 | Meta Conversions API | `app/api/meta-capi/route.ts` | Sent with the same `event_id` as the Pixel event so Meta de-duplicates. |
+| Meta Conversions API Gateway | `lib/http/securityHeaders.ts` (`connect-src`) | The Pixel's config (`connect.facebook.net/signals/config/<pixel id>`) sends events to `capig.datah04.com` and two gateway hosts on `run.app` and `on.aws`. If Meta changes those hosts, the browser blocks the events until `connect-src` is updated. |
 | Consent | `components/providers/ConsentProvider.tsx`, `lib/consent.ts` | Visitors are opted in until they decline in the cookie banner. |
 
 Rules that apply to every event:
@@ -28,7 +29,7 @@ In funnel order. Stages 5 and 8 are the two to optimise campaigns against.
 | # | Stage | dataLayer event | Meta event | Fires when | Key parameters |
 |---|---|---|---|---|---|
 | 1 | Visit | `page_view` | PageView | Every public route change | `page_type` (home / listing / studio / content) |
-| 2 | Search | `search` | Search | Search modal submitted | `search_term`, `search_date`, `search_has_sets` |
+| 2 | Search | `search` | Search | Spotlight search submitted (typed, recent or example query); refinements don't fire it | `search_term` (first 100 characters) |
 | 2 | Browse | `location_set`, `location_cleared`, `sort_changed` | — | Location or sort changed on the feed | `location_source`, `sort_value` |
 | 3 | Studio viewed | `view_item` | ViewContent | Studio page opened (not by its owner or an admin) | `value`, `items[]` |
 | 3 | Saved | `add_to_wishlist` | AddToWishlist | Studio added to favourites | `items[].item_id` |

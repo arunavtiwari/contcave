@@ -240,7 +240,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
                             className="w-10 h-10 p-0 flex items-center justify-center shrink-0 cursor-pointer"
                         />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent side="top" sideOffset={6} className="min-w-48" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuContent side="top" className="min-w-48" onClick={(e) => e.stopPropagation()}>
                         {menuItems.map((item, index) => (
                             <Fragment key={item.label}>
                                 {item.isDestructive && index > 0 && !menuItems[index - 1].isDestructive && <DropdownMenuSeparator />}

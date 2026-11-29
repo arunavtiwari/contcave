@@ -550,7 +550,7 @@ export default function CreateOfflineBookingModal({
   const modalBody = (
     <form id="create-offline-booking-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {serverError && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-danger-text">
           <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
           <span>{serverError}</span>
         </div>
@@ -659,7 +659,7 @@ export default function CreateOfflineBookingModal({
                 </span>
               </div>
               {selectedStudio.gstin && selectedStudio.gstOwner !== "STUDIO" && (
-                <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+                <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning-text">
                   No company name on file for this GSTIN, so the invoice will be issued by ContCave. Ask the host to add it under Dashboard → Payments.
                 </p>
               )}

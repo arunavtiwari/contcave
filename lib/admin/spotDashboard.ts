@@ -1,5 +1,8 @@
 import "server-only";
 
+import type { Prisma } from "@prisma/client";
+
+import { type AdminPageQuery, pageSkip, parseAdminPage } from "@/lib/admin/pagination";
 import { type ToolStat, toolStats } from "@/lib/admin/spotToolStats";
 import { claudeConfigured } from "@/lib/ai/claude";
 import { addUsage, cacheHitRate, emptyUsage, type TokenUsage, usageCostUsd } from "@/lib/ai/pricing";
@@ -25,7 +28,7 @@ export type SpotDashboard = {
     spotUsd: number | null;
     spotCacheHitRate: number | null;
     trackingSince: string | null;
-    recentHandoffs: Array<{ at: string; reason: string | null; channel: string; turns: number }>;
+    recentHandoffs: Array<{ id: string; at: string; reason: string | null; channel: string; turns: number }>;
 };
 
 type ToolGroup = { _id: string; calls: number; rejections: number; failures: number; totalMs: number };
@@ -51,13 +54,15 @@ function spendByFeature(groups: UsageGroup[]): SpotFeatureSpend[] {
     return [...byFeature.values()].sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
 }
 
-export async function getSpotDashboard(days: SpotRange, handoffPage = { page: 1, pageSize: 10 }): Promise<SpotDashboard> {
+export async function getSpotDashboard(days: SpotRange, handoffPage: AdminPageQuery = parseAdminPage({})): Promise<SpotDashboard> {
     const from = since(days);
     const created = { createdAt: { gte: from } };
+    const active = { lastMessageAt: { gte: from } } satisfies Prisma.SpotConversationWhereInput;
+    const handedOff = { ...active, status: "HANDED_OFF" } satisfies Prisma.SpotConversationWhereInput;
     const [switchedOn, conversations, handoffs, shortlists, toolGroups, usageGroups, firstUsage, recentHandoffs] = await Promise.all([
         getBooleanSetting(SPOT_ENABLED_SETTING, true),
-        prisma.spotConversation.aggregate({ where: created, _count: { _all: true }, _sum: { turnCount: true } }),
-        prisma.spotConversation.count({ where: { ...created, status: "HANDED_OFF" } }),
+        prisma.spotConversation.aggregate({ where: active, _count: { _all: true }, _sum: { turnCount: true } }),
+        prisma.spotConversation.count({ where: handedOff }),
         prisma.spotShortlist.count({ where: created }),
         prisma.spotToolCall.aggregateRaw({
             pipeline: [
@@ -89,11 +94,11 @@ export async function getSpotDashboard(days: SpotRange, handoffPage = { page: 1,
         }),
         prisma.aiUsageEvent.findFirst({ orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
         prisma.spotConversation.findMany({
-            where: { ...created, status: "HANDED_OFF" },
+            where: handedOff,
             orderBy: { lastMessageAt: "desc" },
-            skip: (handoffPage.page - 1) * handoffPage.pageSize,
+            skip: pageSkip(handoffPage),
             take: handoffPage.pageSize,
-            select: { lastMessageAt: true, handoffReason: true, channel: true, turnCount: true },
+            select: { id: true, lastMessageAt: true, handoffReason: true, channel: true, turnCount: true },
         }),
     ]);
 
@@ -116,6 +121,7 @@ export async function getSpotDashboard(days: SpotRange, handoffPage = { page: 1,
         spotCacheHitRate: cacheHitRate(spotTokens),
         trackingSince: firstUsage?.createdAt.toISOString() ?? null,
         recentHandoffs: recentHandoffs.map((row) => ({
+            id: row.id,
             at: row.lastMessageAt.toISOString(),
             reason: row.handoffReason,
             channel: row.channel,

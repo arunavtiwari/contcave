@@ -92,7 +92,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         alt={photoAlt(index)}
         fill
         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-        priority
+        loading="eager"
         onLoad={() => handleImageLoad(index)}
         className={`object-cover hover:brightness-90 ${imageOpacityClasses(index)}`}
       />
@@ -183,7 +183,8 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                 alt={photoAlt(index)}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                priority={index === 0}
+                loading={index === 0 ? "eager" : "lazy"}
+                fetchPriority={index === 0 ? "high" : "auto"}
                 onLoad={() => handleImageLoad(index)}
                 className={`object-cover w-full ${imageOpacityClasses(index)}`}
               />
@@ -216,7 +217,8 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                   alt={photoAlt(0)}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  priority
+                  loading="eager"
+                  fetchPriority="high"
                   onLoad={() => handleImageLoad(0)}
                   className={`object-cover hover:brightness-90 ${imageOpacityClasses(0)}`}
                 />
@@ -233,7 +235,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                     src={imageSrc[4]}
                     alt={photoAlt(4)}
                     fill
-                    priority
+                    loading="eager"
                     sizes="(max-width: 768px) 100vw, 33vw"
                     onLoad={() => handleImageLoad(4)}
                     className={`object-cover hover:brightness-90 ${imageOpacityClasses(4)} cursor-pointer`}
@@ -319,7 +321,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                           sizes="100vw"
                           className={`object-contain ${imageOpacityClasses(index)}`}
                           onLoad={() => handleImageLoad(index)}
-                          priority={index === selectedImageIndex}
+                          loading={index === selectedImageIndex ? "eager" : "lazy"}
                           draggable={false}
                         />
                       </div>

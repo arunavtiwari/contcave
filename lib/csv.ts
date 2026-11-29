@@ -1,22 +1,17 @@
-/**
- * Shared enterprise CSV export utility.
- * Handles cell escaping, sanitization, and browser blob downloading.
- */
+const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
 
-function csvEscape(value: unknown): string {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+export function csvCell(value: unknown): string {
+  const text = String(value ?? "");
+  const safe = FORMULA_TRIGGER.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
-export function downloadCsv(filename: string, rows: Array<Record<string, unknown>>): void {
-  if (rows.length === 0 || typeof window === "undefined") return;
+export function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+}
 
-  const headers = Object.keys(rows[0]);
-  const lines = rows.map((row) =>
-    headers.map((header) => csvEscape(row[header])).join(",")
-  );
-
-  const csvContent = [headers.join(","), ...lines].join("\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+function saveCsv(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -31,17 +26,11 @@ export function downloadCustomCsv(
   rows: Array<Array<unknown>>
 ): void {
   if (rows.length === 0 || typeof window === "undefined") return;
+  saveCsv(filename, toCsv(headers, rows));
+}
 
-  const lines = rows.map((row) =>
-    row.map((cell) => csvEscape(cell)).join(",")
-  );
-
-  const csvContent = [headers.join(","), ...lines].join("\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+export function downloadCsv(filename: string, rows: Array<Record<string, unknown>>): void {
+  if (rows.length === 0) return;
+  const headers = Object.keys(rows[0]);
+  downloadCustomCsv(filename, headers, rows.map((row) => headers.map((header) => row[header])));
 }

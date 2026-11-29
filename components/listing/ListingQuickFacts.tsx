@@ -24,14 +24,13 @@ type Fact = { icon: IconType; label: string };
 export default function ListingQuickFacts({ carpetArea, maximumPax, access, equipment }: Props) {
     const floor = floorChip(access);
     const tier = equipment?.policy === "all_bookings" ? lightingTier(equipment.items) : null;
-    if (!floor && !tier) return null;
-
     const facts: Fact[] = [
         carpetArea ? { icon: LuRuler, label: `${formatNumber(carpetArea)} sq ft` } : null,
         maximumPax ? { icon: LuUsers, label: `Up to ${maximumPax} people` } : null,
         floor ? { icon: LuBuilding2, label: floor.label } : null,
         tier ? { icon: LuLightbulb, label: LIGHTING_TIER_LABELS[tier] } : null,
     ].filter((fact): fact is Fact => fact !== null);
+    if (facts.length === 0) return null;
 
     return (
         <ul className="flex flex-wrap gap-2" aria-label="Quick facts">

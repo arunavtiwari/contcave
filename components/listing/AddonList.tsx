@@ -9,6 +9,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 
 import Heading from "@/components/ui/Heading";
 import QuantityStepper from "@/components/ui/QuantityStepper";
+import Tooltip from "@/components/ui/Tooltip";
 import { Addon } from "@/types/addon";
 type AddonListItem = { name: string; imageUrl?: string };
 
@@ -63,9 +64,9 @@ const AddonItem: React.FC<AddonItemProps> = ({ addon, imgUrl, qty, onQtyChange }
 
       <div className="text-sm overflow-hidden flex flex-col gap-2 w-full">
         <div className="flex flex-col gap-0.5 w-full">
-          <p className="truncate text-base font-semibold text-foreground" title={addon.name}>
-            {addon.name}
-          </p>
+          <Tooltip content={addon.name}>
+            <p className="truncate text-base font-semibold text-foreground">{addon.name}</p>
+          </Tooltip>
           <div className="flex items-center gap-1.5 flex-wrap">
             <p className="text-muted-foreground text-sm">
               {toPrice(addon.price) === 0 ? "Free" : `₹${toPrice(addon.price)}`}

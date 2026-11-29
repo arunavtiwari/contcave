@@ -10,31 +10,47 @@ import Skeleton from "@/components/ui/Skeleton";
 import { cn, isPlainClick } from "@/lib/utils";
 
 interface TableShellProps extends React.HTMLAttributes<HTMLDivElement> {
-  header?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
   containerClassName?: string;
 }
 
+const FillHeightContext = React.createContext(false);
+
+/** Tables inside fill the remaining viewport height: sticky column header, rows scroll, footer pinned. */
+export function TableFillHeight({ children }: { children: React.ReactNode }) {
+  return <FillHeightContext.Provider value>{children}</FillHeightContext.Provider>;
+}
+
+const FILL_SHELL = [
+  "flex min-h-112 flex-1 flex-col has-[>div:focus-visible]:border-foreground",
+  "[&>div>table]:border-separate [&>div>table]:border-spacing-0",
+  "[&>div>table>thead]:sticky [&>div>table>thead]:top-0 [&>div>table>thead]:z-10 [&>div>table>thead]:border-b-0",
+  "[&>div>table>thead>tr>th]:border-b [&>div>table>thead>tr>th]:border-border",
+  "[&>div>table>tbody>tr]:border-b-0 [&>div>table>tbody>tr>td]:border-b [&>div>table>tbody>tr>td]:border-border/50 [&>div>table>tbody>tr:last-child>td]:border-b-0",
+].join(" ");
+
 const TableShell = React.forwardRef<HTMLDivElement, TableShellProps>(
-  ({ header, footer, children, className, containerClassName, ...props }, ref) => {
+  ({ footer, children, className, containerClassName, "aria-label": label, ...props }, ref) => {
+    const fill = React.useContext(FillHeightContext);
     return (
       <div
         ref={ref}
         className={cn(
           "relative w-full overflow-hidden rounded-2xl border border-border bg-white text-foreground transition-colors",
+          fill && FILL_SHELL,
           containerClassName,
           className
         )}
         {...props}
       >
-        {header && (
-          <div className="border-b border-border bg-muted/20 px-4 py-3">
-            {header}
-          </div>
-        )}
-        <div className="w-full overflow-x-auto">
-          {children}
+        <div
+          tabIndex={fill ? 0 : undefined}
+          role={fill && label ? "region" : undefined}
+          aria-label={fill ? label : undefined}
+          className={cn("w-full overflow-x-auto outline-none", fill && "min-h-0 flex-1 overflow-y-auto")}
+        >
+          <FillHeightContext.Provider value={false}>{children}</FillHeightContext.Provider>
         </div>
         {footer && (
           <div className="border-t border-border bg-white">
@@ -68,7 +84,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
     }
 
     return (
-      <TableShell footer={footer} containerClassName={containerClassName}>
+      <TableShell footer={footer} containerClassName={containerClassName} aria-label={props["aria-label"]}>
         {tableElement}
       </TableShell>
     );
@@ -82,10 +98,7 @@ const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn(
-      "border-b border-border bg-muted/35 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none",
-      className
-    )}
+    className={cn("border-b border-border bg-neutral-50 text-left text-xs font-semibold text-muted-foreground select-none", className)}
     {...props}
   />
 ));
@@ -253,7 +266,6 @@ interface TablePaginationProps {
   pageSizeOptions?: number[];
   onPageSizeChange?: (size: number) => void;
   hrefForPage?: (page: number, pageSize?: number) => string;
-  pagePath?: string;
   onPageChange?: (page: number) => void;
   className?: string;
   label?: string;
@@ -265,13 +277,11 @@ function TablePagination({
   total,
   pageSizeOptions,
   onPageSizeChange,
-  hrefForPage: hrefForPageProp,
-  pagePath,
+  hrefForPage,
   onPageChange,
   className,
   label = "items",
 }: TablePaginationProps) {
-  const hrefForPage = hrefForPageProp ?? (pagePath ? (target: number) => `${pagePath}?page=${target}` : undefined);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(Math.max(1, page), pageCount);
   const first = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -432,5 +442,4 @@ export {
   TableHeader,
   TablePagination,
   TableRow,
-  TableShell,
 };

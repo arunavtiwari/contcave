@@ -32,13 +32,14 @@ import { maskContactDetails } from "./guardrails";
 import { searchHelp } from "./help";
 import { draftPlan } from "./planner";
 import type { ConversationState } from "./store";
-import type { SpotEvent, StudioPick, StudioRef } from "./types";
+import type { SpotCard, SpotEvent, StudioPick, StudioRef } from "./types";
 
 export type ToolContext = {
     state: ConversationState;
     emit: (event: SpotEvent) => void;
     customerText: string;
     signal: AbortSignal;
+    turnCards: SpotCard[];
 };
 
 type ToolOutcome = {
@@ -309,7 +310,10 @@ const checkAvailability: Handler = async (raw, ctx) => {
     }
 
     const day =
-        (await loadDayAvailability({ listingId: listing.id, date: input.date, includeCalendar: true }).catch(() => null)) ??
+        (await loadDayAvailability({ listingId: listing.id, date: input.date, includeCalendar: true }).catch((error: unknown) => {
+            console.warn("[spot] calendar availability failed, retrying without the calendar", { listingId: listing.id, error });
+            return null;
+        })) ??
         (await loadDayAvailability({ listingId: listing.id, date: input.date }));
     if (!day) throw new ToolInputError(STUDIO_GONE);
 
@@ -502,7 +506,7 @@ const createShortlistLink: Handler = async (raw, ctx) => {
 };
 
 const draftPlanTool: Handler = async (_raw, ctx) => {
-    const made = ctx.state.transcript.reduce((count, message) => count + message.cards.filter((card) => card.type === "plan").length, 0);
+    const made = [...ctx.state.transcript.flatMap((message) => message.cards), ...ctx.turnCards].filter((card) => card.type === "plan").length;
     if (made >= MAX_PLANS_PER_CONVERSATION) {
         return { result: { created: false, note: "Plan limit reached for this conversation. Refine the existing plan in words instead." } };
     }

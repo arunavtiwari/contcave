@@ -4,6 +4,7 @@ import { getAdminListingReviewPage } from "@/app/actions/listingActions";
 import AdminListingsClient from "@/components/admin/AdminListingsClient";
 import { AdminListingsPageSkeleton } from "@/components/admin/AdminListingSkeletonRows";
 import { requireAdminPage } from "@/lib/admin/guard";
+import { parseAdminPage } from "@/lib/admin/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -44,11 +45,10 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
         ? (params.status as "ALL" | "PENDING" | "VERIFIED" | "REJECTED")
         : "PENDING";
     const listingType = params.view === "CURATED" ? "CURATED" : "STANDARD";
-    const page = Number(params.page) || 1;
-    const pageSize = Number(params.pageSize) || 10;
+    const { page, pageSize } = parseAdminPage(params);
 
     return (
-        <Suspense fallback={<AdminListingsPageSkeleton />}>
+        <Suspense fallback={<AdminListingsPageSkeleton view={listingType} />}>
             <ListingsData
                 page={page}
                 pageSize={pageSize}

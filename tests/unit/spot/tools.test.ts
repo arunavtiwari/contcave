@@ -46,6 +46,7 @@ async function search() {
         state,
         customerText: "podcast studios in south delhi",
         signal: new AbortController().signal,
+        turnCards: [],
         emit: (event) => events.push(event),
     });
     const shown = events.flatMap((event) => (event.type === "card" && event.card.type === "studios" ? event.card.items : []));
@@ -101,6 +102,7 @@ const contextWithSearch = () => ({
     } as unknown as ConversationState,
     customerText: "",
     signal: new AbortController().signal,
+    turnCards: [],
     emit: () => undefined,
 });
 

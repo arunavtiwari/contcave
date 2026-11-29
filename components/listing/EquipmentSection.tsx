@@ -39,7 +39,10 @@ const CATEGORY_ICONS: Record<EquipmentCategory, IconType> = {
     other: LuPackage,
 };
 
+const modalAnchorId = (equipmentId: string) => `${equipmentAnchorId(equipmentId)}-all`;
 
+const scrollToAnchor = (anchorId: string) =>
+    document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "center" });
 
 type Props = {
     policy: EquipmentPolicy | null;
@@ -52,18 +55,19 @@ type Props = {
 
 type ItemListProps = {
     items: EquipmentItem[];
+    anchorId: (equipmentId: string) => string;
     studioName: string;
     quantities: Record<string, number>;
     onQtyChange: (item: EquipmentItem, next: number) => void;
     disabled?: boolean;
 };
 
-function ItemList({ items, studioName, quantities, onQtyChange, disabled }: ItemListProps) {
+function ItemList({ items, anchorId, studioName, quantities, onQtyChange, disabled }: ItemListProps) {
     return (
         <IconList
             items={items.map((item) => ({
                 key: item.id,
-                id: equipmentAnchorId(item.id),
+                id: anchorId(item.id),
                 icon: CATEGORY_ICONS[categoryOf(item)],
                 label: (
                     <>
@@ -84,6 +88,8 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const groups = useMemo(() => groupEquipment(items), [items]);
     const ordered = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+    const preview = useMemo(() => ordered.slice(0, ICON_LIST_PREVIEW), [ordered]);
+    const [revealId, setRevealId] = useState<string | null>(null);
     const lastSignature = useRef("");
 
     useEffect(() => {
@@ -111,15 +117,26 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
     useEffect(() => {
         const reveal = (event: Event) => {
             const id = (event as CustomEvent<string>).detail;
-            if (!items.some((item) => item.id === id)) return;
+            if (preview.some((item) => item.id === id)) {
+                scrollToAnchor(equipmentAnchorId(id));
+                return;
+            }
+            if (!ordered.some((item) => item.id === id)) return;
             setShowAll(true);
-            requestAnimationFrame(() => {
-                document.getElementById(equipmentAnchorId(id))?.scrollIntoView({ behavior: "smooth", block: "center" });
-            });
+            setRevealId(id);
         };
         window.addEventListener(EQUIPMENT_REVEAL_EVENT, reveal);
         return () => window.removeEventListener(EQUIPMENT_REVEAL_EVENT, reveal);
-    }, [items]);
+    }, [preview, ordered]);
+
+    useEffect(() => {
+        if (!showAll || !revealId) return;
+        const frame = requestAnimationFrame(() => {
+            scrollToAnchor(modalAnchorId(revealId));
+            setRevealId(null);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [showAll, revealId]);
 
     const listProps = { studioName, quantities, onQtyChange: setQty, disabled };
     const summary = equipmentCountSummary(items);
@@ -134,7 +151,7 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
                 {note && <p className="text-xs text-muted-foreground">{note}</p>}
             </div>
 
-            <ItemList items={ordered.slice(0, ICON_LIST_PREVIEW)} {...listProps} />
+            <ItemList items={preview} anchorId={equipmentAnchorId} {...listProps} />
 
             {ordered.length > ICON_LIST_PREVIEW && (
                 <Button variant="link" size="sm" label={`Show all ${ordered.length} items`} onClick={() => setShowAll(true)} />
@@ -150,7 +167,7 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
                         {groups.map((group) => (
                             <section key={group.category} aria-label={EQUIPMENT_CATEGORY_LABELS[group.category]} className="space-y-3">
                                 <h3 className="text-sm font-semibold text-foreground">{EQUIPMENT_CATEGORY_LABELS[group.category]}</h3>
-                                <ItemList items={group.items} {...listProps} />
+                                <ItemList items={group.items} anchorId={modalAnchorId} {...listProps} />
                             </section>
                         ))}
                     </div>

@@ -75,6 +75,12 @@ describe("budget split", () => {
         assert.equal(lines.reduce((sum, line) => sum + line.amount, 0), 33_333);
     });
 
+    it("never gives a line a negative amount on a small budget", () => {
+        const lines = splitBudget(150, [{ label: "A", percent: 34 }, { label: "B", percent: 33 }, { label: "C", percent: 33 }]);
+        assert.equal(lines.reduce((sum, line) => sum + line.amount, 0), 150);
+        assert.ok(lines.every((line) => line.amount >= 0));
+    });
+
     it("gives nothing without a budget", () => {
         assert.deepEqual(splitBudget(0, [{ label: "A", percent: 100 }]), []);
         assert.deepEqual(splitBudget(10_000, []), []);

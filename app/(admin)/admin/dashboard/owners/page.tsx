@@ -13,6 +13,7 @@ import {
   TableSkeletonRows,
 } from "@/components/ui/Table";
 import { requireAdminPage } from "@/lib/admin/guard";
+import { parseAdminPage } from "@/lib/admin/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -94,17 +95,9 @@ export default async function AdminOwnersPage({
     ? (requestedTab as AdminOwnerTab)
     : "all";
 
-  const currentPage = Number(page) || 1;
-  const currentPageSize = Number(pageSize) || 10;
-
   return (
     <Suspense fallback={<OwnersSkeleton />}>
-      <OwnersData
-        tab={tab}
-        page={currentPage}
-        pageSize={currentPageSize}
-        search={search}
-      />
+      <OwnersData tab={tab} search={search} {...parseAdminPage({ page, pageSize })} />
     </Suspense>
   );
 }

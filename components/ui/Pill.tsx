@@ -15,15 +15,14 @@ const pillVariants = cva(
                 secondary: "bg-neutral-100 text-neutral-900 border-neutral-200",
                 neutral: "bg-neutral-50 text-neutral-600",
                 destructive: "bg-destructive text-destructive-foreground",
-                success: "bg-success/10 text-success",
-                warning: "bg-warning/10 text-warning",
+                success: "bg-success/10 text-success-text",
+                warning: "bg-warning/10 text-warning-text",
                 info: "bg-info/10 text-info",
                 "card-feature": "bg-muted text-muted-foreground",
                 "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",
-                "card-muted": "bg-neutral-100/50 text-neutral-500",
                 outline: "bg-white border-neutral-200 text-neutral-500 rounded-lg",
                 fact: "bg-background border-border text-foreground tracking-normal [&>svg]:size-4 [&>svg]:text-muted-foreground",
-                "verified-button": "bg-white border-success text-success",
+                "verified-button": "bg-white border-success text-success-text",
                 "curated-button": "bg-white border-warning text-neutral-500",
             },
             size: {
@@ -39,7 +38,7 @@ const pillVariants = cva(
     }
 );
 
-interface PillProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick">, VariantProps<typeof pillVariants> {
+interface PillProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, "onClick">, VariantProps<typeof pillVariants> {
     label: string | React.ReactNode;
     icon?: IconType;
 }
@@ -53,13 +52,13 @@ const Pill: React.FC<PillProps> = ({
     ...props
 }) => {
     return (
-        <div
+        <span
             className={cn(pillVariants({ variant, size, className }))}
             {...props}
         >
             {Icon && <Icon className="shrink-0" size={size === "xs" ? 10 : 12} />}
             <span>{label}</span>
-        </div>
+        </span>
     );
 };
 

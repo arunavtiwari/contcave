@@ -33,8 +33,8 @@ const OPTIONS = [
 type Option = (typeof OPTIONS)[number];
 
 const TONE = {
-    STANDARD: { selected: "data-[state=checked]:border-success data-[state=checked]:bg-success/5", badge: "bg-success/10 text-success", accent: "text-success", dot: "border-success bg-success" },
-    CURATED: { selected: "data-[state=checked]:border-warning data-[state=checked]:bg-warning/5", badge: "bg-warning/10 text-warning", accent: "text-warning", dot: "border-warning bg-warning" },
+    STANDARD: { selected: "data-[state=checked]:border-success data-[state=checked]:bg-success/5", badge: "bg-success/10 text-success-text", accent: "text-success-text", dot: "border-success bg-success" },
+    CURATED: { selected: "data-[state=checked]:border-warning data-[state=checked]:bg-warning/5", badge: "bg-warning/10 text-warning-text", accent: "text-warning-text", dot: "border-warning bg-warning" },
 } as const;
 
 function ListingTypeOption({ option, selected }: { option: Option; selected: boolean }) {

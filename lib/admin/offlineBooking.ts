@@ -5,7 +5,7 @@ import { PaymentDetails, Prisma } from "@prisma/client";
 import { getGstStateCodeFromStateName, isValidGstStateCode } from "@/constants/gstStateCodes";
 import { offlinePlaceholderEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
-import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
+import { decryptOwnerGstProfile, decryptOwnerPaymentDetails, ownerGstSelect } from "@/lib/payment-details";
 import { computePayoutBreakdown, financialYearStart, type PayoutBreakdown } from "@/lib/payout/breakdown";
 import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
 import { addGst } from "@/lib/pricing";
@@ -283,14 +283,14 @@ export async function createOfflineBooking(
   // 1. Resolve Studio Listing from Platform
   const listing = await prisma.listing.findUnique({
     where: { id: data.listingId },
-    include: { user: { select: { id: true, paymentDetails: { select: { companyName: true, gstin: true, gstinIV: true } } } } },
+    include: { user: { select: { id: true, paymentDetails: { select: ownerGstSelect } } } },
   });
 
   if (!listing) {
     throw new UserFacingError("Selected studio was not found on the platform. Please select a valid studio.");
   }
 
-  const ownerPayment = decryptOwnerPaymentDetails(listing.user?.paymentDetails as PaymentDetails | null);
+  const ownerPayment = decryptOwnerGstProfile(listing.user?.paymentDetails);
   const gstOwnedBy = gstOwnerFor(ownerPayment);
 
   const actualLoc = listing.actualLocation as Record<string, unknown> | null;

@@ -38,7 +38,7 @@ export default function PlaceHero({ page, pageLabel, showFaq }: Props) {
         <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
           {facts.map((fact) => (
             <div key={fact.label} className="flex flex-col-reverse border-l border-border pl-4">
-              <dt className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">{fact.label}</dt>
+              <dt className="mt-1 text-sm text-muted-foreground">{fact.label}</dt>
               <dd className="font-serif text-2xl font-semibold text-foreground">{fact.value}</dd>
             </div>
           ))}
@@ -59,6 +59,8 @@ export default function PlaceHero({ page, pageLabel, showFaq }: Props) {
                 alt={`${studio.title}, ${kindOf(studio)} in ${studio.locationValue}`}
                 fill
                 sizes="(min-width: 1024px) 30vw, 1px"
+                loading="eager"
+                fetchPriority="high"
                 className="object-cover"
               />
             </div>

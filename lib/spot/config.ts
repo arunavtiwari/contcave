@@ -13,6 +13,8 @@ export const SPOT_HISTORY_COST_CAP_CHARS = 60_000;
 
 export const MAX_TOOL_ROUNDS = 6;
 
+export const MAX_TOOL_CALLS_PER_ROUND = 4;
+
 export const MAX_TURNS_PER_CONVERSATION = 40;
 
 export const RATE_LIMITS = {

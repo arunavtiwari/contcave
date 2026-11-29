@@ -21,10 +21,10 @@ export default async function AdminLayout({
     const currentUser = await requireAdminPage();
 
     return (
-        <div className="flex min-h-screen flex-col bg-neutral-50/60 md:flex-row">
+        <div className="flex min-h-dvh flex-col bg-neutral-50/60 md:h-dvh md:flex-row">
             <AdminSidebar role={currentUser.role} />
-            <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-5">
-                <div className="mx-auto max-w-7xl w-full">
+            <main className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4 md:p-5">
+                <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
                     {children}
                 </div>
             </main>

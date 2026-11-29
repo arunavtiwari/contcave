@@ -1,6 +1,7 @@
 "use client";
 
 import { cva } from "class-variance-authority";
+import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -39,11 +40,28 @@ export default function QuantityStepper({
   disabled,
   className,
 }: QuantityStepperProps) {
+  const addRef = useRef<HTMLButtonElement>(null);
+  const decrementRef = useRef<HTMLButtonElement>(null);
+  const incrementRef = useRef<HTMLButtonElement>(null);
+  const swapFocus = useRef(false);
+
+  useEffect(() => {
+    if (!swapFocus.current) return;
+    swapFocus.current = false;
+    if (value === 0) return addRef.current?.focus();
+    (incrementRef.current?.disabled ? decrementRef : incrementRef).current?.focus();
+  }, [value]);
+
+  const change = (next: number) => {
+    swapFocus.current = (value === 0) !== (next === 0);
+    onChange(next);
+  };
+
   if (max === 0) return <span className={cn("text-xs text-muted-foreground", className)}>Unavailable</span>;
 
   if (value === 0) {
     return (
-      <button type="button" disabled={disabled} onClick={() => onChange(1)} aria-label={`Add ${itemName}`} className={cn(addButton({ fill }), className)}>
+      <button ref={addRef} type="button" disabled={disabled} onClick={() => change(1)} aria-label={`Add ${itemName}`} className={cn(addButton({ fill }), className)}>
         Add
       </button>
     );
@@ -51,11 +69,11 @@ export default function QuantityStepper({
 
   return (
     <div role="group" aria-label={`${itemName} quantity`} className={cn(box({ fill }), className)}>
-      <button type="button" disabled={disabled} aria-label={`Remove one ${itemName}`} onClick={() => onChange(Math.max(0, value - 1))} className={step}>
+      <button ref={decrementRef} type="button" disabled={disabled} aria-label={`Remove one ${itemName}`} onClick={() => change(Math.max(0, value - 1))} className={step}>
         −
       </button>
       <span aria-live="polite" className="min-w-9 flex-1 text-center tabular-nums">{value}</span>
-      <button type="button" disabled={disabled || value >= max} aria-label={`Add one more ${itemName}`} onClick={() => onChange(Math.min(max, value + 1))} className={step}>
+      <button ref={incrementRef} type="button" disabled={disabled || value >= max} aria-label={`Add one more ${itemName}`} onClick={() => change(Math.min(max, value + 1))} className={step}>
         +
       </button>
     </div>

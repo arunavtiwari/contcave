@@ -108,9 +108,25 @@ function assertSafeDatabaseUrl(databaseUrl: string, expectedDatabaseName: string
   }
 }
 
+function assertNotProductionRuntime() {
+  for (const name of ["NODE_ENV", "VERCEL_ENV"]) {
+    if (process.env[name] === "production") {
+      throw new Error(`Refusing E2E writes: ${name} is "production".`);
+    }
+  }
+}
+
+function assertNotProductionDatabase(databaseUrl: string) {
+  const productionHost = firstDefined(["PRODUCTION_DATABASE_HOST"])?.toLowerCase();
+  if (productionHost && new URL(databaseUrl).hostname.toLowerCase() === productionHost) {
+    throw new Error(`Refusing E2E writes: E2E_DATABASE_URL points at the production host ${productionHost}.`);
+  }
+}
+
 export function getE2EConnectionEnv(): E2EConnectionEnv {
   if (cachedConnectionEnv) return cachedConnectionEnv;
   loadE2EProcessEnv();
+  assertNotProductionRuntime();
 
   const allowWrites = required("E2E_ALLOW_STAGING_WRITES");
   if (allowWrites !== "true") {
@@ -122,6 +138,7 @@ export function getE2EConnectionEnv(): E2EConnectionEnv {
   const expectedDatabaseName = required("E2E_EXPECTED_DATABASE_NAME");
   assertSafeBaseUrl(baseUrl);
   assertSafeDatabaseUrl(databaseUrl, expectedDatabaseName);
+  assertNotProductionDatabase(databaseUrl);
 
   process.env.E2E_BASE_URL = baseUrl;
   process.env.E2E_DATABASE_URL = databaseUrl;

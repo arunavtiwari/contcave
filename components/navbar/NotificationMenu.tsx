@@ -34,9 +34,9 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                     isIconOnly
                     size="md"
                     className={cn("rounded-full sm:size-10", isOpen && "bg-foreground/5")}
-                    aria-label="Notifications"
+                    aria-label={totalUnreadCount > 0 ? `Notifications, ${totalUnreadCount} unread` : "Notifications"}
                 >
-                    <FiBell size={20} className="text-foreground" />
+                    <FiBell size={20} aria-hidden="true" className="text-foreground" />
                     {totalUnreadCount > 0 && (
                         <Pill
                             label={totalUnreadCount > 99 ? "99+" : totalUnreadCount}
@@ -104,7 +104,7 @@ const NotificationMenu = memo(function NotificationMenu({ currentUser }: Props) 
                                             <span className="font-bold text-foreground truncate">
                                                 {notification.senderName}
                                             </span>
-                                            <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider shrink-0">
+                                            <span className="text-xs text-muted-foreground shrink-0">
                                                 {formatDistanceToNow(new Date(notification.updatedAt), { addSuffix: true })}
                                             </span>
                                         </div>

@@ -137,7 +137,7 @@ export default function ShareModal({ isOpen, onClose, url, title, location, imag
       </div>
 
       <div>
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="mb-3 text-sm font-medium text-muted-foreground">
           Share to
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">

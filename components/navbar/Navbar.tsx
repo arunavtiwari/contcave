@@ -18,10 +18,14 @@ const Navbar = memo(function Navbar({ currentUser }: Props) {
     <div className="fixed inset-x-0 top-0 w-full bg-background/70 backdrop-blur-md z-60 border-b border-border min-h-16 md:min-h-20">
       <div className="py-4">
         <Container>
-          <div className="flex flex-row items-center justify-between gap-3 md:gap-0">
-            <Logo />
-            <SpotlightTrigger />
-            <div className="flex items-center gap-3">
+          <div className="flex flex-row items-center justify-between gap-3 md:gap-6">
+            <div className="shrink-0">
+              <Logo />
+            </div>
+            <div className="flex min-w-0 flex-1 justify-center">
+              <SpotlightTrigger />
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
               <NotificationMenu currentUser={currentUser} />
               <UserMenu currentUser={currentUser} />
             </div>

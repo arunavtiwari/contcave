@@ -1,23 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { FiChevronRight, FiDownload } from "react-icons/fi";
 import { toast } from "sonner";
 
 import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv, getFinanceRegisterCsv } from "@/app/actions/adminBookingActions";
+import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
 import BookingsTable from "@/components/admin/bookings/BookingsTable";
-import { FinanceOwnerRowsSkeleton } from "@/components/admin/bookings/FinanceBookingsSkeleton";
-import { OWNER_ROW_LAYOUT } from "@/components/admin/bookings/financeLayout";
+import { FINANCE_MONTH_FILTER_CLASS, FINANCE_OWNER_COLUMNS } from "@/components/admin/bookings/financeLayout";
+import FinanceOwnerHeader from "@/components/admin/bookings/FinanceOwnerHeader";
 import { CompactPill } from "@/components/admin/bookings/shared";
 import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
 import Button from "@/components/ui/Button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/Collapsible";
+import RowActions from "@/components/ui/RowActions";
 import Select, { type SelectOption } from "@/components/ui/Select";
-import { EmptyTable, TablePagination, TableShell } from "@/components/ui/Table";
+import { EmptyTable, Table, TableBody, TableCell, TablePagination, TableRow, TableSkeletonRows } from "@/components/ui/Table";
 import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { GST_STATUS_LABELS, type OwnerGstStatus } from "@/lib/admin/financeOwnerGroups";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCsv } from "@/lib/csv";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -29,20 +32,17 @@ const GST_PILL_VARIANT = {
   mixed: "warning",
 } as const satisfies Record<OwnerGstStatus, string>;
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 type Props = {
   month: string;
   monthOptions: SelectOption[];
   page: number;
   pageSize: number;
-  pageSizeOptions: number[];
   ownerTotal: number;
   groups: FinanceOwnerGroup[];
   downloadsByBooking: Record<string, BookingDownload[]>;
 };
 
-function OwnerRow({
+function OwnerRows({
   group,
   downloadsByBooking,
   onOpenDetail,
@@ -51,40 +51,49 @@ function OwnerRow({
   downloadsByBooking: Record<string, BookingDownload[]>;
   onOpenDetail: (booking: AdminBookingRow) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = `owner-${group.ownerId}-bookings`;
+
   return (
-    <Collapsible asChild>
-      <li>
-        <div className={OWNER_ROW_LAYOUT.row}>
-          <CollapsibleTrigger className={cn(OWNER_ROW_LAYOUT.trigger, "hover:bg-muted/40")}>
-            <FiChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-            <span className={OWNER_ROW_LAYOUT.summary}>
-              <span className="truncate text-sm font-semibold text-foreground">{group.ownerName}</span>
-              <span className={OWNER_ROW_LAYOUT.stats}>
-                <span>{plural(group.studioCount, "studio")}</span>
-                <span>{plural(group.bookingCount, "booking")}</span>
-                <span className="font-medium text-foreground md:text-right">{formatINR(group.totalAmount)}</span>
-              </span>
-            </span>
-          </CollapsibleTrigger>
-          <div className={OWNER_ROW_LAYOUT.actions}>
-            <CompactPill label={GST_STATUS_LABELS[group.gstStatus]} variant={GST_PILL_VARIANT[group.gstStatus]} />
-            {group.documents.map((document) => (
-              <Button
-                key={document.label}
-                href={document.href}
-                icon={FiDownload}
-                label={document.label}
-                outline
-                fit
-                className="h-11 sm:h-10"
-                aria-label={`Download ${document.label} for ${group.ownerName}`}
-              />
-            ))}
-            {group.pendingLabel && <span className="text-xs text-muted-foreground">{group.pendingLabel}</span>}
-          </div>
-        </div>
-        <CollapsibleContent>
-          <div className="px-2 pb-4 md:px-4">
+    <>
+      <TableRow
+        data-state={open ? "selected" : undefined}
+        className="cursor-pointer"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a, button, [role='menu']")) return;
+          setOpen((value) => !value);
+        }}
+      >
+        <TableCell className="w-12 pr-0">
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={`${open ? "Hide" : "Show"} bookings for ${group.ownerName}`}
+            className="flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground outline-none focus-visible:border-foreground pointer-coarse:size-11"
+          >
+            <FiChevronRight size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
+          </button>
+        </TableCell>
+        <TableCell className="font-medium">{group.ownerName}</TableCell>
+        <TableCell className="text-right tabular-nums">{group.studioCount}</TableCell>
+        <TableCell className="text-right tabular-nums">{group.bookingCount}</TableCell>
+        <TableCell className="text-right font-medium tabular-nums">{formatINR(group.totalAmount)}</TableCell>
+        <TableCell className="text-center">
+          <CompactPill label={GST_STATUS_LABELS[group.gstStatus]} variant={GST_PILL_VARIANT[group.gstStatus]} />
+        </TableCell>
+        <TableCell className="text-right">
+          <RowActions
+            ariaLabel={`Monthly documents for ${group.ownerName}`}
+            emptyTooltip={group.pendingLabel ?? "No monthly document yet"}
+            actions={group.documents.map((document) => ({ label: `Download ${document.label.toLowerCase()}`, href: document.href, icon: FiDownload }))}
+          />
+        </TableCell>
+      </TableRow>
+      {open && (
+        <TableRow id={detailsId} className="hover:bg-transparent">
+          <TableCell colSpan={FINANCE_OWNER_COLUMNS.length} className="bg-neutral-50 p-3">
             <BookingsTable
               rows={group.bookings}
               showHost={false}
@@ -92,10 +101,10 @@ function OwnerRow({
               onOpenDetail={onOpenDetail}
               containerClassName="rounded-xl"
             />
-          </div>
-        </CollapsibleContent>
-      </li>
-    </Collapsible>
+          </TableCell>
+        </TableRow>
+      )}
+    </>
   );
 }
 
@@ -104,7 +113,6 @@ export default function FinanceBookingsClient({
   monthOptions,
   page,
   pageSize,
-  pageSizeOptions,
   ownerTotal,
   groups,
   downloadsByBooking,
@@ -149,26 +157,30 @@ export default function FinanceBookingsClient({
   });
 
   return (
-    <div className="space-y-6">
-      <div className={OWNER_ROW_LAYOUT.toolbar}>
-        <div className="w-full sm:w-64">
-          <Select<SelectOption>
-            inputId="finance-month"
-            label="Month"
-            size="md"
-            options={monthOptions}
-            value={selectedMonth}
-            onChange={(option) => option && navigate({ month: option.value, page: 1 })}
-            isDisabled={isNavigating}
-          />
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+    <AdminPage
+      toolbar={(
+        <AdminFilterBar
+          tabs={(
+            <div className={FINANCE_MONTH_FILTER_CLASS}>
+              <Select<SelectOption>
+                inputId="finance-month"
+                aria-label="Month"
+                size="sm"
+                isSearchable={false}
+                options={monthOptions}
+                value={selectedMonth}
+                onChange={(option) => option && navigate({ month: option.value, page: 1 })}
+                isDisabled={isNavigating}
+              />
+            </div>
+          )}
+        >
           <Button
             label="Export CSV"
             icon={FiDownload}
-            size="md"
+            fit
+            size="sm"
             outline
-            className="sm:w-fit"
             loading={isExporting}
             onClick={exportCsv}
             disabled={ownerTotal === 0 || isNavigating}
@@ -176,26 +188,26 @@ export default function FinanceBookingsClient({
           <Button
             label="Export register"
             icon={FiDownload}
-            size="md"
+            fit
+            size="sm"
             outline
-            className="sm:w-fit"
             loading={isExportingRegister}
             onClick={exportRegister}
             disabled={isNavigating}
           />
-        </div>
-      </div>
-
+        </AdminFilterBar>
+      )}
+    >
       {groups.length === 0 && !isNavigating ? (
         <EmptyTable label={`No bookings in ${selectedMonth?.label ?? month}.`} />
       ) : (
-        <TableShell
+        <Table
           footer={
             <TablePagination
               page={page}
               pageSize={pageSize}
               total={ownerTotal}
-              pageSizeOptions={pageSizeOptions}
+              pageSizeOptions={[...ADMIN_PAGE_SIZES]}
               label="owners"
               hrefForPage={(target, size) => hrefFor({ page: target, pageSize: size })}
               onPageChange={(target) => navigate({ page: target })}
@@ -203,19 +215,20 @@ export default function FinanceBookingsClient({
             />
           }
         >
-          {isNavigating ? (
-            <FinanceOwnerRowsSkeleton rows={Math.min(Math.max(groups.length, 1), 10)} />
-          ) : (
-            <ul className="divide-y divide-border/60">
-              {groups.map((group) => (
-                <OwnerRow key={group.ownerId} group={group} downloadsByBooking={downloadsByBooking} onOpenDetail={openBookingDetail} />
-              ))}
-            </ul>
-          )}
-        </TableShell>
+          <FinanceOwnerHeader />
+          <TableBody>
+            {isNavigating ? (
+              <TableSkeletonRows rows={Math.min(Math.max(groups.length, 1), 10)} columns={FINANCE_OWNER_COLUMNS.length} />
+            ) : (
+              groups.map((group) => (
+                <OwnerRows key={group.ownerId} group={group} downloadsByBooking={downloadsByBooking} onOpenDetail={openBookingDetail} />
+              ))
+            )}
+          </TableBody>
+        </Table>
       )}
 
       <BookingDetailModal booking={selectedBooking} detail={bookingDetail} onClose={closeBookingDetail} />
-    </div>
+    </AdminPage>
   );
 }

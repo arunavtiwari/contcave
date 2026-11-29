@@ -311,7 +311,7 @@ export default function BookingSummaryModal({
           </div>
         )}
 
-        {gstError && <p className="text-sm text-destructive">{gstError}</p>}
+        {gstError && <p className="text-sm text-danger-text">{gstError}</p>}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           You receive a payment receipt after payment. Your tax invoice is emailed when your booking ends.
