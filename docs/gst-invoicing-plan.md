@@ -107,6 +107,7 @@ New: ContCave also pays ₹380.16 reverse-charge GST on the ₹2,112 share (reve
 
 Fixes:
 - **Dated the last day of the month, created once.** Both monthly documents are issued on the last day of the month for that month, so every booking in them is within the 30-day limit and in the same return period. A second run can never create a second document for the same owner and month.
+- **Correct GST status on every payment.** Today, when an owner hasn't added payment details, the payment is recorded as GST-registered by default, so the booking lands on a commission invoice instead of the non-GST document and no payout amount is worked out. Every payment will record the seller from the same decision the customer's documents use, never a default.
 - **Right bookings counted.** A booking is counted in the month its final invoice (or supplementary invoice, or credit note) is issued. That includes no-shows, partially refunded bookings and bookings completed without check-in, but not payments still under review or damage charges.
 - **₹20 lakh alert.** When a non-GST studio's yearly payouts from ContCave approach ₹20 lakh, Finance is warned, because the studio may then need to register for GST (₹10 lakh for studios in Manipur, Mizoram, Nagaland or Tripura). The limit counts the studio's whole turnover, which ContCave can't see. CGST s.22.
 

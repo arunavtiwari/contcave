@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
-import type { BookingDownload } from "@/lib/admin/bookingDownloads";
+import { type BookingDownload, byPurpose, documentLabel, PAYMENT_PURPOSE_LABELS } from "@/lib/admin/bookingDownloads";
 import { getBookingDownloads, getOwnerMonthlyInvoices } from "@/lib/admin/bookingDownloadsQuery";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { financeMonthOptions, isMonthClosed, monthLabel, referenceInFollowingMonth, resolveFinanceMonth } from "@/lib/admin/financeMonth";
@@ -68,21 +68,23 @@ export type AdminBookingDetail = {
     propertyStateCode?: string | null;
     hasSets: boolean;
   };
-  transaction?: {
+  payments: AdminBookingPayment[];
+  totalCollected: number;
+};
+
+export type AdminBookingPayment = {
+  id: string;
+  label: string;
+  amount: number;
+  createdAt: string;
+  paymentMethod: string;
+  cfTxnRef?: string | null;
+  invoices: Array<{
     id: string;
-    cfTxnRef?: string | null;
-    paymentMethod?: string | null;
-    createdAt: string;
-    payoutAmountToOwner?: number | null;
-    payoutSplitAt?: string | null;
-    payoutDoneAt?: string | null;
-  } | null;
-  postBookingPayments: Array<{
-    id: string;
-    kind: "EXTENSION" | "SERVICE" | "DAMAGE";
-    status: string;
-    amount: number;
-    detail?: string | null;
+    label: string;
+    invoiceNumber: string;
+    status: InvoiceStatus;
+    url?: string;
   }>;
 };
 
@@ -219,7 +221,7 @@ function readBillingSnapshot(value: unknown) {
   };
 }
 
-const CUSTOMER_INVOICE_TYPES = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"];
+const CUSTOMER_INVOICE_TYPES: InvoiceDocumentType[] = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"];
 const FAILED_INVOICE_STATUSES = ["EMAIL_FAILED", "DELIVERY_BLOCKED", "RETRYING"];
 
 const ownerInvoiceWhere: Prisma.InvoiceWhereInput = {
@@ -324,9 +326,7 @@ export async function getAdminBookingOperations(
         ...bookingRowSelect,
         invoices: {
           where: {
-            documentType: {
-              in: ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"],
-            },
+            documentType: { in: CUSTOMER_INVOICE_TYPES },
             transaction: { is: { purpose: "BASE_BOOKING" } },
           },
           orderBy: { createdAt: "desc" },
@@ -682,25 +682,22 @@ export const getAdminBookingDetailAction = createAction(
           },
         },
         Transaction: {
-          where: { purpose: "BASE_BOOKING" },
           orderBy: { createdAt: "desc" },
-          take: 1,
           select: {
             id: true,
+            purpose: true,
+            status: true,
+            amount: true,
             gstOwnedBy: true,
             cfTxnRef: true,
             paymentMethod: true,
             createdAt: true,
-            payoutAmountToOwner: true,
-            payoutSplitAt: true,
-            payoutDoneAt: true,
+            invoices: {
+              where: { documentType: { in: CUSTOMER_INVOICE_TYPES } },
+              orderBy: { createdAt: "asc" },
+              select: { id: true, invoiceNumber: true, status: true, invoiceUrl: true },
+            },
           },
-        },
-        extensionRequests: {
-          select: { id: true, status: true, extraAmount: true, requestedEndTime: true },
-        },
-        additionalCharges: {
-          select: { id: true, type: true, status: true, totalAmount: true, note: true },
         },
         paymentVouchers: {
           orderBy: { createdAt: "desc" },
@@ -746,7 +743,8 @@ export const getAdminBookingDetailAction = createAction(
         : Promise.resolve(null),
     ]);
 
-    const transaction = reservation.Transaction[0];
+    const transaction = reservation.Transaction.find((candidate) => candidate.purpose === "BASE_BOOKING");
+    const payments = byPurpose(reservation.Transaction.filter((candidate) => candidate.status === "SUCCESS"));
     const billing = readBillingSnapshot(reservation.billingSnapshot) || reservation.billingDetail;
     const gstModel: AdminGstModel =
       transaction?.gstOwnedBy === "STUDIO"
@@ -774,33 +772,22 @@ export const getAdminBookingDetailAction = createAction(
         propertyStateCode: reservation.listing.propertyStateCode,
         hasSets: reservation.listing.hasSets,
       },
-      transaction: transaction
-        ? {
-          id: transaction.id,
-          cfTxnRef: transaction.cfTxnRef,
-          paymentMethod: transaction.paymentMethod,
-          createdAt: transaction.createdAt.toISOString(),
-          payoutAmountToOwner: transaction.payoutAmountToOwner,
-          payoutSplitAt: iso(transaction.payoutSplitAt),
-          payoutDoneAt: iso(transaction.payoutDoneAt),
-        }
-        : null,
-      postBookingPayments: [
-        ...reservation.extensionRequests.map((extension) => ({
-          id: extension.id,
-          kind: "EXTENSION" as const,
-          status: extension.status,
-          amount: extension.extraAmount,
-          detail: `Until ${extension.requestedEndTime}`,
+      payments: payments.map((payment) => ({
+        id: payment.id,
+        label: PAYMENT_PURPOSE_LABELS[payment.purpose],
+        amount: payment.amount,
+        createdAt: payment.createdAt.toISOString(),
+        paymentMethod: payment.paymentMethod,
+        cfTxnRef: payment.cfTxnRef,
+        invoices: payment.invoices.map((invoice) => ({
+          id: invoice.id,
+          label: documentLabel("CUSTOMER_INVOICE", payment.purpose),
+          invoiceNumber: invoice.invoiceNumber,
+          status: invoice.status,
+          url: invoice.invoiceUrl ? `/api/documents/invoices/${invoice.id}` : undefined,
         })),
-        ...reservation.additionalCharges.map((charge) => ({
-          id: charge.id,
-          kind: charge.type,
-          status: charge.status,
-          amount: charge.totalAmount,
-          detail: charge.note,
-        })),
-      ],
+      })),
+      totalCollected: payments.reduce((sum, payment) => sum + payment.amount, 0),
       vouchers: reservation.paymentVouchers.map((voucher) => ({
         id: voucher.id,
         voucherNumber: voucher.voucherNumber,

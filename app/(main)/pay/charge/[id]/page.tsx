@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import PostBookingPaymentClient from "@/components/payments/PostBookingPaymentClient";
 import EmptyState from "@/components/ui/EmptyState";
 import { PostBookingService } from "@/lib/post-booking/service";
+import { formatINR } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
+  title: "Pay for additional charges",
   robots: { index: false, follow: false, noarchive: true },
 };
 
@@ -33,7 +35,7 @@ export default async function ChargePaymentPage({ params, searchParams }: Props)
       paymentSessionId={txn?.cfPaymentSessionId}
       mode={(process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox"}
       status={charge.status}
-      items={items}
+      lines={items.map((item) => ({ name: item.name, detail: `${item.qty} x ${formatINR(item.unitPrice)}`, amount: item.qty * item.unitPrice }))}
       rejectUrl={`/api/pay/charge/${charge.id}/reject?token=${encodeURIComponent(token)}`}
     />
   );
