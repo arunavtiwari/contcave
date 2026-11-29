@@ -8,7 +8,7 @@ import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import Select, { type SelectOption } from "@/components/ui/Select";
-import StatCard from "@/components/ui/StatCard";
+import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import {
   EmptyTable,
   Table,
@@ -300,7 +300,7 @@ export default function AdminJobLogsClient({
       </div>
 
       {/* Aggregate Statistics */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatGrid columns={4}>
         <StatCard
           label="Mutation Runs Logged"
           value={logsData.stats.totalRecorded}
@@ -321,7 +321,7 @@ export default function AdminJobLogsClient({
           value={logsData.stats.failedCount + logsData.stats.partialCount}
           subtext={`${logsData.stats.failedCount} failed, ${logsData.stats.partialCount} partial`}
         />
-      </div>
+      </StatGrid>
 
       {/* Filter Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3">
@@ -364,12 +364,7 @@ export default function AdminJobLogsClient({
           </div>
 
           {(optimisticJob !== "ALL" || optimisticStatus !== "ALL") && (
-            <button
-              onClick={() => applyFilters("ALL", "ALL")}
-              className="text-xs font-medium text-muted-foreground underline hover:text-foreground cursor-pointer"
-            >
-              Reset filters
-            </button>
+            <Button variant="link" size="sm" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => applyFilters("ALL", "ALL")} label="Reset filters" />
           )}
         </div>
 
@@ -441,9 +436,7 @@ export default function AdminJobLogsClient({
                       ) : null}
                     </TableCell>
                     <TableCell className="text-center">
-                      <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-medium text-foreground">
-                        {job.itemsModified}
-                      </span>
+                      <Pill size="xs" variant="card-feature" className="font-mono tracking-normal" label={job.itemsModified} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {formatISTDateTime(job.createdAt)}
@@ -474,7 +467,7 @@ export default function AdminJobLogsClient({
           isOpen={Boolean(selectedLog)}
           onCloseAction={() => setSelectedLog(null)}
           title={`Job Details: ${selectedLog.jobName}`}
-          customWidth="w-full max-w-2xl"
+          customWidth="max-w-2xl"
           body={
             <div className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3">

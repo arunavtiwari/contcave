@@ -253,6 +253,8 @@ export interface TablePaginationProps {
   pageSizeOptions?: number[];
   onPageSizeChange?: (size: number) => void;
   hrefForPage?: (page: number, pageSize?: number) => string;
+  /** For server pages, which can't pass functions: links go to `${pagePath}?page=N`. */
+  pagePath?: string;
   onPageChange?: (page: number) => void;
   className?: string;
   label?: string;
@@ -264,11 +266,13 @@ function TablePagination({
   total,
   pageSizeOptions,
   onPageSizeChange,
-  hrefForPage,
+  hrefForPage: hrefForPageProp,
+  pagePath,
   onPageChange,
   className,
   label = "items",
 }: TablePaginationProps) {
+  const hrefForPage = hrefForPageProp ?? (pagePath ? (target: number) => `${pagePath}?page=${target}` : undefined);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(Math.max(1, page), pageCount);
   const first = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -281,7 +285,7 @@ function TablePagination({
   const isNextDisabled = currentPage >= pageCount;
 
   const buttonBaseClass =
-    "inline-flex items-center justify-center size-8 rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none active:transform-none!";
+    "inline-flex items-center justify-center size-8 rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:border-foreground disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none active:transform-none!";
 
   const renderButton = (
     _direction: "prev" | "next",

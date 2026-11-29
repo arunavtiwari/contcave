@@ -28,7 +28,8 @@ import PayoutsTable from "@/components/admin/bookings/PayoutsTable";
 import VouchersTable from "@/components/admin/bookings/VouchersTable";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
-import StatCard from "@/components/ui/StatCard";
+import Input from "@/components/ui/Input";
+import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import { TablePagination } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabsFor } from "@/lib/admin/bookingTabs";
 import { downloadCsv } from "@/lib/csv";
@@ -328,14 +329,14 @@ export default function AdminBookingsClient({
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      <StatGrid columns={6}>
         <StatCard label="Bookings" value={data.tabCounts.bookings} />
         <StatCard label="Customer Invoices" value={data.customerInvoiceTotal} />
         <StatCard label="Pending Invoices" value={data.pendingCustomerInvoiceTotal} />
         <StatCard label="Owner Invoices" value={data.tabCounts.ownerInvoices} />
         <StatCard label="Receipts & Refunds" value={data.tabCounts.vouchers} />
         <StatCard label="Payouts" value={data.tabCounts.payouts} />
-      </div>
+      </StatGrid>
 
       <AdminTabs
         activeId={optimisticTab}
@@ -413,16 +414,14 @@ export default function AdminBookingsClient({
               <span className="font-mono text-foreground">{manualPayout?.bookingId || manualPayout?.id}</span> ({manualPayout?.studioName}) will be
               recorded as paid and never paid out automatically.
             </p>
-            <label className="flex flex-col gap-1.5 font-medium text-foreground">
-              Transfer reference (optional)
-              <input
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
-                placeholder="Cashfree transfer ID or UTR"
-                maxLength={120}
-                value={manualPayoutReference}
-                onChange={(event) => setManualPayoutReference(event.target.value)}
-              />
-            </label>
+            <Input
+              id="manual-payout-reference"
+              label="Transfer reference (optional)"
+              placeholder="Cashfree transfer ID or UTR"
+              maxLength={120}
+              value={manualPayoutReference}
+              onChange={(event) => setManualPayoutReference(event.target.value)}
+            />
           </div>
         }
       />
