@@ -52,7 +52,7 @@ export default function DashboardSidebarWrapper({
             )}
             <div
                 className={`flex min-h-0 min-w-0 flex-col flex-1 w-full gap-8 border-border overflow-hidden ${
-                    showSidebar ? "pt-0 pb-6 sm:pl-6 sm:pt-8 sm:border-l" : "py-5 sm:py-8"
+                    showSidebar ? "pt-5 pb-6 sm:pl-6 sm:pt-8 sm:border-l" : "py-5 sm:py-8"
                 }`}
             >
                 {children}
