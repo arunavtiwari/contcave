@@ -132,7 +132,7 @@ async function converse({ input, ctx, masked, show, onHandoff }: Conversation): 
             const args: unknown = JSON.parse(call.arguments);
             const run = await runTool(call.name, args, ctx);
             if (run.handedOff) onHandoff(run.handedOff);
-            void logToolCall({ conversationId: state.id, tool: call.name, input: args, ok: run.ok, error: run.error, ms: run.ms });
+            void logToolCall({ conversationId: state.id, tool: call.name, input: args, ok: run.ok, rejected: run.rejected, error: run.error, ms: run.ms });
             state.history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(run.result), ...(run.ok ? {} : { is_error: true }) });
         }
 

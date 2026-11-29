@@ -1,8 +1,8 @@
 import { TOOL_LABELS } from "@/lib/spot/toolSpecs";
 
-export type ToolCallRow = { tool: string; calls: number; failures: number; totalMs: number };
+export type ToolCallRow = { tool: string; calls: number; rejections: number; failures: number; totalMs: number };
 
-export type ToolStat = { tool: string; label: string; calls: number; errorRate: number; averageMs: number };
+export type ToolStat = { tool: string; label: string; calls: number; rejectedRate: number; errorRate: number; averageMs: number };
 
 
 export function toolStats(rows: ToolCallRow[]): ToolStat[] {
@@ -12,6 +12,7 @@ export function toolStats(rows: ToolCallRow[]): ToolStat[] {
             tool: row.tool,
             label: TOOL_LABELS[row.tool as keyof typeof TOOL_LABELS] ?? row.tool,
             calls: row.calls,
+            rejectedRate: row.rejections / row.calls,
             errorRate: row.failures / row.calls,
             averageMs: Math.round(row.totalMs / row.calls),
         }))

@@ -31,7 +31,7 @@ export const TOOL_STATUS: Record<ToolName, string> = {
     handoff_to_human: "Bringing in the team",
 };
 
-const studioId = { type: "string", description: "The studio's id, exactly as returned by search_studios." };
+const studioId = { type: "string", description: "The studio's card_position from the latest search_studios result (e.g. \"2\"), or its id." };
 const date = { type: "string", description: "Date as YYYY-MM-DD, in India time." };
 
 const TOOL_SPECS: Array<ToolSpec & { name: ToolName }> = [
@@ -122,7 +122,7 @@ const TOOL_SPECS: Array<ToolSpec & { name: ToolName }> = [
         parameters: {
             type: "object",
             properties: {
-                studio_ids: { type: "array", items: { type: "string" }, description: "Two to six studio ids, best first." },
+                studio_ids: { type: "array", items: { type: "string" }, description: "Two to six studios, best first: card_position numbers from the latest search, or ids." },
                 date,
                 note: { type: "string", description: "One line shown at the top of the page, e.g. 'Skincare product shoot, 4 hours'." },
             },

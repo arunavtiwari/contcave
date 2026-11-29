@@ -50,7 +50,33 @@ type Handler = (input: unknown, ctx: ToolContext) => Promise<ToolOutcome>;
 
 class ToolInputError extends Error {}
 
-const objectId = z.string().regex(OBJECT_ID_PATTERN, "Use the studio id from a search result");
+const studioInput = z.string().trim().min(1).max(40);
+const CARD_NUMBER = /^#?(\d{1,2})$/;
+
+function latestSearchIds(history: ToolContext["state"]["history"]): string[] {
+    for (let index = history.length - 1; index >= 0; index--) {
+        const message = history[index];
+        if (message.role !== "tool") continue;
+        try {
+            const parsed = JSON.parse(message.content) as { studios?: Array<{ card_position?: unknown; id?: unknown }> };
+            if (Array.isArray(parsed.studios) && parsed.studios.some((studio) => typeof studio.card_position === "number")) {
+                return parsed.studios.map((studio) => String(studio.id));
+            }
+        } catch {
+            continue;
+        }
+    }
+    return [];
+}
+
+export function resolveStudioId(ref: string, ctx: ToolContext): string {
+    if (OBJECT_ID_PATTERN.test(ref)) return ref;
+    const card = CARD_NUMBER.exec(ref);
+    if (!card) throw new ToolInputError("Pass the studio's card_position from the latest search, or its id.");
+    const id = latestSearchIds(ctx.state.history)[Number(card[1]) - 1];
+    if (!id) throw new ToolInputError(`There is no card ${card[1]} in the latest search. Search again.`);
+    return id;
+}
 const dateKey = z.string().refine(isDateKey, "Use YYYY-MM-DD");
 const clock = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM");
 
@@ -165,8 +191,8 @@ const searchStudios: Handler = async (raw, ctx) => {
 
 const STUDIO_GONE = "That studio is not available. Search again to get current studios.";
 
-async function loadPublicListing(id: string) {
-    const [publicId] = await ListingService.getPublicListingIds([id]);
+async function loadPublicListing(ref: string, ctx: ToolContext) {
+    const [publicId] = await ListingService.getPublicListingIds([resolveStudioId(ref, ctx)]);
     if (!publicId) throw new ToolInputError(STUDIO_GONE);
     const listing = await prisma.listing.findFirst({
         where: { id: publicId },
@@ -208,9 +234,9 @@ async function loadPublicListing(id: string) {
     return listing;
 }
 
-const getStudio: Handler = async (raw) => {
-    const { studio_id } = z.object({ studio_id: objectId }).parse(raw);
-    const listing = await loadPublicListing(studio_id);
+const getStudio: Handler = async (raw, ctx) => {
+    const { studio_id } = z.object({ studio_id: studioInput }).parse(raw);
+    const listing = await loadPublicListing(studio_id, ctx);
     const curated = listing.listingType === "CURATED";
     const hours = listing.operationalHours as { start?: string; end?: string } | null;
     const days = listing.operationalDays as { start?: string; end?: string } | null;
@@ -261,7 +287,7 @@ function freeWindows(busy: MinuteRange[], minimumMinutes: number): MinuteRange[]
 }
 
 const availabilitySchema = z.object({
-    studio_id: objectId,
+    studio_id: studioInput,
     date: dateKey,
     hours: z.number().min(0.5).max(24).optional(),
 });
@@ -269,7 +295,7 @@ const availabilitySchema = z.object({
 const checkAvailability: Handler = async (raw, ctx) => {
     const input = availabilitySchema.parse(raw);
     assertBookableDate(input.date);
-    const listing = await loadPublicListing(input.studio_id);
+    const listing = await loadPublicListing(input.studio_id, ctx);
     const studio = studioRef(listing);
 
     if (listing.listingType === "CURATED") {
@@ -331,7 +357,7 @@ const checkAvailability: Handler = async (raw, ctx) => {
 };
 
 const quoteSchema = z.object({
-    studio_id: objectId,
+    studio_id: studioInput,
     date: dateKey,
     start_time: clock,
     hours: z.number().min(0.5).max(24),
@@ -340,7 +366,7 @@ const quoteSchema = z.object({
 const quoteBooking: Handler = async (raw, ctx) => {
     const input = quoteSchema.parse(raw);
     assertBookableDate(input.date);
-    const listing = await loadPublicListing(input.studio_id);
+    const listing = await loadPublicListing(input.studio_id, ctx);
 
     if (listing.listingType === "CURATED") {
         return { result: { studio: listing.title, online_booking: false, note: "Curated studio: pricing is confirmed by the ContCave team. Offer a handover." } };
@@ -407,7 +433,7 @@ const quoteBooking: Handler = async (raw, ctx) => {
 };
 
 const startSchema = z.object({
-    studio_id: objectId,
+    studio_id: studioInput,
     date: dateKey.optional(),
     start_time: clock.optional(),
     hours: z.number().min(0.5).max(24).optional(),
@@ -415,7 +441,7 @@ const startSchema = z.object({
 
 const startBooking: Handler = async (raw, ctx) => {
     const input = startSchema.parse(raw);
-    const listing = await loadPublicListing(input.studio_id);
+    const listing = await loadPublicListing(input.studio_id, ctx);
     if (listing.listingType === "CURATED") {
         return { result: { studio: listing.title, online_booking: false, note: "Curated studio: it cannot be booked online. Offer a handover." } };
     }
@@ -442,14 +468,14 @@ const startBooking: Handler = async (raw, ctx) => {
 };
 
 const shortlistSchema = z.object({
-    studio_ids: z.array(objectId).min(2).max(6),
+    studio_ids: z.array(studioInput).min(2).max(6),
     date: dateKey.optional(),
     note: z.string().trim().max(200).optional(),
 });
 
 const createShortlistLink: Handler = async (raw, ctx) => {
     const input = shortlistSchema.parse(raw);
-    const ids = Array.from(new Set(input.studio_ids));
+    const ids = Array.from(new Set(input.studio_ids.map((ref) => resolveStudioId(ref, ctx))));
     const listings = await ListingService.getPublicListingIds(ids);
     if (listings.length < 2) throw new ToolInputError("A shortlist needs at least two current studios. Search again.");
 
@@ -506,6 +532,7 @@ const searchHelpTool: Handler = async (raw) => {
 
 const updateBrief: Handler = async (raw, ctx) => {
     const patch = briefPatchSchema.parse(raw);
+    if (patch.date) assertBookableDate(patch.date);
     ctx.state.brief = mergeBrief(ctx.state.brief, patch);
     ctx.emit({ type: "brief", brief: ctx.state.brief });
     return { result: { saved: true } };
@@ -544,12 +571,12 @@ const HANDLERS: Record<string, Handler> = {
 
 export { TOOL_DEFINITIONS, TOOL_STATUS } from "./toolSpecs";
 
-export type ToolRun = { result: Record<string, unknown>; ok: boolean; error?: string; handedOff?: string; ms: number };
+export type ToolRun = { result: Record<string, unknown>; ok: boolean; rejected?: boolean; error?: string; handedOff?: string; ms: number };
 
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolRun> {
     const started = performance.now();
     const handler = HANDLERS[name];
-    if (!handler) return { ok: false, error: "unknown_tool", result: { error: `There is no tool called ${name}.` }, ms: 0 };
+    if (!handler) return { ok: false, rejected: true, error: "unknown_tool", result: { error: `There is no tool called ${name}.` }, ms: 0 };
     try {
         const outcome = await handler(input ?? {}, ctx);
         return { ok: true, result: outcome.result, handedOff: outcome.handedOff, ms: performance.now() - started };
@@ -558,9 +585,9 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         if (error instanceof z.ZodError) {
             const issue = error.issues[0];
             const message = `${issue.path.join(".") || "input"}: ${issue.message}`;
-            return { ok: false, error: message, result: { error: message }, ms };
+            return { ok: false, rejected: true, error: message, result: { error: message }, ms };
         }
-        if (error instanceof ToolInputError) return { ok: false, error: error.message, result: { error: error.message }, ms };
+        if (error instanceof ToolInputError) return { ok: false, rejected: true, error: error.message, result: { error: error.message }, ms };
         console.error(`[spot] tool ${name} failed`, error instanceof Error ? error.message : error);
         return {
             ok: false,

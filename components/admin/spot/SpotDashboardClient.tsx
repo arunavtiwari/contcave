@@ -126,13 +126,14 @@ export default function SpotDashboardClient({ data }: { data: SpotDashboard }) {
             <DashboardTable
                 id="spot-tools"
                 title="Tools"
-                columns={[{ label: "Tool" }, { label: "Calls", numeric: true }, { label: "Error rate", numeric: true }, { label: "Average time", numeric: true }]}
+                columns={[{ label: "Tool" }, { label: "Calls", numeric: true }, { label: "Bad input", numeric: true }, { label: "Errors", numeric: true }, { label: "Average time", numeric: true }]}
                 empty={data.tools.length ? null : "Spot hasn't used any tools in this period."}
             >
                 {data.tools.map((tool) => (
                     <TableRow key={tool.tool}>
                         <TableCell>{tool.label}</TableCell>
                         <TableCell className={NUMBER_CELL}>{formatNumber(tool.calls)}</TableCell>
+                        <TableCell className={NUMBER_CELL}>{formatPercent(tool.rejectedRate)}</TableCell>
                         <TableCell className={NUMBER_CELL}>{formatPercent(tool.errorRate)}</TableCell>
                         <TableCell className={NUMBER_CELL}>{formatNumber(tool.averageMs)} ms</TableCell>
                     </TableRow>

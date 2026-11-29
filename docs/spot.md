@@ -76,6 +76,11 @@ in `AiUsageEvent` from the shared client; cost is those tokens at the published 
   in the suggestion chips means the first card. The date-check chip only targets a studio that can
   be booked online: the first card if it can, otherwise the first bookable studio by name, and
   none if every studio is curated.
+- Tools that take a studio accept its `card_position` from the latest search (e.g. "2") as well as its
+  id, and resolve it on the server, so Claude never has to copy a 24-character id. Dates the customer
+  gives in the past or beyond the booking window are refused everywhere, including in the saved brief.
+- Each tool call is logged as ok, rejected (bad input: a past date, an unknown studio) or failed (an
+  error on our side); the admin Spot page shows the last two separately.
 - Failed tool calls go back to Claude as `is_error` results. Tools with few optional fields are
   `strict` (schema-valid arguments guaranteed); `update_brief` and `search_studios` are not, since
   the API allows 24 optional parameters across all strict tools in a request.

@@ -1015,6 +1015,7 @@ model SpotToolCall {
   tool           String
   input          Json
   ok             Boolean
+  rejected       Boolean  @default(false)
   error          String?
   ms             Int
   createdAt      DateTime @default(now())
