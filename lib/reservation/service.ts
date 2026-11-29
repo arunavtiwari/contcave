@@ -20,9 +20,8 @@ import {
 import { UserFacingError } from "@/lib/errors";
 import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { InvoiceService } from "@/lib/invoice/service";
-import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { calculatePayoutDetails, hasValidGST } from "@/lib/payout/utils";
+import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
 import prisma from "@/lib/prismadb";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
@@ -169,27 +168,12 @@ function buildPayoutTransactionData(params: {
     endTime: string;
     schedulePayout: boolean;
 }): Prisma.TransactionUncheckedUpdateInput {
-    try {
-        if (!params.owner.paymentDetails) return {};
-
-        const paymentDetails = decryptPaymentDetailsInternal(params.owner.paymentDetails);
-        const payoutDetails = calculatePayoutDetails(params.amount, hasValidGST(paymentDetails));
-        const data: Prisma.TransactionUncheckedUpdateInput = {
-            payoutAmountToOwner: payoutDetails.payoutToStudio,
-            payoutPercentToOwner: payoutDetails.payoutPercentOfTotal,
-            gstOwnedBy: payoutDetails.gstOwnedBy,
-            baseAmountBeforeGst: payoutDetails.baseAmount,
-        };
-
-        if (params.schedulePayout) {
-            data.payoutDueAt = getPayoutDueAt(params.startDate, params.endTime);
-        }
-
-        return data;
-    } catch (error) {
-        console.error("[ReservationService] Payout setup failed:", toNotificationError(error));
-        return {};
-    }
+    return {
+        ...ownerPayoutFields(params.owner.paymentDetails, params.amount),
+        ...(params.schedulePayout && params.owner.paymentDetails
+            ? { payoutDueAt: getPayoutDueAt(params.startDate, params.endTime) }
+            : {}),
+    };
 }
 
 async function runNotification(label: string, task: () => Promise<void>) {

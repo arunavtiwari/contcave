@@ -70,6 +70,16 @@ export interface DecryptedPaymentDetails extends Omit<PaymentDetails, 'accountNu
     cashfreeVendorId: string | null;
 }
 
+export function decryptOwnerPaymentDetails(paymentDetails: PaymentDetails | null | undefined): DecryptedPaymentDetails | null {
+    if (!paymentDetails) return null;
+    try {
+        return decryptPaymentDetailsInternal(paymentDetails);
+    } catch (error) {
+        console.error("[PaymentDetails] Owner payment details could not be decrypted", error);
+        return null;
+    }
+}
+
 export function decryptPaymentDetailsInternal(paymentDetails: PaymentDetails): DecryptedPaymentDetails {
     let accountNumber = paymentDetails.accountNumber;
     if (paymentDetails.accountNumberIV) {

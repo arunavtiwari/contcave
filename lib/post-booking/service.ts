@@ -1,4 +1,4 @@
-import { AdditionalChargeType, Prisma } from "@prisma/client";
+import { AdditionalChargeType, type PaymentDetails, Prisma } from "@prisma/client";
 import crypto from "crypto";
 import { addDays } from "date-fns";
 
@@ -9,9 +9,8 @@ import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
 import { InvoiceService } from "@/lib/invoice/service";
-import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { calculatePayoutDetails, hasValidGST } from "@/lib/payout/utils";
+import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
@@ -67,22 +66,11 @@ function endTimeForDate(date: Date, label: string) {
   return parsed;
 }
 
-function getOwnerPayoutData(ownerPaymentDetails: unknown, amount: number, payoutDueAt?: Date): Prisma.TransactionUncheckedUpdateInput {
-  try {
-    if (!ownerPaymentDetails) return {};
-    const paymentDetails = decryptPaymentDetailsInternal(ownerPaymentDetails as Parameters<typeof decryptPaymentDetailsInternal>[0]);
-    const payoutDetails = calculatePayoutDetails(amount, hasValidGST(paymentDetails));
-    return {
-      payoutAmountToOwner: payoutDetails.payoutToStudio,
-      payoutPercentToOwner: payoutDetails.payoutPercentOfTotal,
-      gstOwnedBy: payoutDetails.gstOwnedBy,
-      baseAmountBeforeGst: payoutDetails.baseAmount,
-      ...(payoutDueAt ? { payoutDueAt } : {}),
-    };
-  } catch (error) {
-    console.error("[PostBookingService] Payout setup failed:", error);
-    return {};
-  }
+function getOwnerPayoutData(ownerPaymentDetails: PaymentDetails | null, amount: number, payoutDueAt?: Date): Prisma.TransactionUncheckedUpdateInput {
+  return {
+    ...ownerPayoutFields(ownerPaymentDetails, amount),
+    ...(payoutDueAt && ownerPaymentDetails ? { payoutDueAt } : {}),
+  };
 }
 
 async function writeSystemMessage(reservationId: string, text: string, tx?: Prisma.TransactionClient) {
