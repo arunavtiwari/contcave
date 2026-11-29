@@ -4,12 +4,11 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useCallback, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
-import { FcGoogle } from "react-icons/fc";
 import { toast } from "sonner";
 
+import AuthFooter from "@/components/modals/AuthFooter";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
-import Divider from "@/components/ui/Divider";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -114,22 +113,7 @@ function LoginModal() {
         </div>
       }
       footer={
-        <div className="flex flex-col gap-4 mt-3">
-          <Divider />
-          <Button
-            outline
-            rounded
-            label="Continue with Google"
-            icon={FcGoogle}
-            onClick={() => signIn("google")}
-          />
-          <div className="text-muted-foreground text-center mt-4 font-light">
-            <div>
-              {"Don't have an Account? "}
-              <Button variant="link" label="Create account" onClick={toggle} className="inline-flex" />
-            </div>
-          </div>
-        </div>
+        <AuthFooter links={[{ prompt: "Don't have an account?", label: "Create account", onClick: toggle }]} />
       }
       customHeight="h-auto"
     />
