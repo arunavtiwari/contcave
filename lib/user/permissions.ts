@@ -1,6 +1,6 @@
 import { UserRole } from "@/types/user";
 
-export const OWNER_ROLES = [UserRole.OWNER, UserRole.ADMIN];
+const OWNER_ROLES = [UserRole.OWNER, UserRole.ADMIN];
 
 export const isOwner = (role?: UserRole | null) => OWNER_ROLES.some((ownerRole) => ownerRole === role);
 

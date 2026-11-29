@@ -9,19 +9,28 @@ import Skeleton from "@/components/ui/Skeleton";
 import { formatINR, formatISTDate, formatISTTime } from "@/lib/utils";
 import { Transaction } from "@/types/transaction";
 
+export type TransactionAudience = "owner" | "customer";
+
 interface TransactionHistoryProps {
     transactions?: Transaction[];
     loading?: boolean;
     error?: string | null;
     onRetry?: () => void;
+    audience?: TransactionAudience;
+    showHeading?: boolean;
 }
 
 const TransactionHistory: React.FC<TransactionHistoryProps> = ({
     transactions = [],
     loading = false,
     error = null,
-    onRetry
+    onRetry,
+    audience = "owner",
+    showHeading = true,
 }) => {
+    const heading = showHeading
+        ? <Heading title="Transaction History" subtitle="View your past transactions." variant="h4" />
+        : null;
     const getStatusVariant = (status: string): "success" | "warning" | "destructive" | "neutral" => {
         switch (status.toLowerCase()) {
             case 'pending':
@@ -56,7 +65,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
     };
 
     if (loading) {
-        return <TransactionHistorySkeleton />;
+        return <TransactionHistorySkeleton showHeading={showHeading} />;
     }
 
 
@@ -84,7 +93,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
     if (!transactions || transactions.length === 0) {
         return (
             <div className="flex flex-col w-full gap-5">
-                <Heading title="Transaction History" subtitle="View your past transactions." variant="h4"></Heading>
+                {heading}
                 <div className="text-center py-10">
                     <p className="text-muted-foreground">No transactions found</p>
                 </div>
@@ -95,14 +104,14 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
 
     return (
         <div className="flex flex-col w-full gap-5">
-            <Heading title="Transaction History" subtitle="View your past transactions." variant="h4"></Heading>
+            {heading}
             <div className="space-y-6">
                 {transactions.map((transaction, index) => {
                     const { datePart, timePart } = formatDate(transaction.date);
                     const businessName = getBusinessName(transaction);
                     const customerName = getCustomerName(transaction);
                     const details = [
-                        { label: "Customer", value: customerName },
+                        ...(audience === "owner" ? [{ label: "Customer", value: customerName }] : []),
                         {
                             label: "Booking ID",
                             value: transaction.bookingId ? `#${transaction.bookingId}` : "N/A",
@@ -162,7 +171,7 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
                                 )}
                             </div>
                             <div className="w-full lg:basis-[58%]">
-                                <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4 lg:gap-6">
+                                <div className={`grid grid-cols-2 gap-4 sm:gap-5 lg:gap-6 ${audience === "owner" ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
                                     {details.map(({ label, value, valueClassName }, idx) => (
                                         <div key={idx} className="min-w-0 text-left lg:text-center flex flex-col gap-1 items-center">
                                             <div className="text-sm font-semibold text-muted-foreground">{label}</div>
@@ -181,16 +190,18 @@ const TransactionHistory: React.FC<TransactionHistoryProps> = ({
 
 interface TransactionHistorySkeletonProps {
     count?: number;
+    showHeading?: boolean;
 }
 
-function TransactionHistorySkeleton({ count = 3 }: TransactionHistorySkeletonProps) {
+export function TransactionHistorySkeleton({ count = 3, showHeading = true }: TransactionHistorySkeletonProps) {
     return (
         <div className="flex flex-col w-full gap-5">
-            {/* Header */}
-            <div className="flex flex-col gap-1.5">
-                <Skeleton className="h-6 w-44 rounded-lg" />
-                <Skeleton className="h-4 w-56 rounded-md" />
-            </div>
+            {showHeading && (
+                <div className="flex flex-col gap-1.5">
+                    <Skeleton className="h-6 w-44 rounded-lg" />
+                    <Skeleton className="h-4 w-56 rounded-md" />
+                </div>
+            )}
 
             {/* List of Transaction Cards */}
             <div className="space-y-6">

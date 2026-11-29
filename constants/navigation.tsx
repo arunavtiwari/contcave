@@ -13,6 +13,7 @@ export interface NavigationItem {
     icon: React.ReactNode;
     href?: string;
     ownerOnly?: boolean;
+    customerOnly?: boolean;
     hiddenForAdmin?: boolean;
 }
 
@@ -51,6 +52,12 @@ export const PROFILE_SIDEBAR_ITEMS: NavigationItem[] = [
         icon: <FaCreditCard size={20} />,
         href: "/dashboard/payments",
         ownerOnly: true
+    },
+    {
+        name: "Payments",
+        icon: <FaCreditCard size={20} />,
+        href: "/dashboard/transactions",
+        customerOnly: true
     },
     {
         name: "Share & Refer",

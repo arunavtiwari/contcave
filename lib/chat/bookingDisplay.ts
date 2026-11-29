@@ -9,15 +9,42 @@ export function formatTimeString(timeStr: string): string {
   return timeStr ? formatDisplayTime(timeStr) : "";
 }
 
-export function formatBookingDate(dateStr: string | undefined) {
-  return formatBookingDateValue(dateStr);
+export type SummaryLine = { label: string; value: string };
+
+export type BookingSummaryInput = {
+  startDate: string;
+  startTime: string;
+  endTime: string;
+  totalPrice: number;
+  selectedAddons: unknown;
+};
+
+export function bookingSummary(booking: BookingSummaryInput) {
+  const addons = normalizeAddons(booking.selectedAddons);
+  const addonsCharge = addons.reduce((sum, addon) => sum + addon.qty * addon.price, 0);
+  const duration = calculateDurationInHours(booking.startTime, booking.endTime);
+  const details: SummaryLine[] = [
+    { label: "Date", value: formatBookingDateValue(booking.startDate) },
+    {
+      label: "Time",
+      value: booking.startTime && booking.endTime
+        ? `${formatTimeString(booking.startTime)} – ${formatTimeString(booking.endTime)}`
+        : "—",
+    },
+    { label: "Duration", value: duration > 0 ? `${duration} ${duration === 1 ? "hour" : "hours"}` : "—" },
+  ];
+  const charges = [
+    { label: "Studio", amount: Math.max(0, booking.totalPrice - addonsCharge) },
+    ...addons.map((addon) => ({
+      label: addon.qty > 1 ? `${addon.name} × ${addon.qty}` : addon.name,
+      amount: addon.qty * addon.price,
+    })),
+  ];
+
+  return { details, charges, total: booking.totalPrice };
 }
 
-export function calculateDurationHours(startTimeStr: string, endTimeStr: string): number {
-  return calculateDurationInHours(startTimeStr, endTimeStr);
-}
-
-export function normalizeAddons(value: ChatBooking["selectedAddons"]): SelectedAddon[] {
+function normalizeAddons(value: ChatBooking["selectedAddons"]): SelectedAddon[] {
   if (!Array.isArray(value)) {
     return [];
   }

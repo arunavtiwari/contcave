@@ -1,50 +1,56 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { FiCreditCard } from "react-icons/fi";
 
 import TransactionClient from "@/app/(main)/dashboard/transactions/TransactionClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
+import { TransactionHistorySkeleton } from "@/components/profile/ManagePayments/TransactionHistory";
 import EmptyState from "@/components/ui/EmptyState";
-import { getOwnerTransactionsPage } from "@/lib/dashboard/lists";
+import Heading from "@/components/ui/Heading";
+import { getTransactionsPageFor } from "@/lib/dashboard/lists";
 import { isOwner } from "@/lib/user/permissions";
+import type { SafeUser } from "@/types/user";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Transactions",
+  title: "Payments",
 };
 
-import { Suspense } from "react";
-
-import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
-import Heading from "@/components/ui/Heading";
-
-const ProfileTransaction = () => {
-  return (
-    <div className="space-y-8">
-      <Heading title="Transactions" subtitle="Your earnings and payouts" />
-      <Suspense fallback={<BookingGridSkeleton />}>
-        <TransactionContent />
-      </Suspense>
-    </div>
-  );
-};
-
-async function TransactionContent() {
+export default async function TransactionsPage() {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
-    return (
-      <EmptyState title="Unauthorized" subtitle="Please login" />
-    );
+    return <EmptyState title="Unauthorized" subtitle="Please login" />;
   }
 
-  if (!isOwner(currentUser.role)) {
-    return (
-      <EmptyState title="Owners only" subtitle="Transaction history is available for owner accounts." />
-    );
-  }
+  const owner = isOwner(currentUser.role);
 
-  const firstPage = await getOwnerTransactionsPage(currentUser.id);
-
-  return <TransactionClient currentUser={currentUser} firstPage={firstPage} />;
+  return (
+    <div className="space-y-8">
+      <Heading
+        title={owner ? "Transactions" : "Payments"}
+        subtitle={owner ? "Your earnings and payouts" : "Payments for your bookings"}
+      />
+      <Suspense fallback={<TransactionHistorySkeleton showHeading={false} />}>
+        <TransactionContent currentUser={currentUser} owner={owner} />
+      </Suspense>
+    </div>
+  );
 }
 
-export default ProfileTransaction;
+async function TransactionContent({ currentUser, owner }: { currentUser: SafeUser; owner: boolean }) {
+  const firstPage = await getTransactionsPageFor(currentUser);
+
+  if (firstPage.items.length === 0) {
+    return (
+      <EmptyState
+        icon={FiCreditCard}
+        title="No payments yet"
+        subtitle={owner ? "Payments for bookings on your studios show here." : "Payments for your bookings show here."}
+      />
+    );
+  }
+
+  return <TransactionClient currentUser={currentUser} firstPage={firstPage} audience={owner ? "owner" : "customer"} />;
+}

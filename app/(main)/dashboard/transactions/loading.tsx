@@ -1,13 +1,14 @@
-import React from "react";
-
-import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
-import Heading from "@/components/ui/Heading";
+import { TransactionHistorySkeleton } from "@/components/profile/ManagePayments/TransactionHistory";
+import Skeleton from "@/components/ui/Skeleton";
 
 export default function TransactionsLoading() {
   return (
     <div className="space-y-8">
-      <Heading title="Transactions" subtitle="Your earnings and payouts" />
-      <BookingGridSkeleton />
+      <div className="flex flex-col gap-1">
+        <Skeleton className="h-9 w-48 rounded-lg" />
+        <Skeleton className="h-6 w-60 rounded-md" />
+      </div>
+      <TransactionHistorySkeleton showHeading={false} />
     </div>
   );
 }

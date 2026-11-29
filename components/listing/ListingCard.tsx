@@ -8,6 +8,7 @@ import ListingCardContent from "@/components/listing/ListingCardContent";
 import ListingCardMedia from "@/components/listing/ListingCardMedia";
 import Skeleton from "@/components/ui/Skeleton";
 import useCities from "@/hooks/useCities";
+import { formatTimeString } from "@/lib/chat/bookingDisplay";
 import { formatDistanceKm } from "@/lib/listing/browseLocation";
 import { formatISTDate } from "@/lib/utils";
 import {
@@ -134,7 +135,10 @@ const ListingCard: React.FC<ListingCardProps> = ({
     reservation?.startDate ? formatISTDate(reservation.startDate, { day: "numeric", month: "short" }) : undefined
     , [reservation?.startDate]);
 
-  const reservationTime = useMemo(() => reservation?.startTime, [reservation?.startTime]);
+  const reservationTime = useMemo(
+    () => (reservation?.startTime ? formatTimeString(reservation.startTime) : undefined),
+    [reservation?.startTime]
+  );
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);

@@ -3,27 +3,27 @@ import Link from "next/link";
 import React from "react";
 
 import { loadTransactionsPageAction } from "@/app/actions/dashboardListActions";
-import TransactionHistory from "@/components/profile/ManagePayments/TransactionHistory";
+import TransactionHistory, { type TransactionAudience } from "@/components/profile/ManagePayments/TransactionHistory";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
-import { isOwner } from "@/lib/user/permissions";
 import { Transaction } from "@/types/transaction";
 import { SafeUser } from "@/types/user";
 
 interface TransactionClientProps {
   currentUser: SafeUser | null;
   firstPage: ListPage<Transaction>;
+  audience: TransactionAudience;
 }
 
 const loadTransactionsPage = pageLoader(loadTransactionsPageAction);
 
-const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, firstPage }) => {
+const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, firstPage, audience }) => {
   const transactions = useInfiniteList({ initial: firstPage, loadPage: loadTransactionsPage, followInitial: true });
 
   return (
     <div className="flex flex-col w-full gap-8">
-      {currentUser && isOwner(currentUser.role) && (
+      {currentUser && audience === "owner" && (
         <div className="flex justify-end">
           <Link
             href="/dashboard/payments"
@@ -34,8 +34,8 @@ const TransactionClient: React.FC<TransactionClientProps> = ({ currentUser, firs
         </div>
       )}
       <div>
-        <TransactionHistory transactions={transactions.list.items} />
-        <InfiniteListFooter sentinelRef={transactions.sentinelRef} status={transactions.status} onRetry={transactions.retry} noun="transactions" />
+        <TransactionHistory transactions={transactions.list.items} audience={audience} showHeading={false} />
+        <InfiniteListFooter sentinelRef={transactions.sentinelRef} status={transactions.status} onRetry={transactions.retry} noun="payments" />
       </div>
     </div>
   );

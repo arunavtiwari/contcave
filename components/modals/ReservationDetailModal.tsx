@@ -6,6 +6,7 @@ import { FiDownload } from "react-icons/fi";
 import BookingBreakdown from "@/components/listing/BookingBreakdown";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import type { SummaryLine } from "@/lib/chat/bookingDisplay";
 import { SafeReservation } from "@/types/reservation";
 
 interface ReservationDetailModalProps {
@@ -23,33 +24,23 @@ const ReservationDetailModal: React.FC<ReservationDetailModalProps> = ({
 }) => {
     if (!reservation) return null;
 
-    const details = [
-        showClient ? { label: "Client", value: reservation.guestName || "Guest" } : null,
-        { label: "Pax", value: reservation.pax ? String(reservation.pax) : "Not provided" },
+    const extraDetails = [
+        { label: "Booking ID", value: reservation.bookingId || reservation.id },
+        showClient ? { label: "Guest", value: reservation.guestName || "Guest" } : null,
+        reservation.pax ? { label: "Group size", value: String(reservation.pax) } : null,
         reservation.shootType ? { label: "Shoot type", value: reservation.shootType } : null,
-    ].filter((item): item is { label: string; value: string } => item !== null);
+    ].filter((item): item is SummaryLine => item !== null);
 
     return (
         <Modal
             isOpen={isOpen}
             onCloseAction={onCloseAction}
-            title="Booking Information"
+            title="Booking details"
             body={
-                <div className="flex flex-col gap-2">
-                    <p className="text-sm text-muted-foreground mb-2">
-                        Detailed breakdown for booking ID: <span className="font-mono text-foreground">{reservation.bookingId || reservation.id}</span>
-                    </p>
-                    <dl className="mb-2 grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:grid-cols-3">
-                        {details.map((item) => (
-                            <div key={item.label} className="min-w-0">
-                                <dt className="text-xs text-muted-foreground">{item.label}</dt>
-                                <dd className="truncate text-sm font-medium text-foreground" title={item.value}>{item.value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                    <BookingBreakdown reservation={reservation} />
+                <div className="flex flex-col gap-6">
+                    <BookingBreakdown booking={reservation} extraDetails={extraDetails} />
                     {reservation.documents && reservation.documents.length > 0 && (
-                        <section aria-labelledby="booking-documents" className="mt-2 flex flex-col gap-2">
+                        <section aria-labelledby="booking-documents" className="flex flex-col gap-2">
                             <h3 id="booking-documents" className="text-sm font-semibold text-foreground">Documents</h3>
                             <ul className="divide-y divide-border rounded-xl border border-border">
                                 {reservation.documents.map((document) => (
