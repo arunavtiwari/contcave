@@ -457,10 +457,12 @@ function ListingInfo({
       <div className="flex flex-col gap-4">
         <Heading as="h2" title="Where you'll be" variant="h5" />
         <Map center={getValidCenter()} area />
-        {access && <AccessDetails access={access} />}
       </div>
 
       <Divider />
+
+      {access && <AccessDetails access={access} />}
+      {access && <Divider />}
 
       <div className="flex flex-col gap-4">
         <Heading as="h2" title="Operational Timings" variant="h5" />
