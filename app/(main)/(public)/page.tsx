@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import getRandomListings from "@/app/actions/getRandomListings";
 import BrandStrip from "@/components/landing/BrandStrip";
 import CTA from "@/components/landing/CTA";
 import FAQ from "@/components/landing/FAQ";
@@ -13,6 +12,7 @@ import StudioShowcase from "@/components/landing/StudioShowcase";
 import JsonLd from "@/components/seo/JsonLd";
 import { coveredCityNames } from "@/lib/listing/cities";
 import { coverageArea } from "@/lib/listing/cityPaths";
+import { getFeaturedStudios } from "@/lib/listing/studioCards";
 import { truncateText } from "@/lib/richText";
 import {
   absoluteUrl,
@@ -118,8 +118,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+const FEATURED_STUDIOS = 3;
+
 export default async function Home() {
-  const [listings, liveIn] = await Promise.all([getRandomListings(3), coveredCityNames()]);
+  const [listings, liveIn] = await Promise.all([
+    getFeaturedStudios(FEATURED_STUDIOS).catch(() => []),
+    coveredCityNames(),
+  ]);
 
   return (
     <main>
