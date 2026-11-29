@@ -69,6 +69,7 @@ export type FullListing = Omit<safeListing, "addons" | "packages" | "operational
     type?: string[];
     avgReviewRating?: number;
     actualLocation?: ActualLocation | null;
+    locality?: string | null;
     otherAmenities?: string[];
     description: string;
     category: string;

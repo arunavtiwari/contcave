@@ -16,16 +16,17 @@ type Props = {
   id: string;
   title: string;
   locationValue: string;
+  locality?: string | null;
   path: string;
   image?: string;
   currentUser?: SafeUser | null;
 };
 
-export default function ListingTitle({ id, title, locationValue, path, image, currentUser }: Props) {
+export default function ListingTitle({ id, title, locationValue, locality, path, image, currentUser }: Props) {
   const [sharing, setSharing] = useState(false);
   const siteUrl = usePublicSiteUrl();
   const cityData = useCities().getByValue(locationValue);
-  const location = cityData ? cityWithState(cityData.name, cityData.state) : locationValue;
+  const location = locality ?? (cityData ? cityWithState(cityData.name, cityData.state) : locationValue);
 
   return (
     <div className="flex items-start justify-between gap-4">

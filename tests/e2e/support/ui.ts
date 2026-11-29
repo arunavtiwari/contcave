@@ -106,7 +106,7 @@ export async function loginViaUi(page: Page, account: Pick<QAAccount, "email" | 
   await seedCookieConsent(page);
   await gotoApp(page, "/");
   await openUserMenu(page);
-  await page.getByRole("menuitem", { name: /login/i }).click();
+  await page.getByRole("menuitem", { name: /log in/i }).click();
   const modal = await modalByTestIdOrDialog(page, "login-modal", /^login$/i);
   await modal.getByLabel(/email address/i).fill(account.email);
   await modal.getByLabel(/password/i).fill(account.password);

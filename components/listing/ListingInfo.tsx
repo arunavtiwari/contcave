@@ -94,7 +94,6 @@ type Props = {
 
   equipment?: { policy: EquipmentPolicy | null; items: EquipmentItem[] } | null;
   access?: ListingAccess | null;
-  equipmentIncludedLabel?: string;
   equipmentNote?: string | null;
   equipmentDisabled?: boolean;
 };
@@ -126,7 +125,6 @@ function ListingInfo({
   descriptionShouldTruncate,
   equipment = null,
   access = null,
-  equipmentIncludedLabel = "Included",
   equipmentNote = null,
   equipmentDisabled = false,
 }: Props) {
@@ -423,7 +421,6 @@ function ListingInfo({
             policy={equipment.policy}
             items={equipment.items}
             studioName={fullListing.title}
-            includedLabel={equipmentIncludedLabel}
             note={equipmentNote}
             onAddonsChange={relayEquipment}
             disabled={equipmentDisabled}

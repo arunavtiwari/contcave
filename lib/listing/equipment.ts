@@ -1,3 +1,4 @@
+import { tidyLabel } from "@/lib/strings";
 import type { Addon } from "@/types/addon";
 
 /*
@@ -95,7 +96,7 @@ export type EquipmentFields = {
 const isCategory = (value: string): value is EquipmentCategory =>
     (EQUIPMENT_CATEGORIES as readonly string[]).includes(value);
 
-const categoryOf = (item: Pick<EquipmentItem, "category">): EquipmentCategory =>
+export const categoryOf = (item: Pick<EquipmentItem, "category">): EquipmentCategory =>
     isCategory(item.category) ? item.category : "other";
 
 const isPolicy = (value: string | null | undefined): value is EquipmentPolicy =>
@@ -116,7 +117,9 @@ function detailsVisible(
 /** Equipment the page should render, or null when there is nothing (known) to show. */
 export function visibleEquipment(listing: EquipmentFields, viewer: { isOwnerOrAdmin: boolean }) {
     if (!detailsVisible(listing.detailsStatus?.equipment, viewer)) return null;
-    const items = [...(listing.equipment ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+    const items = [...(listing.equipment ?? [])]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((item) => ({ ...item, name: tidyLabel(item.name) }));
     const policy = isPolicy(listing.equipmentPolicy) ? listing.equipmentPolicy : null;
     // Nothing listed means nothing to show, whatever the policy says.
     if (items.length === 0) return null;

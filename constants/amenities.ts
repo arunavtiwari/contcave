@@ -3,11 +3,35 @@ import { AiOutlineCar } from "react-icons/ai";
 import { BiCctv } from "react-icons/bi";
 import { BsFillCameraVideoFill,BsFire } from "react-icons/bs";
 import { FaChair, FaFireExtinguisher, FaLightbulb, FaPlus, FaSun, FaWifi } from "react-icons/fa";
+import { FiCheckCircle } from "react-icons/fi";
 import { GiButterflyFlower, GiSteam } from "react-icons/gi";
 import { GrWorkshop } from "react-icons/gr";
 import {
+    LuBattery,
+    LuBriefcase,
+    LuCamera,
+    LuCar,
+    LuCctv,
+    LuCigarette,
+    LuCoffee,
+    LuCookingPot,
+    LuFan,
+    LuLightbulb,
+    LuMicrowave,
+    LuRefrigerator,
+    LuShirt,
+    LuSofa,
+    LuSpeaker,
+    LuSun,
+    LuToilet,
+    LuUsers,
+    LuWifi,
+} from "react-icons/lu";
+import {
+    MdBalcony,
     MdCheckroom,
     MdElevator,
+    MdFaceRetouchingNatural,
     MdOutlineBathtub,
     MdOutlineBlindsClosed,
     MdOutlineCoffeeMaker,
@@ -209,3 +233,41 @@ export const AMENITIES: Amenity[] = [
         "icon": FaWifi,
     },
 ];
+
+const AMENITY_KEYWORD_ICONS: Array<[RegExp, IconType]> = [
+    [/fridge|refrigerator/, LuRefrigerator],
+    [/microwave/, LuMicrowave],
+    [/pantry|kitchen|cook/, LuCookingPot],
+    [/coffee|tea/, LuCoffee],
+    [/balcony|terrace|rooftop|garden/, MdBalcony],
+    [/make ?up|vanity|mirror|hair/, MdFaceRetouchingNatural],
+    [/changing|green room|dressing/, MdCheckroom],
+    [/cloth|rack|hanger|wardrobe/, LuShirt],
+    [/backdrop|paper|chart|roll|cyclorama|infinity wall/, MdWallpaper],
+    [/light|lamp/, LuLightbulb],
+    [/camera|video/, LuCamera],
+    [/mic|audio|sound|speaker/, LuSpeaker],
+    [/steam|iron/, GiSteam],
+    [/air ?con|ac|cool/, TbAirConditioning],
+    [/fan/, LuFan],
+    [/wi-?fi|internet/, LuWifi],
+    [/parking|car/, LuCar],
+    [/inverter|backup|power|generator/, LuBattery],
+    [/smok/, LuCigarette],
+    [/helper|assistant|staff|crew/, LuUsers],
+    [/office|work ?space|desk/, LuBriefcase],
+    [/sofa|couch|seating/, LuSofa],
+    [/washroom|restroom|toilet|bathroom/, LuToilet],
+    [/cctv|security/, LuCctv],
+    [/sun|natural light|daylight/, LuSun],
+];
+
+const normalizeAmenity = (name: string) => name.trim().toLowerCase();
+
+export function amenityIcon(name: string): IconType {
+    const normalized = normalizeAmenity(name);
+    const known = AMENITIES.find((item) => normalizeAmenity(item.name) === normalized);
+    if (known) return known.icon;
+    return AMENITY_KEYWORD_ICONS.find(([pattern]) => pattern.test(normalized))?.[1] ?? FiCheckCircle;
+}
+

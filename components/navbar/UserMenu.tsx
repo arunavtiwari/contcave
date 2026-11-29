@@ -67,11 +67,11 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
                 )}
                 <DropdownMenuItem href="/dashboard/profile" label="My Profile" icon={FiUser} />
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Logout" icon={FiLogOut} />
+                <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Log out" icon={FiLogOut} tone="destructive" />
               </>
             ) : (
               <>
-                <DropdownMenuItem onSelect={() => uiStore.onOpen("login")} label="Login" icon={FiLogIn} />
+                <DropdownMenuItem onSelect={() => uiStore.onOpen("login")} label="Log in" icon={FiLogIn} />
                 <DropdownMenuItem onSelect={() => uiStore.onOpen("register")} label="Sign up" icon={FiUserPlus} />
               </>
             )}
