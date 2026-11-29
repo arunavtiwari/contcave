@@ -548,40 +548,30 @@ export default function ListingReservation({
 
   return (
     <section className="bg-background rounded-xl border border-border/10 overflow-hidden">
-      <div className="flex items-center justify-between p-4">
-        <div className="flex flex-col gap-0.5">
-          <p
-            className="flex gap-1 text-2xl font-semibold"
-            id={`${sectionId}-title`}
-          >
-            {selectedPackage
-              ? INR.format(Number(selectedPackage.offeredPrice || 0))
-              : INR.format(price)}{" "}
-            <span className="text-muted-foreground font-normal">
-              {selectedPackage ? " (package)" : "/ hour"}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="whitespace-nowrap text-2xl font-semibold" id={`${sectionId}-title`}>
+            {selectedPackage ? INR.format(Number(selectedPackage.offeredPrice || 0)) : INR.format(price)}
+            <span className="ml-1 text-base font-normal text-muted-foreground">
+              {selectedPackage ? "package" : "/ hour"}
             </span>
           </p>
           {extraHourPrice > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Extra hour: {INR.format(extraHourPrice)} / hour
-            </p>
+            <p className="text-xs text-muted-foreground">Extra hours {INR.format(extraHourPrice)} / hour</p>
           )}
         </div>
 
         <Pill
-          label={instantBooking ? "Instant Book" : "Request to Book"}
+          label={instantBooking ? "Instant book" : "Request to book"}
           variant={instantBooking ? "success" : "warning"}
           icon={instantBooking ? FaBolt : undefined}
+          className="shrink-0 whitespace-nowrap tracking-normal"
         />
       </div>
 
       <hr />
-      <div className="p-4 pb-0 flex items-center justify-between font-semibold text-lg">
-        <Heading
-          title="Select Date for Booking"
-          variant="h6"
-          id={`${sectionId}-date-label`}
-        />
+      <div className="p-4 pb-0">
+        <Heading title="Choose a date" variant="h6" id={`${sectionId}-date-label`} />
       </div>
       {availabilityLoading ? (
         <div className="p-4" aria-busy="true" aria-labelledby={`${sectionId}-date-label`}>

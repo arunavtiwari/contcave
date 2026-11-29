@@ -6,7 +6,7 @@ import FormField from "@/components/ui/FormField";
 import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
-import { TIME_SLOTS } from "@/constants/timeSlots";
+import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
 import { AESTHETICS, SET_FEATURES, USE_CASES, VENUE_TYPES } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 import type { DayKey } from "@/types/scheduling";
@@ -41,11 +41,6 @@ const dayOptions: SelectOption[] = [
     { value: "Sun", label: "Sunday" },
 ];
 
-const staticTimeOptions: SelectOption[] = TIME_SLOTS.map((t) => ({
-    value: t,
-    label: t,
-}));
-
 const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false }) => {
     // Default values if data is undefined
     const details = useMemo<ListingDetails>(() => data || {
@@ -63,13 +58,13 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
     }, [data]);
 
     const startTime = details.operationalHours.start || "";
-    const startIdx = useMemo(() => staticTimeOptions.findIndex((t) => t.value === startTime), [startTime]);
+    const startIdx = useMemo(() => TIME_SLOT_OPTIONS.findIndex((t) => t.value === startTime), [startTime]);
 
-    const startTimeOptions = useMemo(() => staticTimeOptions.slice(0, -1), []);
+    const startTimeOptions = useMemo(() => TIME_SLOT_OPTIONS.slice(0, -1), []);
 
     const endTimeOptions = useMemo(() => {
-        if (startIdx === -1) return staticTimeOptions.slice(1);
-        return staticTimeOptions.slice(startIdx + 1);
+        if (startIdx === -1) return TIME_SLOT_OPTIONS.slice(1);
+        return TIME_SLOT_OPTIONS.slice(startIdx + 1);
     }, [startIdx]);
 
     const isOpenAllDay = useMemo(() => {
@@ -202,12 +197,12 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                             onChange={(newValue) => {
                                 const sel = newValue as SelectOption | null;
                                 const nextStart = sel?.value || "";
-                                const nextStartIdx = staticTimeOptions.findIndex((t) => t.value === nextStart);
+                                const nextStartIdx = TIME_SLOT_OPTIONS.findIndex((t) => t.value === nextStart);
                                 const currentEnd = details.operationalHours.end || "";
-                                const currentEndIdx = staticTimeOptions.findLastIndex((t) => t.value === currentEnd);
+                                const currentEndIdx = TIME_SLOT_OPTIONS.findLastIndex((t) => t.value === currentEnd);
                                 const nextEnd =
                                     nextStartIdx !== -1 && (currentEndIdx === -1 || currentEndIdx <= nextStartIdx)
-                                        ? staticTimeOptions[nextStartIdx + 1]?.value || currentEnd
+                                        ? TIME_SLOT_OPTIONS[nextStartIdx + 1]?.value || currentEnd
                                         : currentEnd;
 
                                 handleInputChange("operationalHours", {
