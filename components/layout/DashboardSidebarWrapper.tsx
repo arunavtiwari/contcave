@@ -21,6 +21,7 @@ export default function DashboardSidebarWrapper({
     const profilePaths = [
         "/dashboard/profile",
         "/dashboard/payments",
+        "/dashboard/transactions",
         "/dashboard/referral",
         "/dashboard/settings",
     ];

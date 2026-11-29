@@ -22,7 +22,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({ listingId, menuType = "mai
 
     const itemsToDisplay = React.useMemo(() => {
         return (menuType === "main" ? MAIN_SIDEBAR_ITEMS : PROFILE_SIDEBAR_ITEMS).filter(
-            (item) => !item.ownerOnly || isOwner
+            (item) => (!item.ownerOnly || isOwner) && (!item.customerOnly || !isOwner)
         );
     }, [menuType, isOwner]);
 

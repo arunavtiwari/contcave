@@ -7,10 +7,9 @@ import {
     getBookingsPage,
     getFavoritesPage,
     getHostReservationsPage,
-    getOwnerTransactionsPage,
     getPropertiesPage,
+    getTransactionsPageFor,
 } from "@/lib/dashboard/lists";
-import { OWNER_ROLES } from "@/lib/user/permissions";
 
 const pageSchema = z.object({ page: z.number().int().min(1).max(500) });
 
@@ -30,6 +29,6 @@ export const loadPropertiesPageAction = createAction(pageSchema, { requireAuth: 
     getPropertiesPage(user.id, page)
 );
 
-export const loadTransactionsPageAction = createAction(pageSchema, { allowedRoles: OWNER_ROLES }, ({ page }, { user }) =>
-    getOwnerTransactionsPage(user.id, page)
+export const loadTransactionsPageAction = createAction(pageSchema, { requireAuth: true }, ({ page }, { user }) =>
+    getTransactionsPageFor(user, page)
 );
