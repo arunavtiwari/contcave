@@ -94,7 +94,7 @@ export function buildCSP(nonce?: string): string {
         'script-src': [
             "'self'",
             nonce ? `'nonce-${nonce}'` : '',
-            nonce ? "'strict-dynamic'" : '',
+            nonce && process.env.NODE_ENV !== 'development' ? "'strict-dynamic'" : '',
             "'wasm-unsafe-eval'",
             process.env.NODE_ENV === 'development' ? "'unsafe-eval'" : '',
             "'unsafe-inline'",
