@@ -7,7 +7,7 @@ import { LuBox, LuCamera, LuImage, LuMic, LuPackage, LuSun, LuUmbrella, LuUsers,
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
-import IconList from "@/components/ui/IconList";
+import IconList, { ICON_LIST_PREVIEW } from "@/components/ui/IconList";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import { useStudioPageUrl } from "@/hooks/useStudioPageUrl";
 import {
@@ -39,7 +39,7 @@ const CATEGORY_ICONS: Record<EquipmentCategory, IconType> = {
     other: LuPackage,
 };
 
-const PREVIEW_COUNT = 6;
+
 
 type Props = {
     policy: EquipmentPolicy | null;
@@ -125,7 +125,7 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
     const summary = equipmentCountSummary(items);
 
     return (
-        <section className="space-y-4" aria-labelledby="equipment-heading">
+        <section className="space-y-6" aria-labelledby="equipment-heading">
             <div className="space-y-1">
                 <Heading as="h2" id="equipment-heading" title="Equipment" variant="h5" />
                 <p className="text-sm text-muted-foreground">
@@ -134,10 +134,10 @@ export default function EquipmentSection({ policy, items, studioName, note, onAd
                 {note && <p className="text-xs text-muted-foreground">{note}</p>}
             </div>
 
-            <ItemList items={ordered.slice(0, PREVIEW_COUNT)} {...listProps} />
+            <ItemList items={ordered.slice(0, ICON_LIST_PREVIEW)} {...listProps} />
 
-            {ordered.length > PREVIEW_COUNT && (
-                <Button variant="outline" fit label={`Show all ${ordered.length} items`} onClick={() => setShowAll(true)} />
+            {ordered.length > ICON_LIST_PREVIEW && (
+                <Button variant="link" size="sm" label={`Show all ${ordered.length} items`} onClick={() => setShowAll(true)} />
             )}
 
             <Modal

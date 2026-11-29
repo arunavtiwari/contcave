@@ -53,26 +53,26 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="min-w-56">
+      <DropdownMenuContent className="min-w-64 p-1.5">
             {currentUser ? (
               <>
-                <DropdownMenuItem href="/dashboard/bookings" label="My Bookings" icon={FiCalendar} />
-                <DropdownMenuItem href="/dashboard/favorites" label="My Favorites" icon={FiHeart} />
+                <DropdownMenuItem href="/dashboard/bookings" label="My Bookings" icon={FiCalendar} size="lg" />
+                <DropdownMenuItem href="/dashboard/favorites" label="My Favorites" icon={FiHeart} size="lg" />
                 {isOwner(currentUser.role) && (
                   <>
-                    <DropdownMenuItem href="/dashboard/reservations" label="Guest Reservations" icon={FiUserCheck} />
-                    <DropdownMenuItem href="/dashboard/properties" label="My Properties" icon={MdApartment} />
-                    <DropdownMenuItem onSelect={() => uiStore.onOpen("rent")} label="List your space" icon={FiPlusCircle} />
+                    <DropdownMenuItem href="/dashboard/reservations" label="Guest Reservations" icon={FiUserCheck} size="lg" />
+                    <DropdownMenuItem href="/dashboard/properties" label="My Properties" icon={MdApartment} size="lg" />
+                    <DropdownMenuItem onSelect={() => uiStore.onOpen("rent")} label="List your space" icon={FiPlusCircle} size="lg" />
                   </>
                 )}
-                <DropdownMenuItem href="/dashboard/profile" label="My Profile" icon={FiUser} />
+                <DropdownMenuItem href="/dashboard/profile" label="My Profile" icon={FiUser} size="lg" />
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Log out" icon={FiLogOut} tone="destructive" />
+                <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Log out" icon={FiLogOut} tone="destructive" size="lg" />
               </>
             ) : (
               <>
-                <DropdownMenuItem onSelect={() => uiStore.onOpen("login")} label="Log in" icon={FiLogIn} />
-                <DropdownMenuItem onSelect={() => uiStore.onOpen("register")} label="Sign up" icon={FiUserPlus} />
+                <DropdownMenuItem onSelect={() => uiStore.onOpen("login")} label="Log in" icon={FiLogIn} size="lg" />
+                <DropdownMenuItem onSelect={() => uiStore.onOpen("register")} label="Sign up" icon={FiUserPlus} size="lg" />
               </>
             )}
       </DropdownMenuContent>
