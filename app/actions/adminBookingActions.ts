@@ -25,7 +25,7 @@ import {
   getAdminStudiosForOfflineBooking,
 } from "@/lib/admin/offlineBooking";
 import { UserFacingError } from "@/lib/errors";
-import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
+import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -681,6 +681,11 @@ export const getAdminBookingDetailAction = createAction(
             hasSets: true,
           },
         },
+        invoices: {
+          where: { documentType: { in: CUSTOMER_INVOICE_TYPES } },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, invoiceNumber: true, status: true, invoiceUrl: true, transactionId: true, transactionIds: true },
+        },
         Transaction: {
           orderBy: { createdAt: "desc" },
           select: {
@@ -692,11 +697,6 @@ export const getAdminBookingDetailAction = createAction(
             cfTxnRef: true,
             paymentMethod: true,
             createdAt: true,
-            invoices: {
-              where: { documentType: { in: CUSTOMER_INVOICE_TYPES } },
-              orderBy: { createdAt: "asc" },
-              select: { id: true, invoiceNumber: true, status: true, invoiceUrl: true },
-            },
           },
         },
         paymentVouchers: {
@@ -779,9 +779,9 @@ export const getAdminBookingDetailAction = createAction(
         createdAt: payment.createdAt.toISOString(),
         paymentMethod: payment.paymentMethod,
         cfTxnRef: payment.cfTxnRef,
-        invoices: payment.invoices.map((invoice) => ({
+        invoices: reservation.invoices.filter((invoice) => invoiceCoveredTransactionIds(invoice).includes(payment.id)).map((invoice) => ({
           id: invoice.id,
-          label: documentLabel("CUSTOMER_INVOICE", payment.purpose),
+          label: documentLabel("CUSTOMER_INVOICE", invoice.transactionIds.length > 0 ? "BASE_BOOKING" : payment.purpose),
           invoiceNumber: invoice.invoiceNumber,
           status: invoice.status,
           url: invoice.invoiceUrl ? `/api/documents/invoices/${invoice.id}` : undefined,

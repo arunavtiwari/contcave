@@ -1,7 +1,6 @@
 import {
   Invoice,
   InvoiceDocumentType,
-  PaymentDetails,
   Prisma,
 } from "@prisma/client";
 
@@ -12,7 +11,7 @@ import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendCustomerPaymentInvoice } from "@/lib/email/templates";
-import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
 import { hasValidGST } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
@@ -21,7 +20,8 @@ import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
-import { CUSTOMER_INVOICE_TYPES } from "./documentTypes";
+import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "./documentTypes";
+import { inclusiveTaxBreakup } from "./inclusiveTaxBreakup";
 import {
   monthlyBillableReservationWhere,
   monthlyBillableTransactionWhere,
@@ -29,6 +29,7 @@ import {
   OWNER_MONTHLY_INVOICE_TYPES,
 } from "./monthlyOwnerScope";
 import { generateInvoicePDFBlob, InvoiceLineItem, InvoiceParty, InvoicePDFData, InvoiceTaxBreakup } from "./pdfBlob";
+import { reconcileLineItems } from "./reconcileLineItems";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
 const MAX_RETRY_COUNT = 5;
@@ -46,6 +47,48 @@ const invoiceableTransactionWhere: Prisma.TransactionWhereInput = {
     { purpose: "ADDITIONAL_CHARGE", additionalCharge: { is: { status: "PAID" } } },
   ],
 };
+
+const customerInvoiceTransactionInclude = {
+  user: true,
+  reservation: {
+    include: {
+      billingDetail: true,
+      listing: { include: { user: { include: { paymentDetails: true } } } },
+    },
+  },
+} satisfies Prisma.TransactionInclude;
+
+type CustomerInvoiceTransaction = Prisma.TransactionGetPayload<{ include: typeof customerInvoiceTransactionInclude }>;
+
+function coveringInvoiceWhere(transactionId: string): Prisma.InvoiceWhereInput {
+  return { OR: [{ transactionId }, { transactionIds: { has: transactionId } }] };
+}
+
+function paymentLineLabel(txn: { purpose: string; metadata: Prisma.JsonValue }) {
+  if (txn.purpose === "EXTENSION") return "Session extension";
+  if (txn.purpose === "ADDITIONAL_CHARGE") {
+    return (txn.metadata as { type?: string } | null)?.type === "DAMAGE" ? "Damage charge" : "Additional services";
+  }
+  return "Studio booking";
+}
+
+async function loadInvoiceTransactions(ids: string[]) {
+  const transactions = await prisma.transaction.findMany({
+    where: { id: { in: ids } },
+    include: customerInvoiceTransactionInclude,
+    orderBy: { createdAt: "asc" },
+  });
+  if (transactions.length !== ids.length) throw new Error("Transaction not found");
+  return transactions;
+}
+
+function assertInvoiceable(transactions: CustomerInvoiceTransaction[]) {
+  for (const txn of transactions) {
+    if (!txn.reservation) throw new Error("Reservation not found");
+    if (txn.status !== "SUCCESS") throw new Error("Cannot invoice an unsuccessful transaction");
+    if (!isInvoiceEligible(txn.reservation)) throw new Error("Customer tax invoices are issued once the booking has ended");
+  }
+}
 
 type TxClient = Prisma.TransactionClient;
 
@@ -547,54 +590,29 @@ export class InvoiceService {
   static async ensureCustomerInvoiceForTransaction(transactionIdInput: string): Promise<MonthlyInvoiceResult> {
     const transactionId = assertObjectId(transactionIdInput, "transactionId");
     const existing = await prisma.invoice.findFirst({
-      where: {
-        transactionId,
-        documentType: { in: CUSTOMER_INVOICE_TYPES },
-      },
+      where: { documentType: { in: CUSTOMER_INVOICE_TYPES }, ...coveringInvoiceWhere(transactionId) },
       orderBy: { createdAt: "desc" },
     });
     if (existing?.invoiceUrl && existing.storedAt) {
       return { invoice: existing, attachment: await downloadInvoiceAttachment(existing) };
     }
 
-    const transaction = await prisma.transaction.findUnique({
-      where: { id: transactionId },
-      include: {
-        user: true,
-        reservation: {
-          include: {
-            billingDetail: true,
-            listing: {
-              include: {
-                user: { include: { paymentDetails: true } },
-              },
-            },
-          },
-        },
-      },
-    });
+    const isFinal = Boolean(existing && existing.transactionIds.length > 0);
+    const transactions = await loadInvoiceTransactions(isFinal ? existing!.transactionIds : [transactionId]);
+    if (!existing) assertInvoiceable(transactions);
+    return await this.issueCustomerInvoice(transactions, isFinal);
+  }
 
-    if (!transaction) throw new Error("Transaction not found");
-    if (!transaction.reservation) throw new Error("Reservation not found");
-    if (transaction.status !== "SUCCESS") throw new Error("Cannot invoice an unsuccessful transaction");
-    if (!existing && !isInvoiceEligible(transaction.reservation)) {
-      throw new Error("Customer tax invoices are issued once the booking has ended");
-    }
-
-    const reservation = transaction.reservation;
+  private static async issueCustomerInvoice(transactions: CustomerInvoiceTransaction[], isFinal: boolean): Promise<MonthlyInvoiceResult> {
+    const [first] = transactions;
+    if (!first.reservation) throw new Error("Reservation not found");
+    const reservation = first.reservation;
     const listing = reservation.listing;
     const owner = listing.user;
     const billingSnapshot = parseBillingSnapshot(reservation.billingSnapshot);
     const billing = billingSnapshot || reservation.billingDetail || null;
 
-    let studioPayment: ReturnType<typeof decryptPaymentDetailsInternal> | null = null;
-    try {
-      studioPayment = owner.paymentDetails
-        ? decryptPaymentDetailsInternal(owner.paymentDetails as PaymentDetails)
-        : null;
-    } catch (error) {
-      console.error("[InvoiceService] Owner payment details decrypt failed", error);
-    }
+    const studioPayment = decryptOwnerPaymentDetails(owner.paymentDetails);
 
     const providedStudioGstin = normalizeGstin(studioPayment?.gstin);
     const studioHasGst = hasValidGST({ companyName: studioPayment?.companyName, gstin: providedStudioGstin });
@@ -605,10 +623,13 @@ export class InvoiceService {
       ? "CUSTOMER_STUDIO_TAX_INVOICE"
       : "CUSTOMER_ARKANET_TAX_INVOICE";
     const financialYear = getFinancialYear(new Date());
-    const idempotencyKey = `${documentType}:${transaction.id}`;
-    const totalAmount = roundMoney(transaction.amount || reservation.totalPrice);
-    const amount = roundMoney(amountBeforeGst(totalAmount));
-    const taxBreakup = calculateTaxBreakup(amount, supplierGstin, propertyStateCode);
+    const idempotencyKey = isFinal ? `${documentType}:final:${reservation.id}` : `${documentType}:${first.id}`;
+    const totalAmount = roundMoney(
+      transactions.length === 1 ? first.amount || reservation.totalPrice : transactions.reduce((sum, txn) => sum + txn.amount, 0)
+    );
+    const intraState = supplierGstin.slice(0, 2) === propertyStateCode;
+    const taxBreakup = inclusiveTaxBreakup(totalAmount, intraState);
+    const amount = taxBreakup.taxableValue;
     const gstAmount = taxBreakup.totalTax;
     const issuedAt = new Date();
     const location = actualLocationLabel(listing.actualLocation);
@@ -625,19 +646,31 @@ export class InvoiceService {
       }
       : getArkanetParty();
 
-    const paymentLabel = transaction.purpose === "EXTENSION"
-      ? "Session extension"
-      : transaction.purpose === "ADDITIONAL_CHARGE"
-        ? ((transaction.metadata as { type?: string } | null)?.type === "DAMAGE" ? "Damage charge" : "Additional services")
-        : "Studio booking";
-    const customerLineItem = applyTaxToLineItem({
-      description: paymentLabel,
+    const lineItemFor = (txn: CustomerInvoiceTransaction, taxable: number): InvoiceLineItem => ({
+      description: paymentLineLabel(txn),
       subText: `${listing.title} processed via ContCave`,
       sac: DEFAULT_SAC_CODE,
       quantity: "1",
-      rate: amount,
-      taxableValue: amount,
-    }, taxBreakup);
+      rate: taxable,
+      taxableValue: taxable,
+    });
+    const lineItems = transactions.length === 1
+      ? [applyTaxToLineItem(lineItemFor(first, amount), taxBreakup)]
+      : reconcileLineItems(transactions.map((txn) => {
+        const lineTax = inclusiveTaxBreakup(txn.amount, intraState);
+        return applyTaxToLineItem(lineItemFor(txn, lineTax.taxableValue), lineTax);
+      }), taxBreakup);
+
+    const receipts = isFinal
+      ? await prisma.paymentVoucher.findMany({
+        where: { transactionId: { in: transactions.map((txn) => txn.id) }, voucherType: "RECEIPT_VOUCHER" },
+        select: { voucherNumber: true },
+        orderBy: { createdAt: "asc" },
+      })
+      : [];
+    const advanceNote = receipts.length > 0
+      ? [`Adjusted against the advance received under receipt voucher${receipts.length > 1 ? "s" : ""} ${receipts.map((receipt) => receipt.voucherNumber).join(", ")}. Balance payable: nil.`]
+      : [];
 
     const billedTo: InvoiceParty = billing
       ? {
@@ -645,11 +678,11 @@ export class InvoiceService {
         legalName: billing.companyName,
         address: billing.billingAddress,
         gstin: billing.gstin,
-        email: deliverableEmail(transaction.user.email),
+        email: deliverableEmail(first.user.email),
       }
       : {
-        name: transaction.user.name || deliverableEmail(transaction.user.email) || "Customer",
-        email: deliverableEmail(transaction.user.email),
+        name: first.user.name || deliverableEmail(first.user.email) || "Customer",
+        email: deliverableEmail(first.user.email),
       };
 
     const pdfData: InvoicePDFData = {
@@ -664,24 +697,27 @@ export class InvoiceService {
       durationLabel: `${reservation.startTime} - ${reservation.endTime}`,
       billedBy,
       billedTo,
-      lineItems: [customerLineItem],
+      lineItems,
       amount,
       gstAmount,
       taxBreakup,
       totalAmount,
-      notes: studioHasGst
-        ? [
-          `This invoice is issued by ${billedBy.legalName || billedBy.name}, generated through the ContCave platform on the studio's behalf.`,
-          "Place of supply is based on the studio location for services related to immovable property.",
-          "Input tax credit is subject to applicable GST law and recipient eligibility.",
-          "Payment is collected by ContCave and settled to the studio as per platform terms.",
-        ]
-        : [
-          "This is a computer-generated invoice and does not require a physical signature.",
-          "Place of supply is based on the studio location for services related to immovable property.",
-          "Input tax credit is subject to applicable GST law and recipient eligibility.",
-          "Subject to Delhi jurisdiction.",
-        ],
+      notes: [
+        ...advanceNote,
+        ...(studioHasGst
+          ? [
+            `This invoice is issued by ${billedBy.legalName || billedBy.name}, generated through the ContCave platform on the studio's behalf.`,
+            "Place of supply is based on the studio location for services related to immovable property.",
+            "Input tax credit is subject to applicable GST law and recipient eligibility.",
+            "Payment is collected by ContCave and settled to the studio as per platform terms.",
+          ]
+          : [
+            "This is a computer-generated invoice and does not require a physical signature.",
+            "Place of supply is based on the studio location for services related to immovable property.",
+            "Input tax credit is subject to applicable GST law and recipient eligibility.",
+            "Subject to Delhi jurisdiction.",
+          ]),
+      ],
     };
 
     const invoice = await createInvoiceWithIdempotency({
@@ -696,9 +732,10 @@ export class InvoiceService {
       return await tx.invoice.create({
         data: {
           invoiceNumber: allocated.invoiceNumber,
-          userId: transaction.userId,
+          userId: first.userId,
           reservationId: reservation.id,
-          transactionId: transaction.id,
+          transactionId: first.id,
+          transactionIds: isFinal ? transactions.map((txn) => txn.id) : [],
           billingId: billing?.id || null,
           amount,
           gstAmount,
@@ -733,8 +770,11 @@ export class InvoiceService {
   }
 
   static async sendCustomerInvoice(transactionIdInput: string): Promise<Invoice> {
-    const transactionId = assertObjectId(transactionIdInput, "transactionId");
-    const ensured = await this.ensureCustomerInvoiceForTransaction(transactionId);
+    const ensured = await this.ensureCustomerInvoiceForTransaction(assertObjectId(transactionIdInput, "transactionId"));
+    return await this.emailCustomerInvoice(ensured);
+  }
+
+  private static async emailCustomerInvoice(ensured: MonthlyInvoiceResult): Promise<Invoice> {
     const invoice = await prisma.invoice.findUnique({
       where: { id: ensured.invoice.id },
       include: {
@@ -791,27 +831,16 @@ export class InvoiceService {
     try {
       const attachment = ensured.attachment || await downloadInvoiceAttachment(invoice);
       if (!attachment) throw new Error("Invoice attachment unavailable");
-      const metadata = invoice.transaction.metadata;
-      const chargeType = metadata && typeof metadata === "object" && !Array.isArray(metadata)
-        ? (metadata as Record<string, unknown>).type
-        : undefined;
-      const paymentLabel = invoice.transaction.purpose === "EXTENSION"
-        ? "session extension"
-        : chargeType === "DAMAGE"
-          ? "damage charge"
-          : invoice.transaction.purpose === "ADDITIONAL_CHARGE"
-            ? "additional services"
-            : "studio booking";
       await sendCustomerPaymentInvoice({
         toEmail: invoice.user.email as string,
         toName: invoice.user.name || "Valued Customer",
         studioName: invoice.reservation.listing.title,
         bookingId: invoice.reservation.bookingId,
-        paymentLabel,
+        paymentLabel: invoice.transactionIds.length > 0 ? "studio booking" : paymentLineLabel(invoice.transaction).toLowerCase(),
         startDate: formatDateIST(invoice.reservation.startDate),
         startTime: invoice.reservation.startTime,
         endTime: invoice.reservation.endTime,
-        amount: invoice.transaction.amount,
+        amount: invoice.totalAmount,
         studioLocation: actualLocationLabel(invoice.reservation.listing.actualLocation) || invoice.reservation.listing.locationValue,
         attachments: [attachment],
       });
@@ -880,14 +909,7 @@ export class InvoiceService {
       return { invoice: existing, attachment: await downloadInvoiceAttachment(existing) };
     }
 
-    let studioPayment: ReturnType<typeof decryptPaymentDetailsInternal> | null = null;
-    try {
-      studioPayment = owner.paymentDetails
-        ? decryptPaymentDetailsInternal(owner.paymentDetails as PaymentDetails)
-        : null;
-    } catch (error) {
-      console.error("[InvoiceService] Monthly owner payment details decrypt failed", error);
-    }
+    const studioPayment = decryptOwnerPaymentDetails(owner.paymentDetails);
 
     const issuedAt = params.periodEnd;
     const financialYear = getFinancialYear(issuedAt);
@@ -1168,28 +1190,41 @@ export class InvoiceService {
     return await this.sendInvoiceEmail(invoice.id);
   }
 
-  static async issueBookingEndInvoices(reservationIdInput: string) {
+  static async issueBookingEndInvoices(reservationIdInput: string): Promise<Array<{ invoiceId?: string; ok: boolean; error?: string }>> {
     const reservationId = assertObjectId(reservationIdInput, "reservationId");
-    const transactions = await prisma.transaction.findMany({
-      where: { reservationId, ...invoiceableTransactionWhere },
-      select: { id: true },
-      orderBy: { createdAt: "asc" },
-    });
+    const [transactions, invoices] = await Promise.all([
+      prisma.transaction.findMany({
+        where: { reservationId, ...invoiceableTransactionWhere },
+        include: customerInvoiceTransactionInclude,
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.invoice.findMany({
+        where: { reservationId, documentType: { in: CUSTOMER_INVOICE_TYPES } },
+        select: { transactionId: true, transactionIds: true },
+      }),
+    ]);
+    const covered = new Set(invoices.flatMap(invoiceCoveredTransactionIds));
+    const uncovered = transactions.filter((txn) => !covered.has(txn.id));
+    if (uncovered.length === 0) return [];
 
-    const results: Array<{ transactionId: string; ok: boolean; error?: string }> = [];
-    for (const transaction of transactions) {
+    const batches = covered.size === 0
+      ? [{ transactions: uncovered, isFinal: true }]
+      : uncovered.map((txn) => ({ transactions: [txn], isFinal: false }));
+    const results: Array<{ invoiceId?: string; ok: boolean; error?: string }> = [];
+    for (const batch of batches) {
       try {
-        await this.sendCustomerInvoice(transaction.id);
-        results.push({ transactionId: transaction.id, ok: true });
+        assertInvoiceable(batch.transactions);
+        const invoice = await this.emailCustomerInvoice(await this.issueCustomerInvoice(batch.transactions, batch.isFinal));
+        results.push({ invoiceId: invoice.id, ok: true });
       } catch (error) {
-        console.error("[InvoiceService] Booking-end invoice failed", { reservationId, transactionId: transaction.id, error });
-        results.push({ transactionId: transaction.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+        console.error("[InvoiceService] Booking-end invoice failed", { reservationId, error });
+        results.push({ ok: false, error: error instanceof Error ? error.message : String(error) });
       }
     }
     return results;
   }
 
-  static async issueMissingBookingEndInvoices(limit = 100, reservationId?: string) {
+  static async issueMissingBookingEndInvoices(limit = 500, reservationId?: string) {
     const since = new Date(Date.now() - BOOKING_END_INVOICE_SWEEP_DAYS * 24 * 60 * 60 * 1000);
     const reservations = await prisma.reservation.findMany({
       where: {
@@ -1198,16 +1233,17 @@ export class InvoiceService {
           { status: "COMPLETED", completedAt: { gte: since } },
           { status: "NO_SHOW", noShowAt: { gte: since } },
         ],
-        Transaction: { some: { ...invoiceableTransactionWhere, invoices: { none: { documentType: { in: CUSTOMER_INVOICE_TYPES } } } } },
+        Transaction: { some: invoiceableTransactionWhere },
       },
       select: { id: true },
+      orderBy: { updatedAt: "desc" },
       take: limit,
     });
 
     const results: Array<{ reservationId: string; ok: boolean }> = [];
     for (const reservation of reservations) {
       const issued = await this.issueBookingEndInvoices(reservation.id);
-      results.push({ reservationId: reservation.id, ok: issued.every((item) => item.ok) });
+      if (issued.length > 0) results.push({ reservationId: reservation.id, ok: issued.every((item) => item.ok) });
     }
     return results;
   }

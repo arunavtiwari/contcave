@@ -721,6 +721,7 @@ model Invoice {
   userId         String              @db.ObjectId
   reservationId  String?             @db.ObjectId
   transactionId  String?             @db.ObjectId
+  transactionIds String[]            @db.ObjectId
   billingId      String?             @db.ObjectId
   amount         Float
   gstAmount      Float?
@@ -761,6 +762,7 @@ model Invoice {
   @@index([userId])
   @@index([reservationId])
   @@index([transactionId])
+  @@index([transactionIds])
   @@index([documentType])
   @@index([status])
   @@index([idempotencyKey])
