@@ -15,6 +15,8 @@ import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
 import Pill from "@/components/ui/Pill";
+import SafeHtml from "@/components/ui/SafeHtml";
+import { isRichTextEmpty } from "@/lib/richText";
 import { ListingSet } from "@/types/set";
 
 interface SetDetailModalProps {
@@ -140,9 +142,7 @@ export default function SetDetailModal({
                             />
                         </div>
 
-                        <div className="prose prose-neutral text-muted-foreground leading-relaxed mt-2">
-                            <p>{set.description || "No description available for this set."}</p>
-                        </div>
+                        {!isRichTextEmpty(set.description) && <SafeHtml html={set.description ?? ""} className="mt-2" />}
                     </div>
 
                     <div className="mt-auto pt-6 border-t border-neutral-100 flex flex-col gap-4">
