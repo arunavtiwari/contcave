@@ -1,7 +1,8 @@
 "use client";
 
-import { FiClock, FiMapPin, FiNavigation } from "react-icons/fi";
+import { FiAlertCircle, FiClock, FiMapPin, FiNavigation } from "react-icons/fi";
 
+import Tooltip from "@/components/ui/Tooltip";
 import type { AreaSuggestion } from "@/hooks/useGooglePlaces";
 import type { BrowseLocation } from "@/lib/listing/browseLocation";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,7 @@ export const rowKey = (row: PickerRow) =>
 
 export function SectionLabel({ children }: { children: string }) {
     return (
-        <p className="px-4 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">
             {children}
         </p>
     );
@@ -75,20 +76,21 @@ function OptionRow({
             }}
             onMouseEnter={onHover}
             className={cn(
-                "flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors",
+                "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors sm:min-h-10",
                 active && "bg-muted"
             )}
         >
             {icon}
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-foreground">{title}</span>
-                {subtitle && <span className="block truncate text-[13px] text-muted-foreground">{subtitle}</span>}
+                {subtitle && <span className="block text-xs leading-snug text-muted-foreground">{subtitle}</span>}
             </span>
         </li>
     );
 }
 
-export function DetectRow({ id, active, onSelect, onHover, locating }: RowProps & { locating: boolean }) {
+export function DetectRow({ id, active, onSelect, onHover, locating, problem }: RowProps & { locating: boolean; problem?: string }) {
+    const Icon = problem ? FiAlertCircle : FiNavigation;
     return (
         <OptionRow
             id={id}
@@ -96,14 +98,12 @@ export function DetectRow({ id, active, onSelect, onHover, locating }: RowProps 
             onSelect={onSelect}
             onHover={onHover}
             icon={
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
-                    <FiNavigation size={16} aria-hidden="true" />
+                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", problem ? "bg-warning/15 text-foreground" : "bg-muted text-foreground")}>
+                    <Icon size={15} aria-hidden="true" />
                 </span>
             }
-            title={
-                <span className="font-semibold">{locating ? "Finding you…" : "Use my current location"}</span>
-            }
-            subtitle="Show the studios closest to you first"
+            title={<span className="font-medium">{locating ? "Finding you…" : "Use my current location"}</span>}
+            subtitle={problem ?? "Show the studios closest to you first"}
         />
     );
 }
@@ -150,28 +150,24 @@ export function PopularAreaChips({
     onSelect: (label: string) => void;
 }) {
     return (
-        <div className="flex flex-wrap gap-2 px-4 pt-1 pb-4">
+        <div className="flex flex-wrap gap-1.5 px-3 pt-1 pb-3">
             {areas.map((area) => (
-                <button
-                    key={area.label}
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onSelect(area.label)}
-                    title={area.secondary}
-                    className="min-h-11 rounded-full border border-border px-3.5 text-sm font-medium text-foreground transition hover:border-foreground hover:bg-muted sm:min-h-9"
-                >
-                    {area.label}
-                </button>
+                <Tooltip key={area.label} content={area.secondary}>
+                    <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => onSelect(area.label)}
+                        className="min-h-11 rounded-full bg-muted/60 px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted sm:min-h-8"
+                    >
+                        {area.label}
+                    </button>
+                </Tooltip>
             ))}
         </div>
     );
 }
 
-/** GPS refused or unreachable, and autocomplete failures: said in place, never in an alert. */
+/** Autocomplete failures: said in place, never in an alert. */
 export function PickerNotice({ children }: { children: React.ReactNode }) {
-    return (
-        <p className="mx-4 my-3 rounded-xl bg-warning/10 px-3 py-2.5 text-[13px] leading-snug text-foreground">
-            {children}
-        </p>
-    );
+    return <p className="px-3 py-2.5 text-[13px] text-muted-foreground">{children}</p>;
 }

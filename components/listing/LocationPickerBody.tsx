@@ -30,9 +30,9 @@ type Props = {
     detectState: DetectState;
 };
 
-const DETECT_MESSAGES: Partial<Record<DetectState, string>> = {
-    denied: "Location is turned off for ContCave. Turn it on in your browser settings, or type an area below.",
-    unavailable: "We couldn't get your location. Type an area instead.",
+const DETECT_PROBLEMS: Partial<Record<DetectState, string>> = {
+    denied: "Location is blocked in your browser. Type an area.",
+    unavailable: "We couldn't find you. Type an area instead.",
 };
 
 /**
@@ -53,13 +53,11 @@ export default function LocationPickerBody({
     suggestionsFailed,
     detectState,
 }: Props) {
-    const detectMessage = DETECT_MESSAGES[detectState];
+    const detectProblem = DETECT_PROBLEMS[detectState];
     const noAreasFound = typing && !suggestionsFailed && rows.length === 1;
 
     return (
-        <>
-            {detectMessage && <PickerNotice>{detectMessage}</PickerNotice>}
-
+        <div className="p-1.5">
             <ul id={listboxId} role="listbox" aria-label="Areas">
                 {rows.map((row, index) => {
                     const shared = {
@@ -69,7 +67,7 @@ export default function LocationPickerBody({
                         onHover: () => setActiveIndex(index),
                     };
                     if (row.kind === "detect") {
-                        return <DetectRow key={rowKey(row)} {...shared} locating={detectState === "locating"} />;
+                        return <DetectRow key={rowKey(row)} {...shared} locating={detectState === "locating"} problem={detectProblem} />;
                     }
                     // The section heading is a sibling list item, not a wrapper: an option
                     // nested inside another list item is not an option as far as a screen
@@ -94,9 +92,7 @@ export default function LocationPickerBody({
             {suggestionsFailed && <PickerNotice>Couldn&apos;t load suggestions. Try again.</PickerNotice>}
 
             {noAreasFound && (
-                <p className="px-4 py-3 text-[13px] text-muted-foreground">
-                    No areas match &ldquo;{query.trim()}&rdquo;.
-                </p>
+                <PickerNotice>No areas match &ldquo;{query.trim()}&rdquo;.</PickerNotice>
             )}
 
             {!typing && (
@@ -107,8 +103,8 @@ export default function LocationPickerBody({
             )}
 
             {typing && query.trim().length < MIN_SUGGESTION_CHARS && (
-                <p className="px-4 py-3 text-[13px] text-muted-foreground">Keep typing to search areas.</p>
+                <PickerNotice>Keep typing to search areas.</PickerNotice>
             )}
-        </>
+        </div>
     );
 }

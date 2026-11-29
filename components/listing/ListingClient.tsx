@@ -173,9 +173,6 @@ function ListingClient({
   const equipment = visibleEquipment(listing, detailsViewer);
   const access = visibleAccess(listing, detailsViewer);
   const isCuratedListing = listing.listingType === "CURATED";
-  const equipmentIncludedLabel = isCuratedListing && listing.detailsStatus?.confirmedBy !== "owner"
-    ? "Listed as included"
-    : "Included";
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => (initialDate ? dateFromYmd(initialDate) : null));
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<[TimeLabel | null, TimeLabel | null]>(() => initialTimeSlot ?? [null, null]);
   const [selectedAddons, setSelectedAddons] = useState<AddonItem[]>([]);
@@ -454,6 +451,7 @@ function ListingClient({
                     id={listing.id}
                     title={listing.title}
                     locationValue={listing.locationValue}
+                    locality={listing.locality}
                     path={path}
                     image={listing.imageSrc[0]}
                     currentUser={currentUser}
@@ -486,7 +484,6 @@ function ListingClient({
                 descriptionShouldTruncate={descriptionShouldTruncate}
                 equipment={equipment}
                 access={access}
-                equipmentIncludedLabel={equipmentIncludedLabel}
                 equipmentNote={isCuratedListing ? "Indicative details shared by the studio. Confirm with ContCave before your shoot." : null}
                 equipmentDisabled={isPreview || isCuratedListing}
               />

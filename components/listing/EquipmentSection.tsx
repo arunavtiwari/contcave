@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IconType } from "react-icons";
-import { FiBox, FiCamera, FiChevronDown, FiImage, FiMic, FiPackage, FiSun, FiTool, FiUmbrella, FiUsers } from "react-icons/fi";
+import { FiBox, FiCamera, FiImage, FiMic, FiPackage, FiSun, FiTool, FiUmbrella, FiUsers } from "react-icons/fi";
 
+import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
-import Pill from "@/components/ui/Pill";
+import Heading from "@/components/ui/Heading";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import { useStudioPageUrl } from "@/hooks/useStudioPageUrl";
 import {
     addonIdFor,
+    categoryOf,
     EQUIPMENT_CATEGORY_LABELS,
     EQUIPMENT_POLICY_COPY,
     EQUIPMENT_REVEAL_EVENT,
@@ -20,7 +22,7 @@ import {
     type EquipmentPolicy,
     groupEquipment,
 } from "@/lib/listing/equipment";
-import { cn, formatINR } from "@/lib/utils";
+import { formatINR } from "@/lib/utils";
 import { buildWhatsAppUrl, equipmentRequestMessage } from "@/lib/whatsapp/urls";
 import type { Addon } from "@/types/addon";
 
@@ -36,24 +38,56 @@ const CATEGORY_ICONS: Record<EquipmentCategory, IconType> = {
     other: FiPackage,
 };
 
-const DESKTOP_VISIBLE = 6;
-const MOBILE_VISIBLE = 4;
+const PREVIEW_COUNT = 6;
 
 type Props = {
     policy: EquipmentPolicy | null;
     items: EquipmentItem[];
     studioName: string;
-    includedLabel: string;
     note?: string | null;
     onAddonsChange: (selected: Addon[]) => void;
     disabled?: boolean;
 };
 
-export default function EquipmentSection({ policy, items, studioName, includedLabel, note, onAddonsChange, disabled }: Props) {
-    const [open, setOpen] = useState(false);
-    const [expanded, setExpanded] = useState(false);
+type ItemListProps = {
+    items: EquipmentItem[];
+    studioName: string;
+    quantities: Record<string, number>;
+    onQtyChange: (item: EquipmentItem, next: number) => void;
+    disabled?: boolean;
+};
+
+function ItemName({ item, category }: { item: EquipmentItem; category: EquipmentCategory }) {
+    const Icon = CATEGORY_ICONS[category];
+    return (
+        <span className="flex min-w-0 items-center gap-3">
+            <Icon size={20} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+            <span className="line-clamp-2 min-w-0 text-sm font-medium text-foreground">
+                {item.name}
+                {item.quantity > 1 && <span className="ml-1.5 font-normal text-muted-foreground">×{item.quantity}</span>}
+            </span>
+        </span>
+    );
+}
+
+function ItemList({ items, studioName, quantities, onQtyChange, disabled }: ItemListProps) {
+    return (
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
+            {items.map((item) => (
+                <li key={item.id} id={equipmentAnchorId(item.id)} className="flex min-h-8 scroll-mt-28 items-center justify-between gap-3">
+                    <ItemName item={item} category={categoryOf(item)} />
+                    <ItemAction item={item} studioName={studioName} qty={quantities[item.id] ?? 0} onQtyChange={(next) => onQtyChange(item, next)} disabled={disabled} />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+export default function EquipmentSection({ policy, items, studioName, note, onAddonsChange, disabled }: Props) {
+    const [showAll, setShowAll] = useState(false);
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const groups = useMemo(() => groupEquipment(items), [items]);
+    const ordered = useMemo(() => groups.flatMap((group) => group.items), [groups]);
     const lastSignature = useRef("");
 
     useEffect(() => {
@@ -82,8 +116,7 @@ export default function EquipmentSection({ policy, items, studioName, includedLa
         const reveal = (event: Event) => {
             const id = (event as CustomEvent<string>).detail;
             if (!items.some((item) => item.id === id)) return;
-            setOpen(true);
-            setExpanded(true);
+            setShowAll(true);
             requestAnimationFrame(() => {
                 document.getElementById(equipmentAnchorId(id))?.scrollIntoView({ behavior: "smooth", block: "center" });
             });
@@ -92,113 +125,60 @@ export default function EquipmentSection({ policy, items, studioName, includedLa
         return () => window.removeEventListener(EQUIPMENT_REVEAL_EVENT, reveal);
     }, [items]);
 
+    const listProps = { studioName, quantities, onQtyChange: setQty, disabled };
     const summary = equipmentCountSummary(items);
-    let rowIndex = 0;
 
     return (
-        <section className="flex flex-col gap-4" aria-labelledby="equipment-heading">
-            <div className="flex flex-col gap-1">
-                <h2 id="equipment-heading">
-                    <button
-                        type="button"
-                        onClick={() => setOpen((value) => !value)}
-                        aria-expanded={open}
-                        aria-controls="equipment-list"
-                        className="flex w-full items-center justify-between gap-4 text-left"
-                    >
-                        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                            <span className="text-lg font-bold leading-[1.4] text-foreground">Equipment</span>
-                            {summary && <span className="text-sm font-normal text-muted-foreground">{summary}</span>}
-                        </span>
-                        <FiChevronDown
-                            size={20}
-                            aria-hidden="true"
-                            className={cn("shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
-                        />
-                    </button>
-                </h2>
-                {policy && <p className="text-sm text-muted-foreground">{EQUIPMENT_POLICY_COPY[policy]}</p>}
-                {note && <p className="text-xs text-muted-foreground/80">{note}</p>}
+        <section className="space-y-4" aria-labelledby="equipment-heading">
+            <div className="space-y-1">
+                <Heading as="h2" id="equipment-heading" title="Equipment" variant="h5" />
+                <p className="text-sm text-muted-foreground">
+                    {[policy ? EQUIPMENT_POLICY_COPY[policy] : null, summary].filter(Boolean).join(" ")}
+                </p>
+                {note && <p className="text-xs text-muted-foreground">{note}</p>}
             </div>
 
-            <div id="equipment-list" hidden={!open} className="flex flex-col gap-4">
+            <ItemList items={ordered.slice(0, PREVIEW_COUNT)} {...listProps} />
 
-            {groups.map((group) => {
-                const Icon = CATEGORY_ICONS[group.category];
-                return (
-                    <div key={group.category} className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                            <Icon size={16} aria-hidden="true" />
-                            {EQUIPMENT_CATEGORY_LABELS[group.category]}
-                        </div>
-                        <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-                            {group.items.map((item) => {
-                                const index = rowIndex++;
-                                const hiddenWhenCollapsed = !expanded && (
-                                    index >= DESKTOP_VISIBLE ? "hidden" : index >= MOBILE_VISIBLE ? "max-sm:hidden" : ""
-                                );
-                                return (
-                                    <li
-                                        key={item.id}
-                                        id={equipmentAnchorId(item.id)}
-                                        className={cn("flex scroll-mt-28 items-center justify-between gap-3 px-3 py-2.5", hiddenWhenCollapsed)}
-                                    >
-                                        <div className="min-w-0">
-                                            <p className="truncate text-sm font-medium text-foreground" title={item.name}>{item.name}</p>
-                                            {item.quantity > 1 && <p className="text-xs text-muted-foreground">× {item.quantity}</p>}
-                                        </div>
-                                        <EquipmentStatus
-                                            item={item}
-                                            includedLabel={includedLabel}
-                                            studioName={studioName}
-                                            qty={quantities[item.id] ?? 0}
-                                            onQtyChange={(next) => setQty(item, next)}
-                                            disabled={disabled}
-                                        />
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                );
-            })}
-
-            {items.length > MOBILE_VISIBLE && (
-                <button
-                    type="button"
-                    onClick={() => setExpanded((value) => !value)}
-                    className={cn(
-                        "w-fit text-sm font-medium underline underline-offset-4",
-                        items.length <= DESKTOP_VISIBLE && "sm:hidden"
-                    )}
-                >
-                    {expanded ? "Show fewer items" : `Show all ${items.length} items`}
-                </button>
+            {ordered.length > PREVIEW_COUNT && (
+                <Button variant="outline" fit label={`Show all ${ordered.length} items`} onClick={() => setShowAll(true)} />
             )}
-            </div>
+
+            <Modal
+                isOpen={showAll}
+                onCloseAction={() => setShowAll(false)}
+                title="Equipment"
+                customWidth="max-w-2xl"
+                body={
+                    <div className="space-y-6">
+                        {groups.map((group) => (
+                            <section key={group.category} aria-label={EQUIPMENT_CATEGORY_LABELS[group.category]} className="space-y-3">
+                                <h3 className="text-sm font-semibold text-foreground">{EQUIPMENT_CATEGORY_LABELS[group.category]}</h3>
+                                <ItemList items={group.items} {...listProps} />
+                            </section>
+                        ))}
+                    </div>
+                }
+            />
         </section>
     );
 }
 
-function EquipmentStatus({
+function ItemAction({
     item,
-    includedLabel,
     studioName,
     qty,
     onQtyChange,
     disabled,
 }: {
     item: EquipmentItem;
-    includedLabel: string;
     studioName: string;
     qty: number;
     onQtyChange: (next: number) => void;
     disabled?: boolean;
 }) {
     const studioUrl = useStudioPageUrl();
-    if (item.pricing === "included") {
-        return <Pill label={includedLabel} variant="success" size="xs" className="shrink-0" />;
-    }
+    if (item.pricing === "included") return null;
 
     if (item.pricing === "on_request") {
         return (
@@ -208,11 +188,10 @@ function EquipmentStatus({
                 data-tracking-source="equipment_on_request"
                 aria-disabled={disabled || undefined}
                 tabIndex={disabled ? -1 : undefined}
-                variant="outline"
-                rounded
+                variant="link"
                 fit
-                label="On request"
-                className="h-11 shrink-0 px-3 text-xs sm:h-8"
+                label="Ask"
+                className="shrink-0 text-sm"
             />
         );
     }
@@ -222,9 +201,9 @@ function EquipmentStatus({
     const bookable = item.priceUnit !== "per_hour";
 
     return (
-        <div className="flex shrink-0 items-center gap-2">
-            <Pill label={priceLabel} variant="warning" size="xs" />
+        <span className="flex shrink-0 items-center gap-3">
+            <span className="text-sm tabular-nums text-muted-foreground">{priceLabel}</span>
             {bookable && <QuantityStepper value={qty} max={cap} onChange={onQtyChange} itemName={item.name} disabled={disabled} />}
-        </div>
+        </span>
     );
 }
