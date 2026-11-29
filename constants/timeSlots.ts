@@ -9,6 +9,15 @@ export const TIME_SLOTS = [
     "12:00 AM",
 ];
 
+/** Options whose value is the 12-hour label itself (opening hours, blocks). */
+export const TIME_SLOT_OPTIONS = TIME_SLOTS.map((slot) => ({ value: slot, label: slot }));
+
+/** The day's 48 half-hours as 24-hour "HH:mm" values (day status), labelled in 12-hour time. */
+export const DAY_TIME_OPTIONS = TIME_SLOTS.slice(0, 48).map((label, index) => ({
+    value: `${String(Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`,
+    label,
+}));
+
 export const OPENING_HOURS_MIN_START = "12:00 AM";
 export const OPENING_HOURS_MAX_END = "12:00 AM";
 

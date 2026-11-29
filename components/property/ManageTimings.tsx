@@ -1,17 +1,29 @@
 "use client";
 
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DateCalendar } from "@mui/x-date-pickers/DateCalendar";
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { format, getDay, isBefore, isSameDay, startOfDay } from "date-fns";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { format, getDay, isSameDay, startOfToday } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { getDayStatusAction, updateDayStatusAction } from "@/app/actions/listingActions";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import Calendar from "@/components/ui/Calendar";
+import Select, { type SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Switch from "@/components/ui/Switch";
+import { DAY_TIME_OPTIONS } from "@/constants/timeSlots";
+import { formatDisplayTime } from "@/lib/chat/displayUtils";
+
+function withCurrent(value: string): SelectOption[] {
+    if (!value || DAY_TIME_OPTIONS.some((option) => option.value === value)) return DAY_TIME_OPTIONS;
+    return [...DAY_TIME_OPTIONS, { value, label: formatDisplayTime(value) }].sort((a, b) => a.value.localeCompare(b.value));
+}
+
+const SelectSkeleton = () => (
+    <div className="flex flex-col gap-2">
+        <Skeleton className="h-5 w-12 rounded-md" />
+        <Skeleton className="h-10 w-full rounded-xl" />
+    </div>
+);
 
 const dayNameToIndex: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 
@@ -39,7 +51,7 @@ function formatTime(input: string, period?: "AM" | "PM"): string {
     return `${String(hour).padStart(2, "0")}:00`;
 }
 
-export default function CalendarComponent({
+export default function ManageTimings({
     listingId,
     defaultStartTime,
     defaultEndTime,
@@ -63,7 +75,7 @@ export default function CalendarComponent({
     const [startTime, setStartTime] = useState<string>(formatTime(defaultStartTime, "AM"));
     const [endTime, setEndTime] = useState<string>(formatTime(defaultEndTime, "PM"));
     const [loading, setLoading] = useState(false);
-    const lastFetchedDate = useRef<string>("");
+    const [isSaving, setIsSaving] = useState(false);
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
@@ -74,8 +86,6 @@ export default function CalendarComponent({
         let cancelled = false;
         const fetchData = async () => {
             const formattedDate = format(selectedDate, "yyyy-MM-dd");
-            if (lastFetchedDate.current === formattedDate) return;
-            lastFetchedDate.current = formattedDate;
             setLoading(true);
             try {
                 const data = await getDayStatusAction(listingId, formattedDate);
@@ -86,7 +96,6 @@ export default function CalendarComponent({
             } catch (e) {
                 console.error("[ManageTimings] Failed to fetch day status", e);
                 if (!cancelled) {
-                    lastFetchedDate.current = "";
                     setIsListingActive(true);
                     setStartTime(formatTime(defaultStartTime, "AM"));
                     setEndTime(formatTime(defaultEndTime, "PM"));
@@ -115,16 +124,19 @@ export default function CalendarComponent({
             startTime,
             endTime,
         };
+        setIsSaving(true);
         try {
             const res = await updateDayStatusAction(payload);
             if (res.success) {
-                toast.success("Data saved successfully!");
+                toast.success("Timings saved");
             } else {
-                toast.error(res.error || "Error saving day status");
+                toast.error(res.error || "Timings could not be saved");
             }
         } catch (e) {
             console.error("[ManageTimings] Failed to save day status", e);
-            toast.error("Error saving day status");
+            toast.error("Timings could not be saved");
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -134,79 +146,60 @@ export default function CalendarComponent({
     }
 
     return (
-        <div className="flex items-center p-8 gap-12 bg-background justify-center rounded-2xl border border-border">
-            <div className="border border-border rounded-xl w-fit overflow-hidden">
-                <LocalizationProvider dateAdapter={AdapterDateFns}>
-                    <DateCalendar
-                        value={selectedDate}
-                        onChange={handleDateChange}
-                        shouldDisableDate={(date) => {
-                            if (isBefore(date, startOfDay(new Date()))) return true;
-                            return !isDayEnabled(date);
-                        }}
-                        sx={{
-                            ".Mui-selected": { color: "background", backgroundColor: "foreground!important" },
-                            ".Mui-selected:hover": { color: "background", backgroundColor: "foreground!important" },
-                            ".Mui-selected:focus, .Mui-selected:focus-visible": { color: "background", backgroundColor: "foreground!important", outline: "none" },
-                        }}
-                    />
-                </LocalizationProvider>
-            </div>
+        <div className="flex flex-col gap-8 rounded-2xl border border-border bg-background p-4 sm:p-6 md:flex-row md:items-start">
+            <Calendar
+                selected={selectedDate}
+                onSelect={handleDateChange}
+                minDate={startOfToday()}
+                isDateDisabled={(day) => !isDayEnabled(day)}
+                className="w-full shrink-0 rounded-xl border border-border p-3 md:w-80"
+            />
 
-            <div className="flex flex-col gap-8 w-1/2">
-                <div className="flex items-center justify-between w-full gap-5">
-                    <span className="text-lg font-semibold">Listing Status Today</span>
-                    <Switch
-                        checked={isListingActive}
-                        onChange={setIsListingActive}
-                        tone="success"
-                        styleVariant="bolt"
-                        variant="horizontal"
-                    />
+            <div className="flex min-w-0 flex-1 flex-col gap-6">
+                <div>
+                    <h3 className="text-lg font-semibold text-foreground">{format(selectedDate, "EEEE d MMMM")}</h3>
+                    <p className="text-sm text-muted-foreground">Change the hours for this day only.</p>
                 </div>
 
-                <div className="flex flex-col w-full">
-                    <span className="text-foreground text-lg font-semibold">Edit Timings</span>
+                <Switch
+                    label="Open for bookings"
+                    checked={isListingActive}
+                    onChange={setIsListingActive}
+                    disabled={loading}
+                    variant="horizontal"
+                />
+
+                <div className="grid grid-cols-2 gap-3">
                     {loading ? (
-                        <div className="flex space-x-4 mt-2">
-                            <div className="flex flex-col w-1/2 gap-2">
-                                <Skeleton className="w-24 h-5.75 rounded-full" />
-                                <Skeleton className="w-full h-10 rounded-xl" />
-                            </div>
-                            <div className="flex flex-col w-1/2 gap-2">
-                                <Skeleton className="w-24 h-5.75 rounded-full" />
-                                <Skeleton className="w-full h-10 rounded-xl" />
-                            </div>
-                        </div>
+                        <>
+                            <SelectSkeleton />
+                            <SelectSkeleton />
+                        </>
                     ) : (
-                        <div className="flex space-x-4 mt-2">
-                            <Input
-                                id="startTime"
-                                label="Start Time"
-                                type="time"
-                                value={startTime}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStartTime(e.target.value)}
-                                className="flex-1"
+                        <>
+                            <Select
+                                inputId="dayStart"
+                                label="Start"
+                                options={withCurrent(startTime)}
+                                value={withCurrent(startTime).find((option) => option.value === startTime) ?? null}
+                                onChange={(option) => option && setStartTime((option as SelectOption).value)}
+                                isDisabled={!isListingActive}
+                                size="sm"
                             />
-                            <Input
-                                id="endTime"
-                                label="End Time"
-                                type="time"
-                                value={endTime}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEndTime(e.target.value)}
-                                className="flex-1"
+                            <Select
+                                inputId="dayEnd"
+                                label="End"
+                                options={withCurrent(endTime)}
+                                value={withCurrent(endTime).find((option) => option.value === endTime) ?? null}
+                                onChange={(option) => option && setEndTime((option as SelectOption).value)}
+                                isDisabled={!isListingActive}
+                                size="sm"
                             />
-                        </div>
+                        </>
                     )}
                 </div>
 
-                <Button
-                    label="Save timings"
-                    onClick={handleSave}
-                    variant="default"
-                    size="lg"
-                    className="w-full rounded-xl text-sm font-bold"
-                />
+                <Button label="Save" onClick={handleSave} loading={isSaving} disabled={loading || isSaving} className="w-full sm:w-fit" />
             </div>
         </div>
     );

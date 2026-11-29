@@ -105,7 +105,9 @@ export function buildCSP(nonce?: string): string {
             'https://www.google-analytics.com',
             'https://www.googleadservices.com',
             'https://googleads.g.doubleclick.net',
-            'https://connect.facebook.net'
+            'https://connect.facebook.net',
+            'https://va.vercel-scripts.com',
+            'https://sdk.cashfree.com'
         ].filter(Boolean)
     }
 

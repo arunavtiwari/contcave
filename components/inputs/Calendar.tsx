@@ -1,9 +1,7 @@
-import "react-date-range/dist/styles.css";
-import "react-date-range/dist/theme/default.css";
-
+import { isSameDay, startOfToday } from "date-fns";
 import React from "react";
-import { Calendar as ReactDateRangeCalendar } from "react-date-range";
 
+import SharedCalendar from "@/components/ui/Calendar";
 import type { DayKey, OperationalDays } from "@/types/scheduling";
 
 type Props = {
@@ -81,27 +79,14 @@ export default function Calendar({
     return !(weekdayIdxMon0 >= start || weekdayIdxMon0 <= end);
   };
 
-  const handleChange = (newDate: unknown) => {
-    if (newDate instanceof Date && !Number.isNaN(newDate.getTime())) {
-      onChange(newDate);
-    } else {
-      onChange(null);
-    }
-  };
-
   return (
-    <div className="w-full">
-      <ReactDateRangeCalendar
-        date={value ?? undefined}
-        onChange={handleChange}
-        showDateDisplay={false}
-        showMonthAndYearPickers={false}
-        minDate={minDate ?? new Date()}
-        maxDate={maxDate}
-        disabledDates={disabledDates}
-        disabledDay={isDayDisabled}
-        color="#000000"
-      />
-    </div>
+    <SharedCalendar
+      selected={value ?? null}
+      onSelect={onChange}
+      minDate={minDate ?? startOfToday()}
+      maxDate={maxDate}
+      isDateDisabled={(day) => isDayDisabled(day) || disabledDates.some((blocked) => isSameDay(blocked, day))}
+      className="w-full p-4"
+    />
   );
 }
