@@ -27,7 +27,7 @@ The customer can be an individual (no GSTIN) or a business (with GSTIN). That on
 
 | Moment | Today | After | Why |
 |---|---|---|---|
-| Customer pays | Tax invoice **and** receipt voucher for the same money | **Receipt voucher** only, showing the GST on that payment | The shoot hasn't happened yet, so the money is an advance. GST is due when an advance arrives, and the receipt voucher is the document for it. CGST s.13, s.31(3)(d), Rule 50 |
+| Customer pays | Booking payment: tax invoice **and** receipt voucher for the same money. Extension and extra-charge payments: a tax invoice only, no receipt voucher | **Receipt voucher** only, for every payment, showing the GST on that payment | The shoot hasn't happened yet, so the money is an advance. GST is due when an advance arrives, and the receipt voucher is the document for it. CGST s.13, s.31(3)(d), Rule 50 |
 | Booking ends (marked complete) | Nothing | **One final tax invoice** for everything supplied (booking, extensions, extra hours), adjusting the advances | A service invoice may be issued after the service, within 30 days. One invoice per booking is cleaner. CGST s.31(2), Rule 47 |
 | Booking never marked complete | Nothing | An automatic job issues the final invoice after the session's end time | So no booking misses the 30-day limit. Rule 47 |
 
