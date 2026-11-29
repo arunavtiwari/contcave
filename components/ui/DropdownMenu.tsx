@@ -22,28 +22,31 @@ type ContentProps = ComponentProps<typeof Radix.Content> & MenuSurfaceProps;
 export function DropdownMenuContent({ className, surface, align = "end", sideOffset = MENU_OFFSET, ...props }: ContentProps) {
   return (
     <Radix.Portal>
-      <Radix.Content align={align} sideOffset={sideOffset} className={cn(menuSurface({ surface }), className)} {...props} />
+      <Radix.Content align={align} sideOffset={sideOffset} className={cn(menuSurface({ surface }), "min-w-32 rounded-xl p-1", className)} {...props} />
     </Radix.Portal>
   );
 }
 
 export function DropdownMenuSeparator({ className }: { className?: string }) {
-  return <Radix.Separator className={cn("mx-2 my-2 border-t border-neutral-300", className)} />;
+  return <Radix.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} />;
 }
 
-const itemVariants = cva("flex w-full cursor-pointer items-center text-left outline-none transition", {
-  variants: {
-    size: {
-      md: "min-h-11 gap-3 rounded-xl px-4 py-2.5 font-medium data-highlighted:bg-muted sm:min-h-0",
-      sm: "min-h-11 gap-2.5 rounded-lg px-3 py-2 text-xs font-medium data-highlighted:bg-muted sm:min-h-0",
+const itemVariants = cva(
+  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted",
+  {
+    variants: {
+      size: {
+        md: "text-sm",
+        sm: "text-xs",
+      },
+      tone: {
+        default: "text-foreground [&_svg]:text-muted-foreground",
+        destructive: "text-destructive data-highlighted:bg-destructive/10",
+      },
     },
-    tone: {
-      default: "text-foreground",
-      destructive: "text-destructive data-highlighted:bg-destructive/10",
-    },
-  },
-  defaultVariants: { size: "md", tone: "default" },
-});
+    defaultVariants: { size: "md", tone: "default" },
+  }
+);
 
 type ItemProps = VariantProps<typeof itemVariants> & {
   label: string;
@@ -53,14 +56,9 @@ type ItemProps = VariantProps<typeof itemVariants> & {
 };
 
 export function DropdownMenuItem({ label, icon: Icon, href, onSelect, size, tone }: ItemProps) {
-  const iconSize = size === "sm" ? 14 : 18;
   const content = (
     <>
-      {Icon && (
-        <span className="flex shrink-0 items-center justify-center">
-          <Icon size={iconSize} aria-hidden="true" />
-        </span>
-      )}
+      {Icon && <Icon size={size === "sm" ? 14 : 16} aria-hidden="true" className="shrink-0" />}
       <span className="leading-5">{label}</span>
     </>
   );
@@ -82,7 +80,7 @@ export function DropdownMenuRadioItem({ value, label, hint }: RadioItemProps) {
   return (
     <Radix.RadioItem
       value={value}
-      className="group flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 text-left text-sm text-foreground outline-none transition data-highlighted:bg-muted"
+      className="group relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted"
     >
       <FiCheck size={15} aria-hidden="true" className="shrink-0 opacity-0 group-data-[state=checked]:opacity-100" />
       <span className="min-w-0 flex-1">

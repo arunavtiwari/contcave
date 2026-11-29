@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Fragment, useState } from "react";
 import type { IconType } from "react-icons";
 import {
     FiAlertTriangle,
@@ -15,7 +15,7 @@ import { IoInformationCircleOutline } from "react-icons/io5";
 
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import { canCheckInNow, canMarkNoShowNow, hasSessionEnded } from "@/lib/reservation/status";
 import { SafeReservation } from "@/types/reservation";
 
@@ -240,16 +240,17 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
                             className="w-10 h-10 p-0 flex items-center justify-center shrink-0 cursor-pointer"
                         />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent surface="card" side="top" sideOffset={6} className="min-w-48" onClick={(e) => e.stopPropagation()}>
-                        {menuItems.map((item) => (
-                            <DropdownMenuItem
-                                key={item.label}
-                                size="sm"
-                                tone={item.isDestructive ? "destructive" : "default"}
-                                label={item.label}
-                                icon={item.icon}
-                                onSelect={item.onClick}
-                            />
+                    <DropdownMenuContent side="top" sideOffset={6} className="min-w-48" onClick={(e) => e.stopPropagation()}>
+                        {menuItems.map((item, index) => (
+                            <Fragment key={item.label}>
+                                {item.isDestructive && index > 0 && !menuItems[index - 1].isDestructive && <DropdownMenuSeparator />}
+                                <DropdownMenuItem
+                                    tone={item.isDestructive ? "destructive" : "default"}
+                                    label={item.label}
+                                    icon={item.icon}
+                                    onSelect={item.onClick}
+                                />
+                            </Fragment>
                         ))}
                     </DropdownMenuContent>
                 </DropdownMenu>

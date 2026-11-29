@@ -53,8 +53,7 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="min-w-72 p-2">
-          <div className="flex flex-col gap-1">
+      <DropdownMenuContent className="min-w-56">
             {currentUser ? (
               <>
                 <DropdownMenuItem href="/dashboard/bookings" label="My Bookings" icon={FiCalendar} />
@@ -76,7 +75,6 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
                 <DropdownMenuItem onSelect={() => uiStore.onOpen("register")} label="Sign up" icon={FiUserPlus} />
               </>
             )}
-          </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -17,24 +17,21 @@ function HeartButton({ listingId, currentUser }: Props) {
   });
 
   return (
-    <div
+    <button
+      type="button"
+      aria-label={hasFavorite ? "Remove from saved" : "Save"}
+      aria-pressed={hasFavorite}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        toggleFavorite(e);
+        toggleFavorite();
       }}
-      className=" relative hover:opacity-80 transition cursor-pointer"
+      className="relative -m-2.5 flex size-11 cursor-pointer items-center justify-center rounded-full border border-transparent outline-none transition hover:opacity-80 focus-visible:border-white"
       data-testid="heart-button"
     >
-      <AiOutlineHeart
-        size={28}
-        className="fill-white absolute -top-0.5 -right-0.5"
-      />
-      <AiFillHeart
-        size={24}
-        className={hasFavorite ? "fill-rose-500" : "fill-neutral-500/70"}
-      />
-    </div>
+      <AiOutlineHeart size={28} aria-hidden="true" className="absolute fill-white" />
+      <AiFillHeart size={24} aria-hidden="true" className={hasFavorite ? "relative fill-rose-500" : "relative fill-neutral-500/70"} />
+    </button>
   );
 }
 
