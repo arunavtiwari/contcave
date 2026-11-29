@@ -1,6 +1,7 @@
 import type { IconType } from "react-icons";
 import { LuBuilding2, LuLightbulb, LuRuler, LuUsers } from "react-icons/lu";
 
+import Pill from "@/components/ui/Pill";
 import {
     type EquipmentItem,
     type EquipmentPolicy,
@@ -33,11 +34,16 @@ export default function ListingQuickFacts({ carpetArea, maximumPax, access, equi
     ].filter((fact): fact is Fact => fact !== null);
 
     return (
-        <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-foreground" aria-label="Quick facts">
-            {facts.map(({ icon: Icon, label, caution }) => (
-                <li key={label} className="flex items-center gap-2">
-                    <Icon size={16} aria-hidden="true" className={cn("shrink-0", caution ? "text-warning" : "text-muted-foreground")} />
-                    {label}
+        <ul className="flex flex-wrap gap-2" aria-label="Quick facts">
+            {facts.map(({ icon, label, caution }) => (
+                <li key={label}>
+                    <Pill
+                        icon={icon}
+                        label={label}
+                        variant="secondary"
+                        size="md"
+                        className={cn("tracking-normal [&>svg]:size-3.5", caution ? "[&>svg]:text-warning" : "[&>svg]:text-muted-foreground")}
+                    />
                 </li>
             ))}
         </ul>
