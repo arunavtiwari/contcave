@@ -40,7 +40,7 @@ export default function DashboardSidebarWrapper({
     }
 
     return (
-        <div className="flex-1 w-full max-w-360 mx-auto flex flex-col sm:flex-row px-4 sm:px-8">
+        <div className="mx-auto flex min-h-0 w-full max-w-360 flex-1 flex-col px-4 sm:flex-row sm:px-8">
             {showSidebar && (
                 <React.Suspense fallback={<div className="min-w-56" />}>
                     <Sidebar
@@ -51,7 +51,7 @@ export default function DashboardSidebarWrapper({
                 </React.Suspense>
             )}
             <div
-                className={`flex min-w-0 flex-col flex-1 w-full gap-8 border-border overflow-hidden ${
+                className={`flex min-h-0 min-w-0 flex-col flex-1 w-full gap-8 border-border overflow-hidden ${
                     showSidebar ? "pt-0 pb-6 sm:pl-6 sm:pt-8 sm:border-l" : "py-5 sm:py-8"
                 }`}
             >

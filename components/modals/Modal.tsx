@@ -61,6 +61,10 @@ function Modal({
       onOpenChange={(open) => !open && close()}
       modalOnly
       data-testid={testId}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+      }}
       overlayClassName={cn(
         nestedModal ? "bg-foreground/20 backdrop-blur-sm" : "bg-foreground/60",
         !nestedModal && isLoading && "backdrop-blur-md"
