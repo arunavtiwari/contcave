@@ -4,7 +4,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } f
 import Button from '@/components/ui/Button';
 import Checkbox from '@/components/ui/Checkbox';
 
-export type AgreementPdfMeta = { storageRef: string; public_id: string };
+type AgreementPdfMeta = { storageRef: string; public_id: string };
 export type TermsRef = { generateAndUploadPdf: (listingId: string) => Promise<AgreementPdfMeta> };
 
 export interface SignatureMeta {

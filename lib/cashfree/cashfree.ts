@@ -2,7 +2,6 @@ import "server-only";
 
 import axios from "axios";
 import crypto from "crypto";
-import { formatInTimeZone } from "date-fns-tz";
 
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { getFixieProxyAgent } from "@/lib/fixie-proxy";
@@ -17,12 +16,12 @@ export class CashfreeVendorNotFoundError extends Error {
     }
 }
 
-export function cfEnv(): CFEnv {
+function cfEnv(): CFEnv {
     const v = (process.env.CASHFREE_ENV || "SANDBOX").toUpperCase();
     return v === "PRODUCTION" ? "PRODUCTION" : "SANDBOX";
 }
 
-export function cfBaseURL() {
+function cfBaseURL() {
     return cfEnv() === "PRODUCTION"
         ? "https://api.cashfree.com/pg"
         : "https://sandbox.cashfree.com/pg";
@@ -36,12 +35,6 @@ export function cfVerificationBaseURL() {
 
 export function cfSplitBaseURL() {
     return cfBaseURL() + "/easy-split";
-}
-
-function cfApiV2BaseURL() {
-    return cfEnv() === "PRODUCTION"
-        ? "https://api.cashfree.com/api/v2"
-        : "https://test.cashfree.com/api/v2";
 }
 
 export function cfPgHeaders(): Record<string, string> {
@@ -377,101 +370,6 @@ export async function cfUpdateVendor(vendorId: string, payload: {
     }
 }
 
-
-export async function cfOnDemandTransfer(params: {
-    vendor_id: string;
-    amount: number;
-    transfer_id: string;
-    remarks?: string;
-}) {
-    const vendorId = params.vendor_id.trim();
-    const transferId = params.transfer_id.trim();
-    if (!vendorId) throw new Error("Vendor ID is required");
-    if (!transferId) throw new Error("Transfer ID is required");
-    if (!Number.isFinite(params.amount) || params.amount <= 0) {
-        throw new Error("Transfer amount must be greater than zero");
-    }
-
-    const url = `${cfSplitBaseURL()}/vendors/${encodeURIComponent(vendorId)}/transfer`;
-    const httpsAgent = getFixieProxyAgent();
-
-    try {
-        const res = await axios.post(url, {
-            transfer_from: "MERCHANT",
-            transfer_type: "ON_DEMAND",
-            transfer_amount: params.amount,
-            remark: params.remarks || "",
-            tags: {
-                transfer_id: transferId,
-            },
-        }, {
-            headers: {
-                ...cfPgHeaders(),
-                "x-idempotency-key": transferId,
-            },
-            httpsAgent,
-            timeout: 30000
-        });
-
-        return res.data;
-    } catch (error: unknown) {
-        let errorMessage = "On-demand transfer failed";
-        if (axios.isAxiosError(error)) {
-            const status = error.response?.status;
-            const data = error.response?.data;
-            errorMessage = data?.message || error.message;
-            console.error(`[Cashfree Transfer] Error (${status}):`, JSON.stringify(data));
-        } else if (error instanceof Error) {
-            errorMessage = error.message;
-        }
-        throw new Error(errorMessage);
-    }
-}
-
-export async function cfSetVendorSettlementEligibilityDate(params: {
-    orderId: string;
-    vendorId: string;
-    settlementEligibilityDate: Date;
-}) {
-    const orderId = params.orderId.trim();
-    const vendorId = params.vendorId.trim();
-    if (!orderId) throw new Error("Order ID is required");
-    if (!vendorId) throw new Error("Vendor ID is required");
-    if (!Number.isFinite(params.settlementEligibilityDate.getTime())) {
-        throw new Error("Settlement eligibility date is invalid");
-    }
-
-    const url = `${cfApiV2BaseURL()}/easy-split/orders/${encodeURIComponent(orderId)}/settlement-eligibility/vendors/${encodeURIComponent(vendorId)}`;
-    const httpsAgent = getFixieProxyAgent();
-    const settlementEligibilityDateUpdate = formatInTimeZone(
-        params.settlementEligibilityDate,
-        "Asia/Kolkata",
-        "yyyy-MM-dd HH:mm:ss",
-    );
-
-    try {
-        const res = await axios.put(url, {
-            settlementEligibilityDateUpdate,
-        }, {
-            headers: cfPgHeaders(),
-            httpsAgent,
-            timeout: 30000
-        });
-
-        return res.data;
-    } catch (error: unknown) {
-        let errorMessage = "Settlement eligibility update failed";
-        if (axios.isAxiosError(error)) {
-            const status = error.response?.status;
-            const data = error.response?.data;
-            errorMessage = data?.message || error.message;
-            console.error(`[Cashfree SettlementEligibility] Error (${status}):`, JSON.stringify(data));
-        } else if (error instanceof Error) {
-            errorMessage = error.message;
-        }
-        throw new Error(errorMessage);
-    }
-}
 
 export async function cfFetchOrder(orderId: string) {
     const normalizedOrderId = orderId.trim();

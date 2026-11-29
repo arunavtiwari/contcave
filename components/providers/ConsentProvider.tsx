@@ -11,7 +11,7 @@ const consentSchema = z.object({
     marketing: z.boolean().default(false),
 });
 
-export type ConsentState = z.infer<typeof consentSchema>;
+type ConsentState = z.infer<typeof consentSchema>;
 
 interface ConsentContextType {
     consent: ConsentState;

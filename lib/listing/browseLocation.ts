@@ -11,7 +11,7 @@ import { isLatLng, type LatLng } from "@/lib/geo";
  */
 export const BROWSE_LOCATION_SOURCES = ["gps", "search", "recent", "popular"] as const;
 
-export type BrowseLocationSource = (typeof BROWSE_LOCATION_SOURCES)[number];
+type BrowseLocationSource = (typeof BROWSE_LOCATION_SOURCES)[number];
 
 export type BrowseLocation = {
     label: string;
@@ -25,8 +25,8 @@ export type BrowseLocation = {
 
 export const browseLatLng = (location: BrowseLocation): LatLng => [location.lat, location.lng];
 
-export const RECENT_LOCATIONS_STORAGE_KEY = "cc_recent_locations";
-export const MAX_RECENT_LOCATIONS = 3;
+const RECENT_LOCATIONS_STORAGE_KEY = "cc_recent_locations";
+const MAX_RECENT_LOCATIONS = 3;
 
 /** Shown when the picker opens with an empty input. Edit this list to change the chips. */
 export const POPULAR_AREAS: ReadonlyArray<{ label: string; secondary: string; latlng: LatLng }> = [

@@ -13,7 +13,7 @@ function getCashfree(mode: "sandbox" | "production") {
   return cashfreePromise;
 }
 
-export type PaymentLine = {
+type PaymentLine = {
   name: string;
   detail: string;
   amount: number;

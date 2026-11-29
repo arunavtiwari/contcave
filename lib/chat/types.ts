@@ -1,4 +1,4 @@
-export interface ChatListingSummary {
+interface ChatListingSummary {
   title: string;
   imageSrc: string[];
 }
@@ -19,7 +19,7 @@ export interface ChatBooking {
   messages: ChatPersistedMessage[];
 }
 
-export interface ChatPersistedMessage {
+interface ChatPersistedMessage {
   id: string;
   text: string;
   senderId: string | null;

@@ -7,4 +7,3 @@ export const billingSchema = z.object({
   isDefault: z.boolean().default(false),
 });
 
-export type BillingSchema = z.infer<typeof billingSchema>;

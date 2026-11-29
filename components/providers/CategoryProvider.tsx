@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useMemo, useState } from "react";
 
 interface CategoryContextType {
     category: string;
@@ -36,12 +36,3 @@ export const CategoryProvider: React.FC<CategoryProviderProps> = ({ children }) 
 
 // --- Hook ---
 
-export const useCategory = (): CategoryContextType => {
-    const context = useContext(CategoryContext);
-
-    if (!context) {
-        throw new Error("useCategory must be used within a CategoryProvider");
-    }
-
-    return context;
-};

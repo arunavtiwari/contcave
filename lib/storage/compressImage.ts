@@ -1,4 +1,4 @@
-export const MAX_IMAGE_DIMENSION = 2560;
+const MAX_IMAGE_DIMENSION = 2560;
 const WEBP_QUALITY = 0.82;
 const JPEG_QUALITY = 0.85;
 

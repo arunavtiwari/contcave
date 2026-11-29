@@ -17,7 +17,7 @@ Font.register({
   ],
 });
 
-export type InvoiceDocumentType =
+type InvoiceDocumentType =
   | "CUSTOMER_STUDIO_TAX_INVOICE"
   | "CUSTOMER_ARKANET_TAX_INVOICE"
   | "OWNER_MONTHLY_COMMISSION_INVOICE"

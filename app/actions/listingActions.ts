@@ -129,7 +129,7 @@ export type AdminListingReviewPage = {
     city: string;
 };
 
-export async function getAdminListingReviews(status?: AdminListingStatus, listingId?: string) {
+async function getAdminListingReviews(status?: AdminListingStatus, listingId?: string) {
     try {
         const currentUser = await getCurrentUser();
         if (!currentUser || !can(currentUser.role, "listings.manage")) {
@@ -389,10 +389,6 @@ export async function getAdminListingReviewDetail(listingId: string) {
     if (!/^[a-f\d]{24}$/i.test(listingId)) throw new Error("Invalid listing ID");
     const listings = await getAdminListingReviews(undefined, listingId);
     return listings[0] || null;
-}
-
-export async function getPendingListings() {
-    return getAdminListingReviews("PENDING");
 }
 
 export async function getBlocksAction(listingId: string) {

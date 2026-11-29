@@ -15,6 +15,13 @@ const INDEXES = {
   Invoice: [
     { name: "Invoice_transactionIds_idx", key: { transactionIds: 1 } },
   ],
+  AppSetting: [
+    { name: "AppSetting_key_key", key: { key: 1 }, unique: true },
+  ],
+  AiUsageEvent: [
+    { name: "AiUsageEvent_createdAt_idx", key: { createdAt: 1 } },
+    { name: "AiUsageEvent_feature_createdAt_idx", key: { feature: 1, createdAt: 1 } },
+  ],
   InvoiceSeriesCode: [
     { name: "InvoiceSeriesCode_ownerId_key", key: { ownerId: 1 }, unique: true },
     { name: "InvoiceSeriesCode_code_key", key: { code: 1 }, unique: true },

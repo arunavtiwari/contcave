@@ -1,5 +1,5 @@
 import type { IconType } from "react-icons";
-import { LuCalendarCheck, LuLayers, LuScrollText, LuUserCog, LuUsers } from "react-icons/lu";
+import { LuCalendarCheck, LuLayers, LuScrollText, LuSparkles, LuUserCog, LuUsers } from "react-icons/lu";
 
 import { can, type Permission } from "@/lib/user/permissions";
 import type { UserRole } from "@/types/user";
@@ -28,6 +28,12 @@ const NAV_ITEMS = [
         href: "/admin/dashboard/users",
         icon: LuUserCog,
         permission: "users.manage",
+    },
+    {
+        name: "Spot",
+        href: "/admin/dashboard/spot",
+        icon: LuSparkles,
+        permission: "spot.manage",
     },
     {
         name: "Job Logs",

@@ -22,7 +22,7 @@ declare global {
     }
 }
 
-export interface CAPIUserData {
+interface CAPIUserData {
     em?: string;
     ph?: string;
     client_ip_address?: string;

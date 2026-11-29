@@ -8,13 +8,11 @@ import { PostBookingService } from "@/lib/post-booking/service";
 import { ReservationService } from "@/lib/reservation/service";
 import {
     additionalChargeIdSchema,
-    cancelReservationSchema,
     checkBookingSchema,
     createAdditionalChargeSchema,
     createExtensionRequestSchema,
     deleteReservationSchema,
     extensionRequestIdSchema,
-    recordRefundSchema,
     reservationIdSchema,
     updateAdditionalChargeSchema,
     updateReservationSchema
@@ -23,7 +21,7 @@ import { UserRole } from "@/types/user";
 
 const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID");
 
-export async function getPublicReservationSlots(listingId: string) {
+async function getPublicReservationSlots(listingId: string) {
     const parsed = objectIdSchema.safeParse(listingId);
     if (!parsed.success) return [];
     return await ReservationService.getPublicReservationSlots(parsed.data);
@@ -40,34 +38,12 @@ export async function getReservations(params: { listingId?: string }) {
     return await getPublicReservationSlots(params.listingId);
 }
 
-export const cancelReservationAction = createAction(
-    cancelReservationSchema,
-    { requireAuth: true },
-    async (data, { user }) => {
-        await ReservationService.cancel(data.reservationId, user.id);
-        revalidatePath("/dashboard/reservations");
-        revalidatePath("/dashboard/bookings");
-        return { success: true };
-    }
-);
-
 export const updateReservationAction = createAction(
     updateReservationSchema,
     { requireAuth: true },
     async (data, { user }) => {
         await ReservationService.updateStatus(data.reservationId, user.id, data.status, data.rejectReason, user.role === UserRole.ADMIN);
         revalidatePath("/dashboard/reservations");
-        return { success: true };
-    }
-);
-
-export const approveReservationAction = createAction(
-    reservationIdSchema,
-    { requireAuth: true },
-    async (data, { user }) => {
-        await ReservationService.approve(data.reservationId, user.id, user.role === UserRole.ADMIN);
-        revalidatePath("/dashboard/reservations");
-        revalidatePath("/dashboard/bookings");
         return { success: true };
     }
 );
@@ -187,17 +163,6 @@ export const updateAdditionalChargeAction = createAction(
     }
 );
 
-export const rejectAdditionalChargeAction = createAction(
-    additionalChargeIdSchema,
-    { requireAuth: true },
-    async (data, { user }) => {
-        await PostBookingService.rejectAdditionalCharge(data.additionalChargeId, user.id);
-        revalidatePath("/dashboard/bookings");
-        revalidatePath("/dashboard/reservations");
-        return { success: true };
-    }
-);
-
 export const createExtensionPaymentLinkAction = createAction(
     extensionRequestIdSchema,
     { requireAuth: true },
@@ -213,24 +178,6 @@ export const createChargePaymentLinkAction = createAction(
     async (data, { user }) => {
         const paymentUrl = await PostBookingService.createChargePaymentLinkForCustomer(data.additionalChargeId, user.id);
         return { paymentUrl };
-    }
-);
-
-export const recordRefundAction = createAction(
-    recordRefundSchema,
-    { requireAuth: true, allowedRoles: [UserRole.ADMIN] },
-    async (data, { user }) => {
-        await ReservationService.recordRefund({
-            reservationId: data.reservationId,
-            adminId: user.id,
-            status: data.status,
-            amount: data.amount,
-            note: data.note,
-        });
-        revalidatePath("/admin/dashboard/bookings");
-        revalidatePath("/dashboard/bookings");
-        revalidatePath("/dashboard/reservations");
-        return { success: true };
     }
 );
 

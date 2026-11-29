@@ -28,7 +28,7 @@ export function guestBookingToken(paymentRef: string): string {
     return crypto.createHmac("sha256", guestSigningKey()).update(paymentRef).digest("base64url");
 }
 
-export function isValidGuestBookingToken(paymentRef: string, token: string | null | undefined): boolean {
+function isValidGuestBookingToken(paymentRef: string, token: string | null | undefined): boolean {
     if (!token || !paymentRef) return false;
     const expected = Buffer.from(guestBookingToken(paymentRef));
     const provided = Buffer.from(token);

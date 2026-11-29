@@ -2,7 +2,7 @@ import { TimeHM } from "@/types/scheduling";
 
 const IST_OFFSET_MIN = 5 * 60 + 30;
 
-export const toISTDateParts = (d: Date) => {
+const toISTDateParts = (d: Date) => {
     const utc = d.getTime() + d.getTimezoneOffset() * 60000;
     const ist = new Date(utc + IST_OFFSET_MIN * 60000);
     return {
@@ -14,18 +14,12 @@ export const toISTDateParts = (d: Date) => {
     };
 };
 
-export const istSameDay = (a: Date, b: Date) => {
-    const A = toISTDateParts(a);
-    const B = toISTDateParts(b);
-    return A.y === B.y && A.m === B.m && A.d === B.d;
-};
-
 export const istToDateOnly = (d: Date) => {
     const p = toISTDateParts(d);
     return new Date(p.y, p.m, p.d);
 };
 
-export const parseLabel = (label: string) => {
+const parseLabel = (label: string) => {
     const m = label.match(/^\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i);
     if (!m) return { hours: 0, minutes: 0 };
     let h = parseInt(m[1], 10);
@@ -50,12 +44,7 @@ export const dateFromLabel = (base: Date, label: string) => {
     );
 };
 
-export const hhmmToMinutes = (hm: TimeHM) => {
-    const [h, m] = hm.split(":").map((n) => parseInt(n, 10));
-    return h * 60 + m;
-};
-
-export const ampmToMinutes = (label: string): number => {
+const ampmToMinutes = (label: string): number => {
     const m = label.match(/^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i);
     if (!m) return NaN;
     let h = Number(m[1]);
@@ -78,19 +67,6 @@ export const labelToMinutes = (s?: string | null): number => {
 /** Treat midnight (0 min) as end-of-day (1440 min) when used as a range end boundary. */
 export const asEndOfDayMinutes = (minutes: number): number =>
     minutes === 0 ? 1440 : minutes;
-
-/** Rounded-up IST minute of day. Returns 1440 when rounding crosses into tomorrow. */
-export const getRoundedNowISTMinutes = (): number => {
-    const parts = toISTDateParts(new Date());
-    return parts.hh * 60 + parts.mm + (15 - (parts.mm % 15));
-};
-
-export const getRoundedNowIST_HHMM = (): TimeHM => {
-    const roundedMinutes = getRoundedNowISTMinutes();
-    const hh = Math.floor((roundedMinutes % 1440) / 60);
-    const mm = roundedMinutes % 60;
-    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}` as TimeHM;
-};
 
 export const toHHMM = (input: unknown): TimeHM | null => {
     const fromDate = (d: Date): TimeHM | null => {

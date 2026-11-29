@@ -45,7 +45,7 @@ export const BOOKING_COLUMNS: ReadonlyArray<BookingColumn> = [
 
 const HOST_COLUMN = "Host";
 
-export const bookingColumns = (showHost: boolean) =>
+const bookingColumns = (showHost: boolean) =>
   showHost ? BOOKING_COLUMNS : BOOKING_COLUMNS.filter((column) => column.label !== HOST_COLUMN);
 
 export function BookingsTableHeader({ columns = BOOKING_COLUMNS }: { columns?: ReadonlyArray<BookingColumn> }) {

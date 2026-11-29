@@ -1,6 +1,4 @@
-import type { TransactionStatus } from '@prisma/client';
-
-export type TransactionDisplayStatus = 'Pending' | 'Successful' | 'Failed' | 'Refunded';
+type TransactionDisplayStatus = 'Pending' | 'Successful' | 'Failed' | 'Refunded';
 
 export interface Transaction {
     id: string;
@@ -24,31 +22,3 @@ export interface Transaction {
     invoiceNumber?: string;
 }
 
-export interface CreateTransactionData {
-    userId: string;
-    reservationId?: string;
-    listingId?: string;
-    amount: number;
-    description?: string;
-    customerPhone?: string;
-    customerEmail?: string;
-}
-
-export interface TransactionFilters {
-    status?: TransactionStatus;
-    dateFrom?: string;
-    dateTo?: string;
-    search?: string;
-    page?: number;
-    limit?: number;
-}
-
-export interface TransactionResponse {
-    transactions: Transaction[];
-    pagination: {
-        page: number;
-        limit: number;
-        total: number;
-        totalPages: number;
-    };
-}

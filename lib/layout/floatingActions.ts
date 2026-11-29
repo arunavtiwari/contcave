@@ -2,7 +2,7 @@ export type FloatingActionsMode = "full" | "compact" | "hidden";
 
 export type Box = { top: number; right: number; bottom: number; left: number };
 
-export const FLOATING_CLEARANCE = 12;
+const FLOATING_CLEARANCE = 12;
 
 export const FLOATING_OBSTACLE_ATTRIBUTE = "data-floating-obstacle";
 

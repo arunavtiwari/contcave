@@ -29,7 +29,7 @@ export type ConsentModeState = {
     analytics_storage: "granted" | "denied";
 };
 
-export function consentModeState(consent: Pick<StoredConsent, "analytics" | "marketing">): ConsentModeState {
+function consentModeState(consent: Pick<StoredConsent, "analytics" | "marketing">): ConsentModeState {
     const ads = consent.marketing ? "granted" : "denied";
     return {
         ad_storage: ads,
@@ -424,24 +424,6 @@ export function trackLogin(method: "email" | "google") {
         method,
         ...trackingContext(),
     });
-}
-
-/** Studio search submitted from the search modal. */
-export function trackSearch(params: { place?: string | null; date?: string | null; hasSets?: boolean }) {
-    const eventId = generateEventId();
-    const searchTerm = params.place?.slice(0, 100) || "";
-    pushTrackedEvent({
-        event: "search",
-        event_id: eventId,
-        search_term: searchTerm || "(any location)",
-        ...(params.date ? { search_date: params.date } : {}),
-        search_has_sets: !!params.hasSets,
-        ...trackingContext(),
-    });
-    trackMetaEvent(MetaStandardEvent.Search, {
-        ...(searchTerm ? { search_string: searchTerm } : {}),
-        content_type: "product",
-    }, eventId);
 }
 
 /** Studio saved to favourites. Removing a favourite is not tracked. */

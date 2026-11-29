@@ -40,10 +40,8 @@ export const EQUIPMENT_PRICING = ["included", "paid", "on_request"] as const;
 export type EquipmentPricing = (typeof EQUIPMENT_PRICING)[number];
 
 export const EQUIPMENT_PRICE_UNITS = ["per_booking", "per_hour"] as const;
-export type EquipmentPriceUnit = (typeof EQUIPMENT_PRICE_UNITS)[number];
 
 export const LIFT_TYPES = ["none", "passenger", "goods"] as const;
-export type LiftType = (typeof LIFT_TYPES)[number];
 
 export const PARKING_TYPES = ["free_onsite", "paid_onsite", "street", "none"] as const;
 export type ParkingType = (typeof PARKING_TYPES)[number];
@@ -54,9 +52,6 @@ export const PARKING_LABELS: Record<ParkingType, string> = {
     street: "Street parking",
     none: "No parking",
 };
-
-export const DETAILS_STATUSES = ["missing", "extracted", "confirmed"] as const;
-export type DetailsStatusValue = (typeof DETAILS_STATUSES)[number];
 
 export type EquipmentItem = {
     id: string;
@@ -80,7 +75,7 @@ export type ListingAccess = {
     loadInNote?: string | null;
 };
 
-export type ListingDetailsStatus = {
+type ListingDetailsStatus = {
     equipment?: string | null;
     access?: string | null;
     confirmedAt?: Date | string | null;
@@ -100,17 +95,17 @@ export type EquipmentFields = {
 const isCategory = (value: string): value is EquipmentCategory =>
     (EQUIPMENT_CATEGORIES as readonly string[]).includes(value);
 
-export const categoryOf = (item: Pick<EquipmentItem, "category">): EquipmentCategory =>
+const categoryOf = (item: Pick<EquipmentItem, "category">): EquipmentCategory =>
     isCategory(item.category) ? item.category : "other";
 
-export const isPolicy = (value: string | null | undefined): value is EquipmentPolicy =>
+const isPolicy = (value: string | null | undefined): value is EquipmentPolicy =>
     !!value && (EQUIPMENT_POLICIES as readonly string[]).includes(value);
 
 /**
  * Whether a viewer should see a block. Public visitors only see confirmed data; extracted
  * (machine-proposed) data stays visible to the owner and admins until someone confirms it.
  */
-export function detailsVisible(
+function detailsVisible(
     status: string | null | undefined,
     viewer: { isOwnerOrAdmin: boolean }
 ): boolean {
@@ -137,7 +132,7 @@ export function visibleAccess(listing: EquipmentFields, viewer: { isOwnerOrAdmin
     return hasAny ? access : null;
 }
 
-export const includedLightingUnits = (items: EquipmentItem[]) =>
+const includedLightingUnits = (items: EquipmentItem[]) =>
     items
         .filter((item) => item.pricing === "included" && categoryOf(item) === "lighting")
         .reduce((sum, item) => sum + Math.max(1, item.quantity || 1), 0);
@@ -224,7 +219,7 @@ export const EQUIPMENT_REVEAL_EVENT = "contcave:equipment-reveal";
 export const addonIdFor = (item: Pick<EquipmentItem, "id" | "legacyAddonId">) => item.legacyAddonId || item.id;
 
 /** Paid, per-booking equipment in the add-on shape the booking flow already understands. */
-export function paidEquipmentAsAddons(items: EquipmentItem[] | null | undefined): Addon[] {
+function paidEquipmentAsAddons(items: EquipmentItem[] | null | undefined): Addon[] {
     return (items ?? [])
         .filter((item) => item.pricing === "paid" && item.price != null && item.priceUnit !== "per_hour")
         .map((item) => ({
@@ -258,7 +253,7 @@ export function bookableAddons<T extends { id?: string | null }>(
  * Card and filter discovery features stay off until enough live listings are backfilled
  * (the rollout target is 70% with confirmed data). Flip NEXT_PUBLIC_EQUIPMENT_DISCOVERY to enable.
  */
-export const EQUIPMENT_DISCOVERY_ENABLED = process.env.NEXT_PUBLIC_EQUIPMENT_DISCOVERY === "true";
+const EQUIPMENT_DISCOVERY_ENABLED = process.env.NEXT_PUBLIC_EQUIPMENT_DISCOVERY === "true";
 
 /** Card chip rule: confirmed equipment, included with every booking, with at least one light. */
 export function hasLightsIncluded(listing: EquipmentFields): boolean {

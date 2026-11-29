@@ -14,13 +14,6 @@ function getConfiguredPublicBase(): URL {
   return parsed;
 }
 
-export function buildR2PublicUrl(key: string): string {
-  const base = getConfiguredPublicBase();
-  const basePath = base.pathname.replace(/\/+$/, "");
-  const encodedKey = key.split("/").filter(Boolean).map(encodeURIComponent).join("/");
-  return `${base.origin}${basePath}/${encodedKey}`;
-}
-
 export function isTrustedR2PublicUrl(value: string): boolean {
   try {
     const base = getConfiguredPublicBase();

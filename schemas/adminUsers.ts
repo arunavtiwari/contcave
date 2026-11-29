@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { USER_ROLE_TABS } from "@/lib/admin/userRoles";
 import { STAFF_ROLES } from "@/lib/user/permissions";
-import { userIdSchema } from "@/schemas/common";
+import { objectIdSchema } from "@/schemas/common";
 
 export const inviteStaffSchema = z.object({
     name: z.string().trim().min(2, "Enter a name").max(80),
@@ -12,11 +12,11 @@ export const inviteStaffSchema = z.object({
 export type InviteStaffInput = z.infer<typeof inviteStaffSchema>;
 
 export const changeUserRoleSchema = z.object({
-    userId: userIdSchema,
+    userId: objectIdSchema,
     change: z.enum([...STAFF_ROLES, "revoke"]),
 });
 
-export const staffUserSchema = z.object({ userId: userIdSchema });
+export const staffUserSchema = z.object({ userId: objectIdSchema });
 
 export const adminUsersQuerySchema = z.object({
     tab: z.enum(USER_ROLE_TABS).catch("all"),

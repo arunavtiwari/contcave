@@ -20,7 +20,4 @@ export const deleteReviewSchema = z.object({
     listingId: z.string().min(1, "Listing ID is required"),
 });
 
-export type CreateReviewSchema = z.infer<typeof createReviewSchema>;
-export type WhatsAppReviewSchema = z.infer<typeof whatsAppReviewSchema>;
-export type DeleteReviewSchema = z.infer<typeof deleteReviewSchema>;
 

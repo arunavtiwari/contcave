@@ -8,6 +8,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { AutoParseableOutputFormat } from "@anthropic-ai/sdk/lib/parser";
 import { z } from "zod";
 
+import { type AiFeature, recordAiUsage, tokenUsageOf } from "@/lib/ai/usage";
+
 export const CLAUDE_MODEL = "claude-haiku-5-5";
 
 export class AiUnavailableError extends Error {}
@@ -25,6 +27,8 @@ export const aiCacheKey = (...prompts: string[]) =>
     `${CLAUDE_MODEL}:${createHash("sha256").update(prompts.join("\u0000")).digest("hex").slice(0, 16)}`;
 
 type JsonRequest<Schema extends z.ZodType> = {
+    feature: AiFeature;
+    conversationId?: string;
     label: string;
     system: string;
     input: string;
@@ -50,6 +54,7 @@ async function requestJson<Parsed>(request: JsonRequest<z.ZodType>, format: Auto
         },
         { timeout: request.timeoutMs, maxRetries: 1, signal: request.signal },
     );
+    await recordAiUsage({ feature: request.feature, model: CLAUDE_MODEL, usage: tokenUsageOf(response.usage), conversationId: request.conversationId });
     if (response.stop_reason === "refusal") throw new AiUnavailableError(`Claude ${request.label}: request declined`);
     if (response.parsed_output == null) throw new Error(`Claude ${request.label}: no structured output (stop: ${response.stop_reason})`);
     return response.parsed_output as Parsed;

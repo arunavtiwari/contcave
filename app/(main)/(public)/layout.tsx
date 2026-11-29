@@ -1,8 +1,8 @@
 import FloatingActions from "@/components/layout/FloatingActions";
 import PublicPageShell from "@/components/layout/PublicPageShell";
-import { conciergeEnabled } from "@/lib/concierge/config";
+import { spotEnabled } from "@/lib/spot/config";
 
-export default function PublicLayout({
+export default async function PublicLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -10,7 +10,7 @@ export default function PublicLayout({
   return (
     <>
       <PublicPageShell>{children}</PublicPageShell>
-      <FloatingActions spot={conciergeEnabled()} />
+      <FloatingActions spot={await spotEnabled()} />
     </>
   );
 }

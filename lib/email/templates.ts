@@ -730,7 +730,7 @@ export async function sendCuratedOutreachEmail(input: {
     });
 }
 
-export function getReservationFailedTemplate(
+function getReservationFailedTemplate(
     name: string,
     orderId: string,
 ): string {

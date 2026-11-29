@@ -53,7 +53,7 @@ const signatureImageSchema = z.string().max(1_400_000, "Signature image is too l
     }
 }, "Signature must be a PNG or JPEG image");
 
-export const imageSchema = temporaryMediaUrlSchema;
+const imageSchema = temporaryMediaUrlSchema;
 
 export const locationSchema = z.object({
     latlng: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]),
@@ -75,12 +75,12 @@ export const locationSchema = z.object({
     additionalInfo: z.string().max(200, "Additional info too long").optional(),
 });
 
-export const operationalHoursBaseSchema = z.object({
+const operationalHoursBaseSchema = z.object({
     start: z.string().regex(/^(1[0-2]|0?[1-9]):[0-5][0-9] (AM|PM)$/, "Invalid start time (e.g. 9:00 AM)"),
     end: z.string().regex(/^(1[0-2]|0?[1-9]):[0-5][0-9] (AM|PM)$/, "Invalid end time (e.g. 12:00 AM)"),
 });
 
-export const operationalHoursSchema = operationalHoursBaseSchema.superRefine((value, ctx) => {
+const operationalHoursSchema = operationalHoursBaseSchema.superRefine((value, ctx) => {
     const startIdx = TIME_SLOTS.indexOf(value.start);
     const endIdx = TIME_SLOTS.lastIndexOf(value.end);
 
@@ -107,13 +107,13 @@ export const operationalHoursSchema = operationalHoursBaseSchema.superRefine((va
     }
 }).optional().nullable();
 
-export const operationalDaysSchema = z.object({
+const operationalDaysSchema = z.object({
     start: z.enum(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]),
     end: z.enum(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]),
 }).optional().nullable();
 
 
-export const listingSetSchema = z.object({
+const listingSetSchema = z.object({
     id: objectIdSchema.optional(),
     tempId: z.string().trim().min(1).max(100).optional(),
     name: z.string().min(1, "Name is required").max(200, "Name too long"),
@@ -126,14 +126,14 @@ export const listingSetSchema = z.object({
 });
 
 
-export const EQUIPMENT_ITEM_ID_PATTERN = /^(eq_[a-z0-9]{6,32}|[a-f\d]{24})$/i;
+const EQUIPMENT_ITEM_ID_PATTERN = /^(eq_[a-z0-9]{6,32}|[a-f\d]{24})$/i;
 
-export const packageEquipmentRefSchema = z.object({
+const packageEquipmentRefSchema = z.object({
     equipmentId: z.string().regex(EQUIPMENT_ITEM_ID_PATTERN, "Invalid equipment reference"),
     quantity: z.number().int().min(1).max(100),
 });
 
-export const equipmentItemSchema = z.object({
+const equipmentItemSchema = z.object({
     id: z.string().regex(EQUIPMENT_ITEM_ID_PATTERN, "Invalid equipment id"),
     name: z.string().trim().min(1, "Equipment name is required").max(100),
     category: z.enum(EQUIPMENT_CATEGORIES),
@@ -151,7 +151,7 @@ export const equipmentItemSchema = z.object({
     }
 });
 
-export const listingAccessSchema = z.object({
+const listingAccessSchema = z.object({
     floor: z.number().int().min(-5).max(200).nullable().optional(),
     lift: z.enum(LIFT_TYPES).nullable().optional(),
     parking: z.enum(PARKING_TYPES).nullable().optional(),
@@ -159,7 +159,7 @@ export const listingAccessSchema = z.object({
     loadInNote: z.string().trim().max(140, "Load-in note must be 140 characters or fewer").nullable().optional(),
 });
 
-export const packageBaseSchema = z.object({
+const packageBaseSchema = z.object({
     id: objectIdSchema.optional(),
     title: z.string().min(3, "Title too short").max(200, "Title too long"),
     description: z.string().max(500, "Description too long").optional().nullable(),
@@ -174,7 +174,7 @@ export const packageBaseSchema = z.object({
     isActive: z.boolean().default(true),
 });
 
-export const packageSchema = packageBaseSchema.refine((data) => {
+const packageSchema = packageBaseSchema.refine((data) => {
     if (data.originalPrice && data.originalPrice > 0) {
         return data.offeredPrice <= data.originalPrice;
     }
@@ -185,7 +185,7 @@ export const packageSchema = packageBaseSchema.refine((data) => {
 });
 
 
-export const addonSchema = z.object({
+const addonSchema = z.object({
     id: objectIdSchema.optional(),
     name: z.string().trim().min(1).max(100),
     price: z.number().int("Add-on price must be a whole number of rupees").min(0).max(10_000_000),
@@ -213,7 +213,7 @@ const storedDocumentSchema = z.object({
     message: "Document file or storage reference is required",
 });
 
-export const verificationSchema = z.object({
+const verificationSchema = z.object({
     documents: z.array(storedDocumentSchema).max(20).optional(),
     agreementPdf: z.object({
         storageRef: privateDocumentRefSchema,
@@ -221,7 +221,7 @@ export const verificationSchema = z.object({
     }).optional().nullable(),
 });
 
-export const signatureSchema = z.object({
+const signatureSchema = z.object({
     name: z.string().trim().max(200).optional(),
     signedAt: z.string().datetime().optional(),
     ip: z.string().trim().max(64).optional(),
@@ -393,11 +393,6 @@ export const listingSchema = listingBaseSchema.superRefine((data, ctx) => {
 });
 
 export type ListingSchema = z.infer<typeof listingSchema>;
-export type ListingSetSchema = z.infer<typeof listingSetSchema>;
-export type PackageSchema = z.infer<typeof packageSchema>;
-export type AddonSchema = z.infer<typeof addonSchema>;
-export type VerificationSchema = z.infer<typeof verificationSchema>;
-export type SignatureSchema = z.infer<typeof signatureSchema>;
 export type LocationSchema = z.infer<typeof locationSchema>;
 
 // Administrative & Utility Schemas

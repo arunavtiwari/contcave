@@ -4,7 +4,7 @@ import prisma from "@/lib/prismadb";
 import { formatReservationDate } from "@/lib/reservation/time";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
-export const REVIEW_REMINDER_DELAY_MS = 24 * 60 * 60 * 1000;
+const REVIEW_REMINDER_DELAY_MS = 24 * 60 * 60 * 1000;
 const DELIVERY_CLAIM_TIMEOUT_MS = 15 * 60 * 1000;
 
 type ReminderResult = { reservationId: string; status: "sent" | "skipped" };

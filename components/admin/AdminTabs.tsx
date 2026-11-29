@@ -1,6 +1,6 @@
 import { type NavTabItem, NavTabs } from "@/components/ui/NavTabs";
 
-export type AdminTabItem = NavTabItem;
+type AdminTabItem = NavTabItem;
 
 export type AdminTabsProps = {
   activeId: string;

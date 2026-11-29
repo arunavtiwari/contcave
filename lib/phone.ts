@@ -6,6 +6,3 @@ export function normalizePhone(raw?: string): string {
     return "";
 }
 
-export function isValidPhone10(raw?: string): boolean {
-    return normalizePhone(raw).length === 10;
-}

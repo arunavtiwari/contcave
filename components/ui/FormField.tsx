@@ -5,7 +5,7 @@ import { FiAlertCircle } from "react-icons/fi";
 
 import { cn } from "@/lib/utils";
 
-export interface FormFieldProps {
+interface FormFieldProps {
     id?: string;
     label?: string;
     description?: string;

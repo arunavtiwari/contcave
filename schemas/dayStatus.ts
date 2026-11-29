@@ -44,4 +44,3 @@ export const dayStatusSchema = z.object({
     }
 });
 
-export type DayStatusSchema = z.infer<typeof dayStatusSchema>;

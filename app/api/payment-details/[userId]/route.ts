@@ -5,7 +5,7 @@ import getCurrentUser from '@/app/actions/getCurrentUser';
 import { createErrorResponse, createSuccessResponse, handleRouteError } from "@/lib/api-utils";
 import { getPaymentDetailsSafe } from '@/lib/payment-details';
 import { isOwner } from '@/lib/user/permissions';
-import { userIdSchema } from '@/schemas/common';
+import { objectIdSchema } from '@/schemas/common';
 
 interface RouteParams {
     params: Promise<{ userId: string }>;
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         const resolvedParams = await params;
         const rawUserId = resolvedParams.userId;
 
-        const userId = userIdSchema.parse(rawUserId);
+        const userId = objectIdSchema.parse(rawUserId);
 
         if (userId !== currentUser.id) {
             return createErrorResponse("You can only view your own payment details", 403);

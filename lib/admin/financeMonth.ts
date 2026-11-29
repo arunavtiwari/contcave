@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const FINANCE_MONTH_COUNT = 24;
 
-export const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 const parts = (key: string) => key.split("-").map(Number) as [number, number];
 

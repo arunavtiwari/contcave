@@ -109,6 +109,14 @@ const NUMBER_FORMAT = new Intl.NumberFormat("en-IN");
 
 export const formatNumber = (value: number) => NUMBER_FORMAT.format(value);
 
+const PERCENT_FORMAT = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 1 });
+
+export const formatPercent = (ratio: number) => PERCENT_FORMAT.format(ratio);
+
+const USD_FORMAT = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+export const formatUSD = (amount: number) => USD_FORMAT.format(amount);
+
 /**
  * Formats a number as Indian Rupees (INR) using en-IN locale. Whole amounts show no
  * decimals (₹1,000); amounts with paise, such as GST-inclusive totals, show two (₹1,181.18).

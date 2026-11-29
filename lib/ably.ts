@@ -42,10 +42,3 @@ export const getAblyClient = (userId: string | undefined): Ably.Realtime | null 
     return client;
 };
 
-export const disconnectAbly = () => {
-    if (client) {
-        client.close();
-        client = null;
-        currentUserId = null;
-    }
-};

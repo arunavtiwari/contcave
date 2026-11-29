@@ -102,7 +102,6 @@ Sensitive fields (bank account number, IFSC, GSTIN, Cashfree vendor ID) are stor
 All Cashfree API functions live in `lib/cashfree/cashfree.ts`:
 - `cfCreateOrder` — payment orders (PG API)
 - `cfEnsureVendor` / `cfUpdateVendor` — Easy Split vendor management
-- `cfOnDemandTransfer` — manual payouts to vendors
 - `cfCreateRefund` / `cfFetchOrder` — order management
 
 `CASHFREE_ENV=SANDBOX|PRODUCTION` controls which base URL is used. All Cashfree HTTP calls must go through the Fixie proxy (`getFixieProxyAgent()` from `lib/fixie-proxy.ts`) because Cashfree enforces IP whitelisting. Do not call Cashfree directly without the proxy agent.
