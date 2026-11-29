@@ -3,12 +3,14 @@
 import React, { useId } from "react";
 import { FiAlertCircle } from "react-icons/fi";
 
+import InfoHint from "@/components/ui/InfoHint";
 import { cn } from "@/lib/utils";
 
 interface FormFieldProps {
     id?: string;
     label?: string;
     description?: string;
+    hint?: string;
     error?: string;
     required?: boolean;
     variant?: "vertical" | "horizontal";
@@ -32,6 +34,7 @@ const FormField = ({
     id,
     label,
     description,
+    hint,
     error,
     required,
     variant = "vertical",
@@ -66,14 +69,17 @@ const FormField = ({
         >
             {label && (
                 <div className={cn("flex min-w-0 flex-col gap-0.5", isHorizontal && labelWidth)}>
-                    <LabelTag
-                        id={labelId}
-                        htmlFor={id}
-                        className="text-sm font-medium leading-5 text-foreground"
-                    >
-                        {label}
-                        {required && <span className="text-danger-text ml-1">*</span>}
-                    </LabelTag>
+                    <div className="flex items-center gap-1">
+                        <LabelTag
+                            id={labelId}
+                            htmlFor={id}
+                            className="text-sm font-medium leading-5 text-foreground"
+                        >
+                            {label}
+                            {required && <span className="text-danger-text ml-1">*</span>}
+                        </LabelTag>
+                        {hint && <InfoHint label={label}>{hint}</InfoHint>}
+                    </div>
                     {description && (
                         <p id={descriptionId(fieldId)} className="text-xs leading-4 text-muted-foreground">
                             {description}
