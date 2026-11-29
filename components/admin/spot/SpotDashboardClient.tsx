@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { setSpotEnabledAction } from "@/app/actions/adminSpotActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import Modal from "@/components/modals/Modal";
 import Callout from "@/components/ui/Callout";
@@ -98,7 +99,9 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
     const tabCounts: Record<SpotTab, number> = { tools: data.tools.length, spend: data.spend.length, handoffs: data.handoffs };
 
     return (
-        <div className="space-y-6">
+        <AdminPage
+            stats={(
+            <>
             {!data.keyConfigured && (
                 <Callout icon={FiAlertCircle} title="Spot can't run: the Anthropic API key isn't set">
                     Add ANTHROPIC_API_KEY to the server environment. Until then Spot stays off whatever the switch says.
@@ -117,7 +120,9 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
                     subtext={data.trackingSince ? `${percentOrDash(data.spotCacheHitRate)} read from cache` : "Recorded from the next chat on"}
                 />
             </StatGrid>
-
+            </>
+            )}
+            toolbar={(
             <AdminFilterBar
                 tabs={(
                     <AdminTabs
@@ -149,7 +154,8 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
                     />
                 </label>
             </AdminFilterBar>
-
+            )}
+        >
             {tab === "tools" && <DashboardTable
                 id="spot-tools"
                 title="Tools"
@@ -222,6 +228,6 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
                 disabled={isSaving}
                 body={<p className="text-sm text-muted-foreground">The Plan my shoot button and chat disappear for every visitor straight away. You can turn Spot back on at any time.</p>}
             />
-        </div>
+        </AdminPage>
     );
 }

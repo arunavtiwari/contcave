@@ -122,6 +122,22 @@ Every interactive control comes from `components/ui`. Check there before buildin
 - Focus is a border colour change only: no `ring-*` focus styles and no shadows.
 - Layers: page chrome stays below `z-100000`; dialogs are `z-100001`; menus, popovers and Select menus `z-100002`; tooltips `z-100003`.
 
+## UI patterns
+
+Change the shared component, never one page. Before any UI change, look at the sibling pages and a real reference (Airbnb, shadcn, Stripe), then screenshot every page the change touches at 375px and desktop.
+
+- **Admin pages**: `AdminPage` (`components/admin/AdminPage.tsx`) is the only layout: `stats`, then `toolbar`, then content.
+  - Stats: `StatGrid` of `StatCard`, always with an `icon` and a `tone` (info, success, warning, danger, neutral).
+  - Toolbar: `AdminFilterBar`. Tabs or filters sit on the left; search, buttons and switches sit on the far right. Nothing goes above the stats.
+  - Several views on one page are `AdminTabs` driven by `?tab=`, never tables stacked one after another.
+  - Every table has a `TablePagination` footer.
+  - Row actions: one `RowActions` ⋯ menu per row, with destructive actions last and in red.
+- **Skeletons change with the layout.** `AdminPageSkeleton`, `AdminFilterBarSkeleton` and `StatCardSkeleton` mirror the real components box for box. Pass `subtext` only when the real cards have one.
+- **Copy**: sentence case, no all-caps labels, no explanatory footnotes or disclaimers ("Estimated", pricing notes), no taglines.
+- **Links**: "Show all" and "Know more" actions use `Button variant="link" size="sm"`.
+- **Tooltips**: only from `Tooltip`, never the HTML `title` attribute.
+- **Menus**: `DropdownMenuItem` with `tone="destructive"` for sign-out and delete actions; the user menu uses `size="lg"`.
+
 ## Listing cards
 
 The listing card is composed from three sub-components in `components/listing/`:

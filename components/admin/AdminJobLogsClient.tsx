@@ -5,6 +5,7 @@ import { FiActivity, FiAlertTriangle, FiCheckCircle, FiDownload, FiEdit3, FiEye,
 
 import { type AdminJobLogRow, type AdminJobLogStats, getAdminJobLogs } from "@/app/actions/adminJobLogActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
@@ -280,8 +281,8 @@ export default function AdminJobLogsClient({
     STATUS_OPTIONS.find((opt) => opt.value === optimisticStatus) || STATUS_OPTIONS[0];
 
   return (
-    <div className="space-y-6">
-
+    <AdminPage
+      stats={(
       <StatGrid columns={4}>
         <StatCard
           icon={FiActivity}
@@ -312,7 +313,8 @@ export default function AdminJobLogsClient({
           subtext={`${logsData.stats.failedCount} failed, ${logsData.stats.partialCount} partial`}
         />
       </StatGrid>
-
+      )}
+      toolbar={(
       <AdminFilterBar
         tabs={(
         <div className="flex flex-wrap items-center gap-3">
@@ -372,7 +374,8 @@ export default function AdminJobLogsClient({
           disabled={logsData.logs.length === 0 || isNavigating}
         />
       </AdminFilterBar>
-
+      )}
+    >
       {logsData.logs.length > 0 || isNavigating ? (
         <Table
           className="min-w-230 table-fixed"
@@ -512,6 +515,6 @@ export default function AdminJobLogsClient({
           }
         />
       ) : null}
-    </div>
+    </AdminPage>
   );
 }

@@ -27,6 +27,7 @@ import {
   getAdminOwnersOperations,
 } from "@/app/actions/adminOwnerActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
+import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
@@ -240,7 +241,8 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
   );
 
   return (
-    <div className="space-y-6">
+    <AdminPage
+      stats={(
       <StatGrid columns={6}>
         <StatCard icon={FiUsers} tone="info" label="Space owners" value={data.summary.totalOwners} />
         <StatCard icon={FiShield} tone="success" label="Fully verified" value={data.summary.verifiedOwners} />
@@ -249,7 +251,8 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
         <StatCard icon={FiActivity} tone="info" label="Completed bookings" value={data.summary.totalBookings} />
         <StatCard icon={FiDollarSign} tone="success" label="Gross revenue (GMV)" value={formatINR(data.summary.totalRevenue)} />
       </StatGrid>
-
+      )}
+      toolbar={(
       <AdminFilterBar
         tabs={(
           <AdminTabs
@@ -287,8 +290,8 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
           disabled={data.owners.length === 0 || isNavigating}
         />
       </AdminFilterBar>
-
-      {/* TABLE */}
+      )}
+    >
       {data.owners.length > 0 || isNavigating ? (
         <Table footer={paginationFooter}>
           <TableHeader>
@@ -411,12 +414,11 @@ export default function AdminOwnersClient(props: AdminOwnersClientProps) {
         <EmptyTable label="No space owners found matching the selected criteria." />
       )}
 
-      {/* OWNER DETAIL MODAL */}
       <OwnerDetailModal
         state={detailModal}
         onClose={() => setDetailModal((prev) => ({ ...prev, isOpen: false }))}
       />
-    </div>
+    </AdminPage>
   );
 }
 

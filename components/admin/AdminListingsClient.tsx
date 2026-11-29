@@ -14,6 +14,7 @@ import {
     FiFileText,
     FiLayers,
     FiMapPin,
+    FiPlus,
     FiShield,
     FiStar,
     FiX,
@@ -31,6 +32,7 @@ import {
 } from "@/app/actions/listingActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import { AdminListingSkeletonRows, CuratedListingSkeletonRows, NAME_COLUMN_WIDTH } from "@/components/admin/AdminListingSkeletonRows";
+import AdminPage from "@/components/admin/AdminPage";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
@@ -914,18 +916,20 @@ export default function AdminListingsClient({
                     </TabsList>
                 </Tabs>
                 {viewMode === "CURATED" && (
-                    <Button label="+ New Curated" href="/admin/dashboard/listings/curated" size="sm" fit />
+                    <Button label="New curated" icon={FiPlus} href="/admin/dashboard/listings/curated" size="sm" fit />
                 )}
             </div>
 
-            <div className="space-y-6">
+            <AdminPage
+                stats={(
                 <StatGrid columns={4}>
                     <StatCard label={viewMode === "CURATED" ? "All Curated" : "All Listings"} value={activeCounts?.ALL} icon={FiLayers} tone="info" />
                     <StatCard label="Pending" value={activeCounts?.PENDING} icon={FiClock} tone="warning" />
                     <StatCard label="Approved" value={activeCounts?.VERIFIED} icon={FiCheck} tone="success" />
                     <StatCard label="Rejected" value={activeCounts?.REJECTED} icon={FiX} tone="danger" />
                 </StatGrid>
-
+                )}
+                toolbar={(
                 <AdminFilterBar
                     tabs={(
                         <Tabs
@@ -986,7 +990,8 @@ export default function AdminListingsClient({
                         />
                     )}
                 </AdminFilterBar>
-
+                )}
+            >
                 {viewMode === "CURATED" ? (
                     curatedListings.length === 0 && !isNavigating ? (
                         <EmptyTable
@@ -1329,7 +1334,7 @@ export default function AdminListingsClient({
                         }
                     />
                 )}
-            </div>
+            </AdminPage>
         </div>
     );
 }
