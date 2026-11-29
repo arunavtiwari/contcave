@@ -41,12 +41,11 @@ export default function Tooltip({
             sideOffset={sideOffset}
             collisionPadding={8}
             className={cn(
-              "z-100003 w-fit max-w-xs select-none rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background data-[state=closed]:animate-menu-out data-[state=delayed-open]:animate-menu-in data-[state=instant-open]:animate-menu-in",
+              "z-100003 w-fit max-w-xs select-none rounded-xl border border-border bg-background px-3 py-2 text-xs text-balance text-foreground data-[state=closed]:animate-menu-out data-[state=delayed-open]:animate-menu-in data-[state=instant-open]:animate-menu-in",
               className
             )}
           >
             {content}
-            <Radix.Arrow className="z-100003 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
           </Radix.Content>
         </Radix.Portal>
       </Radix.Root>
