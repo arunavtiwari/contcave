@@ -1,9 +1,9 @@
 import type { IconType } from "react-icons";
 import { LuBuilding2, LuCar, LuInfo, LuTruck } from "react-icons/lu";
 
+import Heading from "@/components/ui/Heading";
 import { floorLabel, type ListingAccess, PARKING_LABELS, type ParkingType } from "@/lib/listing/equipment";
 import { tidyLabel } from "@/lib/strings";
-import Heading from "@/components/ui/Heading";
 
 const LIFT_LABELS: Record<string, string> = {
     none: "No lift",
