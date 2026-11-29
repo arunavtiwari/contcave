@@ -27,7 +27,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(({ 
                     aria-controls={props.id}
                     disabled={disabled}
                     onClick={() => setIsVisible((visible) => !visible)}
-                    className="-mr-2 h-9 w-11 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground sm:w-9"
+                    className="-mr-2 size-9 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground pointer-coarse:size-11"
                 />
             }
             {...props}

@@ -9,6 +9,7 @@ import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
 import { InvoiceService } from "@/lib/invoice/service";
+import { decryptOwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
 import { extraHourRate } from "@/lib/pricing";
@@ -68,7 +69,7 @@ function endTimeForDate(date: Date, label: string) {
 
 function getOwnerPayoutData(ownerPaymentDetails: PaymentDetails | null, amount: number, payoutDueAt?: Date): Prisma.TransactionUncheckedUpdateInput {
   return {
-    ...ownerPayoutFields(ownerPaymentDetails, amount),
+    ...ownerPayoutFields(decryptOwnerGstProfile(ownerPaymentDetails), amount),
     ...(payoutDueAt && ownerPaymentDetails ? { payoutDueAt } : {}),
   };
 }
@@ -566,30 +567,6 @@ export class PostBookingService {
     if (!cancelled) throw new UserFacingError("The charge status changed while it was being cancelled. Please refresh and try again.", 409);
   }
 
-  static async rejectAdditionalCharge(chargeId: string, customerId: string) {
-    const charge = await prisma.additionalCharge.findUnique({
-      where: { id: chargeId },
-      include: { reservation: true },
-    });
-    if (!charge) throw new UserFacingError("Charge not found", 404);
-    if (charge.reservation.userId !== customerId) throw new UserFacingError("Only the customer can reject this charge", 403);
-    if (charge.status !== "PENDING_PAYMENT") throw new UserFacingError("Only pending charges can be rejected", 409);
-    const rejected = await prisma.$transaction(async (tx) => {
-      const rejectionUpdate = await tx.additionalCharge.updateMany({
-        where: { id: chargeId, status: "PENDING_PAYMENT" },
-        data: { status: "REJECTED", rejectedAt: new Date() },
-      });
-      if (rejectionUpdate.count !== 1) return false;
-      await tx.transaction.updateMany({
-        where: { additionalChargeId: chargeId, status: "PENDING" },
-        data: { status: "CANCELLED" },
-      });
-      await writeSystemMessage(charge.reservationId, "Customer rejected the pending charge.", tx);
-      return true;
-    });
-    if (!rejected) throw new UserFacingError("The charge status changed while it was being rejected. Please refresh and try again.", 409);
-  }
-
   static async updateAdditionalCharge(params: {
     chargeId: string;
     ownerId: string;
@@ -831,6 +808,7 @@ export class PostBookingService {
     });
     if (!rows) throw new UserFacingError("Extensions must end on the same booking date");
 
+    const payoutData = getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount);
     try {
       const applied = await prisma.$transaction(async (tx) => {
       const extensionUpdate = await tx.extensionRequest.updateMany({
@@ -865,7 +843,7 @@ export class PostBookingService {
         data: {
           status: "SUCCESS",
           cfPaymentId,
-          ...getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount, undefined),
+          ...payoutData,
         },
       });
       await writeSystemMessage(reservation.id, `Extension paid. Session end time updated to ${extension.requestedEndTime}.`, tx);
@@ -960,7 +938,7 @@ export class PostBookingService {
       return;
     }
 
-    const payoutDueAt = addDays(new Date(), 5);
+    const payoutData = getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount, addDays(new Date(), 5));
     const applied = await prisma.$transaction(async (tx) => {
       const chargeUpdate = await tx.additionalCharge.updateMany({
         where: { id: charge.id, status: "PENDING_PAYMENT" },
@@ -972,7 +950,7 @@ export class PostBookingService {
         data: {
           status: "SUCCESS",
           cfPaymentId,
-          ...getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount, payoutDueAt),
+          ...payoutData,
         },
       });
       await writeSystemMessage(reservation.id, `${charge.type === "DAMAGE" ? "Damage" : "Service"} charge paid: Rs. ${charge.totalAmount}.`, tx);

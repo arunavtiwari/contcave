@@ -1,32 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 
+import { INDEXES } from "./lib/indexes.mjs";
+
 const MODES = ["--dry-run", "--execute", "--verify"];
-const INDEXES = {
-  SearchSession: [
-    { name: "SearchSession_expiresAt_ttl", key: { expiresAt: 1 }, expireAfterSeconds: 0 },
-    { name: "SearchSession_createdAt_idx", key: { createdAt: 1 } },
-  ],
-  ListingSearchDoc: [
-    { name: "ListingSearchDoc_listingId_key", key: { listingId: 1 }, unique: true },
-  ],
-  Listing: [
-    { name: "Listing_previousSlugs_idx", key: { previousSlugs: 1 } },
-  ],
-  Invoice: [
-    { name: "Invoice_transactionIds_idx", key: { transactionIds: 1 } },
-  ],
-  AppSetting: [
-    { name: "AppSetting_key_key", key: { key: 1 }, unique: true },
-  ],
-  AiUsageEvent: [
-    { name: "AiUsageEvent_createdAt_idx", key: { createdAt: 1 } },
-    { name: "AiUsageEvent_feature_createdAt_idx", key: { feature: 1, createdAt: 1 } },
-  ],
-  InvoiceSeriesCode: [
-    { name: "InvoiceSeriesCode_ownerId_key", key: { ownerId: 1 }, unique: true },
-    { name: "InvoiceSeriesCode_code_key", key: { code: 1 }, unique: true },
-  ],
-};
 const NAMESPACE_NOT_FOUND = 26;
 
 const requestedModes = MODES.filter((flag) => process.argv.includes(flag));
@@ -48,8 +24,15 @@ function databaseLabel() {
 
 async function existingIndexNames(collection) {
   try {
-    const result = await prisma.$runCommandRaw({ listIndexes: collection });
-    return new Set(result.cursor.firstBatch.map((index) => index.name));
+    const result = await prisma.$runCommandRaw({
+      aggregate: collection,
+      pipeline: [
+        { $collStats: { storageStats: {} } },
+        { $project: { _id: 0, names: { $map: { input: { $objectToArray: "$storageStats.indexSizes" }, in: "$$this.k" } } } },
+      ],
+      cursor: {},
+    });
+    return new Set(result.cursor.firstBatch.flatMap((stats) => stats.names));
   } catch (error) {
     if (error?.meta?.code === NAMESPACE_NOT_FOUND || /ns does not exist|NamespaceNotFound/i.test(String(error?.message))) {
       return new Set();
@@ -67,6 +50,12 @@ async function missingIndexes() {
   return missing;
 }
 
+function byCollection(missing) {
+  const groups = new Map();
+  for (const { collection, index } of missing) groups.set(collection, [...(groups.get(collection) ?? []), index]);
+  return groups;
+}
+
 async function main() {
   console.log(`Database: ${databaseLabel()}`);
   console.log(`Mode: ${mode}`);
@@ -76,7 +65,7 @@ async function main() {
   for (const { collection, index } of before) console.log(`  ${collection}.${index.name}`);
 
   if (mode === "--execute") {
-    for (const [collection, indexes] of Object.entries(INDEXES)) {
+    for (const [collection, indexes] of byCollection(before)) {
       await prisma.$runCommandRaw({ createIndexes: collection, indexes });
     }
     const after = await missingIndexes();

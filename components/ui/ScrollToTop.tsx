@@ -16,14 +16,12 @@ export default function ScrollToTop() {
     return () => window.removeEventListener("scroll", toggleVisibility);
   }, []);
 
-  if (!isVisible) return null;
-
   return (
     <button
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Scroll to top"
-      className={cn(floatingButton(), "animate-menu-in")}
+      className={cn(floatingButton(), "transition-[color,background-color,border-color,opacity,visibility] duration-150", !isVisible && "invisible opacity-0")}
     >
       <FiArrowUp aria-hidden="true" className="size-5" />
     </button>

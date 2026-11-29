@@ -1,6 +1,6 @@
 import { FiDownload, FiEye } from "react-icons/fi";
 
-import type { AdminBookingRow, AdminVoucherRow } from "@/app/actions/adminBookingActions";
+import type { AdminBookingRow, AdminDocumentRow } from "@/app/actions/adminBookingActions";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import Tooltip from "@/components/ui/Tooltip";
@@ -80,9 +80,16 @@ export function documentDelivery(document: { emailSentAt?: string | null; status
   return { label: "Queued", variant: "warning" as const };
 }
 
-export function voucherTypeLabel(value: AdminVoucherRow["voucherType"]) {
-  return value === "REFUND_VOUCHER" ? "Refund Voucher" : "Receipt Voucher";
-}
+const DOCUMENT_TYPE_LABELS: Record<AdminDocumentRow["documentType"], string> = {
+  CUSTOMER_STUDIO_TAX_INVOICE: "Customer studio tax invoice",
+  CUSTOMER_ARKANET_TAX_INVOICE: "Customer Arkanet tax invoice",
+  OWNER_MONTHLY_COMMISSION_INVOICE: "Owner commission invoice",
+  OWNER_MONTHLY_BILL_OF_SUPPLY: "Owner bill of supply",
+  RECEIPT_VOUCHER: "Receipt voucher",
+  REFUND_VOUCHER: "Refund voucher",
+};
+
+export const documentTypeLabel = (value: AdminDocumentRow["documentType"]) => DOCUMENT_TYPE_LABELS[value];
 
 export function MutedDash({ title = "Unavailable" }: { title?: string }) {
   return (

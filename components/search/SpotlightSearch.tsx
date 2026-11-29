@@ -18,6 +18,7 @@ import Pill from "@/components/ui/Pill";
 import Spinner from "@/components/ui/Spinner";
 import { useAiSearch } from "@/hooks/useAiSearch";
 import useUIStore from "@/hooks/useUIStore";
+import { trackSearch } from "@/lib/analytics/tracking";
 import { SEARCH_CONFIG } from "@/lib/search/config";
 import type { StudioSuggestion, SuggestResult } from "@/lib/search/types";
 import { cn } from "@/lib/utils";
@@ -204,6 +205,7 @@ export default function SpotlightSearch() {
         writeRecent([value, ...readRecent().filter((item) => item !== value)].slice(0, SEARCH_CONFIG.suggest.recentLimit));
         setQuery(value);
         setActiveIndex(0);
+        trackSearch(value);
         void runAi({ query: value, params: {} });
     };
 

@@ -207,7 +207,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                 icon={FaWhatsapp}
                                 rounded
                                 size="lg"
-                                className="bg-success/10 hover:bg-success/20 text-success!"
+                                className="bg-success/10 hover:bg-success/20 text-success-text!"
                             />
                         </div>
                     </div>

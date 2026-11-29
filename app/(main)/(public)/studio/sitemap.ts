@@ -19,7 +19,7 @@ export default async function sitemap(props: { id: Promise<string> }): Promise<M
     const listings = await listingSitemapPage(id);
     return listings.map((listing) => ({
       url: `${SITE_URL}${listingPath(listing)}`,
-      lastModified: listing.updatedAt ?? listing.createdAt,
+      lastModified: listing.lastModified,
       changeFrequency: "weekly",
       priority: 0.9,
     }));

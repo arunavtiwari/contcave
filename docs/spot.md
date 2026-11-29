@@ -126,7 +126,7 @@ in `AiUsageEvent` from the shared client; cost is those tokens at the published 
 | What | How | Last result |
 |---|---|---|
 | Unit tests (68 for Spot, in `tests/unit/spot`) | `npm run test:unit` | all pass |
-| Eval set (24 conversations, 31 turns) | `node scripts/spot-eval.mjs <site url> [--only id,id] [--out file.json] [--pause seconds]` against a running site | not yet run on Claude |
+| Eval set (24 conversations, 31 turns) | `node scripts/spot-eval.mjs <site url> [--only id,id] [--out file.json] [--pause seconds]` against a running local site; any other host needs `--allow-remote` (each case creates conversations and Claude spend) | not yet run on Claude |
 | Type-check, lint | `npm run type-check`, `npx eslint lib/spot components/spot app/api/spot tests/unit` | clean |
 | Production build | `npm run build` | passes |
 
@@ -158,10 +158,15 @@ and Mumbai in the database it runs against; cases live in
 
 ## Data
 
-`SpotConversation`, `SpotShortlist` and `SpotToolCall` (`prisma/schema.prisma`) keep their original
-collection names (`ConciergeConversation`, `ConciergeShortlist`, `ConciergeToolCall`) through
-`@@map`, so existing chats carry over. `AiUsageEvent` and `AppSetting` are new. Create their indexes
-with `npm run ensure:indexes -- --execute`; never run `prisma db push` against production.
+`SpotConversation`, `SpotShortlist` and `SpotToolCall` (`prisma/schema.prisma`) are stored in the
+`ConciergeConversation`, `ConciergeShortlist` and `ConciergeToolCall` collections (`@@map`). All three,
+like `AiUsageEvent` and `AppSetting`, are new on production with this release: there are no earlier
+chats to carry over. Create their indexes with `npm run ensure:indexes -- --execute` (see
+[`docs/DEPLOY.md`](DEPLOY.md)); never run `prisma db push` against production.
+
+The visitor cookie keeps its old name, `cc_concierge_vid` (`VISITOR_COOKIE` in `lib/spot/config.ts`),
+on purpose: visitors who already chatted with the concierge build (staging, previews) keep their
+anonymous id and conversation instead of being reset.
 
 ## Not built yet
 

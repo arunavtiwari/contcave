@@ -27,7 +27,8 @@ jobs:
       E2E_BASE_URL: ${{ inputs.base_url || secrets.E2E_BASE_URL }}
       E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
       E2E_ALLOW_STAGING_WRITES: "true"
-      E2E_EXPECTED_DATABASE_NAME: database
+      E2E_EXPECTED_DATABASE_NAME: ${{ vars.E2E_EXPECTED_DATABASE_NAME }}
+      PRODUCTION_DATABASE_HOST: ${{ vars.PRODUCTION_DATABASE_HOST }}
       E2E_START_LOCAL_SERVER: "false"
       E2E_EMAIL_DOMAIN: ${{ inputs.email_domain || secrets.E2E_EMAIL_DOMAIN }}
       E2E_DISABLE_EMAIL_SEND: "true"

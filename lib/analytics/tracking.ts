@@ -1,6 +1,7 @@
 import { MetaStandardEvent } from "@/constants/metaPixel";
 import type { StoredConsent } from "@/lib/consent";
 import { generateEventId, trackEvent as trackMetaEvent, trackServerEvent as trackMetaServerEvent } from "@/lib/metaPixel";
+import { redactPersonalData } from "@/lib/search/redact";
 
 /*
  * GA4 ecommerce events for Google Tag Manager, plus the matching Meta Pixel events.
@@ -424,6 +425,22 @@ export function trackLogin(method: "email" | "google") {
         method,
         ...trackingContext(),
     });
+}
+
+export function trackSearch(query: string) {
+    const searchTerm = redactPersonalData(query.trim()).slice(0, 100);
+    if (!searchTerm) return;
+    const eventId = generateEventId();
+    pushTrackedEvent({
+        event: "search",
+        event_id: eventId,
+        search_term: searchTerm,
+        ...trackingContext(),
+    });
+    trackMetaEvent(MetaStandardEvent.Search, {
+        search_string: searchTerm,
+        content_type: "product",
+    }, eventId);
 }
 
 /** Studio saved to favourites. Removing a favourite is not tracked. */

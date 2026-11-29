@@ -4,6 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const base = (args.find((arg) => arg.startsWith("http")) ?? "http://localhost:3000").replace(/\/+$/, "");
+const host = new URL(base).hostname;
+if (!/^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(host) && !args.includes("--allow-remote")) {
+    console.error(`Refusing to run against ${host}: every case creates conversations and spends Claude tokens there. Pass --allow-remote to confirm.`);
+    process.exit(1);
+}
 const only = flag("--only")?.split(",");
 const out = flag("--out");
 const pause = Number(flag("--pause") ?? 0) * 1000;

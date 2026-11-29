@@ -48,7 +48,7 @@ export default function PhoneModal({
                         disabled={phoneSaving}
                     />
                 </div>
-                {!!phoneError && <p className="text-sm text-destructive">{phoneError}</p>}
+                {!!phoneError && <p className="text-sm text-danger-text">{phoneError}</p>}
             </div>
         </div>
     );

@@ -215,7 +215,7 @@ export default function SetSelector({
 
                                         {!isAvailable && (
                                             <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] flex items-center justify-center z-20">
-                                                <span className="text-xs font-bold text-destructive bg-background/80 px-2 py-1 rounded-md">Unavailable</span>
+                                                <span className="text-xs font-bold text-danger-text bg-background/80 px-2 py-1 rounded-md">Unavailable</span>
                                             </div>
                                         )}
                                     </div>

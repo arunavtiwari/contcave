@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { can, type StaffRole } from "@/lib/user/permissions";
+
 import { createGuestDocumentsFixture, createStaffUserFixture, createUserFixture, prisma, qaAccount, waitForUserByEmail } from "../support/db";
 import { expect, test } from "./support/test";
 import { adminBaseUrl, gotoApp, loginAdmin } from "./support/ui";
@@ -8,6 +10,11 @@ const BOOKINGS = /\/admin\/dashboard\/bookings/;
 
 function documentResponseType(page: Page, path: string) {
   return page.evaluate(async (url) => (await fetch(url, { redirect: "manual" })).type, path);
+}
+
+async function expectBookingControlsMatchPermission(page: Page, role: StaffRole) {
+  await gotoApp(page, `${adminBaseUrl()}/admin/dashboard/bookings`);
+  await expect(page.getByRole("button", { name: /^create booking$/i })).toHaveCount(can(role, "bookings.manage") ? 1 : 0);
 }
 
 const roleOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } })).role;
@@ -19,7 +26,7 @@ test("finance staff reach only bookings and documents, and lose access when demo
   const { account, user } = await createStaffUserFixture("FINANCE", suffix);
 
   await loginAdmin(page, account.email, account.password, BOOKINGS);
-  await expect(page.getByRole("button", { name: "Create Booking" })).toHaveCount(0);
+  await expectBookingControlsMatchPermission(page, "FINANCE");
   for (const path of ["listings", "owners", "users", "logs", "bookings?tab=audit"]) {
     await gotoApp(page, `${adminBaseUrl()}/admin/dashboard/${path}`);
     await expect(page, path).toHaveURL(BOOKINGS);
@@ -37,7 +44,7 @@ test("customers can't sign in to the admin panel", async ({ page }, testInfo) =>
   const { account } = await createUserFixture({ role: "CUSTOMER", suffix: `admin-login-r${testInfo.retry}` });
   await gotoApp(page, `${adminBaseUrl()}/admin`);
   await page.getByLabel(/email address/i).fill(account.email);
-  await page.getByLabel(/password/i).fill(account.password);
+  await page.getByLabel(/^password/i).fill(account.password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page.getByRole("alert").filter({ hasText: /invalid email or password/i })).toBeVisible();
   await expect(page).not.toHaveURL(/\/admin\/dashboard/);
@@ -49,6 +56,7 @@ test("an admin adds a finance user and removes their staff access", async ({ pag
   const invitee = qaAccount("customer", `invitee-${suffix}`);
 
   await loginAdmin(page, admin.email, admin.password);
+  await expectBookingControlsMatchPermission(page, "ADMIN");
   await gotoApp(page, `${adminBaseUrl()}/admin/dashboard/users`);
   const addButton = page.getByRole("button", { name: "Add staff" });
   const dialogName = page.getByLabel("Name");

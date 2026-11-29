@@ -9,14 +9,16 @@ import { setSpotEnabledAction } from "@/app/actions/adminSpotActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
+import SpotTableHeader from "@/components/admin/spot/SpotTableHeader";
 import Modal from "@/components/modals/Modal";
 import Callout from "@/components/ui/Callout";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import Switch from "@/components/ui/Switch";
-import { EmptyTable, Table, TableBody, TableCell, TableHead, TableHeader, TablePagination, TableRow } from "@/components/ui/Table";
+import { EmptyTable, Table, TableBody, TableCell, TablePagination, TableRow } from "@/components/ui/Table";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import type { SpotDashboard } from "@/lib/admin/spotDashboard";
-import { SPOT_RANGES, SPOT_TABS, type SpotTab } from "@/lib/admin/spotRanges";
+import { SPOT_COLUMNS, SPOT_RANGES, SPOT_TABS, type SpotColumn, type SpotTab } from "@/lib/admin/spotRanges";
 import { formatISTDateTime, formatNumber, formatPercent, formatUSD } from "@/lib/utils";
 
 const SPOT_PATH = "/admin/dashboard/spot";
@@ -26,30 +28,22 @@ const RANGE_OPTIONS: SelectOption[] = SPOT_RANGES.map((days) => ({ value: String
 const usdOrUnknown = (amount: number | null) => (amount === null ? "Unknown price" : formatUSD(amount));
 const percentOrDash = (ratio: number | null) => (ratio === null ? "—" : formatPercent(ratio));
 
-type Column = { label: string; numeric?: boolean };
-
 function DashboardTable({ id, title, columns, empty, children, footer }: {
     id: string;
     title: string;
-    columns: Column[];
+    columns: SpotColumn[];
     empty: string | null;
     children: ReactNode;
     footer: ReactNode;
 }) {
     return (
-        <section aria-labelledby={id} className="space-y-3">
+        <section aria-labelledby={id} className="flex min-h-0 flex-1 flex-col">
             <h2 id={id} className="sr-only">{title}</h2>
             {empty ? (
                 <EmptyTable label={empty} />
             ) : (
                 <Table footer={footer}>
-                    <TableHeader>
-                        <TableRow>
-                            {columns.map((column) => (
-                                <TableHead key={column.label} className={column.numeric ? "text-right" : undefined}>{column.label}</TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
+                    <SpotTableHeader columns={columns} />
                     <TableBody>{children}</TableBody>
                 </Table>
             )}
@@ -89,7 +83,7 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             page={page}
             pageSize={pageSize}
             total={total}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={[...ADMIN_PAGE_SIZES]}
             label={label}
             hrefForPage={(target, size) => pageHref(target, size || pageSize)}
             onPageSizeChange={(size) => router.push(pageHref(1, size))}
@@ -101,13 +95,6 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
     return (
         <AdminPage
             stats={(
-            <>
-            {!data.keyConfigured && (
-                <Callout icon={FiAlertCircle} title="Spot can't run: the Anthropic API key isn't set">
-                    Add ANTHROPIC_API_KEY to the server environment. Until then Spot stays off whatever the switch says.
-                </Callout>
-            )}
-
             <StatGrid columns={4}>
                 <StatCard icon={FiMessageSquare} tone="info" label="Conversations" value={formatNumber(data.conversations)} subtext={`${turnsPerConversation} turns per chat`} />
                 <StatCard icon={FiUsers} tone="warning" label="Handed to the team" value={formatNumber(data.handoffs)} subtext={`${percentOrDash(handoffRate)} of chats`} />
@@ -120,7 +107,6 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
                     subtext={data.trackingSince ? `${percentOrDash(data.spotCacheHitRate)} read from cache` : "Recorded from the next chat on"}
                 />
             </StatGrid>
-            </>
             )}
             toolbar={(
             <AdminFilterBar
@@ -156,10 +142,16 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             </AdminFilterBar>
             )}
         >
+            {!data.keyConfigured && (
+                <Callout icon={FiAlertCircle} title="Spot can't run: the Anthropic API key isn't set">
+                    Add ANTHROPIC_API_KEY to the server environment. Until then Spot stays off whatever the switch says.
+                </Callout>
+            )}
+
             {tab === "tools" && <DashboardTable
                 id="spot-tools"
                 title="Tools"
-                columns={[{ label: "Tool" }, { label: "Calls", numeric: true }, { label: "Bad input", numeric: true }, { label: "Errors", numeric: true }, { label: "Average time", numeric: true }]}
+                columns={SPOT_COLUMNS.tools}
                 empty={data.tools.length ? null : "Spot hasn't used any tools in this period."}
                 footer={pagination(data.tools.length, "tools")}
             >
@@ -177,14 +169,7 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             {tab === "spend" && <DashboardTable
                 id="spot-spend"
                 title="AI spend by feature"
-                columns={[
-                    { label: "Feature" },
-                    { label: "Input", numeric: true },
-                    { label: "Cache reads", numeric: true },
-                    { label: "Cache writes", numeric: true },
-                    { label: "Output", numeric: true },
-                    { label: "Cost", numeric: true },
-                ]}
+                columns={SPOT_COLUMNS.spend}
                 empty={data.spend.length ? null : "No AI usage recorded in this period."}
                 footer={pagination(data.spend.length, "features")}
             >
@@ -203,12 +188,12 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             {tab === "handoffs" && <DashboardTable
                 id="spot-handoffs"
                 title="Recent hand-offs"
-                columns={[{ label: "When" }, { label: "Channel" }, { label: "Turns", numeric: true }, { label: "Reason" }]}
+                columns={SPOT_COLUMNS.handoffs}
                 empty={data.recentHandoffs.length ? null : "No chats were handed to the team in this period."}
                 footer={pagination(data.handoffs, "hand-offs")}
             >
                 {data.recentHandoffs.map((handoff) => (
-                    <TableRow key={`${handoff.at}-${handoff.turns}`}>
+                    <TableRow key={handoff.id}>
                         <TableCell className="whitespace-nowrap">{formatISTDateTime(handoff.at)}</TableCell>
                         <TableCell>{handoff.channel === "WHATSAPP" ? "WhatsApp" : "Website"}</TableCell>
                         <TableCell className={NUMBER_CELL}>{handoff.turns}</TableCell>

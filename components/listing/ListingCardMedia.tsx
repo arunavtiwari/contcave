@@ -41,9 +41,9 @@ interface ListingCardMediaProps {
 const POSITIVE_STATUSES = new Set(["CONFIRMED", "CHECKED_IN", "COMPLETED"]);
 
 const STATUS_STYLES = {
-    positive: { variant: "success", className: "text-success border-success/30" },
-    pending: { variant: "warning", className: "text-warning border-warning/30" },
-    negative: { variant: "destructive", className: "text-destructive border-destructive/30" },
+    positive: { variant: "success", className: "text-success-text border-success/30" },
+    pending: { variant: "warning", className: "text-warning-text border-warning/30" },
+    negative: { variant: "destructive", className: "text-danger-text border-destructive/30" },
 } as const;
 
 const reservationStyle = (status: string) =>

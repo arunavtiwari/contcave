@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
 import { requirePermission } from "@/lib/admin/guard";
+import { parseAdminPage } from "@/lib/admin/pagination";
 import { containsText } from "@/lib/db/textSearch";
 import { listingShareLink } from "@/lib/listing/preview";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
@@ -226,15 +227,14 @@ async function getReservationStatsByListing(listingIds: string[]): Promise<Reser
 
 export async function getAdminOwnersOperations(params: {
   tab?: AdminOwnerTab;
-  page?: number;
-  pageSize?: number;
+  page?: unknown;
+  pageSize?: unknown;
   search?: string;
 }): Promise<AdminOwnersPageData> {
   await requirePermission("owners.manage");
 
   const tab = params.tab || "all";
-  const page = Math.max(1, params.page || 1);
-  const pageSize = Math.max(1, Math.min(100, params.pageSize || 10));
+  const { page, pageSize } = parseAdminPage(params);
   const search = params.search?.trim() || "";
 
   const facets = await getListingFacets();

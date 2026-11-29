@@ -4,9 +4,8 @@ import bcrypt from "bcryptjs";
 import { getE2EConnectionEnv } from "../tests/support/env";
 
 /**
- * Staff test logins for the test database. Refuses to run anywhere but the guarded E2E
- * database (E2E_ALLOW_STAGING_WRITES=true and the expected database name), so these
- * well-known passwords can never reach production.
+ * Staff test logins for the test database. getE2EConnectionEnv refuses production
+ * (NODE_ENV/VERCEL_ENV, PRODUCTION_DATABASE_HOST) and any database but the expected E2E one.
  */
 const TEST_PASSWORD = "Contcave-Test-2026";
 

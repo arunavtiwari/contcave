@@ -95,12 +95,30 @@ const STAFF_SELECT = { id: true, name: true, email: true, hashedPassword: true }
 const isWriteConflict = (error: unknown) =>
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
 
-async function saveRole(userId: string, role: UserRole) {
+type StaffAudit = {
+    actorId: string;
+    action: "STAFF_INVITED" | "STAFF_ROLE_CHANGED" | "STAFF_INVITE_RESENT";
+    metadata: Prisma.InputJsonObject;
+};
+
+const writeStaffAudit = (db: Prisma.TransactionClient, userId: string, { actorId, action, metadata }: StaffAudit) =>
+    db.auditLog.create({ data: { userId: actorId, action, resource: "User", resourceId: userId, metadata } });
+
+async function createStaff(data: { name: string; email: string; role: UserRole }, actorId: string) {
+    return prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({ data, select: STAFF_SELECT });
+        await writeStaffAudit(tx, user.id, { actorId, action: "STAFF_INVITED", metadata: { from: null, to: data.role } });
+        return user;
+    });
+}
+
+async function saveRole(target: { id: string; role: UserRole }, role: UserRole, audit: Omit<StaffAudit, "metadata">) {
     try {
         return await prisma.$transaction(async (tx) => {
             await tx.user.updateMany({ where: ACTIVE_ADMIN, data: { updatedAt: new Date() } });
-            const user = await tx.user.update({ where: { id: userId }, data: { role }, select: STAFF_SELECT });
+            const user = await tx.user.update({ where: { id: target.id }, data: { role }, select: STAFF_SELECT });
             if ((await tx.user.count({ where: ACTIVE_ADMIN })) === 0) throw new UserFacingError("Keep at least one admin.");
+            await writeStaffAudit(tx, target.id, { ...audit, metadata: { from: target.role, to: role } });
             return user;
         });
     } catch (error) {
@@ -123,8 +141,8 @@ export const inviteStaffUserAction = createAction(inviteStaffSchema, MANAGE_USER
     }
 
     const staff = existing
-        ? await saveRole(existing.id, role)
-        : await prisma.user.create({ data: { name, email, role }, select: STAFF_SELECT });
+        ? await saveRole(existing, role, { actorId: actor.id, action: "STAFF_INVITED" })
+        : await createStaff({ name, email, role }, actor.id);
 
     const needsPassword = !staff.hashedPassword;
     const emailSent = needsPassword && staff.email
@@ -150,13 +168,13 @@ export const changeUserRoleAction = createAction(changeUserRoleSchema, MANAGE_US
     if (error) throw new UserFacingError(error);
 
     const role = roleAfter(change, ownsListings);
-    await saveRole(target.id, role);
+    await saveRole(target, role, { actorId: actor.id, action: "STAFF_ROLE_CHANGED" });
 
     revalidatePath(USERS_PATH);
     return { role };
 });
 
-export const resendStaffInviteAction = createAction(staffUserSchema, MANAGE_USERS, async ({ userId }) => {
+export const resendStaffInviteAction = createAction(staffUserSchema, MANAGE_USERS, async ({ userId }, { user: actor }) => {
     const staff = await prisma.user.findFirst({
         where: { id: userId, ...ACTIVE_USER },
         select: { id: true, name: true, email: true, role: true, hashedPassword: true },
@@ -166,5 +184,6 @@ export const resendStaffInviteAction = createAction(staffUserSchema, MANAGE_USER
 
     const emailSent = await sendPasswordLink({ id: staff.id, name: staff.name, email: staff.email }, "invite");
     if (!emailSent) throw new UserFacingError("The email couldn't be sent. Try again shortly.", 502);
+    await writeStaffAudit(prisma, staff.id, { actorId: actor.id, action: "STAFF_INVITE_RESENT", metadata: { role: staff.role } });
     return { emailSent };
 });

@@ -219,14 +219,14 @@ export default function EquipmentEditor({
                                     icon={IoTrashOutline}
                                     label="Remove"
                                     onClick={() => setItems(items.filter((other) => other.id !== item.id))}
-                                    className="px-3 text-destructive hover:bg-destructive/10"
+                                    className="px-3 text-danger-text hover:bg-destructive/10"
                                 />
                             </div>
                         </div>
                     </div>
                 ))}
                 <Button variant="outline" rounded fit icon={IoAdd} label="Add item" onClick={() => setItems([...items, blankItem()])} />
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && <p className="text-sm text-danger-text">{error}</p>}
             </div>
         </div>
     );

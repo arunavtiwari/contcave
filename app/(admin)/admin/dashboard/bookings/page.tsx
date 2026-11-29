@@ -10,6 +10,7 @@ import FinanceBookingsSkeleton from "@/components/admin/bookings/FinanceBookings
 import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { requireAdminPage } from "@/lib/admin/guard";
+import { type AdminPageQuery, parseAdminPage } from "@/lib/admin/pagination";
 import type { UserRole } from "@/types/user";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +20,11 @@ export const metadata = {
 };
 
 function BookingsSkeleton({ tabCount }: { tabCount: number }) {
-  const statCount = tabCount > 1 ? 6 : 3;
   return (
     <AdminPageSkeleton
       label="Loading bookings operations"
-      stats={{ count: statCount, columns: statCount }}
-      toolbar={{ tabs: tabCount > 1 ? tabCount : 0, controls: tabCount > 1 ? ["w-32", "w-40"] : ["w-32"] }}
+      stats={{ count: 6, columns: 6 }}
+      toolbar={{ tabs: tabCount, controls: ["w-32", "w-40"] }}
     >
 
       <Table
@@ -47,22 +47,12 @@ function BookingsSkeleton({ tabCount }: { tabCount: number }) {
   );
 }
 
-async function BookingsData({
-  tab,
-  page,
-  pageSize,
-  role,
-}: {
-  tab: AdminBookingTab;
-  page: number;
-  pageSize: number;
-  role: UserRole;
-}) {
-  const data = await getAdminBookingOperations({ tab, page, pageSize });
+async function BookingsData({ tab, role, ...page }: AdminPageQuery & { tab: AdminBookingTab; role: UserRole }) {
+  const data = await getAdminBookingOperations({ tab, ...page });
   return <AdminBookingsClient {...data} role={role} />;
 }
 
-async function FinanceBookingsData(params: { month?: string; page?: string; pageSize?: string }) {
+async function FinanceBookingsData(params: AdminPageQuery & { month?: string }) {
   const data = await getFinanceBookingsByOwner(params);
   return <FinanceBookingsClient {...data} />;
 }
@@ -74,11 +64,12 @@ export default async function AdminBookingsPage({
 }) {
   const currentUser = await requireAdminPage("bookings.view");
 
-  const { page, tab: requestedTab, pageSize, month } = await searchParams;
+  const { tab: requestedTab, month, ...pageParams } = await searchParams;
+  const page = parseAdminPage(pageParams);
   if (showsBookingDownloads(currentUser.role)) {
     return (
       <Suspense fallback={<FinanceBookingsSkeleton />}>
-        <FinanceBookingsData month={month} page={page} pageSize={pageSize} />
+        <FinanceBookingsData month={month} {...page} />
       </Suspense>
     );
   }
@@ -90,12 +81,9 @@ export default async function AdminBookingsPage({
     redirect(`/admin/dashboard/bookings?tab=${tab}`);
   }
 
-  const currentPage = Number(page) || 1;
-  const currentPageSize = Number(pageSize) || 10;
-
   return (
     <Suspense fallback={<BookingsSkeleton tabCount={bookingTabsFor(currentUser.role).length} />}>
-      <BookingsData tab={tab} page={currentPage} pageSize={currentPageSize} role={currentUser.role} />
+      <BookingsData tab={tab} role={currentUser.role} {...page} />
     </Suspense>
   );
 }

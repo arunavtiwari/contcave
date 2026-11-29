@@ -89,7 +89,7 @@ async function openUserMenu(page: Page) {
 
   const labelledMenuButton = page.getByRole("button", { name: "Open user menu" });
   if (await labelledMenuButton.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    const menuContent = page.getByText(/^(Login|My Bookings)$/i).first();
+    const menuContent = page.getByRole("menu").getByRole("menuitem").first();
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (await menuContent.isVisible().catch(() => false)) return;
       await labelledMenuButton.click();
@@ -109,7 +109,7 @@ export async function loginViaUi(page: Page, account: Pick<QAAccount, "email" | 
   await page.getByRole("menuitem", { name: /log in/i }).click();
   const modal = await modalByTestIdOrDialog(page, "login-modal", /^login$/i);
   await modal.getByLabel(/email address/i).fill(account.email);
-  await modal.getByLabel(/password/i).fill(account.password);
+  await modal.getByLabel(/^password/i).fill(account.password);
   await clickModalAction(modal, "login-modal-primary-action", /continue|login/i);
   await expect(modal).toBeHidden({ timeout: 30_000 });
   await waitForAppToSettle(page);
@@ -344,7 +344,7 @@ export function adminBaseUrl() {
 export async function loginAdmin(page: Page, email: string, password: string, landing = /\/admin\/dashboard\/listings/) {
   await gotoApp(page, `${adminBaseUrl()}/admin`);
   await page.getByLabel(/email address/i).fill(email);
-  await page.getByLabel(/password/i).fill(password);
+  await page.getByLabel(/^password/i).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(landing, { timeout: 60_000 });
 }

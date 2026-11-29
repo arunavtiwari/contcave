@@ -66,9 +66,9 @@ const Hero = () => {
           <Container>
             <div className="w-full">
               <p
-                className="mb-2 text-xs font-medium uppercase tracking-widest text-muted/70"
+                className="mb-2 text-sm font-medium text-muted/70"
               >
-                For Agencies, Brands and Creators
+                For agencies, brands and creators
               </p>
 
               <Heading

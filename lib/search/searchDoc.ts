@@ -75,15 +75,16 @@ export async function refreshSearchDocs(listingIds?: string[]) {
             .map((entry) => ({ ...entry, hash: hashOf(entry.text) }))
             .filter(({ source, hash }) => known.get(source.id)?.hash !== hash);
 
-        for (const { source, text, hash } of changed) {
-            const data = { text, hash };
-            await prisma.listingSearchDoc.upsert({
-                where: { listingId: source.id },
-                create: { listingId: source.id, ...data },
-                update: data,
-            });
-            results.push({ id: source.id, status: "indexed" });
-        }
+        await Promise.all(
+            changed.map(({ source, text, hash }) =>
+                prisma.listingSearchDoc.upsert({
+                    where: { listingId: source.id },
+                    create: { listingId: source.id, text, hash },
+                    update: { text, hash },
+                })
+            )
+        );
+        results.push(...changed.map(({ source }) => ({ id: source.id, status: "indexed" as const })));
     }
 
     const live = new Set(ids);

@@ -124,19 +124,20 @@ Every interactive control comes from `components/ui`. Check there before buildin
 
 ## UI patterns
 
-Change the shared component, never one page. Before any UI change, look at the sibling pages and a real reference (Airbnb, shadcn, Stripe), then screenshot every page the change touches at 375px and desktop.
+Change the shared component, never one page. Before any UI change, look at the sibling pages and a real reference (Airbnb, shadcn, Stripe), and check Google's `modern-web-guidance` skill (enabled for this repo in `.claude/settings.json`) for the HTML, CSS or client-side pattern; then screenshot every page the change touches at 375px and desktop.
 
 - **Admin pages**: `AdminPage` (`components/admin/AdminPage.tsx`) is the only layout: `stats`, then `toolbar`, then content.
   - Stats: `StatGrid` of `StatCard`, always with an `icon` and a `tone` (info, success, warning, danger, neutral).
   - Toolbar: `AdminFilterBar`. Tabs or filters sit on the left; search, buttons and switches sit on the far right. Nothing goes above the stats.
   - Several views on one page are `AdminTabs` driven by `?tab=`, never tables stacked one after another.
-  - Every table has a `TablePagination` footer.
+  - Every table has a `TablePagination` footer, column headers, and fills the remaining viewport height (sticky header, rows scroll, footer pinned) via `AdminPage`.
+  - Column alignment: text left, numbers right (`tabular-nums`), status badges centered, the last column is "Actions" with `RowActions`. Expandable rows toggle on a click anywhere on the row, with a chevron button for keyboard users.
   - Row actions: one `RowActions` ⋯ menu per row, with destructive actions last and in red.
 - **Skeletons change with the layout.** `AdminPageSkeleton`, `AdminFilterBarSkeleton` and `StatCardSkeleton` mirror the real components box for box. Pass `subtext` only when the real cards have one.
 - **Copy**: sentence case, no all-caps labels, no explanatory footnotes or disclaimers ("Estimated", pricing notes), no taglines.
 - **Links**: "Show all" and "Know more" actions use `Button variant="link" size="sm"`.
 - **Tooltips**: only from `Tooltip`, never the HTML `title` attribute.
-- **Menus**: `DropdownMenuItem` with `tone="destructive"` for sign-out and delete actions; the user menu uses `size="lg"`.
+- **Menus**: `DropdownMenuItem` with `tone="destructive"` for sign-out and delete actions; the user menu uses `size="lg"`. Menus and popovers open `MENU_OFFSET` (4px, as shadcn) from their trigger; never pass a one-off `sideOffset`.
 
 ## Listing cards
 
@@ -177,7 +178,7 @@ Invalidation is automatic: the Prisma client in `lib/prismadb.ts` drops `STUDIOS
 - `jsdom` and `isomorphic-dompurify` are in `serverExternalPackages` (`next.config.ts`) to avoid an ESM/CJS conflict at runtime — do not remove this.
 - `Calendar.tsx` (FullCalendar) is only used in the host dashboard's `SyncCalendarTab`; it is not in the public listing page bundle.
 - Secondary data fetches on `/listings/[listingId]` (reservations, user, reviews) already run in `Promise.all` — maintain this pattern when adding more.
-- The `ListingHead` desktop gallery shows 5 images above the fold; all 5 `<Image>` components have `priority` set.
+- The `ListingHead` desktop gallery shows 5 images above the fold, all `loading="eager"`, with the main image `fetchPriority="high"` (Next 16 deprecates `priority`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

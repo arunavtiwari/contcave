@@ -72,7 +72,7 @@ const FormField = ({
                         className="text-sm font-medium leading-5 text-foreground"
                     >
                         {label}
-                        {required && <span className="text-destructive ml-1">*</span>}
+                        {required && <span className="text-danger-text ml-1">*</span>}
                     </LabelTag>
                     {description && (
                         <p id={descriptionId(fieldId)} className="text-xs leading-4 text-muted-foreground">
@@ -95,7 +95,7 @@ const FormField = ({
                         id={errorId(fieldId)}
                         role="alert"
                         aria-live="polite"
-                        className="flex items-center gap-1.5 mt-1.5 text-xs font-medium text-destructive animate-in fade-in-50 slide-in-from-top-0.5 duration-150"
+                        className="flex items-center gap-1.5 mt-1.5 text-xs font-medium text-danger-text animate-in fade-in-50 slide-in-from-top-0.5 duration-150"
                     >
                         <FiAlertCircle className="size-3.5 shrink-0 stroke-[2.25]" aria-hidden="true" />
                         <span>{error}</span>

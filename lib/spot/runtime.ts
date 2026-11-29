@@ -3,9 +3,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { addDaysToDateKey, istDateKey } from "@/lib/booking/dayAvailability";
+import { redactPersonalData } from "@/lib/search/redact";
 
 import { isBriefEmpty } from "./brief";
 import {
+    MAX_TOOL_CALLS_PER_ROUND,
     MAX_TOOL_ROUNDS,
     MAX_TURNS_PER_CONVERSATION,
     SPOT_HISTORY_COST_CAP_CHARS,
@@ -66,7 +68,9 @@ function contextBlock(input: TurnInput): string {
     ].join("\n");
 }
 
-const customerTurnContent = (input: TurnInput) => `${contextBlock(input)}${PARAGRAPH}${escapePromptText(input.text)}`;
+const customerTurnContent = (input: TurnInput) => `${contextBlock(input)}${PARAGRAPH}${escapePromptText(redactPersonalData(input.text))}`;
+
+const TOO_MANY_CALLS = `Not run: call at most ${MAX_TOOL_CALLS_PER_ROUND} tools per reply.`;
 
 function dateCheckSuggestion(card: Extract<SpotCard, { type: "studios" }>, state: ConversationState): string[] {
     const index = card.items.findIndex((pick) => pick.studio.listingType !== "CURATED");
@@ -127,7 +131,11 @@ async function converse({ input, ctx, masked, show, onHandoff }: Conversation): 
             tool_calls: calls.map((call) => ({ id: call.id, type: "function" as const, function: { name: call.name, arguments: call.arguments } })),
         });
 
-        for (const call of calls) {
+        for (const [index, call] of calls.entries()) {
+            if (index >= MAX_TOOL_CALLS_PER_ROUND) {
+                state.history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: TOO_MANY_CALLS }), is_error: true });
+                continue;
+            }
             emit({ type: "status", text: TOOL_STATUS[call.name as keyof typeof TOOL_STATUS] ?? "Working on it" });
             const args: unknown = JSON.parse(call.arguments);
             const run = await runTool(call.name, args, ctx);
@@ -157,6 +165,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
         state,
         customerText: input.text,
         signal: deadline,
+        turnCards: cards,
         emit: (event) => {
             if (event.type === "card") cards.push(event.card);
             emit(event);

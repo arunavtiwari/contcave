@@ -21,6 +21,7 @@ vi.mock("@/lib/spot/config", () => ({
     SPOT_MAX_TOKENS: 1_500,
     SPOT_TURN_MS: 40,
     MAX_TOOL_ROUNDS: 6,
+    MAX_TOOL_CALLS_PER_ROUND: 4,
     MAX_TURNS_PER_CONVERSATION: 40,
 }));
 

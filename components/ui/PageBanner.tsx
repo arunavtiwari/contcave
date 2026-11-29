@@ -58,8 +58,8 @@ const PageBanner: React.FC<PageBannerProps> = ({
                         as="h1"
                         variant="h1"
                         center
-                        className="text-background! uppercase tracking-wide"
-                        subtitleClassName="text-background/60! tracking-wide"
+                        className="text-background!"
+                        subtitleClassName="text-background/60!"
                     />
                 </motion.div>
             </Container>

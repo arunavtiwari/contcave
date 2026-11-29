@@ -164,8 +164,8 @@ export default function PlacesAutocomplete({
     );
   }, [onChange]);
 
-  if (!apiKey) return <div className="text-sm text-destructive">Missing NEXT_PUBLIC_GOOGLE_MAPS_API.</div>;
-  if (loadError) return <div className="text-sm text-destructive">Google Maps failed to load.</div>;
+  if (!apiKey) return <div className="text-sm text-danger-text">Missing NEXT_PUBLIC_GOOGLE_MAPS_API.</div>;
+  if (loadError) return <div className="text-sm text-danger-text">Google Maps failed to load.</div>;
 
   return (
     <Select<PlaceOption>

@@ -325,7 +325,7 @@ const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, on
                                             setSignature(null);
                                             onSignature?.({ url: "" });
                                         }}
-                                        className="text-destructive hover:bg-destructive/5"
+                                        className="text-danger-text hover:bg-destructive/5"
                                         fit
                                     />
                                 </div>

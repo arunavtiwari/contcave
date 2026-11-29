@@ -38,7 +38,7 @@ function Row({
         className={cn(
           "shrink-0 font-mono text-xs tabular-nums",
           strong ? "text-sm font-semibold text-foreground" : "text-foreground",
-          tone === "minus" && "text-destructive"
+          tone === "minus" && "text-danger-text"
         )}
       >
         {tone === "minus" ? "− " : ""}
@@ -126,7 +126,7 @@ export default function PayoutBreakdownTable({ breakdown }: { breakdown: PayoutB
       ) : null}
 
       {b.blockedReason ? (
-        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-xs text-warning">
+        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-xs text-warning-text">
           <FiAlertTriangle className="mt-0.5 shrink-0" size={14} />
           <span>{b.blockedReason}</span>
         </div>

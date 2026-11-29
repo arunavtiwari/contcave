@@ -37,7 +37,7 @@ export default function AccessDetails({ access }: { access: ListingAccess }) {
                 {rows.map((row) => (
                     <div key={row.label} className="contents">
                         <dt className="text-muted-foreground">{row.label}</dt>
-                        <dd className={cn("text-foreground", row.warning && "font-medium text-warning")}>{row.value}</dd>
+                        <dd className={cn("text-foreground", row.warning && "font-medium text-warning-text")}>{row.value}</dd>
                     </div>
                 ))}
             </dl>

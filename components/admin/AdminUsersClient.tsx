@@ -10,12 +10,14 @@ import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import InviteStaffModal from "@/components/admin/InviteStaffModal";
+import UsersTableHeader, { USER_COLUMNS } from "@/components/admin/UsersTableHeader";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TablePagination, TableRow } from "@/components/ui/Table";
+import { Table, TableBody, TableCell, TablePagination, TableRow } from "@/components/ui/Table";
+import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { allowedRoleChanges, ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
 import { USERS_PATH, usersHref } from "@/lib/admin/usersHref";
 import { isStaff } from "@/lib/user/permissions";
@@ -104,24 +106,18 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
             page={page}
             pageSize={pageSize}
             total={total}
+            pageSizeOptions={[...ADMIN_PAGE_SIZES]}
+            onPageSizeChange={(nextSize) => router.push(usersHref({ tab, page: 1, pageSize: nextSize, q: search }))}
             label="users"
             hrefForPage={(nextPage, nextSize) => usersHref({ tab, page: nextPage, pageSize: nextSize ?? pageSize, q: search })}
           />
         )}
       >
-        <TableHeader>
-          <TableRow>
-            <TableHead>User</TableHead>
-            <TableHead>Phone</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Joined</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
+        <UsersTableHeader />
         <TableBody>
           {users.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={USER_COLUMNS.length} className="py-10 text-center text-sm text-muted-foreground">
                 {search ? `No users match "${search}".` : "No users here yet."}
               </TableCell>
             </TableRow>
@@ -140,7 +136,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
                   </TableCell>
                   <TableCell className="text-sm">{user.phone || "—"}</TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2 whitespace-nowrap">
+                    <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                       <Pill label={ROLE_LABELS[user.role]} variant={isStaff(user.role) ? "info" : "secondary"} size="xs" />
                       {invitePending && <Pill label="Invite pending" variant="warning" size="xs" />}
                     </div>

@@ -28,7 +28,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         >
             <p
                 className={cn(
-                    "mb-3 text-[10px] font-bold uppercase tracking-widest text-foreground/80",
+                    "mb-3 text-sm font-semibold text-muted-foreground",
                     center ? "mx-auto" : "",
                     badgeClassName
                 )}

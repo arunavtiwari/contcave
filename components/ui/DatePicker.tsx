@@ -1,17 +1,22 @@
 "use client";
 
 import {
+  addDays,
   addMonths,
   eachDayOfInterval,
   endOfMonth,
   endOfWeek,
   format,
+  isAfter,
+  isBefore,
   isSameDay,
   isSameMonth,
   isToday,
   isValid,
   parseISO,
+  startOfDay,
   startOfMonth,
+  startOfToday,
   startOfWeek,
   subMonths,
 } from "date-fns";
@@ -39,17 +44,34 @@ export interface DatePickerProps {
   size?: "sm" | "md" | "lg";
 }
 
-const WEEKDAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const WEEKDAYS = [
+  ["Su", "Sunday"],
+  ["Mo", "Monday"],
+  ["Tu", "Tuesday"],
+  ["We", "Wednesday"],
+  ["Th", "Thursday"],
+  ["Fr", "Friday"],
+  ["Sa", "Saturday"],
+] as const;
+
+const KEY_MOVES: Record<string, (day: Date) => Date> = {
+  ArrowLeft: (day) => addDays(day, -1),
+  ArrowRight: (day) => addDays(day, 1),
+  ArrowUp: (day) => addDays(day, -7),
+  ArrowDown: (day) => addDays(day, 7),
+  Home: (day) => startOfWeek(day),
+  End: (day) => startOfDay(endOfWeek(day)),
+  PageUp: (day) => subMonths(day, 1),
+  PageDown: (day) => addMonths(day, 1),
+};
+
+const dayKey = (day: Date) => format(day, "yyyy-MM-dd");
 
 function parseDateValue(val: string | Date | null | undefined): Date | null {
   if (!val) return null;
   if (val instanceof Date) return isValid(val) ? val : null;
-  try {
-    const parsed = parseISO(val);
-    return isValid(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = parseISO(val);
+  return isValid(parsed) ? parsed : null;
 }
 
 export default function DatePicker({
@@ -68,43 +90,61 @@ export default function DatePicker({
   size = "sm",
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const focusPending = React.useRef(false);
+  const monthLabelId = React.useId();
+
+  const min = minDate && startOfDay(minDate);
+  const max = maxDate && startOfDay(maxDate);
+  const isOutOfRange = (day: Date) => Boolean((min && isBefore(day, min)) || (max && isAfter(day, max)));
+  const clampDay = (day: Date) => (min && isBefore(day, min) ? min : max && isAfter(day, max) ? max : day);
 
   const selectedDate = React.useMemo(() => parseDateValue(value), [value]);
-  const [currentMonth, setCurrentMonth] = React.useState<Date>(
-    () => selectedDate || new Date()
-  );
+  const [focusedDate, setFocusedDate] = React.useState<Date>(() => clampDay(startOfDay(selectedDate ?? new Date())));
 
   const [prevSelectedDate, setPrevSelectedDate] = React.useState(selectedDate);
   if (selectedDate !== prevSelectedDate) {
     setPrevSelectedDate(selectedDate);
-    if (selectedDate) {
-      setCurrentMonth(selectedDate);
-    }
+    if (selectedDate) setFocusedDate(startOfDay(selectedDate));
   }
 
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(monthStart);
-  const calendarStart = startOfWeek(monthStart);
-  const calendarEnd = endOfWeek(monthEnd);
+  React.useEffect(() => {
+    if (!focusPending.current) return;
+    focusPending.current = false;
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${dayKey(focusedDate)}"]`)?.focus();
+  }, [focusedDate]);
 
-  const calendarDays = React.useMemo(
-    () => eachDayOfInterval({ start: calendarStart, end: calendarEnd }),
-    [calendarStart, calendarEnd]
-  );
+  const monthStart = startOfMonth(focusedDate);
+  const days = eachDayOfInterval({ start: startOfWeek(monthStart), end: endOfWeek(endOfMonth(monthStart)) });
+  const weeks = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
 
-  const handleSelectDay = (day: Date) => {
-    if (disabled) return;
-    const formatted = format(day, "yyyy-MM-dd");
-    onChange?.(formatted, day);
+  const prevMonth = subMonths(monthStart, 1);
+  const nextMonth = addMonths(monthStart, 1);
+  const canGoBack = !min || !isBefore(endOfMonth(prevMonth), min);
+  const canGoForward = !max || !isAfter(nextMonth, max);
+  const today = startOfToday();
+
+  const select = (day: Date) => {
+    if (disabled || isOutOfRange(day)) return;
+    onChange?.(dayKey(day), day);
     setIsOpen(false);
   };
 
-  const handleTodayClick = () => {
-    const today = new Date();
-    const formatted = format(today, "yyyy-MM-dd");
-    setCurrentMonth(today);
-    onChange?.(formatted, today);
-    setIsOpen(false);
+  const moveFocus = (day: Date) => {
+    focusPending.current = true;
+    setFocusedDate(clampDay(day));
+  };
+
+  const onGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const move = KEY_MOVES[event.key];
+    if (!move) return;
+    event.preventDefault();
+    moveFocus(move(focusedDate));
+  };
+
+  const onOpenChange = (open: boolean) => {
+    if (open) setFocusedDate(clampDay(startOfDay(selectedDate ?? new Date())));
+    setIsOpen(open);
   };
 
   const heightClass = {
@@ -121,7 +161,7 @@ export default function DatePicker({
       error={error}
       required={required}
     >
-      <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <Popover open={isOpen} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <button
             id={id}
@@ -131,7 +171,7 @@ export default function DatePicker({
             className={cn(
               "flex w-full items-center justify-between gap-2.5 rounded-xl border border-border bg-background px-3.5 text-left transition-colors duration-150 select-none focus-visible:outline-none focus-visible:border-foreground",
               heightClass,
-              error && "border-destructive text-destructive",
+              error && "border-destructive text-danger-text",
               disabled && "cursor-not-allowed opacity-50",
               !disabled && "hover:border-foreground/40",
               isOpen && "border-foreground",
@@ -149,13 +189,16 @@ export default function DatePicker({
 
         <PopoverContent
           align="start"
-          sideOffset={6}
           aria-label={label ?? "Choose a date"}
-          className="w-72 rounded-xl p-3.5 select-none"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+          }}
+          className="w-[min(22rem,calc(100vw-2rem))] rounded-xl p-2 select-none pointer-fine:w-72 pointer-fine:p-3.5"
         >
           <div className="flex items-center justify-between pb-3 border-b border-border">
-            <span className="text-sm font-semibold text-foreground" aria-live="polite">
-              {format(currentMonth, "MMMM yyyy")}
+            <span id={monthLabelId} className="pl-1.5 text-sm font-semibold text-foreground" aria-live="polite">
+              {format(monthStart, "MMMM yyyy")}
             </span>
             <div className="flex items-center gap-1">
               <Button
@@ -163,7 +206,8 @@ export default function DatePicker({
                 outline
                 icon={FiChevronLeft}
                 aria-label="Previous month"
-                onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
+                disabled={!canGoBack}
+                onClick={() => setFocusedDate(clampDay(prevMonth))}
                 className="text-muted-foreground hover:text-foreground"
               />
               <Button
@@ -171,54 +215,59 @@ export default function DatePicker({
                 outline
                 icon={FiChevronRight}
                 aria-label="Next month"
-                onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+                disabled={!canGoForward}
+                onClick={() => setFocusedDate(clampDay(nextMonth))}
                 className="text-muted-foreground hover:text-foreground"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 pt-2 pb-1 text-center" aria-hidden="true">
-            {WEEKDAY_NAMES.map((name) => (
-              <div key={name} className="text-[11px] font-medium text-muted-foreground">
-                {name}
+          <div ref={gridRef} role="grid" aria-labelledby={monthLabelId} onKeyDown={onGridKeyDown} className="pt-2">
+            <div role="row" className="grid grid-cols-7 pb-1 text-center">
+              {WEEKDAYS.map(([short, long]) => (
+                <span key={short} role="columnheader" aria-label={long} className="text-[11px] font-medium text-muted-foreground">
+                  {short}
+                </span>
+              ))}
+            </div>
+
+            {weeks.map((week) => (
+              <div key={dayKey(week[0])} role="row" className="grid grid-cols-7">
+                {week.map((day) => {
+                  const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate));
+                  const isDayDisabled = isOutOfRange(day);
+
+                  return (
+                    <span key={dayKey(day)} role="gridcell" aria-selected={isSelected} className="p-px">
+                      <button
+                        type="button"
+                        data-date={dayKey(day)}
+                        tabIndex={isSameDay(day, focusedDate) ? 0 : -1}
+                        disabled={isDayDisabled}
+                        aria-current={isToday(day) ? "date" : undefined}
+                        aria-label={format(day, "EEEE d MMMM yyyy")}
+                        onClick={() => select(day)}
+                        onFocus={() => setFocusedDate(day)}
+                        className={cn(
+                          "flex h-11 w-full items-center justify-center rounded-lg border border-transparent text-sm transition-colors focus-visible:outline-none focus-visible:border-foreground pointer-fine:h-9 pointer-fine:text-xs",
+                          !isSameMonth(day, monthStart) && "text-muted-foreground/40",
+                          isSameMonth(day, monthStart) && !isSelected && "text-foreground hover:bg-muted",
+                          isToday(day) && !isSelected && "border-foreground/30 font-semibold",
+                          isSelected && "bg-foreground text-background font-semibold hover:bg-foreground/90 focus-visible:border-neutral-500",
+                          isDayDisabled && "cursor-not-allowed opacity-30 hover:bg-transparent"
+                        )}
+                      >
+                        {format(day, "d")}
+                      </button>
+                    </span>
+                  );
+                })}
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
-            {calendarDays.map((day) => {
-              const isCurrentMonth = isSameMonth(day, currentMonth);
-              const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate));
-              const isCurrentDay = isToday(day);
-              const isBeforeMin = minDate && day < minDate;
-              const isAfterMax = maxDate && day > maxDate;
-              const isDayDisabled = Boolean(isBeforeMin || isAfterMax);
-
-              return (
-                <button
-                  key={day.toISOString()}
-                  type="button"
-                  disabled={isDayDisabled}
-                  aria-pressed={isSelected}
-                  aria-label={format(day, "EEEE d MMMM yyyy")}
-                  onClick={() => handleSelectDay(day)}
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-xs transition-colors focus-visible:outline-none focus-visible:border-foreground",
-                    !isCurrentMonth && "text-muted-foreground/40",
-                    isCurrentMonth && !isSelected && "text-foreground hover:bg-muted",
-                    isCurrentDay && !isSelected && "border-foreground/30 font-semibold",
-                    isSelected && "bg-foreground text-background font-semibold hover:bg-foreground/90 focus-visible:border-neutral-500",
-                    isDayDisabled && "cursor-not-allowed opacity-30 hover:bg-transparent"
-                  )}
-                >
-                  {format(day, "d")}
-                </button>
-              );
-            })}
-          </div>
-
           <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between">
-            <Button variant="link" tone="muted" label="Today" onClick={handleTodayClick} className="text-xs text-foreground" />
+            <Button variant="link" tone="muted" label="Today" disabled={isOutOfRange(today)} onClick={() => select(today)} className="text-xs text-foreground" />
             <Button variant="link" tone="muted" label="Close" onClick={() => setIsOpen(false)} className="text-xs" />
           </div>
         </PopoverContent>

@@ -17,5 +17,5 @@ export function CollapsibleTrigger({ className, ...props }: ComponentProps<typeo
 }
 
 export function CollapsibleContent({ className, ...props }: ComponentProps<typeof Radix.Content>) {
-  return <Radix.Content className={cn("overflow-hidden", className)} {...props} />;
+  return <Radix.Content className={cn("overflow-hidden data-[state=open]:animate-disclosure-in", className)} {...props} />;
 }

@@ -196,7 +196,7 @@ export default function SetsEditor({
                                                 removeSet(index);
                                             }}
                                             disabled={disabled}
-                                            className="rounded-lg text-destructive hover:bg-destructive/10"
+                                            className="rounded-lg text-danger-text hover:bg-destructive/10"
                                             aria-label="Remove set"
                                         />
                                     </div>
@@ -320,7 +320,7 @@ export default function SetsEditor({
                 />
 
                 {sets.length >= 50 && (
-                    <p className="text-sm text-warning">Maximum 50 sets allowed</p>
+                    <p className="text-sm text-warning-text">Maximum 50 sets allowed</p>
                 )}
             </div>
         </FormField>

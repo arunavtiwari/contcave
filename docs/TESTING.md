@@ -22,7 +22,7 @@ A test that needs neither a database nor a browser belongs in unit. A test that 
 
 Integration and smoke tests share the support code in `tests/support/`:
 
-- `env.ts` refuses to run unless `E2E_ALLOW_STAGING_WRITES=true`, the database name in `E2E_DATABASE_URL` equals `E2E_EXPECTED_DATABASE_NAME`, and `E2E_BASE_URL` is not production.
+- `env.ts` refuses to run unless `E2E_ALLOW_STAGING_WRITES=true`, the database name in `E2E_DATABASE_URL` equals `E2E_EXPECTED_DATABASE_NAME`, and `E2E_BASE_URL` is not production. It also refuses when `NODE_ENV` or `VERCEL_ENV` is `production`, or when the database host equals `PRODUCTION_DATABASE_HOST`. `npm run db:seed` (staff test logins) goes through the same guard.
 - `run-state.ts` records every created record under a `qa-e2e-...` run id; `run.ts` cleans the run up afterwards and recovers runs abandoned more than six hours ago. Cleanup refuses any id outside that namespace.
 - `db.ts` builds fixtures (`createUserFixture`, `createActiveListingFixture`, ...) that track themselves.
 
@@ -40,6 +40,7 @@ Set in `.env.e2e.local` (see `.env.e2e.example`) or CI secrets:
 | `E2E_BASE_URL` | App under test (smoke only). Production hosts are blocked. | `http://localhost:3000` |
 | `E2E_DATABASE_URL` | Dedicated test database URI. | `mongodb+srv://.../contcave_e2e` |
 | `E2E_EXPECTED_DATABASE_NAME` | Must match the database name in the URI. | `contcave_e2e` |
+| `PRODUCTION_DATABASE_HOST` | Production MongoDB host; runs and the seed refuse a test URI on it. | `cluster0.xxxxx.mongodb.net` |
 | `E2E_EMAIL_DOMAIN` | Domain for generated QA users. | `example.test` |
 | `E2E_CASHFREE_PAYMENT_METHOD` | Payment method for real Cashfree sandbox checkout (smoke only). | `{"type":"upi","vpa":"success@upi"}` |
 

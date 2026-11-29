@@ -225,7 +225,7 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                             const h = Math.floor(diff / 60);
                             const m = diff % 60;
                             const label = h > 0 && m > 0 ? `${h}h ${m}m` : h > 0 ? `${h} hr${h !== 1 ? "s" : ""}` : `${m}m`;
-                            return <span className="font-medium text-success">{label} selected</span>;
+                            return <span className="font-medium text-success-text">{label} selected</span>;
                         })()}
 
                         <span>

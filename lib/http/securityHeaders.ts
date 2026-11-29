@@ -71,6 +71,8 @@ export function buildCSP(nonce?: string): string {
             'https://*.ably.net',
             'wss://*.ably.net',
             'https://capig.datah04.com',
+            'https://bded8a3c6ae-1-1053047382554.us-central1.run.app',
+            'https://p0-b38350eb7d034b0fb67b0b36c767d56f.ecs.us-east-1.on.aws',
             'https://www.googletagmanager.com',
             'https://*.googletagmanager.com',
             'https://*.google-analytics.com',

@@ -24,14 +24,20 @@ export function splitBudget(total: number, split: { label: string; percent: numb
     const lines = split.filter((entry) => entry.percent > 0);
     const weight = lines.reduce((sum, entry) => sum + entry.percent, 0);
     if (total <= 0 || weight <= 0) return [];
-    let allocated = 0;
-    return lines.map((entry, index) => {
-        const isLast = index === lines.length - 1;
-        const amount = isLast ? total - allocated : Math.round((total * entry.percent) / weight / 100) * 100;
-        allocated += amount;
-        return { label: entry.label, amount };
-    });
+    const exact = lines.map((entry) => (total * entry.percent) / weight);
+    const amounts = exact.map((share) => Math.floor(share / BUDGET_STEP) * BUDGET_STEP);
+    let left = total - amounts.reduce((sum, amount) => sum + amount, 0);
+    const byRemainder = exact.map((share, index) => ({ index, remainder: share - amounts[index] })).sort((a, b) => b.remainder - a.remainder);
+    for (const { index } of byRemainder) {
+        if (left < BUDGET_STEP) break;
+        amounts[index] += BUDGET_STEP;
+        left -= BUDGET_STEP;
+    }
+    amounts[byRemainder[0].index] += left;
+    return lines.map((entry, index) => ({ label: entry.label, amount: amounts[index] }));
 }
+
+const BUDGET_STEP = 100;
 
 export async function draftPlan(brief: SpotBrief, conversationId: string, signal?: AbortSignal): Promise<PlanCard> {
     const plan = await generateClaudeObject({

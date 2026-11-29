@@ -43,7 +43,7 @@ export default function LocationCombobox() {
             <PopoverAnchor
                 ref={anchorRef}
                 className={cn(
-                    "flex h-12 w-full items-center sm:w-[360px] gap-2 rounded-full border bg-background pl-4 pr-1.5 transition",
+                    "flex h-12 w-full min-w-0 items-center gap-2 rounded-full border bg-background pl-4 pr-1.5 transition sm:max-w-90",
                     pickerOpen
                         ? "border-2 border-foreground pl-[15px]"
                         : "border-border hover:border-foreground/40"
@@ -122,7 +122,6 @@ export default function LocationCombobox() {
 
             <PopoverContent
                 align="start"
-                sideOffset={10}
                 className="w-(--radix-popper-anchor-width) py-0"
                 onOpenAutoFocus={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => event.preventDefault()}

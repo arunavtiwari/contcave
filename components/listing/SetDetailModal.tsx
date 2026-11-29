@@ -147,13 +147,13 @@ export default function SetDetailModal({
 
                     <div className="mt-auto pt-6 border-t border-neutral-100 flex flex-col gap-4">
                         {!isAvailable && (
-                            <div className="p-4 bg-destructive/10 text-destructive rounded-xl text-sm text-center font-medium border border-destructive/20">
+                            <div className="p-4 bg-destructive/10 text-danger-text rounded-xl text-sm text-center font-medium border border-destructive/20">
                                 Not available for the selected time
                             </div>
                         )}
 
                         {!isEligible && (
-                            <div className="p-4 bg-warning/10 text-warning rounded-xl text-sm text-center font-bold border border-warning/20">
+                            <div className="p-4 bg-warning/10 text-warning-text rounded-xl text-sm text-center font-bold border border-warning/20">
                                 Not eligible for the selected package
                             </div>
                         )}
@@ -161,7 +161,7 @@ export default function SetDetailModal({
                         {justActed && (
                             <div className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium ${
                                 justActed === "added"
-                                    ? "bg-success/10 text-success border border-success/20"
+                                    ? "bg-success/10 text-success-text border border-success/20"
                                     : "bg-neutral-100 text-muted-foreground border border-border"
                             }`}>
                                 <IoCheckmarkCircle size={16} />

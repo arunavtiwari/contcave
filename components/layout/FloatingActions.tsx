@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import WhatsAppFloatingButton from "@/components/layout/WhatsAppFloatingButton";
 import SpotWidget from "@/components/spot/SpotWidget";
@@ -9,8 +9,7 @@ import ScrollToTop from "@/components/ui/ScrollToTop";
 import { FLOATING_OBSTACLE_ATTRIBUTE, type FloatingActionsMode, floatingActionsMode } from "@/lib/layout/floatingActions";
 import { cn } from "@/lib/utils";
 
-export default function FloatingActions({ spot }: { spot: boolean }) {
-    const stackRef = useRef<HTMLDivElement>(null);
+function useFloatingMode(stackRef: RefObject<HTMLDivElement | null>): FloatingActionsMode {
     const renderedMode = useRef<FloatingActionsMode>("full");
     const fullWidth = useRef(FLOATING_BUTTON_SIZE);
     const [mode, setMode] = useState<FloatingActionsMode>("full");
@@ -49,19 +48,40 @@ export default function FloatingActions({ spot }: { spot: boolean }) {
             window.removeEventListener("scroll", schedule);
             window.removeEventListener("resize", schedule);
         };
-    }, []);
+    }, [stackRef]);
 
+    return mode;
+}
+
+function FloatingStack({ side, children }: { side: "left" | "right"; children: (mode: FloatingActionsMode) => ReactNode }) {
+    const stackRef = useRef<HTMLDivElement>(null);
+    const mode = useFloatingMode(stackRef);
     return (
         <div
             ref={stackRef}
             className={cn(
-                "fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3 transition-[opacity,visibility] duration-200",
+                "fixed bottom-5 z-50 flex flex-col gap-3 transition-[opacity,visibility] duration-200",
+                side === "left" ? "left-5 items-start" : "right-5 items-end",
                 mode === "hidden" && "invisible opacity-0"
             )}
         >
-            {spot && <SpotWidget compact={mode !== "full"} />}
-            <WhatsAppFloatingButton />
-            <ScrollToTop />
+            {children(mode)}
         </div>
+    );
+}
+
+export default function FloatingActions({ spot }: { spot: boolean }) {
+    return (
+        <>
+            <FloatingStack side="left">
+                {() => (
+                    <>
+                        <ScrollToTop />
+                        <WhatsAppFloatingButton />
+                    </>
+                )}
+            </FloatingStack>
+            {spot && <FloatingStack side="right">{(mode) => <SpotWidget compact={mode !== "full"} />}</FloatingStack>}
+        </>
     );
 }

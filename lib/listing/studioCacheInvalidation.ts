@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { revalidateTag } from "next/cache";
 
 import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
@@ -56,10 +58,26 @@ const isStudioWrite = (model: string | undefined, operation: string, args: unkno
 export const shouldInvalidateStudios = (model: string | undefined, operation: string, args: unknown, result: unknown) =>
     isStudioWrite(model, operation, args) && !changedNothing(result);
 
-export function invalidateStudioCaches(reason: string) {
+function invalidateStudioCaches(reason: string) {
     try {
         revalidateTag(STUDIOS_TAG, { expire: 0 });
     } catch (error) {
         console.warn(`[studio-cache] Not invalidated after ${reason}:`, error instanceof Error ? error.message : error);
     }
+}
+
+const transactionWrites = new AsyncLocalStorage<string[]>();
+
+export function recordStudioWrite(reason: string) {
+    const pending = transactionWrites.getStore();
+    if (pending) pending.push(reason);
+    else invalidateStudioCaches(reason);
+}
+
+export async function invalidateAfterCommit<T>(transaction: () => Promise<T>): Promise<T> {
+    if (transactionWrites.getStore()) return transaction();
+    const pending: string[] = [];
+    const result = await transactionWrites.run(pending, transaction);
+    if (pending.length > 0) invalidateStudioCaches(pending.join(", "));
+    return result;
 }

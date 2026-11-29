@@ -28,7 +28,8 @@ export default function RowActions({ ariaLabel, actions, emptyTooltip, disabled 
             isIconOnly
             outline
             aria-label={ariaLabel}
-            disabled={disabled || isEmpty}
+            disabled={disabled && !isEmpty}
+            aria-disabled={isEmpty || undefined}
             tooltip={isEmpty ? emptyTooltip : undefined}
         />
     );

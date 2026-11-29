@@ -21,6 +21,7 @@ import {
 import { UserFacingError } from "@/lib/errors";
 import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { InvoiceService } from "@/lib/invoice/service";
+import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
 import prisma from "@/lib/prismadb";
@@ -167,15 +168,15 @@ function getPayoutDueAt(startDate: Date, endTime: string) {
 }
 
 function buildPayoutTransactionData(params: {
-    owner: FullReservationPayload["listing"]["user"];
+    gstProfile: OwnerGstProfile | null;
     amount: number;
     startDate: Date;
     endTime: string;
     schedulePayout: boolean;
 }): Prisma.TransactionUncheckedUpdateInput {
     return {
-        ...ownerPayoutFields(params.owner.paymentDetails, params.amount),
-        ...(params.schedulePayout && params.owner.paymentDetails
+        ...ownerPayoutFields(params.gstProfile, params.amount),
+        ...(params.schedulePayout && params.gstProfile
             ? { payoutDueAt: getPayoutDueAt(params.startDate, params.endTime) }
             : {}),
     };
@@ -474,7 +475,7 @@ export class ReservationService {
                 }
 
                 const payoutData = buildPayoutTransactionData({
-                    owner: txn.listing.user,
+                    gstProfile: decryptOwnerGstProfile(txn.listing.user.paymentDetails),
                     amount: txn.amount,
                     startDate,
                     endTime,
@@ -845,6 +846,12 @@ export class ReservationService {
         });
     }
 
+    private static async issueBookingEndInvoices(reservationId: string) {
+        await runNotification("Booking-end invoices", async () => {
+            await InvoiceService.issueBookingEndInvoices(reservationId);
+        });
+    }
+
     private static currentStatus(resv: {
         status?: ReservationStatus | null;
         checkedInAt?: Date | null;
@@ -866,7 +873,7 @@ export class ReservationService {
         }
 
         const payoutData = buildPayoutTransactionData({
-            owner: resv.listing.user,
+            gstProfile: decryptOwnerGstProfile(resv.listing.user.paymentDetails),
             amount: resv.totalPrice,
             startDate: resv.startDate,
             endTime: resv.endTime,
@@ -1054,6 +1061,7 @@ export class ReservationService {
         }
 
         const completedAt = new Date();
+        const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
         const transitioned = await prisma.$transaction(async (tx) => {
             const update = await tx.reservation.updateMany({
                 where: isCheckedIn
@@ -1082,7 +1090,7 @@ export class ReservationService {
 
             for (const transaction of payoutTransactions) {
                 const payoutData = buildPayoutTransactionData({
-                    owner: resv.listing.user,
+                    gstProfile,
                     amount: transaction.amount,
                     startDate: resv.startDate,
                     endTime: resv.endTime,
@@ -1100,7 +1108,7 @@ export class ReservationService {
 
         if (!transitioned) return;
 
-        await InvoiceService.issueBookingEndInvoices(reservationId);
+        await this.issueBookingEndInvoices(reservationId);
         await this.writeSystemMessage(reservationId, !options.system
             ? "Host marked this session as completed."
             : isCheckedIn
@@ -1131,6 +1139,7 @@ export class ReservationService {
             throw new UserFacingError("No-show can only be marked before the booking ends. It will be completed automatically.");
         }
 
+        const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
         await prisma.$transaction(async (tx) => {
             const update = await tx.reservation.updateMany({
                 where: { id: reservationId, status: "CONFIRMED" },
@@ -1154,7 +1163,7 @@ export class ReservationService {
             });
             for (const transaction of transactions) {
                 const payoutData = buildPayoutTransactionData({
-                    owner: resv.listing.user,
+                    gstProfile,
                     amount: transaction.amount,
                     startDate: resv.startDate,
                     endTime: resv.endTime,
@@ -1166,7 +1175,7 @@ export class ReservationService {
             }
             await tx.reservationSlot.deleteMany({ where: { reservationId } });
         });
-        await InvoiceService.issueBookingEndInvoices(reservationId);
+        await this.issueBookingEndInvoices(reservationId);
         await this.writeSystemMessage(reservationId, "Host marked this session as a no-show.");
     }
 

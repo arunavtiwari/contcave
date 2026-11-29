@@ -19,9 +19,7 @@ export default function BrowseResultLine() {
             ? `nearest to ${location.label} first`
             : sort !== "recommended"
                 ? BROWSE_SORT_LABELS[sort].toLowerCase()
-                : !location
-                    ? "set a location to see the closest first"
-                    : null;
+                : null;
 
     return (
         <p aria-live="polite" className="mt-2 min-h-5 text-sm text-muted-foreground">

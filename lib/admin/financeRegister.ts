@@ -1,11 +1,11 @@
 import "server-only";
 
-import type { InvoiceDocumentType, PaymentDetails, PaymentVoucherType, Prisma } from "@prisma/client";
+import type { InvoiceDocumentType, PaymentVoucherType, Prisma } from "@prisma/client";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { ARKANET_VENTURES_GST } from "@/constants/gst";
 import { GST_STATE_NAMES_BY_CODE } from "@/constants/gstStateCodes";
-import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
+import { decryptOwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
 import { hasValidGST } from "@/lib/payout/utils";
 import prisma from "@/lib/prismadb";
 
@@ -39,10 +39,10 @@ const DOCUMENT_TYPE_LABELS: Record<InvoiceDocumentType | PaymentVoucherType, str
 
 const CONTCAVE = { name: ARKANET_VENTURES_GST.companyName, gstin: ARKANET_VENTURES_GST.gstin };
 
-const ownerSelect = { id: true, name: true, paymentDetails: true } satisfies Prisma.UserSelect;
+const ownerSelect = { id: true, name: true, paymentDetails: { select: ownerGstSelect } } satisfies Prisma.UserSelect;
 const listingSelect = { title: true, propertyStateCode: true, user: { select: ownerSelect } } satisfies Prisma.ListingSelect;
 
-type Owner = { id: string; name: string | null; paymentDetails: PaymentDetails | null };
+type Owner = Prisma.UserGetPayload<{ select: typeof ownerSelect }>;
 
 function istDate(value: Date | null) {
   return value ? formatInTimeZone(value, "Asia/Kolkata", "yyyy-MM-dd") : "";
@@ -60,7 +60,7 @@ function customerGstin(reservation: { billingSnapshot: Prisma.JsonValue; billing
 function ownerParty(owners: Map<string, Party>, owner: Owner): Party {
   const cached = owners.get(owner.id);
   if (cached) return cached;
-  const details = decryptOwnerPaymentDetails(owner.paymentDetails);
+  const details = decryptOwnerGstProfile(owner.paymentDetails);
   const party = {
     name: details?.companyName || owner.name || "Studio owner",
     gstin: hasValidGST(details) ? details?.gstin?.trim().toUpperCase() || "" : "",

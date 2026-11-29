@@ -1,7 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pickRelated } from "@/lib/listing/related";
-import { shouldInvalidateStudios } from "@/lib/listing/studioCacheInvalidation";
+import { invalidateAfterCommit, recordStudioWrite, shouldInvalidateStudios } from "@/lib/listing/studioCacheInvalidation";
+
+const { revalidateTag } = vi.hoisted(() => ({ revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidateTag, unstable_cache: <T>(fn: T) => fn }));
+
+describe("studio cache invalidation timing", () => {
+    beforeEach(() => revalidateTag.mockClear());
+
+    it("invalidates a write outside a transaction at once", () => {
+        recordStudioWrite("Listing.update");
+        expect(revalidateTag).toHaveBeenCalledTimes(1);
+    });
+
+    it("holds writes inside a transaction until it commits, then invalidates once", async () => {
+        const result = await invalidateAfterCommit(async () => {
+            recordStudioWrite("Listing.update");
+            await Promise.resolve();
+            recordStudioWrite("Package.create");
+            expect(revalidateTag).not.toHaveBeenCalled();
+            return "committed";
+        });
+        expect(result).toBe("committed");
+        expect(revalidateTag).toHaveBeenCalledTimes(1);
+    });
+
+    it("skips invalidation when the transaction rolls back", async () => {
+        await expect(invalidateAfterCommit(async () => {
+            recordStudioWrite("Listing.update");
+            throw new Error("rollback");
+        })).rejects.toThrow("rollback");
+        expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it("skips invalidation for a transaction without studio writes", async () => {
+        await invalidateAfterCommit(async () => "read only");
+        expect(revalidateTag).not.toHaveBeenCalled();
+    });
+});
 
 const studio = (id: string, locationValue: string, type: string[] = []) => ({
     id,

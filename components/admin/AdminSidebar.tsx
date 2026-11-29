@@ -71,7 +71,7 @@ function SidebarNav({ role }: { role: UserRole }) {
                 <Button
                     variant="ghost"
                     onClick={() => void logoutAdmin()}
-                    className={cn(itemClass, "h-auto w-full justify-start rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive active:transform-none!")}
+                    className={cn(itemClass, "h-auto w-full justify-start rounded-lg text-danger-text hover:bg-destructive/10 hover:text-danger-text active:transform-none!")}
                 >
                     <LuLogOut className="size-4.5 shrink-0" />
                     <span>Log out</span>

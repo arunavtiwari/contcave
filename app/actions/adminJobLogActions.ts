@@ -3,6 +3,7 @@
 import { Prisma } from "@prisma/client";
 
 import { requirePermission } from "@/lib/admin/guard";
+import { pageSkip, parseAdminPage } from "@/lib/admin/pagination";
 import prisma from "@/lib/prismadb";
 
 export type AdminJobLogRow = {
@@ -27,8 +28,8 @@ export type AdminJobLogStats = {
 };
 
 export type GetAdminJobLogsParams = {
-  page?: number;
-  pageSize?: number;
+  page?: unknown;
+  pageSize?: unknown;
   jobName?: string;
   status?: string;
 };
@@ -83,16 +84,11 @@ async function getJobLogOverview(): Promise<JobLogOverview> {
   };
 }
 
-export async function getAdminJobLogs({
-  page = 1,
-  pageSize = 20,
-  jobName,
-  status,
-}: GetAdminJobLogsParams = {}) {
+export async function getAdminJobLogs({ jobName, status, ...pageParams }: GetAdminJobLogsParams = {}) {
   await requirePermission("logs.view");
 
-  const safePage = Math.max(1, page);
-  const skip = (safePage - 1) * pageSize;
+  const { page, pageSize } = parseAdminPage(pageParams);
+  const skip = pageSkip({ page, pageSize });
 
   const where: {
     jobName?: string;
@@ -145,7 +141,7 @@ export async function getAdminJobLogs({
   return {
     logs: serializedLogs,
     total,
-    page: safePage,
+    page,
     pageSize,
     availableJobs: overview.availableJobs,
     stats: overview.stats,

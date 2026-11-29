@@ -363,6 +363,7 @@ model Listing {
   @@index([listingType, status, createdAt])
   @@index([active, status, createdAt])
   @@index([userId, archivedAt])
+  @@index([previousSlugs])
 }
 
 model Package {
@@ -382,6 +383,8 @@ model Package {
   listingId         String                @db.ObjectId
   listing           Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
   createdAt         DateTime              @default(now())
+
+  @@index([listingId])
 }
 
 model DayStatus {
@@ -990,6 +993,7 @@ model SpotConversation {
   @@index([visitorId, lastMessageAt])
   @@index([userId, lastMessageAt])
   @@index([status, lastMessageAt])
+  @@index([createdAt])
   @@map("ConciergeConversation")
 }
 
@@ -1005,6 +1009,7 @@ model SpotShortlist {
   expiresAt      DateTime
 
   @@index([conversationId])
+  @@index([createdAt])
   @@map("ConciergeShortlist")
 }
 
@@ -1022,6 +1027,7 @@ model SpotToolCall {
 
   @@index([conversationId, createdAt])
   @@index([tool, createdAt])
+  @@index([createdAt])
   @@map("ConciergeToolCall")
 }
 

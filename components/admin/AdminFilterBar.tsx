@@ -4,6 +4,8 @@ import Skeleton from "@/components/ui/Skeleton";
 import { tabListClass } from "@/components/ui/TabPill";
 import { cn } from "@/lib/utils";
 
+export const toolbarGroupClass = "flex flex-wrap items-center gap-3";
+
 /** The admin toolbar row: tabs or filters on the left, search and page actions on the far right. */
 export default function AdminFilterBar({ tabs, children }: { tabs?: ReactNode; children: ReactNode }) {
     return (
@@ -17,17 +19,23 @@ export default function AdminFilterBar({ tabs, children }: { tabs?: ReactNode; c
 const controlSkeletons = (widths: string[]) =>
     widths.map((width, index) => <Skeleton key={index} className={cn("h-10 rounded-lg", width)} />);
 
-/** Loading state that matches AdminFilterBar exactly: `tabs` tab pills or `filters` widths on the left, `controls` widths on the right. */
-export function AdminFilterBarSkeleton({ tabs = 0, filters = [], controls }: { tabs?: number; filters?: string[]; controls: string[] }) {
+const tabsSkeleton = (count: number, key?: number) => (
+    <div key={key} className={tabListClass}>
+        {Array.from({ length: count }).map((_, index) => (
+            <Skeleton key={index} className="h-11 w-20 rounded-lg sm:h-8" />
+        ))}
+    </div>
+);
+
+/** Loading state that matches AdminFilterBar exactly: `tabs` tab pills (one count per tab group) or `filters` widths on the left, `controls` widths on the right. */
+export function AdminFilterBarSkeleton({ tabs = 0, filters = [], controls }: { tabs?: number | number[]; filters?: string[]; controls: string[] }) {
     const leading =
-        tabs > 0 ? (
-            <div className={tabListClass}>
-                {Array.from({ length: tabs }).map((_, index) => (
-                    <Skeleton key={index} className="h-11 w-20 rounded-lg sm:h-8" />
-                ))}
-            </div>
+        Array.isArray(tabs) ? (
+            <div className={toolbarGroupClass}>{tabs.map((count, index) => tabsSkeleton(count, index))}</div>
+        ) : tabs > 0 ? (
+            tabsSkeleton(tabs)
         ) : filters.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-3">{controlSkeletons(filters)}</div>
+            <div className={toolbarGroupClass}>{controlSkeletons(filters)}</div>
         ) : undefined;
 
     return <AdminFilterBar tabs={leading}>{controlSkeletons(controls)}</AdminFilterBar>;

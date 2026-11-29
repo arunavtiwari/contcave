@@ -42,7 +42,7 @@ const itemVariants = cva(
       },
       tone: {
         default: "text-foreground data-highlighted:bg-muted [&_svg]:text-muted-foreground",
-        destructive: "text-destructive data-highlighted:bg-destructive/10",
+        destructive: "text-danger-text data-highlighted:bg-destructive/10",
       },
     },
     defaultVariants: { size: "md", tone: "default" },

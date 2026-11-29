@@ -25,8 +25,10 @@ import {
   getAdminStudioForOfflineBooking,
   getAdminStudiosForOfflineBooking,
 } from "@/lib/admin/offlineBooking";
+import { pageSkip, parseAdminPage } from "@/lib/admin/pagination";
 import { UserFacingError } from "@/lib/errors";
 import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
+import { invoiceableTransactionWhere } from "@/lib/invoice/documentTypes";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -110,24 +112,23 @@ export type AdminBookingRow = {
   customerInvoiceEmailSentAt?: string | null;
 };
 
-export type AdminInvoiceRow = {
+export type AdminDocumentRow = {
   id: string;
-  invoiceNumber: string;
-  documentType: InvoiceDocumentType;
-  status: InvoiceStatus;
+  kind: "invoice" | "voucher";
+  number: string;
+  documentType: InvoiceDocumentType | PaymentVoucherType;
+  status: InvoiceStatus | PaymentVoucherStatus;
   recipientName: string;
-  bookingId?: string | null;
+  bookingId: string | null;
   amount: number;
-  totalAmount: number;
-  issuedAt?: string | null;
-  emailSentAt?: string | null;
-  emailError?: string | null;
-  retryCount: number;
-  invoiceUrl: string;
-  reservationMarkedForDeletion?: boolean | null;
+  issuedAt: string | null;
+  emailSentAt: string | null;
+  emailError: string | null;
+  url: string;
+  createdAt: string;
 };
 
-export type AdminVoucherRow = {
+type AdminVoucherRow = {
   id: string;
   voucherNumber: string;
   voucherType: PaymentVoucherType;
@@ -224,20 +225,112 @@ function readBillingSnapshot(value: unknown) {
 }
 
 const FAILED_DELIVERY_STATUSES = ["EMAIL_FAILED", "DELIVERY_BLOCKED", "RETRYING"] as const;
+const LIVE_RESERVATION = { is: { markedForDeletion: { not: true } } } satisfies Prisma.ReservationNullableScalarRelationFilter;
+
+const visibleVoucherWhere: Prisma.PaymentVoucherWhereInput = {
+  OR: [{ reservationId: null }, { reservation: LIVE_RESERVATION }],
+};
 const failedVoucherWhere: Prisma.PaymentVoucherWhereInput = {
-  status: { in: [...FAILED_DELIVERY_STATUSES] },
-  OR: [{ reservationId: null }, { reservation: { is: { markedForDeletion: false } } }],
+  AND: [visibleVoucherWhere, { status: { in: [...FAILED_DELIVERY_STATUSES] } }],
 };
 
 const ownerInvoiceWhere: Prisma.InvoiceWhereInput = {
   documentType: { in: [...OWNER_MONTHLY_INVOICE_TYPES] },
 };
-const visibleFailureWhere: Prisma.InvoiceWhereInput = {
-  OR: [
-    { status: { in: ["EMAIL_FAILED", "DELIVERY_BLOCKED", "RETRYING"] } },
-    { emailError: { not: null } },
+const failedInvoiceWhere: Prisma.InvoiceWhereInput = {
+  AND: [
+    { OR: [{ status: { in: [...FAILED_DELIVERY_STATUSES] } }, { emailError: { not: null } }] },
+    { OR: [ownerInvoiceWhere, { reservation: LIVE_RESERVATION }] },
   ],
 };
+
+const documentOrder = { createdAt: "desc" } as const;
+
+const documentBaseSelect = {
+  id: true,
+  status: true,
+  amount: true,
+  issuedAt: true,
+  emailSentAt: true,
+  emailError: true,
+  createdAt: true,
+  user: { select: { name: true, email: true } },
+  reservation: { select: { bookingId: true } },
+} as const;
+
+const invoiceDocumentSelect = {
+  ...documentBaseSelect,
+  invoiceNumber: true,
+  documentType: true,
+  totalAmount: true,
+  invoiceUrl: true,
+} satisfies Prisma.InvoiceSelect;
+
+const voucherDocumentSelect = {
+  ...documentBaseSelect,
+  voucherNumber: true,
+  voucherType: true,
+  voucherUrl: true,
+} satisfies Prisma.PaymentVoucherSelect;
+
+const recipientNameOf = (user: { name: string | null; email: string | null }) => user.name || user.email || "Recipient";
+
+function invoiceDocument(invoice: Prisma.InvoiceGetPayload<{ select: typeof invoiceDocumentSelect }>): AdminDocumentRow {
+  return {
+    id: invoice.id,
+    kind: "invoice",
+    number: invoice.invoiceNumber,
+    documentType: invoice.documentType,
+    status: invoice.status,
+    recipientName: recipientNameOf(invoice.user),
+    bookingId: invoice.reservation?.bookingId ?? null,
+    amount: invoice.totalAmount,
+    issuedAt: iso(invoice.issuedAt),
+    emailSentAt: iso(invoice.emailSentAt),
+    emailError: invoice.emailError,
+    url: invoice.invoiceUrl ? `/api/documents/invoices/${invoice.id}` : "",
+    createdAt: invoice.createdAt.toISOString(),
+  };
+}
+
+function voucherDocument(voucher: Prisma.PaymentVoucherGetPayload<{ select: typeof voucherDocumentSelect }>): AdminDocumentRow {
+  return {
+    id: voucher.id,
+    kind: "voucher",
+    number: voucher.voucherNumber,
+    documentType: voucher.voucherType,
+    status: voucher.status,
+    recipientName: recipientNameOf(voucher.user),
+    bookingId: voucher.reservation?.bookingId ?? null,
+    amount: voucher.amount,
+    issuedAt: iso(voucher.issuedAt),
+    emailSentAt: iso(voucher.emailSentAt),
+    emailError: voucher.emailError,
+    url: voucher.voucherUrl ? `/api/documents/vouchers/${voucher.id}` : "",
+    createdAt: voucher.createdAt.toISOString(),
+  };
+}
+
+const newestFirst = (a: AdminDocumentRow, b: AdminDocumentRow) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+
+async function findDocuments(tab: AdminBookingTab, skip: number, take: number): Promise<AdminDocumentRow[]> {
+  if (tab === "ownerInvoices") {
+    const invoices = await prisma.invoice.findMany({ where: ownerInvoiceWhere, select: invoiceDocumentSelect, orderBy: documentOrder, skip, take });
+    return invoices.map(invoiceDocument);
+  }
+  if (tab === "vouchers") {
+    const vouchers = await prisma.paymentVoucher.findMany({ where: visibleVoucherWhere, select: voucherDocumentSelect, orderBy: documentOrder, skip, take });
+    return vouchers.map(voucherDocument);
+  }
+  if (tab !== "failures") return [];
+  const window = skip + take;
+  const [invoices, vouchers] = await Promise.all([
+    prisma.invoice.findMany({ where: failedInvoiceWhere, select: invoiceDocumentSelect, orderBy: documentOrder, take: window }),
+    prisma.paymentVoucher.findMany({ where: failedVoucherWhere, select: voucherDocumentSelect, orderBy: documentOrder, take: window }),
+  ]);
+  return [...invoices.map(invoiceDocument), ...vouchers.map(voucherDocument)].sort(newestFirst).slice(skip, window);
+}
+
 const payoutWhere: Prisma.TransactionWhereInput = {
   OR: [
     { payoutAmountToOwner: { not: null } },
@@ -249,7 +342,6 @@ const auditWhere: Prisma.AuditLogWhereInput = { resource: { in: ["Invoice", "Pay
 
 type InvoiceCounts = {
   ownerInvoices: number;
-  failures: number;
   customerInvoices: number;
   pendingCustomerInvoices: number;
 };
@@ -260,17 +352,6 @@ async function getInvoiceCounts(): Promise<InvoiceCounts> {
       {
         $facet: {
           ownerInvoices: [{ $match: { documentType: { $in: OWNER_MONTHLY_INVOICE_TYPES } } }, { $count: "total" }],
-          failures: [
-            {
-              $match: {
-                $or: [
-                  { status: { $in: [...FAILED_DELIVERY_STATUSES] } },
-                  { emailError: { $ne: null } },
-                ],
-              },
-            },
-            { $count: "total" },
-          ],
           customerInvoices: [{ $match: { documentType: { $in: CUSTOMER_INVOICE_TYPES } } }, { $count: "total" }],
           pendingCustomerInvoices: [
             {
@@ -291,38 +372,31 @@ async function getInvoiceCounts(): Promise<InvoiceCounts> {
 
   return {
     ownerInvoices: read("ownerInvoices"),
-    failures: read("failures"),
     customerInvoices: read("customerInvoices"),
     pendingCustomerInvoices: read("pendingCustomerInvoices"),
   };
 }
 
 export async function getAdminBookingOperations(
-  params: { page?: number; pageSize?: number; tab?: AdminBookingTab } = {}
+  params: { page?: unknown; pageSize?: unknown; tab?: unknown } = {}
 ) {
   const currentUser = await requirePermission("bookings.view");
 
-  const page = typeof params.page === "number" && Number.isFinite(params.page)
-    ? Math.max(1, Math.floor(params.page))
-    : 1;
-  const pageSize = typeof params.pageSize === "number" && Number.isFinite(params.pageSize)
-    ? Math.min(100, Math.max(10, Math.floor(params.pageSize)))
-    : 20;
+  const { page, pageSize } = parseAdminPage(params);
   const allowedTabs = bookingTabsFor(currentUser.role);
   const allows = (key: AdminBookingTab) => allowedTabs.some((allowed) => allowed.key === key);
   const tab = bookingTabFor(currentUser.role, params.tab);
-  const invoiceWhere = tab === "ownerInvoices" ? ownerInvoiceWhere : visibleFailureWhere;
-  const skip = (page - 1) * pageSize;
+  const skip = pageSkip({ page, pageSize });
 
   const [
     reservations,
     bookingTotal,
-    invoices,
+    documents,
     payouts,
-    paymentVouchers,
     audits,
     invoiceCounts,
     voucherTotal,
+    failedInvoiceTotal,
     failedVoucherTotal,
     payoutTotal,
     auditTotal,
@@ -351,27 +425,7 @@ export async function getAdminBookingOperations(
       take: pageSize,
     }) : Promise.resolve([]),
     prisma.reservation.count(),
-    (tab === "ownerInvoices" || tab === "failures") ? prisma.invoice.findMany({
-      where: invoiceWhere,
-      select: {
-        id: true,
-        invoiceNumber: true,
-        documentType: true,
-        status: true,
-        amount: true,
-        totalAmount: true,
-        issuedAt: true,
-        emailSentAt: true,
-        emailError: true,
-        retryCount: true,
-        invoiceUrl: true,
-        user: { select: { name: true, email: true } },
-        reservation: { select: { bookingId: true, markedForDeletion: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      skip,
-      take: pageSize,
-    }) : Promise.resolve([]),
+    findDocuments(tab, skip, pageSize),
     tab === "payouts" ? prisma.transaction.findMany({
       where: payoutWhere,
       select: {
@@ -404,26 +458,6 @@ export async function getAdminBookingOperations(
       skip,
       take: pageSize,
     }) : Promise.resolve([]),
-    (tab === "vouchers" || tab === "failures") ? prisma.paymentVoucher.findMany({
-      where: tab === "failures" ? failedVoucherWhere : undefined,
-      select: {
-        id: true,
-        voucherNumber: true,
-        voucherType: true,
-        status: true,
-        amount: true,
-        issuedAt: true,
-        emailSentAt: true,
-        emailError: true,
-        retryCount: true,
-        voucherUrl: true,
-        user: { select: { name: true, email: true } },
-        reservation: { select: { bookingId: true, markedForDeletion: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      skip,
-      take: pageSize,
-    }) : Promise.resolve([]),
     tab === "audit" ? prisma.auditLog.findMany({
       where: auditWhere,
       select: {
@@ -438,7 +472,8 @@ export async function getAdminBookingOperations(
       take: pageSize,
     }) : Promise.resolve([]),
     getInvoiceCounts(),
-    allows("vouchers") ? prisma.paymentVoucher.count() : Promise.resolve(0),
+    allows("vouchers") ? prisma.paymentVoucher.count({ where: visibleVoucherWhere }) : Promise.resolve(0),
+    allows("failures") ? prisma.invoice.count({ where: failedInvoiceWhere }) : Promise.resolve(0),
     allows("failures") ? prisma.paymentVoucher.count({ where: failedVoucherWhere }) : Promise.resolve(0),
     allows("payouts") ? prisma.transaction.count({ where: payoutWhere }) : Promise.resolve(0),
     allows("audit") ? prisma.auditLog.count({ where: auditWhere }) : Promise.resolve(0),
@@ -456,39 +491,6 @@ export async function getAdminBookingOperations(
       customerInvoiceEmailSentAt: iso(customerInvoice?.emailSentAt),
     };
   });
-
-  const invoiceRows: AdminInvoiceRow[] = invoices.map((invoice) => ({
-    id: invoice.id,
-    invoiceNumber: invoice.invoiceNumber,
-    documentType: invoice.documentType,
-    status: invoice.status,
-    recipientName: invoice.user.name || invoice.user.email || "Recipient",
-    bookingId: invoice.reservation?.bookingId,
-    reservationMarkedForDeletion: invoice.reservation?.markedForDeletion,
-    amount: invoice.amount,
-    totalAmount: invoice.totalAmount,
-    issuedAt: iso(invoice.issuedAt),
-    emailSentAt: iso(invoice.emailSentAt),
-    emailError: invoice.emailError,
-    retryCount: invoice.retryCount,
-    invoiceUrl: invoice.invoiceUrl ? `/api/documents/invoices/${invoice.id}` : "",
-  }));
-
-  const voucherRows: AdminVoucherRow[] = paymentVouchers.map((voucher) => ({
-    id: voucher.id,
-    voucherNumber: voucher.voucherNumber,
-    voucherType: voucher.voucherType,
-    status: voucher.status,
-    recipientName: voucher.user.name || voucher.user.email || "Recipient",
-    bookingId: voucher.reservation?.bookingId,
-    reservationMarkedForDeletion: voucher.reservation?.markedForDeletion,
-    amount: voucher.amount,
-    issuedAt: iso(voucher.issuedAt),
-    emailSentAt: iso(voucher.emailSentAt),
-    emailError: voucher.emailError,
-    retryCount: voucher.retryCount,
-    voucherUrl: voucher.voucherUrl ? `/api/documents/vouchers/${voucher.id}` : "",
-  }));
 
   const payoutRows: AdminPayoutRow[] = payouts.map((txn) => ({
     id: txn.id,
@@ -514,20 +516,12 @@ export async function getAdminBookingOperations(
     metadata: audit.metadata,
   }));
 
-  const ownerInvoiceRows = invoiceRows.filter((invoice) => invoice.documentType.startsWith("OWNER_"));
-  const visibleFailureRows = invoiceRows.filter((invoice) => {
-    const failed = (FAILED_DELIVERY_STATUSES as readonly string[]).includes(invoice.status) || Boolean(invoice.emailError);
-    if (!failed) return false;
-    if (invoice.documentType.startsWith("OWNER_")) return true;
-    return Boolean(invoice.bookingId) && invoice.reservationMarkedForDeletion !== true;
-  });
-
   const countByTab: Record<AdminBookingTab, number> = {
     bookings: bookingTotal,
     ownerInvoices: invoiceCounts.ownerInvoices,
     vouchers: voucherTotal,
     payouts: payoutTotal,
-    failures: invoiceCounts.failures + failedVoucherTotal,
+    failures: failedInvoiceTotal + failedVoucherTotal,
     audit: auditTotal,
   };
   const tabCounts: Partial<Record<AdminBookingTab, number>> = Object.fromEntries(
@@ -543,10 +537,7 @@ export async function getAdminBookingOperations(
     customerInvoiceTotal: invoiceCounts.customerInvoices,
     pendingCustomerInvoiceTotal: invoiceCounts.pendingCustomerInvoices,
     bookings: bookingRows,
-    ownerInvoices: ownerInvoiceRows,
-    vouchers: tab === "vouchers" ? voucherRows.filter((voucher) => voucher.reservationMarkedForDeletion !== true) : [],
-    failures: visibleFailureRows,
-    failedVouchers: tab === "failures" ? voucherRows : [],
+    documents,
     payouts: payoutRows,
     audits: auditRows,
   };
@@ -571,19 +562,27 @@ async function requireFinanceView() {
 async function getFinanceMonthGroups(month: string, currentMonth: string): Promise<FinanceOwnerGroup[]> {
   const period = getPreviousMonthPeriod(referenceInFollowingMonth(month));
   const reservations = await prisma.reservation.findMany({
-    where: { startDate: { gte: period.start, lte: period.end } },
+    where: { markedForDeletion: { not: true }, startDate: { gte: period.start, lte: period.end } },
     select: {
       ...bookingRowSelect,
       listingId: true,
       listing: { select: { ...bookingRowSelect.listing.select, userId: true } },
     },
   });
+  const payments = await prisma.transaction.findMany({
+    where: { ...invoiceableTransactionWhere, reservationId: { in: reservations.map((reservation) => reservation.id) } },
+    select: { reservationId: true, amount: true },
+  });
+  const paidByReservation = new Map<string, number>();
+  for (const { reservationId, amount } of payments) {
+    if (reservationId) paidByReservation.set(reservationId, (paidByReservation.get(reservationId) ?? 0) + amount);
+  }
 
   const groups = groupBookingsByOwner(reservations.map((reservation) => ({
     ownerId: reservation.listing.userId,
     ownerName: ownerNameOf(reservation.listing.user),
     listingId: reservation.listingId,
-    amount: reservation.totalPrice,
+    amount: paidByReservation.get(reservation.id) ?? 0,
     startDate: reservation.startDate,
     gstOwnedBy: reservation.Transaction[0]?.gstOwnedBy ?? null,
     row: toBookingRow(reservation),
@@ -607,18 +606,11 @@ async function getFinanceMonthGroups(month: string, currentMonth: string): Promi
   }));
 }
 
-const FINANCE_PAGE_SIZES = [10, 20, 50] as const;
-
-const financePageSchema = z.object({
-  page: z.coerce.number().int().min(1).catch(1),
-  pageSize: z.coerce.number().int().refine((size) => FINANCE_PAGE_SIZES.some((option) => option === size)).catch(FINANCE_PAGE_SIZES[0]),
-});
-
 export async function getFinanceBookingsByOwner(params: { month?: unknown; page?: unknown; pageSize?: unknown } = {}) {
   await requireFinanceView();
   const currentMonth = getCurrentMonthToDatePeriod().key;
   const month = resolveFinanceMonth(params.month, currentMonth);
-  const { page: requestedPage, pageSize } = financePageSchema.parse({ page: params.page, pageSize: params.pageSize });
+  const { page: requestedPage, pageSize } = parseAdminPage(params);
 
   const groups = await getFinanceMonthGroups(month, currentMonth);
   const { page, groups: pageGroups } = pageOwnerGroups(groups, requestedPage, pageSize);
@@ -631,7 +623,6 @@ export async function getFinanceBookingsByOwner(params: { month?: unknown; page?
     monthOptions: financeMonthOptions(currentMonth).map((value) => ({ value, label: monthLabel(value) })),
     page,
     pageSize,
-    pageSizeOptions: [...FINANCE_PAGE_SIZES],
     ownerTotal: groups.length,
     groups: pageGroups,
     downloadsByBooking,

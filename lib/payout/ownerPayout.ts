@@ -1,12 +1,12 @@
 import "server-only";
 
-import type { PaymentDetails, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
-import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
+import type { OwnerGstProfile } from "@/lib/payment-details";
 import { calculatePayoutDetails, hasValidGST } from "@/lib/payout/utils";
 
-export function ownerPayoutFields(paymentDetails: PaymentDetails | null | undefined, amount: number) {
-    const payout = calculatePayoutDetails(amount, hasValidGST(decryptOwnerPaymentDetails(paymentDetails)));
+export function ownerPayoutFields(gstProfile: OwnerGstProfile | null, amount: number) {
+    const payout = calculatePayoutDetails(amount, hasValidGST(gstProfile));
     return {
         payoutAmountToOwner: payout.payoutToStudio,
         payoutPercentToOwner: payout.payoutPercentOfTotal,
