@@ -120,7 +120,6 @@ export default function LocationCombobox() {
             </PopoverAnchor>
 
             <PopoverContent
-                surface="solid"
                 align="start"
                 sideOffset={10}
                 className="z-50 w-[440px] max-w-[calc(100vw-2rem)] py-0"

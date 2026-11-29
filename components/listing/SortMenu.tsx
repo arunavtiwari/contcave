@@ -45,7 +45,7 @@ export default function SortMenu({ compact = false }: { compact?: boolean }) {
                 </Button>
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent surface="solid" sideOffset={6} aria-label="Sort studios" className="w-64">
+            <DropdownMenuContent sideOffset={6} aria-label="Sort studios" className="w-64">
                 <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(parseBrowseSort(value))}>
                     {BROWSE_SORTS.map((option) => (
                         <DropdownMenuRadioItem

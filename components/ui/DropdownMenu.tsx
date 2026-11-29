@@ -7,7 +7,7 @@ import type { ComponentProps, ReactNode } from "react";
 import type { IconType } from "react-icons";
 import { FiCheck } from "react-icons/fi";
 
-import { MENU_OFFSET, menuSurface, type MenuSurfaceProps } from "@/components/ui/menuSurface";
+import { MENU_OFFSET, menuSurface } from "@/components/ui/menuSurface";
 import { cn } from "@/lib/utils";
 
 export function DropdownMenu(props: ComponentProps<typeof Radix.Root>) {
@@ -17,12 +17,12 @@ export function DropdownMenu(props: ComponentProps<typeof Radix.Root>) {
 export const DropdownMenuTrigger = Radix.Trigger;
 export const DropdownMenuRadioGroup = Radix.RadioGroup;
 
-type ContentProps = ComponentProps<typeof Radix.Content> & MenuSurfaceProps;
+type ContentProps = ComponentProps<typeof Radix.Content>;
 
-export function DropdownMenuContent({ className, surface, align = "end", sideOffset = MENU_OFFSET, ...props }: ContentProps) {
+export function DropdownMenuContent({ className, align = "end", sideOffset = MENU_OFFSET, ...props }: ContentProps) {
   return (
     <Radix.Portal>
-      <Radix.Content align={align} sideOffset={sideOffset} className={cn(menuSurface({ surface }), "min-w-32 rounded-xl p-1", className)} {...props} />
+      <Radix.Content align={align} sideOffset={sideOffset} className={cn(menuSurface, "min-w-32 p-1", className)} {...props} />
     </Radix.Portal>
   );
 }
@@ -32,7 +32,7 @@ export function DropdownMenuSeparator({ className }: { className?: string }) {
 }
 
 const itemVariants = cva(
-  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted",
+  "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted",
   {
     variants: {
       size: {
@@ -80,7 +80,7 @@ export function DropdownMenuRadioItem({ value, label, hint }: RadioItemProps) {
   return (
     <Radix.RadioItem
       value={value}
-      className="group relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted"
+      className="group relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-foreground outline-none transition-colors pointer-coarse:min-h-11 data-highlighted:bg-muted"
     >
       <FiCheck size={15} aria-hidden="true" className="shrink-0 opacity-0 group-data-[state=checked]:opacity-100" />
       <span className="min-w-0 flex-1">
