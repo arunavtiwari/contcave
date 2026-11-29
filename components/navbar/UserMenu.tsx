@@ -177,7 +177,7 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.14, ease: "easeOut" }}
-              className="fixed rounded-2xl min-w-72 bg-background/70 backdrop-blur-lg overflow-hidden text-sm p-2 border border-neutral-300! ring-1 ring-neutral-300/70 shadow-lg z-100000 will-change-opacity"
+              className="fixed rounded-2xl min-w-72 bg-background/70 backdrop-blur-lg overflow-hidden text-sm p-2 border border-neutral-300! ring-1 ring-neutral-300/70 z-100000 will-change-opacity"
               style={{
                 top: coords.top,
                 right: coords.right,
