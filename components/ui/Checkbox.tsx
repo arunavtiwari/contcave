@@ -53,4 +53,20 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
 );
 Checkbox.displayName = "Checkbox";
 
+/** The checkbox look without an input, for rows whose container already carries the selected state (listbox options). */
+export function CheckboxIndicator({ checked, indeterminate }: { checked: boolean; indeterminate?: boolean }) {
+    const on = checked || indeterminate;
+    return (
+        <span
+            aria-hidden="true"
+            className={cn(
+                "flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-colors duration-150",
+                on ? "border-foreground bg-foreground text-background" : "border-border bg-background"
+            )}
+        >
+            {indeterminate ? <span className="h-0.5 w-2 rounded-full bg-background" /> : checked && <IoCheckmark size={13} />}
+        </span>
+    );
+}
+
 export default Checkbox;

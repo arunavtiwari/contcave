@@ -25,6 +25,7 @@ import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import { floatingButton } from "@/components/ui/floatingButton";
 import Pill from "@/components/ui/Pill";
 import Sheet from "@/components/ui/Sheet";
+import ShimmerText from "@/components/ui/ShimmerText";
 import Textarea from "@/components/ui/Textarea";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import useUIStore from "@/hooks/useUIStore";
@@ -125,7 +126,7 @@ function AssistantReply({ text, cards, status, streaming, onAsk, disabled }: Pen
             {streaming && (status || waiting) && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                     <TypingDots />
-                    {status ?? "Thinking"}
+                    <ShimmerText>{status ?? "Thinking"}</ShimmerText>
                 </p>
             )}
         </div>

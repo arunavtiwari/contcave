@@ -7,7 +7,7 @@ export const floatingButton = cva(
   {
     variants: {
       tone: {
-        dark: "border-foreground bg-foreground text-background hover:bg-foreground/90 focus-visible:border-neutral-500",
+        dark: "border-foreground bg-foreground text-background hover:border-neutral-800 hover:bg-neutral-800 focus-visible:border-neutral-500",
         whatsapp: "border-whatsapp bg-whatsapp text-white hover:bg-whatsapp-hover focus-visible:border-foreground",
       },
     },

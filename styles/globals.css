@@ -25,6 +25,13 @@
 		to { opacity: 1; transform: translateY(0); }
 	}
 
+	--animate-text-shimmer: text-shimmer 2s linear infinite;
+
+	@keyframes text-shimmer {
+		from { background-position: 150% 0; }
+		to { background-position: -50% 0; }
+	}
+
 	--animate-menu-in: menu-fade 0.14s ease-out;
 	--animate-menu-out: menu-fade 0.1s ease-in reverse;
 
