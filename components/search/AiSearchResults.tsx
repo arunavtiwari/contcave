@@ -10,8 +10,8 @@ import QueryChips from "@/components/search/QueryChips";
 import ReasonList from "@/components/search/ReasonList";
 import SearchGroupHeading from "@/components/search/SearchGroupHeading";
 import StudioThumb from "@/components/search/StudioThumb";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
-import Callout from "@/components/ui/Callout";
 import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
 import WhatsAppLinkButton from "@/components/ui/WhatsAppLinkButton";
@@ -118,18 +118,17 @@ function LoadingRows() {
 
 function HelpCallout() {
     return (
-        <Callout
-            title="That looks like a question rather than a studio search"
-            icon={IoHelpCircleOutline}
-            action={(
-                <div className="flex flex-col gap-2 sm:flex-row">
+        <Alert variant="info" role="note">
+            <IoHelpCircleOutline />
+            <AlertTitle>That looks like a question rather than a studio search</AlertTitle>
+            <AlertDescription>
+                <p>Describe your shoot, for example the city, date, number of people and what the space needs, and we will find studios that fit.</p>
+                <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row">
                     <WhatsAppLinkButton href={buildWhatsAppUrl(GENERAL_ENQUIRY_MESSAGE)} label="Chat with ContCave" className="sm:w-auto" />
                     <Button href="/studios" label="Browse all studios" variant="outline" className="sm:w-auto" />
                 </div>
-            )}
-        >
-            Describe your shoot, for example the city, date, number of people and what the space needs, and we will find studios that fit.
-        </Callout>
+            </AlertDescription>
+        </Alert>
     );
 }
 
@@ -138,7 +137,13 @@ export default function AiSearchResults({ state, options, listId, optionProps, o
     if (state.status === "error") {
         return (
             <div className="p-2">
-                <Callout title={state.message} icon={IoAlertCircleOutline} action={<Button label="Try again" size="sm" rounded fit onClick={onRetry} />} />
+                <Alert variant="destructive">
+                    <IoAlertCircleOutline />
+                    <AlertTitle>{state.message}</AlertTitle>
+                    <AlertDescription>
+                        <Button label="Try again" size="sm" rounded fit onClick={onRetry} className="mt-2" />
+                    </AlertDescription>
+                </Alert>
             </div>
         );
     }
