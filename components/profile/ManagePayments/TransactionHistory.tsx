@@ -8,7 +8,7 @@ import Pill from "@/components/ui/Pill";
 import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import Skeleton from "@/components/ui/Skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
-import { formatINR, formatISTDateTime } from "@/lib/utils";
+import { formatINR, formatShortDateTime } from "@/lib/utils";
 import { Transaction } from "@/types/transaction";
 
 export type TransactionAudience = "owner" | "customer";
@@ -29,7 +29,6 @@ const STATUS_VARIANT = {
     Refunded: "neutral",
 } as const satisfies Record<Transaction["status"], "success" | "warning" | "danger" | "neutral">;
 
-const DATE_TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true };
 
 type PaymentRow = {
     id: string;
@@ -48,7 +47,7 @@ function toRow(transaction: Transaction): PaymentRow {
     return {
         id: transaction.id,
         studio: transaction.businessName || "Studio",
-        date: formatISTDateTime(transaction.date, DATE_TIME),
+        date: formatShortDateTime(transaction.date),
         bookingId: transaction.bookingId || "—",
         payer: transaction.customerName || "—",
         amount: formatINR(transaction.amount),

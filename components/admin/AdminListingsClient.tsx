@@ -59,7 +59,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import { adminEditListingHref } from "@/constants/adminNav";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
-import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
+import { cn, formatINR, formatISTDateTime, formatShortDate } from "@/lib/utils";
 
 // Only opened from a row action, so its bundle loads on first use rather than with the
 // listings table.
@@ -211,17 +211,17 @@ function KycGrid({ listing }: { listing: AdminListingReview }) {
                 ))}
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Detail label="Aadhaar Last 4" value={user?.aadhaar_last4 ? `**** ${user.aadhaar_last4}` : null} />
-                <Detail label="Aadhaar Reference" value={user?.aadhaar_ref_id} />
-                <Detail label="Bank Verified Name" value={user?.bank_verified_name} />
-                <Detail label="Account Holder" value={user?.paymentDetails?.accountHolderName} />
+                <Detail label="Aadhaar last 4" value={user?.aadhaar_last4 ? `**** ${user.aadhaar_last4}` : null} />
+                <Detail label="Aadhaar reference" value={user?.aadhaar_ref_id} />
+                <Detail label="Bank verified name" value={user?.bank_verified_name} />
+                <Detail label="Account holder" value={user?.paymentDetails?.accountHolderName} />
                 <Detail label="Bank" value={user?.paymentDetails?.bankName} />
                 <Detail label="Account" value={user?.paymentDetails?.accountNumber} />
                 <Detail label="IFSC" value={user?.paymentDetails?.ifscCode} />
                 <Detail label="GSTIN" value={user?.paymentDetails?.gstin} />
-                <Detail label="Company Name" value={user?.paymentDetails?.companyName} />
-                <Detail label="Company Address" value={user?.paymentDetails?.companyAddress} />
-                <Detail label="Cashfree Vendor" value={user?.paymentDetails?.cashfreeVendorId} />
+                <Detail label="Company name" value={user?.paymentDetails?.companyName} />
+                <Detail label="Company address" value={user?.paymentDetails?.companyAddress} />
+                <Detail label="Cashfree vendor" value={user?.paymentDetails?.cashfreeVendorId} />
             </div>
         </div>
     );
@@ -308,7 +308,7 @@ function ReviewModal({
             <Modal
                 isOpen={Boolean(isOpening)}
                 onCloseAction={onClose}
-                title="Listing Review"
+                title="Listing review"
                 customWidth="max-w-6xl"
                 customHeight="max-h-[92vh]"
                 body={<ReviewModalSkeleton />}
@@ -325,7 +325,7 @@ function ReviewModal({
         <Modal
             isOpen={Boolean(listing)}
             onCloseAction={onClose}
-            title="Listing Review"
+            title="Listing review"
             customWidth="max-w-6xl"
             customHeight="max-h-[92vh]"
             body={
@@ -353,7 +353,7 @@ function ReviewModal({
                             <div className="flex flex-wrap items-center gap-2">
                                 <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="sm" />
                                 {listing.listingType === "CURATED" && (
-                                    <Pill label="ContCave Curated" variant="warning" size="sm" />
+                                    <Pill label="ContCave curated" variant="warning" size="sm" />
                                 )}
                                 <KycPill verified={Boolean(listing.user?.is_verified)} size="sm" />
                                 <Pill label={listing.active ? "Active" : "Inactive"} variant={listing.active ? "success" : "neutral"} size="sm" />
@@ -367,7 +367,7 @@ function ReviewModal({
                             <div className="grid grid-cols-2 gap-3">
                                 <Detail label="Category" value={listing.category} />
                                 <Detail
-                                    label="Base Price"
+                                    label="Base price"
                                     value={
                                         listing.price != null
                                             ? formatINR(listing.price)
@@ -386,13 +386,13 @@ function ReviewModal({
                                     ? `Shareable preview link, valid until ${formatISTDateTime(listing.share.expiresAt)}`
                                     : "Live listing page"}
                             />
-                            {listing.status === "REJECTED" && <Detail label="Rejection Reason" value={listing.rejectionReason} />}
+                            {listing.status === "REJECTED" && <Detail label="Rejection reason" value={listing.rejectionReason} />}
                         </div>
                     </div>
 
                     <Section title="Host & KYC">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                            <Detail label="Host Name" value={listing.user?.name} />
+                            <Detail label="Host name" value={listing.user?.name} />
                             <Detail label="Email" value={listing.user?.email} />
                             <Detail label="Phone" value={listing.user?.phone} />
                         </div>
@@ -416,21 +416,21 @@ function ReviewModal({
                     </Section>
 
                     {listing.videoSrc && (
-                        <Section title="Video Tour">
+                        <Section title="Video tour">
                             <video src={listing.videoSrc} controls className="w-full max-w-2xl rounded-xl border border-border" />
                         </Section>
                     )}
 
-                    <Section title="Listing Details">
+                    <Section title="Listing details">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                            <Detail label="Carpet Area" value={`${listing.carpetArea} sq ft`} />
-                            <Detail label="Maximum Pax" value={listing.maximumPax} />
-                            <Detail label="Minimum Booking" value={`${listing.minimumBookingHours} hr`} />
-                            <Detail label="Instant Booking" value={listing.instantBooking} />
-                            <Detail label="Operational Days" value={listing.operationalDays} />
-                            <Detail label="Operational Hours" value={listing.operationalHours} />
-                            <Detail label="Shoot Types" value={listing.type} />
-                            <Detail label="Actual Location" value={listing.actualLocation} />
+                            <Detail label="Carpet area" value={`${listing.carpetArea} sq ft`} />
+                            <Detail label="Maximum pax" value={listing.maximumPax} />
+                            <Detail label="Minimum booking" value={`${listing.minimumBookingHours} hr`} />
+                            <Detail label="Instant booking" value={listing.instantBooking} />
+                            <Detail label="Operational days" value={listing.operationalDays} />
+                            <Detail label="Operational hours" value={listing.operationalHours} />
+                            <Detail label="Shoot types" value={listing.type} />
+                            <Detail label="Actual location" value={listing.actualLocation} />
                         </div>
                     </Section>
 
@@ -497,7 +497,7 @@ function ReviewModal({
                     </Section>
 
                     {listing.customTerms && (
-                        <Section title="Custom Terms">
+                        <Section title="Custom terms">
                             <div className="rounded-xl border border-border bg-background p-4">
                                 <SafeHtml html={listing.customTerms} className="text-sm" />
                             </div>
@@ -509,7 +509,7 @@ function ReviewModal({
                 <div className="flex flex-col gap-3 border-t border-border bg-background pt-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2">
                         <Button
-                            label="Open Preview"
+                            label="Open preview"
                             href={previewHref}
                             target="_blank"
                             variant="outline"
@@ -518,7 +518,7 @@ function ReviewModal({
                             data-testid="admin-review-open-preview"
                         />
                         <Button
-                            label="Copy Link"
+                            label="Copy link"
                             onClick={() => copyShareLink(previewHref, listing.share.expiresAt)}
                             variant="outline"
                             fit
@@ -526,7 +526,7 @@ function ReviewModal({
                             data-testid="admin-review-copy-preview"
                         />
                         <Button
-                            label="Edit Studio"
+                            label="Edit studio"
                             href={adminEditListingHref(listing.id)}
                             variant="outline"
                             fit
@@ -639,10 +639,10 @@ export default function AdminListingsClient({
     const visibleListings = standardListings;
 
     const outreachLabel = (listing: AdminListingReviewSummary) => {
-        if (listing.inConversation) return { label: "In Conversation", variant: "success" as const };
-        if (listing.notifyReminderAt) return { label: "Reminder Sent", variant: "info" as const };
-        if (listing.notifyEmailSentAt) return { label: "Email Sent", variant: "warning" as const };
-        return { label: "Not Sent", variant: "neutral" as const };
+        if (listing.inConversation) return { label: "In conversation", variant: "success" as const };
+        if (listing.notifyReminderAt) return { label: "Reminder sent", variant: "info" as const };
+        if (listing.notifyEmailSentAt) return { label: "Email sent", variant: "warning" as const };
+        return { label: "Not sent", variant: "neutral" as const };
     };
 
     const openReview = (listingId: string) => {
@@ -971,7 +971,7 @@ export default function AdminListingsClient({
                                                         </div>
                                                         <div className="min-w-0">
                                                             <Tooltip content={listing.title}><div className="truncate text-sm font-semibold text-foreground">{listing.title}</div></Tooltip>
-                                                            {isHighPriority && <Pill label="High Priority" variant="destructive" size="xs" className="mt-1" />}
+                                                            {isHighPriority && <Pill label="High priority" variant="destructive" size="xs" className="mt-1" />}
                                                         </div>
                                                     </div>
                                                 </TableCell>
@@ -1103,7 +1103,7 @@ export default function AdminListingsClient({
                                                 {listing.price != null ? formatINR(listing.price) : "—"}
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                                                {formatISTDate(listing.createdAt, { day: "numeric", month: "short", year: "numeric" })}
+                                                {formatShortDate(listing.createdAt)}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <RowActions

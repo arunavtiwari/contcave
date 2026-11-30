@@ -131,6 +131,15 @@ export function formatINR(amount: number): string {
     }).format(amount);
 }
 
+const SHORT_DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+
+/** Compact date for tables and lists: "29 Nov 2026". */
+export const formatShortDate = (date: Date | string | number | undefined | null) => formatISTDate(date, SHORT_DATE);
+
+/** Compact date and time for tables and lists: "29 Nov 2026, 4:30 pm". */
+export const formatShortDateTime = (date: Date | string | number | undefined | null) =>
+    formatISTDateTime(date, { ...SHORT_DATE, hour: "numeric", minute: "2-digit", hour12: true });
+
 /**
  * Formats a time using en-IN locale and Asia/Kolkata timezone.
  */

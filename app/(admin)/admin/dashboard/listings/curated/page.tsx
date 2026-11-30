@@ -3,7 +3,7 @@ import getAmenities from "@/app/actions/getAmenities";
 import CreateCuratedListingForm from "@/components/admin/CreateCuratedListingForm";
 import { requireAdminPage } from "@/lib/admin/guard";
 
-export const metadata = { title: "Create Curated Listing" };
+export const metadata = { title: "Create curated listing" };
 
 export default async function CreateCuratedListingPage() {
     await requireAdminPage("listings.manage");

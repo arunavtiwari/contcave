@@ -21,7 +21,7 @@ import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { allowedRoleChanges, ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
 import { USERS_PATH, usersHref } from "@/lib/admin/usersHref";
 import { isStaff } from "@/lib/user/permissions";
-import { formatISTDate } from "@/lib/utils";
+import { formatShortDate } from "@/lib/utils";
 
 type Props = AdminUsersPageData & { search: string; currentUserId: string };
 
@@ -141,7 +141,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
                       {invitePending && <Pill label="Invite pending" variant="warning" size="xs" />}
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{formatISTDate(user.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{formatShortDate(user.createdAt)}</TableCell>
                   <TableCell className="text-right">
                     {!isSelf && (
                       <RowActions

@@ -14,7 +14,7 @@ import { requireAdminPage } from "@/lib/admin/guard";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-    title: "Edit Studio",
+    title: "Edit studio",
 };
 
 const ADMIN_EDIT_TABS = MAIN_SIDEBAR_ITEMS.filter((item) => !item.hiddenForAdmin).map((item) => item.name);

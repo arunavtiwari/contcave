@@ -205,7 +205,7 @@ export default function BookingDetailModal({
       <Modal
         isOpen
         onCloseAction={onClose}
-        title="Booking Details"
+        title="Booking details"
         customWidth="max-w-5xl"
         customHeight="h-auto max-h-[92vh]"
         body={<BookingDetailSkeleton booking={booking} />}
@@ -226,7 +226,7 @@ export default function BookingDetailModal({
     <Modal
       isOpen={Boolean(booking)}
       onCloseAction={onClose}
-      title="Booking Details"
+      title="Booking details"
       customWidth="max-w-5xl"
       customHeight="h-auto max-h-[92vh]"
       body={
@@ -244,22 +244,22 @@ export default function BookingDetailModal({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <DetailSection title="Parties & Studio Location">
+            <DetailSection title="Parties & studio location">
               <div className="grid gap-3 sm:grid-cols-2">
                 <DetailItem label="Customer" value={booking.customerName} />
-                <DetailItem label="Studio Host / Owner" value={booking.ownerName} />
-                <DetailItem label="Studio Name" value={booking.studioName} />
+                <DetailItem label="Studio host / owner" value={booking.ownerName} />
+                <DetailItem label="Studio name" value={booking.studioName} />
                 <DetailItem
-                  label="Studio Location"
+                  label="Studio location"
                   value={`${detail.listing.locationValue}${detail.listing.propertyStateCode ? ` (${detail.listing.propertyStateCode})` : ""}`}
                 />
               </div>
             </DetailSection>
 
-            <DetailSection title="Payment & Invoicing">
+            <DetailSection title="Payment & invoicing">
               <div className="grid gap-3 sm:grid-cols-2">
-                <DetailItem label="Booking Value" value={formatINR(booking.amount)} />
-                <DetailItem label="Total Collected" value={<span className="font-semibold text-foreground">{formatINR(detail.totalCollected)}</span>} />
+                <DetailItem label="Booking value" value={formatINR(booking.amount)} />
+                <DetailItem label="Total collected" value={<span className="font-semibold text-foreground">{formatINR(detail.totalCollected)}</span>} />
               </div>
               <div className="mt-3 space-y-2">
                 {detail.payments.length > 0 ? detail.payments.map((payment) => (
@@ -271,10 +271,10 @@ export default function BookingDetailModal({
             </DetailSection>
           </div>
 
-          <DetailSection title="Tax & GST Information">
+          <DetailSection title="Tax & GST information">
             <div className="grid gap-3 sm:grid-cols-3">
               <DetailItem
-                label="GST Model"
+                label="GST model"
                 value={
                   <div className="flex items-center gap-2">
                     <CompactPill label={gstModelLabel(detail.gstModel)} variant={gstModelVariant(detail.gstModel)} />
@@ -284,16 +284,16 @@ export default function BookingDetailModal({
                   </div>
                 }
               />
-              <DetailItem label="Registered Tax Entity" value={detail.gstOwner || "ContCave Marketplace / Standard"} />
-              <DetailItem label="Billing Company" value={detail.billingCompany || <MutedDash title="No company provided" />} />
+              <DetailItem label="Registered tax entity" value={detail.gstOwner || "ContCave Marketplace / Standard"} />
+              <DetailItem label="Billing company" value={detail.billingCompany || <MutedDash title="No company provided" />} />
               <DetailItem label="Billing GSTIN" value={detail.billingGstin || <MutedDash title="No GSTIN provided" />} />
               <div className="sm:col-span-2">
-                <DetailItem label="Billing Address" value={detail.billingAddress || <MutedDash title="No billing address provided" />} />
+                <DetailItem label="Billing address" value={detail.billingAddress || <MutedDash title="No billing address provided" />} />
               </div>
             </div>
           </DetailSection>
 
-          <DetailSection title="Receipts & Refund Vouchers">
+          <DetailSection title="Receipts & refund vouchers">
             {detail.vouchers.length > 0 ? (
               <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full text-left text-xs">
@@ -339,12 +339,12 @@ export default function BookingDetailModal({
           </DetailSection>
 
           {payoutBreakdown ? (
-            <DetailSection title="Payout Breakdown">
+            <DetailSection title="Payout breakdown">
               <PayoutBreakdownTable breakdown={payoutBreakdown} />
             </DetailSection>
           ) : null}
 
-          <DetailSection title="Booking Composition">
+          <DetailSection title="Booking composition">
             <div className="grid gap-4 lg:grid-cols-3">
               <div>
                 <div className="text-xs font-semibold uppercase text-muted-foreground">Package</div>
@@ -407,9 +407,9 @@ export default function BookingDetailModal({
           </DetailSection>
 
           <div className="grid gap-4">
-            <DetailSection title="Operational Notes & Pricing Snapshot">
+            <DetailSection title="Operational notes & pricing snapshot">
               <div className="grid gap-3">
-                {detail.rejectReason ? <DetailItem label="Reject Reason" value={detail.rejectReason} /> : null}
+                {detail.rejectReason ? <DetailItem label="Reject reason" value={detail.rejectReason} /> : null}
                 {hasPricingSnapshot ? (
                   <div>
                     <div className="text-xs font-semibold uppercase text-muted-foreground">Pricing Snapshot</div>

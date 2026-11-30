@@ -3,11 +3,11 @@ import type { UserRole } from "@/types/user";
 
 const BOOKING_TABS = [
     { key: "bookings", label: "Bookings", permission: "bookings.view" },
-    { key: "ownerInvoices", label: "Owner Invoices", permission: "bookings.manage" },
-    { key: "vouchers", label: "Receipts & Refunds", permission: "bookings.manage" },
+    { key: "ownerInvoices", label: "Owner invoices", permission: "bookings.manage" },
+    { key: "vouchers", label: "Receipts & refunds", permission: "bookings.manage" },
     { key: "payouts", label: "Payouts", permission: "bookings.manage" },
     { key: "failures", label: "Failures", permission: "bookings.manage" },
-    { key: "audit", label: "Document Audit", permission: "bookings.manage" },
+    { key: "audit", label: "Document audit", permission: "bookings.manage" },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; permission: Permission }>;
 
 export type AdminBookingTab = (typeof BOOKING_TABS)[number]["key"];

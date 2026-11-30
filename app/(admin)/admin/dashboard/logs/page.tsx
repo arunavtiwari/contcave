@@ -11,7 +11,7 @@ import { parseAdminPage } from "@/lib/admin/pagination";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Job Logs",
+  title: "Job logs",
   description: "Background maintenance and QStash scheduled job logs",
 };
 

@@ -21,7 +21,7 @@ export default function AdminError({
 
   return (
     <ErrorState
-      title="Admin System Error"
+      title="Admin system error"
       subtitle="An unexpected issue occurred while processing this administrative section. Please retry or navigate back to the dashboard."
       error={error}
       reset={reset}

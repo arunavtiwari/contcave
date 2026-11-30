@@ -52,12 +52,12 @@ interface CreateOfflineBookingModalProps {
 }
 
 const PAYMENT_METHOD_OPTIONS: SelectOption[] = [
-  { value: "Bank Transfer (NEFT/RTGS/IMPS)", label: "Bank Transfer (NEFT / RTGS / IMPS)" },
+  { value: "Bank Transfer (NEFT/RTGS/IMPS)", label: "Bank transfer (NEFT / RTGS / IMPS)" },
   { value: "UPI (GPay/PhonePe/Paytm)", label: "UPI (Google Pay / PhonePe / Paytm)" },
   { value: "Cash", label: "Cash" },
-  { value: "Credit/Debit Card (POS)", label: "Credit / Debit Card (Card Machine / POS)" },
-  { value: "Cheque", label: "Cheque / Demand Draft" },
-  { value: "Other Offline Method", label: "Other Offline Method" },
+  { value: "Credit/Debit Card (POS)", label: "Credit / debit card (card machine / POS)" },
+  { value: "Cheque", label: "Cheque / demand draft" },
+  { value: "Other Offline Method", label: "Other offline method" },
 ];
 
 const PAYMENT_TERMS_PRESETS = [
@@ -572,7 +572,7 @@ export default function CreateOfflineBookingModal({
           <div>
             <Select
               id="studioSelect"
-              label="Select Studio from Platform"
+              label="Select studio from platform"
               required
               isSearchable
               placeholder={isLoadingStudios ? "Loading ContCave studios…" : "Search by studio name, host or location…"}
@@ -740,7 +740,7 @@ export default function CreateOfflineBookingModal({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Input
               id="customerName"
-              label="Customer Name"
+              label="Customer name"
               register={register("customerName")}
               error={errors.customerName?.message}
               disabled={isPending}
@@ -748,7 +748,7 @@ export default function CreateOfflineBookingModal({
             />
             <Input
               id="customerPhone"
-              label="Customer Phone (for WhatsApp)"
+              label="Customer phone (for WhatsApp)"
               register={register("customerPhone")}
               error={errors.customerPhone?.message}
               disabled={isPending}
@@ -757,7 +757,7 @@ export default function CreateOfflineBookingModal({
             />
             <Input
               id="customerEmail"
-              label="Customer Email (for Invoice)"
+              label="Customer email (for invoice)"
               type="email"
               register={register("customerEmail")}
               error={errors.customerEmail?.message}
@@ -770,7 +770,7 @@ export default function CreateOfflineBookingModal({
           <div>
             <Checkbox
               id="toggleCustomerGst"
-              label="Add Customer GST Details (for Tax Invoice)"
+              label="Add customer GST details (for tax invoice)"
               checked={showCustomerGst}
               onCheckedChange={(checked) => {
                 setShowCustomerGst(checked);
@@ -796,7 +796,7 @@ export default function CreateOfflineBookingModal({
                   />
                   <Input
                     id="customerCompanyName"
-                    label="Company / Firm Name"
+                    label="Company / firm name"
                     register={register("customerCompanyName")}
                     error={errors.customerCompanyName?.message}
                     disabled={isPending}
@@ -805,7 +805,7 @@ export default function CreateOfflineBookingModal({
                 </div>
                 <Input
                   id="customerBillingAddress"
-                  label="Customer Billing Address"
+                  label="Customer billing address"
                   register={register("customerBillingAddress")}
                   error={errors.customerBillingAddress?.message}
                   disabled={isPending}
@@ -837,7 +837,7 @@ export default function CreateOfflineBookingModal({
               render={({ field }) => (
                 <DatePicker
                   id="bookingDate"
-                  label="Booking Date"
+                  label="Booking date"
                   required
                   value={field.value}
                   onChange={(val) => field.onChange(val)}
@@ -854,16 +854,16 @@ export default function CreateOfflineBookingModal({
               render={({ field }) => (
                 <Select
                   id="bookingType"
-                  label="Booking Mode"
+                  label="Booking mode"
                   required
                   options={[
-                    { value: "HOURLY", label: "Hourly Booking" },
-                    { value: "PACKAGE", label: "Package Booking" },
+                    { value: "HOURLY", label: "Hourly booking" },
+                    { value: "PACKAGE", label: "Package booking" },
                   ]}
                   value={
                     field.value === "PACKAGE"
-                      ? { value: "PACKAGE", label: "Package Booking" }
-                      : { value: "HOURLY", label: "Hourly Booking" }
+                      ? { value: "PACKAGE", label: "Package booking" }
+                      : { value: "HOURLY", label: "Hourly booking" }
                   }
                   onChange={(opt) => {
                     const selected = opt as SelectOption | null;
@@ -895,7 +895,7 @@ export default function CreateOfflineBookingModal({
                   render={({ field }) => (
                     <Select
                       id="packageId"
-                      label="Select Package"
+                      label="Select package"
                       required
                       options={packageOptions}
                       value={packageOptions.find((p) => p.value === field.value) || null}
@@ -911,7 +911,7 @@ export default function CreateOfflineBookingModal({
               ) : (
                 <Input
                   id="packageName"
-                  label="Package Name"
+                  label="Package name"
                   required
                   register={register("packageName")}
                   error={errors.packageName?.message}
@@ -923,7 +923,7 @@ export default function CreateOfflineBookingModal({
             ) : (
               <Input
                 id="hoursBooked" placeholder="e.g. 4"
-                label="Duration (Hours)"
+                label="Duration (hours)"
                 type="number"
                 step="0.5"
                 min="0.5"
@@ -948,7 +948,7 @@ export default function CreateOfflineBookingModal({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="link" size="sm" className="text-[11px] text-primary hover:text-primary/70" onClick={handleSelectAllSets} disabled={isPending} label="Entire Studio (All Sets)" />
+                  <Button variant="link" size="sm" className="text-[11px] text-primary hover:text-primary/70" onClick={handleSelectAllSets} disabled={isPending} label="Entire studio (all sets)" />
                   <span className="text-muted-foreground text-xs">•</span>
                   <Button variant="link" size="sm" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={handleClearSets} disabled={isPending} label="Clear" />
                 </div>
@@ -1001,7 +1001,7 @@ export default function CreateOfflineBookingModal({
               render={({ field }) => (
                 <Select
                   id="startTime"
-                  label="Start Time"
+                  label="Start time"
                   required
                   options={TIME_OPTIONS}
                   value={TIME_OPTIONS.find((t) => t.value === field.value) || null}
@@ -1020,7 +1020,7 @@ export default function CreateOfflineBookingModal({
               render={({ field }) => (
                 <Select
                   id="endTime"
-                  label="End Time (Auto-calculated)"
+                  label="End time (auto-calculated)"
                   required
                   options={TIME_OPTIONS}
                   value={TIME_OPTIONS.find((t) => t.value === field.value) || null}
@@ -1035,7 +1035,7 @@ export default function CreateOfflineBookingModal({
 
             <Input
               id="price" placeholder="e.g. 5000"
-              label="Agreed Price (₹ INR, excl. GST)"
+              label="Agreed price (₹ INR, excl. GST)"
               type="number"
               required
               formatPrice
@@ -1070,7 +1070,7 @@ export default function CreateOfflineBookingModal({
               render={({ field }) => (
                 <Select
                   id="paymentMadeVia"
-                  label="Payment Made Via"
+                  label="Payment made via"
                   required
                   options={PAYMENT_METHOD_OPTIONS}
                   value={PAYMENT_METHOD_OPTIONS.find((o) => o.value === field.value) || null}
@@ -1086,7 +1086,7 @@ export default function CreateOfflineBookingModal({
             <div>
               <Input
                 id="paymentTerms"
-                label="Payment Terms"
+                label="Payment terms"
                 required
                 register={register("paymentTerms")}
                 error={errors.paymentTerms?.message}
@@ -1105,7 +1105,7 @@ export default function CreateOfflineBookingModal({
 
           <Textarea
             id="internalNotes"
-            label="Internal Notes (Optional)"
+            label="Internal notes (optional)"
             placeholder="e.g. Booking taken directly via studio manager phone call. Payment verified via bank statement."
             {...register("internalNotes")}
             disabled={isPending}
@@ -1147,8 +1147,8 @@ export default function CreateOfflineBookingModal({
                   control={control}
                   render={({ field }) => {
                     const options: SelectOption[] = [
-                      { value: "principal", label: "B · Principal (we resell at 88%)" },
-                      { value: "passthrough", label: "C · Pass-through (what-if only)" },
+                      { value: "principal", label: "B · principal (we resell at 88%)" },
+                      { value: "passthrough", label: "C · pass-through (what-if only)" },
                     ];
                     return (
                       <Select

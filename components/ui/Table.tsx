@@ -48,7 +48,7 @@ const TableShell = React.forwardRef<HTMLDivElement, TableShellProps>(
           tabIndex={fill ? 0 : undefined}
           role={fill && label ? "region" : undefined}
           aria-label={fill ? label : undefined}
-          className={cn("w-full overflow-x-auto outline-none", fill && "min-h-0 flex-1 overflow-y-auto [&::-webkit-scrollbar-track]:mt-[41px]")}
+          className={cn("w-full overflow-x-auto outline-none", fill && "min-h-0 flex-1 overflow-y-auto bg-[linear-gradient(to_bottom,var(--color-neutral-50)_40px,var(--color-border)_40px_41px,transparent_41px)] [&::-webkit-scrollbar-track]:mt-[41px]")}
         >
           <FillHeightContext.Provider value={false}>{children}</FillHeightContext.Provider>
         </div>

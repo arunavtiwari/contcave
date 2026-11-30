@@ -36,7 +36,7 @@ export function bookingStatus(booking: AdminBookingRow) {
     return { label: "Confirmed", variant: "success" as const };
   }
   if (booking.lifecycleStatus === "CHECKED_IN") {
-    return { label: "Checked In", variant: "success" as const };
+    return { label: "Checked in", variant: "success" as const };
   }
   if (booking.lifecycleStatus === "COMPLETED") {
     return { label: "Completed", variant: "success" as const };
@@ -48,29 +48,29 @@ export function bookingStatus(booking: AdminBookingRow) {
     return { label: "Refunded", variant: "destructive" as const };
   }
   if (booking.lifecycleStatus === "PARTIALLY_REFUNDED") {
-    return { label: "Partially Refunded", variant: "warning" as const };
+    return { label: "Partially refunded", variant: "warning" as const };
   }
   if (booking.lifecycleStatus === "NO_SHOW") {
-    return { label: "No Show", variant: "destructive" as const };
+    return { label: "No show", variant: "destructive" as const };
   }
 
   if (booking.lifecycleStatus === "PENDING_APPROVAL") {
     if (booking.paymentStatus === "SUCCESS") {
-      return { label: "Paid Pending Approval", variant: "warning" as const };
+      return { label: "Paid pending approval", variant: "warning" as const };
     }
     if (booking.paymentStatus === "FAILED") {
-      return { label: "Payment Failed", variant: "destructive" as const };
+      return { label: "Payment failed", variant: "destructive" as const };
     }
     if (booking.paymentStatus === "NO_PAYMENT") {
-      return { label: "Payment Missing", variant: "secondary" as const };
+      return { label: "Payment missing", variant: "secondary" as const };
     }
-    return { label: "Payment Pending", variant: "warning" as const };
+    return { label: "Payment pending", variant: "warning" as const };
   }
 
-  if (booking.paymentStatus === "FAILED") return { label: "Payment Failed", variant: "destructive" as const };
+  if (booking.paymentStatus === "FAILED") return { label: "Payment failed", variant: "destructive" as const };
   if (booking.paymentStatus === "SUCCESS") return { label: "Paid", variant: "success" as const };
-  if (booking.paymentStatus === "NO_PAYMENT") return { label: "Payment Missing", variant: "secondary" as const };
-  return { label: "Payment Pending", variant: "warning" as const };
+  if (booking.paymentStatus === "NO_PAYMENT") return { label: "Payment missing", variant: "secondary" as const };
+  return { label: "Payment pending", variant: "warning" as const };
 }
 
 export function documentDelivery(document: { emailSentAt?: string | null; status: string }) {

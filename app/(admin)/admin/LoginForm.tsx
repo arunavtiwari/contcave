@@ -16,7 +16,7 @@ export default function LoginForm() {
         <div className="min-h-screen grid grid-cols-1 md:grid-cols-2 bg-background">
             <div className="flex items-center justify-center p-8 bg-foreground text-background">
                 <div className="max-w-md w-full [&_h2]:text-background! mb-8">
-                    <Heading title="Contcave Admin Panel" variant="h1" as="h2" />
+                    <Heading title="ContCave admin panel" variant="h1" as="h2" />
                 </div>
             </div>
 
@@ -41,7 +41,7 @@ export default function LoginForm() {
                         <Input
                             id="email"
                             name="email"
-                            label="Email Address"
+                            label="Email address"
                             type="email"
                             autoComplete="email"
                             required
@@ -60,7 +60,7 @@ export default function LoginForm() {
                         <div className="pt-2">
                             <Button
                                 type="submit"
-                                label="Sign In"
+                                label="Sign in"
                                 loading={isPending}
                             />
                         </div>
