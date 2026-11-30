@@ -11,7 +11,7 @@ import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
 import SpotTableHeader from "@/components/admin/spot/SpotTableHeader";
 import Modal from "@/components/modals/Modal";
-import Callout from "@/components/ui/Callout";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import Switch from "@/components/ui/Switch";
@@ -143,9 +143,11 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             )}
         >
             {!data.keyConfigured && (
-                <Callout icon={FiAlertCircle} title="Spot can't run: the Anthropic API key isn't set">
-                    Add ANTHROPIC_API_KEY to the server environment. Until then Spot stays off whatever the switch says.
-                </Callout>
+                <Alert variant="destructive">
+                    <FiAlertCircle />
+                    <AlertTitle>Spot can&apos;t run: the Anthropic API key isn&apos;t set</AlertTitle>
+                    <AlertDescription>Add ANTHROPIC_API_KEY to the server environment. Until then Spot stays off whatever the switch says.</AlertDescription>
+                </Alert>
             )}
 
             {tab === "tools" && <DashboardTable

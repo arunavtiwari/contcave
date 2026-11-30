@@ -26,7 +26,7 @@ const item = cva(
   {
     variants: {
       layout: {
-        list: "flex min-h-11 w-full items-start gap-3 rounded-xl border border-border p-3 text-left data-[state=checked]:border-foreground",
+        list: "flex min-h-11 w-full items-center gap-3 rounded-xl border border-border p-3 text-left data-[state=checked]:border-foreground",
         cards: "flex min-h-11 w-full flex-1 items-center justify-center gap-3 rounded-xl border border-border p-3 text-left hover:border-border/80 data-[state=checked]:border-foreground data-[state=checked]:bg-muted",
         tiles: "flex min-h-11 w-full flex-col items-start rounded-xl border border-border p-3 text-left hover:bg-muted/50 data-[state=checked]:border-foreground data-[state=checked]:bg-foreground/5",
         chips: "",
@@ -126,7 +126,7 @@ export default function RadioGroup<T extends string, O extends RadioOption<T> = 
             )}
           >
             {layout === "list" && (
-              <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground">
+              <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground">
                 <Radix.Indicator className="size-2 rounded-full bg-foreground" />
               </span>
             )}

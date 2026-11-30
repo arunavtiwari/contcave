@@ -19,8 +19,8 @@ import {
 } from "react-icons/lu";
 import ReactMarkdown from "react-markdown";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
-import Callout from "@/components/ui/Callout";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import { floatingButton } from "@/components/ui/floatingButton";
 import Pill from "@/components/ui/Pill";
@@ -309,12 +309,16 @@ export default function SpotWidget({ compact = false }: { compact?: boolean }) {
                                 </li>
                             )}
                             {chat.error && (
-                                <li role="alert">
-                                    <Callout
-                                        icon={FiAlertCircle}
-                                        title={chat.error}
-                                        action={chat.signInRequired ? <Button label="Sign in" fit size="sm" onClick={() => uiStore.onOpen("login")} /> : undefined}
-                                    />
+                                <li>
+                                    <Alert variant="destructive">
+                                        <FiAlertCircle />
+                                        <AlertTitle>{chat.error}</AlertTitle>
+                                        {chat.signInRequired && (
+                                            <AlertDescription>
+                                                <Button label="Sign in" fit size="sm" onClick={() => uiStore.onOpen("login")} className="mt-2" />
+                                            </AlertDescription>
+                                        )}
+                                    </Alert>
                                 </li>
                             )}
                         </ol>
