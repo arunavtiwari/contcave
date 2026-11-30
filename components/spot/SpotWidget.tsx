@@ -291,7 +291,7 @@ export default function SpotWidget({ compact = false }: { compact?: boolean }) {
                     role="log"
                     aria-live="polite"
                     aria-relevant="additions"
-                    className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]"
+                    className="flex-1 overflow-y-auto overscroll-contain px-4 py-4"
                 >
                     {empty ? (
                         <Starters onPick={submit} />

@@ -12,6 +12,7 @@ import {
     SectionLabel,
     SuggestionRow,
 } from "@/components/listing/LocationPickerRows";
+import ShimmerText from "@/components/ui/ShimmerText";
 import type { DetectState } from "@/hooks/useBrowseLocation";
 import { MIN_SUGGESTION_CHARS } from "@/hooks/useGooglePlaces";
 
@@ -26,6 +27,7 @@ type Props = {
     popularAreas: ReadonlyArray<{ label: string; secondary: string }>;
     query: string;
     typing: boolean;
+    searching: boolean;
     suggestionsFailed: boolean;
     detectState: DetectState;
 };
@@ -50,11 +52,12 @@ export default function LocationPickerBody({
     popularAreas,
     query,
     typing,
+    searching,
     suggestionsFailed,
     detectState,
 }: Props) {
     const detectProblem = DETECT_PROBLEMS[detectState];
-    const noAreasFound = typing && !suggestionsFailed && rows.length === 1;
+    const noAreasFound = typing && !searching && !suggestionsFailed && rows.length === 1;
 
     return (
         <div className="p-1.5">
@@ -90,6 +93,12 @@ export default function LocationPickerBody({
             </ul>
 
             {suggestionsFailed && <PickerNotice>Couldn&apos;t load suggestions. Try again.</PickerNotice>}
+
+            {searching && rows.length === 1 && (
+                <PickerNotice>
+                    <ShimmerText>Searching…</ShimmerText>
+                </PickerNotice>
+            )}
 
             {noAreasFound && (
                 <PickerNotice>No areas match &ldquo;{query.trim()}&rdquo;.</PickerNotice>

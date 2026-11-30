@@ -107,6 +107,7 @@ export default function LocationSheet() {
                         popularAreas={picker.popularAreas}
                         query={picker.query}
                         typing={picker.typing}
+                        searching={picker.searching}
                         suggestionsFailed={picker.suggestionsFailed}
                         detectState={detectState}
                     />

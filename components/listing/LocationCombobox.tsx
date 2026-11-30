@@ -140,6 +140,7 @@ export default function LocationCombobox() {
                         popularAreas={picker.popularAreas}
                         query={picker.query}
                         typing={picker.typing}
+                        searching={picker.searching}
                         suggestionsFailed={picker.suggestionsFailed}
                         detectState={detectState}
                     />
