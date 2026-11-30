@@ -28,6 +28,7 @@ import Sheet from "@/components/ui/Sheet";
 import ShimmerText from "@/components/ui/ShimmerText";
 import Textarea from "@/components/ui/Textarea";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import useSmoothText from "@/hooks/useSmoothText";
 import useUIStore from "@/hooks/useUIStore";
 import { isSiteUrl } from "@/lib/spot/guardrails";
 import type { SpotBrief } from "@/lib/spot/types";
@@ -117,12 +118,15 @@ function BriefStrip({ brief }: { brief: SpotBrief }) {
 
 function AssistantReply({ text, cards, status, streaming, onAsk, disabled }: PendingReply & { streaming: boolean; onAsk: (text: string) => void; disabled: boolean }) {
     const waiting = streaming && !text && cards.length === 0;
+    const shownText = useSmoothText(text, streaming);
     return (
         <div className="space-y-3">
-            {text && <RichText text={text} />}
             {cards.map((card, index) => (
-                <SpotCardView key={`${card.type}-${index}`} card={card} onAsk={onAsk} disabled={disabled} />
+                <div key={`${card.type}-${index}`} className={cn(streaming && "animate-disclosure-in")}>
+                    <SpotCardView card={card} onAsk={onAsk} disabled={disabled} />
+                </div>
             ))}
+            {shownText && <RichText text={shownText} />}
             {streaming && (status || waiting) && (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                     <TypingDots />

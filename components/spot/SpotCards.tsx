@@ -16,6 +16,7 @@ import ListingCardMedia from "@/components/listing/ListingCardMedia";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Pill from "@/components/ui/Pill";
+import ScrollRow from "@/components/ui/ScrollRow";
 import WhatsAppLinkButton from "@/components/ui/WhatsAppLinkButton";
 import useCities from "@/hooks/useCities";
 import type { SpotCard, StudioPick } from "@/lib/spot/types";
@@ -67,7 +68,7 @@ function StudioPickCard({ pick, onAsk, disabled }: { pick: StudioPick; onAsk: Pr
     return (
         <li className="group flex w-[248px] shrink-0 snap-start flex-col">
             <ListingCardMedia
-                images={normalizeImages(studio.imageSrc)}
+                images={normalizeImages(studio.imageSrc).slice(0, 1)}
                 displayTitle={studio.title}
                 cardHref={pick.href}
                 isVerified={studio.status === "VERIFIED"}
@@ -123,16 +124,15 @@ function StudiosCard({ card, onAsk, disabled }: Props & { card: CardOf<"studios"
             {card.notices.map((notice) => (
                 <p key={notice} className="text-sm text-muted-foreground">{notice}</p>
             ))}
-            <div className="-mx-4">
-                <ul
-                    className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    aria-label={`${card.items.length} studios`}
-                >
-                    {card.items.map((pick) => (
-                        <StudioPickCard key={pick.studio.id} pick={pick} onAsk={onAsk} disabled={disabled} />
-                    ))}
-                </ul>
-            </div>
+            <ScrollRow
+                title={pluralize(card.items.length, "studio")}
+                label="Suggested studios"
+                listClassName="-mx-4 scroll-px-4 px-4 pb-1"
+            >
+                {card.items.map((pick) => (
+                    <StudioPickCard key={pick.studio.id} pick={pick} onAsk={onAsk} disabled={disabled} />
+                ))}
+            </ScrollRow>
         </div>
     );
 }
