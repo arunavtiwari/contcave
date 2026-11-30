@@ -104,6 +104,10 @@ module.exports = [
           message: 'Design system: focus is a border colour change, never a ring.',
         },
         {
+          selector: "JSXAttribute[name.name='className'] Literal[value=/scrollbar-color|scrollbar-width:thin/]",
+          message: 'Design system: the thin scrollbar is global (styles/globals.css). Setting scrollbar-color or scrollbar-width replaces it with the native one.',
+        },
+        {
           selector: "JSXAttribute[name.name='className'] Literal[value=/fixed inset-0/]",
           message: 'Design system: build overlays on Dialog or Sheet from components/ui.',
         },

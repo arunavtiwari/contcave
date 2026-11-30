@@ -27,9 +27,11 @@ export function useLocationPicker() {
     const [query, setQuery] = useState("");
     const [suggestions, setSuggestions] = useState<AreaSuggestion[]>([]);
     const [suggestionsFailed, setSuggestionsFailed] = useState(false);
+    const [answeredQuery, setAnsweredQuery] = useState("");
     const [activeIndex, setActiveIndex] = useState(0);
 
     const typing = query.trim().length >= MIN_SUGGESTION_CHARS;
+    const searching = typing && answeredQuery !== query;
 
     // Each open starts fresh; a stale query would otherwise show yesterday's suggestions.
     useEffect(() => {
@@ -54,10 +56,12 @@ export function useLocationPicker() {
             if (cancelled) return;
             if (!ready) {
                 setSuggestionsFailed(true);
+                setAnsweredQuery(query);
                 return;
             }
             const result = await suggestAreas(query);
             if (cancelled) return;
+            setAnsweredQuery(query);
             setSuggestionsFailed(!result.ok);
             setSuggestions(result.ok ? result.suggestions : []);
             // The first area is pre-selected, so Enter picks the obvious one.
@@ -154,6 +158,7 @@ export function useLocationPicker() {
         query,
         setQuery,
         typing,
+        searching,
         rows,
         activeIndex,
         setActiveIndex,
