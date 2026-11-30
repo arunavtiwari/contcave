@@ -350,7 +350,7 @@ const VerificationModal: React.FC<Props> = ({
             <div className="space-y-3">
               <ImageUpload
                 uid="aadhaar-ocr-upload"
-                label="Aadhaar Document"
+                label="Aadhaar document"
                 description="Upload JPG, PNG, or PDF (maximum 5 MB)"
                 required
                 values={aadhaarPreview}
@@ -397,7 +397,7 @@ const VerificationModal: React.FC<Props> = ({
               <div className="md:col-span-2">
                 <Input
                   id="accountHolderName"
-                  label="Account Holder"
+                  label="Account holder name"
                   placeholder="As per bank records"
                   required
                   register={register("accountHolderName")}
@@ -407,7 +407,7 @@ const VerificationModal: React.FC<Props> = ({
               </div>
               <Input
                 id="accountNumber"
-                label="Account Number"
+                label="Account number"
                 type="text"
                 inputMode="numeric"
                 maxLength={20}
@@ -418,11 +418,11 @@ const VerificationModal: React.FC<Props> = ({
                 register={register("accountNumber")}
                 errors={errors}
                 disabled={isBusy}
-                placeholder="Your Bank Account Number"
+                placeholder="Enter account number"
               />
               <Input
                 id="ifscCode"
-                label="IFSC Code"
+                label="IFSC code"
                 required
                 maxLength={11}
                 onChange={(event) => {
@@ -436,7 +436,7 @@ const VerificationModal: React.FC<Props> = ({
               />
               <Input
                 id="bankName"
-                label="Bank Name"
+                label="Bank name"
                 required
                 register={register("bankName")}
                 errors={errors}
@@ -445,7 +445,7 @@ const VerificationModal: React.FC<Props> = ({
               />
               <Input
                 id="gstNumber"
-                label="GST Number (optional)"
+                label="GSTIN"
                 register={register("gstNumber")}
                 errors={errors}
                 disabled={isBusy}
@@ -456,7 +456,7 @@ const VerificationModal: React.FC<Props> = ({
               <div className="md:col-span-2">
                 <Input
                   id="companyName"
-                  label={hasGst ? "Registered Company Name (required for GST)" : "Company / Business Name (optional)"}
+                  label="Company name"
                   required={hasGst}
                   register={register("companyName")}
                   errors={errors}
@@ -467,7 +467,7 @@ const VerificationModal: React.FC<Props> = ({
               <div className="md:col-span-2">
                 <Input
                   id="companyAddress"
-                  label={hasGst ? "Registered Business Address (required for GST)" : "Registered Business Address (optional)"}
+                  label="Registered address"
                   required={hasGst}
                   register={register("companyAddress")}
                   errors={errors}

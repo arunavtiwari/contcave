@@ -131,8 +131,8 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <Heading
-                        title="Bank Account Information"
-                        subtitle="Provide your Bank information."
+                        title="Bank account information"
+                        subtitle="Provide your bank information."
                         variant="h4"
                     />
 
@@ -163,10 +163,10 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                 </div>
 
                 <fieldset className="space-y-4 rounded-xl border border-border p-6">
-                    <legend className="sr-only">Bank Account Information</legend>
+                    <legend className="sr-only">Bank account information</legend>
                     <Input
                         id="accountHolderName"
-                        label="Account Holder Name"
+                        label="Account holder name"
                         required
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -178,7 +178,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="bankName"
-                        label="Bank Name"
+                        label="Bank name"
                         required
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -190,7 +190,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="accountNumber"
-                        label="Account Number"
+                        label="Account number"
                         required
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -202,7 +202,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="reAccountNumber"
-                        label="Re-enter Account Number"
+                        label="Re-enter account number"
                         required
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -214,7 +214,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="ifscCode"
-                        label="IFSC Code (India)"
+                        label="IFSC code"
                         required
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -228,16 +228,16 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                 </fieldset>
 
                 <Heading
-                    title="Tax Information"
+                    title="Tax information"
                     subtitle="Provide your tax information."
                     variant="h4"
                 />
 
                 <fieldset className="space-y-4 rounded-xl border border-border p-6">
-                    <legend className="sr-only">Tax Information</legend>
+                    <legend className="sr-only">Tax information</legend>
                     <Input
                         id="companyName"
-                        label={hasGst ? "Company Name (required for GST)" : "Company Name (optional)"}
+                        label="Company name"
                         required={hasGst}
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -249,7 +249,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="companyAddress"
-                        label={hasGst ? "Registered Address (required for GST)" : "Registered Address (optional)"}
+                        label="Registered address"
                         required={hasGst}
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
@@ -261,7 +261,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
                     />
                     <Input
                         id="gstin"
-                        label="GSTIN (optional)"
+                        label="GSTIN"
                         variant="horizontal"
                         labelWidth={DEFAULT_LABEL_WIDTH}
                         size="md"
