@@ -38,7 +38,7 @@ const FALLBACK_WITH_RESULTS =
 const FALLBACK_UNAVAILABLE =
     "I couldn't pull that together just now. Please try again in a moment, or message the ContCave team on WhatsApp and a person will help.";
 const LONG_CONVERSATION_REPLY =
-    "We've covered a lot here, so I've asked the ContCave team to pick this up and get it sorted for you. You can continue with them on WhatsApp using the button below.";
+    "We've covered a lot here, so I've asked the ContCave team to pick this up and get it sorted for you. You can continue with them on WhatsApp using the button above.";
 const ALREADY_WITH_TEAM_REPLY =
     "The ContCave team already has this conversation and will pick up your message. You can also continue with them on WhatsApp using the button above.";
 const CLOSING_REPLY = "I've pulled that together above. What would you like to do next?";
