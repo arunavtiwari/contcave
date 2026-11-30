@@ -101,7 +101,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       <Input
         id="listingSlug"
-        label="URL Slug"
+        label="URL slug"
         variant="horizontal"
         placeholder="Enter custom URL slug"
         value={initialListing.slug ?? ""}
@@ -117,7 +117,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
       />
 
       <RichTextEditor
-        label="Terms & Conditions by Host"
+        label="Terms & conditions by host"
         variant="horizontal"
         value={initialListing.customTerms ?? ""}
         onChange={(html) => handleInputChange("customTerms", html)}
@@ -137,7 +137,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
       )}
 
       <TaxonomyPillSelect
-        label="Venue Type"
+        label="Venue type"
         description="Select all that apply"
         variant="horizontal"
         vocab={VENUE_TYPES}
@@ -161,7 +161,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
           />
 
           <TaxonomyPillSelect
-            label="Space Features"
+            label="Space features"
             description="Physical features present in this studio"
             variant="horizontal"
             vocab={SET_FEATURES}
@@ -172,7 +172,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
       )}
 
       <TaxonomyPillSelect
-        label="Listed Services"
+        label="Listed services"
         description="Select all services available in this space"
         variant="horizontal"
         vocab={[...USE_CASES, ...(initialListing.type || []).filter((label) => !USE_CASE_LABELS.includes(label)).map((label) => ({ slug: label, label }))]}
@@ -182,7 +182,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       {isCurated ? (
         <>
-          <FormField label="Price Range (₹/hr)" variant="horizontal" align="start">
+          <FormField label="Price range (₹/hr)" variant="horizontal" align="start">
             <div className="flex items-center gap-3 w-full">
               <Input
                 id="priceRangeMin"
@@ -204,7 +204,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
           <Input
             id="contactEmail"
-            label="Contact Email"
+            label="Contact email"
             variant="horizontal"
             type="email"
             placeholder="contact@studio.com"
@@ -274,7 +274,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       {!isCurated && (
         <>
-          <FormField label="Video tour (Optional)" variant="horizontal" align="start">
+          <FormField label="Video tour (optional)" variant="horizontal" align="start">
             <div className="w-full">
               <ImageUpload
                 uid="property-video-upload"
@@ -351,7 +351,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       <Input
         id="carpetArea"
-        label="Carpet Area (sq ft)"
+        label="Carpet area (sq ft)"
         variant="horizontal"
         type="number"
         placeholder="Enter the carpet area"
@@ -361,7 +361,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       <Input
         id="maximumPax"
-        label="Max People"
+        label="Max people"
         variant="horizontal"
         type="number"
         placeholder="e.g. 10"
@@ -371,7 +371,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       {!isCurated && (
         <>
-          <FormField label="Operational Days" variant="horizontal" align="start">
+          <FormField label="Operational days" variant="horizontal" align="start">
             <div className="flex items-center gap-3 w-full">
               <Select
                 className="w-full"
@@ -391,7 +391,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
             </div>
           </FormField>
 
-          <FormField label="Operational Hours" variant="horizontal" align="start">
+          <FormField label="Operational hours" variant="horizontal" align="start">
             <div className="flex items-center gap-3 w-full">
               <Select
                 className="w-full"
@@ -413,7 +413,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
           <Input
             id="minimumBookingHours"
-            label="Min Booking Hours"
+            label="Min booking hours"
             variant="horizontal"
             type="number"
             placeholder="e.g. 2"
@@ -422,7 +422,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
           />
 
           <Switch
-            label="Instant Booking"
+            label="Instant booking"
             variant="horizontal"
             checked={Boolean(initialListing.instantBooking)}
             onChange={(checked) => handleInputChange("instantBooking", checked)}
@@ -431,8 +431,8 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
           />
 
           <div className="border-t border-border/40 pt-8 mt-4 flex flex-col gap-6">
-            <Heading title="Sets Management" subtitle="Manage your bookable sets and pricing" variant="h5" />
-            <FormField label="Enable Sets" variant="horizontal">
+            <Heading title="Sets management" subtitle="Manage your bookable sets and pricing" variant="h5" />
+            <FormField label="Enable sets" variant="horizontal">
               <div className="w-full flex items-center">
                 <Switch
                   checked={Boolean(initialListing.hasSets)}
@@ -443,19 +443,19 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
             {initialListing.hasSets && (
               <div className="flex flex-col gap-6 pl-4">
-                <FormField label="Pricing Type" variant="horizontal" align="start">
+                <FormField label="Pricing type" variant="horizontal" align="start">
                   <div className="flex gap-4 w-full">
                     <Button
                       onClick={() => handleInputChange("additionalSetPricingType", "FIXED")}
                       variant={initialListing.additionalSetPricingType === "FIXED" ? "default" : "outline"}
-                      label="Fixed Add-on"
+                      label="Fixed add-on"
                       fit
                       className="flex-1"
                     />
                     <Button
                       onClick={() => handleInputChange("additionalSetPricingType", "HOURLY")}
                       variant={initialListing.additionalSetPricingType === "HOURLY" ? "default" : "outline"}
-                      label="Hourly Add-on"
+                      label="Hourly add-on"
                       fit
                       className="flex-1"
                     />
@@ -474,7 +474,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
                 </FormField>
 
                 <SetsEditor
-                  label="Manage Sets"
+                  label="Manage sets"
                   variant="horizontal"
                   sets={initialListing.sets ?? []}
                   onChange={(updated) => handleInputChange("sets", updated)}

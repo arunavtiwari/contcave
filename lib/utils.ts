@@ -140,6 +140,12 @@ export const formatShortDate = (date: Date | string | number | undefined | null)
 export const formatShortDateTime = (date: Date | string | number | undefined | null) =>
     formatISTDateTime(date, { ...SHORT_DATE, hour: "numeric", minute: "2-digit", hour12: true });
 
+/** A stored status code as sentence-case UI text: "DELIVERY_BLOCKED" → "Delivery blocked". */
+export const formatStatus = (status: string) => {
+    const words = status.replaceAll("_", " ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 /**
  * Formats a time using en-IN locale and Asia/Kolkata timezone.
  */

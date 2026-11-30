@@ -242,8 +242,8 @@ export default function CashfreeReturnStatusClient({
           </div>
 
           <div className="rounded-lg border border-border bg-muted/40 p-5 space-y-4">
-            <p className="text-sm font-semibold tracking-wider text-muted-foreground uppercase text-center border-b border-border/60 pb-3">
-              Reservation Details
+            <p className="text-sm font-semibold text-foreground text-center border-b border-border/60 pb-3">
+              Reservation details
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
@@ -280,7 +280,7 @@ export default function CashfreeReturnStatusClient({
 
           {isConfirmed ? (
             <div className="space-y-3">
-              <h3 className="font-semibold text-foreground text-sm tracking-wide uppercase">Venue Guidelines</h3>
+              <h3 className="font-semibold text-foreground text-sm">Venue guidelines</h3>
               <ul className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground">
                 <li>Please arrive at least 15 minutes before your scheduled start time.</li>
                 <li>Handle all equipment and studio property with care.</li>
@@ -289,7 +289,7 @@ export default function CashfreeReturnStatusClient({
             </div>
           ) : (
             <div className="space-y-3">
-              <h3 className="font-semibold text-foreground text-sm tracking-wide uppercase">What happens next</h3>
+              <h3 className="font-semibold text-foreground text-sm">What happens next</h3>
               <ul className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground">
                 <li>The studio owner has been notified and will review your request shortly.</li>
                 <li>Your tax invoice will be emailed when your booking ends.</li>

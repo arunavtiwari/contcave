@@ -611,7 +611,7 @@ export default function ListingReservation({
       )}
       <div className="p-4 pb-0 flex items-center justify-between font-semibold text-lg">
         <Heading
-          title="Pick your Time Slot"
+          title="Pick your time slot"
           variant="h6"
           id={`${sectionId}-time-label`}
         />

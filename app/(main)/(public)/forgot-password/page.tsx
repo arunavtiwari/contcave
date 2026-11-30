@@ -45,7 +45,7 @@ const ForgotPasswordPage = () => {
                 <div className="bg-background py-8 px-4 border border-border sm:rounded-lg sm:px-10">
                     <div className="mb-6">
                         <Heading
-                            title="Forgot Password"
+                            title="Forgot password"
                             subtitle="Enter your email to reset your password"
                             center
                         />
@@ -53,7 +53,7 @@ const ForgotPasswordPage = () => {
                     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
                         <Input
                             id="email" placeholder="you@example.com"
-                            label="Email Address"
+                            label="Email address"
                             type="email"
                             autoComplete="email"
                             disabled={isLoading}
@@ -70,7 +70,7 @@ const ForgotPasswordPage = () => {
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            label="Send Reset Link"
+                            label="Send reset link"
                         />
                     </form>
                 </div>

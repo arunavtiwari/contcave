@@ -67,7 +67,7 @@ export default function CuratedReservation({
 
             <WhatsAppLinkButton
                 href={waUrl}
-                label="Request Price"
+                label="Request price"
                 onClick={handleEnquiry}
                 disabled={disabled}
                 data-tracking-source="curated_request_price"

@@ -127,7 +127,7 @@ export default function PackagesForm({
             <div className="flex flex-col gap-5">
               <Input
                 id={`title-${idx}`}
-                label="Package Title"
+                label="Package title"
                 placeholder="e.g. Full Day Shoot"
                 value={pkg.title}
                 onChange={(e) => updatePackage(idx, "title", e.target.value)}
@@ -137,7 +137,7 @@ export default function PackagesForm({
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                 <Input
                   id={`duration-${idx}`}
-                  label="Duration (Hours)"
+                  label="Duration (hours)"
                   description="Must fit within one operating day"
                   type="number"
                   min={1}
@@ -150,7 +150,7 @@ export default function PackagesForm({
 
                 <Input
                   id={`original-${idx}`}
-                  label="Original Price"
+                  label="Original price"
                   description="Price before discount"
                   type="number"
                   formatPrice
@@ -162,7 +162,7 @@ export default function PackagesForm({
 
                 <Input
                   id={`offered-${idx}`}
-                  label="Offered Price"
+                  label="Offered price"
                   description="Discounted price"
                   type="number"
                   formatPrice
@@ -305,7 +305,7 @@ export default function PackagesForm({
                 <div className="flex items-center gap-2 mb-4">
                   <Checkbox
                     id={`has-sets-${idx}`}
-                    label="Include Set Configuration"
+                    label="Include set configuration"
                     checked={pkg.requiredSetCount !== null && pkg.requiredSetCount !== undefined}
                     onCheckedChange={(checked) => {
                       const updated = packages.map((p, i) =>
@@ -327,7 +327,7 @@ export default function PackagesForm({
                   <div className="pl-6 border-l-2 border-border/30">
                     <Input
                       id={`req-sets-${idx}`}
-                      label="Number of Sets Included"
+                      label="Number of sets included"
                       type="number"
                       placeholder="1"
                       value={pkg.requiredSetCount || 1}
@@ -346,7 +346,7 @@ export default function PackagesForm({
           type="button"
           variant="outline"
           onClick={addPackage}
-          label="Add New Package"
+          label="Add new package"
           icon={IoAdd}
           fit
         />

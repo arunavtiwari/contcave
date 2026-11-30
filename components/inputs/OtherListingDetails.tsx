@@ -103,7 +103,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Input
                 id="carpetArea"
-                label="Carpet Area"
+                label="Carpet area"
                 variant="vertical"
                 type="number"
                 placeholder="e.g. 2500"
@@ -115,7 +115,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
 
             <Input
                 id="maximumPax"
-                label="Max Pax"
+                label="Max pax"
                 variant="vertical"
                 type="number"
                 placeholder="e.g. 10"
@@ -130,7 +130,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Input
                 id="minimumBookingHours"
-                label="Min. Booking Hours"
+                label="Min. booking hours"
                 variant="vertical"
                 type="number"
                 placeholder="e.g. 2"
@@ -140,7 +140,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                 required={!optional}
             />
 
-            <FormField label="Operational Days" required={!optional} variant="vertical">
+            <FormField label="Operational days" required={!optional} variant="vertical">
                 <div className="flex gap-3 w-full">
                     <Select
                         className="flex-1"
@@ -174,13 +174,13 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
 
         {/* Row 3: Operational Hours (Full Width) */}
         <div className="w-full">
-            <FormField label="Operational Hours" required={!optional} variant="horizontal" align="start">
+            <FormField label="Operational hours" required={!optional} variant="horizontal" align="start">
                 <div className="flex flex-col gap-4 w-full">
                     <Switch
                         size="sm"
                         checked={isOpenAllDay}
                         onChange={handleOpenAllDayToggle}
-                        label="Open 24 Hours"
+                        label="Open 24 hours"
                         variant="horizontal"
                         labelWidth="flex-1"
                         childWidth="auto"
@@ -238,7 +238,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
         </div>
 
         <AmenitiesCheckbox
-            label="Use Cases"
+            label="Use cases"
             variant="vertical"
             required
             disableCustom
@@ -248,7 +248,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
         />
 
         <TaxonomyPillSelect
-            label="Venue Type"
+            label="Venue type"
             description="What kind of space is this?"
             variant="vertical"
             vocab={VENUE_TYPES}
@@ -269,7 +269,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                 />
 
                 <TaxonomyPillSelect
-                    label="Space Features"
+                    label="Space features"
                     description="Physical features present in this studio"
                     variant="vertical"
                     vocab={SET_FEATURES}
@@ -284,7 +284,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="border border-border rounded-xl p-4 bg-neutral-50/50">
                 <Switch
-                    label="Instant Booking"
+                    label="Instant booking"
                     description="Allow customers to book without waiting for approval"
                     variant="horizontal"
                     checked={details.instantBooking}
@@ -298,7 +298,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
 
             <div className="border border-border rounded-xl p-4 bg-neutral-50/50">
                 <Switch
-                    label="Bookable Sets"
+                    label="Bookable sets"
                     description="Does this space have separately bookable sets?"
                     variant="horizontal"
                     checked={details.hasSets}

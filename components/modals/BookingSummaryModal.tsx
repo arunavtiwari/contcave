@@ -285,7 +285,7 @@ export default function BookingSummaryModal({
           <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <Input
               id="companyName"
-              label="Company Name"
+              label="Company name"
               placeholder="e.g. Acme Corp Pvt Ltd"
               value={gstDetails.companyName}
               onChange={(e) =>
@@ -304,7 +304,7 @@ export default function BookingSummaryModal({
             />
             <Textarea
               id="billingAddress"
-              label="Billing Address"
+              label="Billing address"
               placeholder="123, Business Park..."
               value={gstDetails.billingAddress}
               onChange={(e) =>
@@ -348,7 +348,7 @@ export default function BookingSummaryModal({
       testId="booking-summary-modal"
       onCloseAction={onCloseAction}
       onSubmitAction={handleConfirm}
-      title="Booking Summary"
+      title="Booking summary"
       body={bodyContent}
       actionLabel={saving ? "Processing..." : "Confirm & Continue"}
       secondaryActionLabel="Cancel"

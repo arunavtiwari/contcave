@@ -65,7 +65,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
         return (
             <div className="flex flex-col min-w-0 py-1 px-1.5">
                 {eventInfo.timeText && (
-                    <div className="text-[9px] opacity-75 font-bold uppercase tracking-tight leading-none mb-1">
+                    <div className="text-[9px] opacity-75 font-bold tracking-tight leading-none mb-1">
                         {eventInfo.timeText}
                     </div>
                 )}
@@ -230,7 +230,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
             <Modal
                 isOpen={modalOpen}
                 onCloseAction={() => setModalOpen(false)}
-                title="Event Details"
+                title="Event details"
                 body={
                     <div className="flex flex-col gap-2 min-w-87.5">
                         <div>

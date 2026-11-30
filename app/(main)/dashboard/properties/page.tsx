@@ -18,7 +18,7 @@ import Heading from "@/components/ui/Heading";
 const PropertiesPage = () => {
   return (
     <div className="space-y-8">
-      <Heading title="My Properties" subtitle="Efficiently Manage, Update, and Showcase Your Listings with Ease." />
+      <Heading title="My properties" subtitle="Manage and update your listings" />
       <Suspense fallback={<ListingGridSkeleton />}>
         <PropertiesContent />
       </Suspense>
@@ -38,8 +38,8 @@ async function PropertiesContent() {
   if (firstPage.items.length === 0) {
     return (
       <EmptyState
-        title="No Properties found"
-        subtitle="Looks like you don't have any Listing"
+        title="No properties found"
+        subtitle="Looks like you don't have any listing"
         action={<ListYourSpaceButton />}
       />
     );

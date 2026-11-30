@@ -109,12 +109,12 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
     return (
         <div className="flex flex-col w-full gap-8">
             <Heading
-                title="Share with Friends and Earn Rewards"
+                title="Share with friends and earn rewards"
                 subtitle="Refer your friends to ContCave and both of you can earn rewards"
             />
 
             <div className="bg-muted/30 rounded-2xl p-6 border border-foreground/20">
-                <Heading title="How It Works" variant="h5" className="mb-6" />
+                <Heading title="How it works" variant="h5" className="mb-6" />
                 <ol className="space-y-4 text-muted-foreground">
                     <li className="flex items-center">
                         <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 shrink-0 ">1</span>
@@ -217,11 +217,11 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
             <div className="border-t border-border"></div>
 
             <div className="bg-info/5 rounded-2xl p-6 border border-info/20 flex flex-col gap-6">
-                <Heading title="Promote and Earn" variant="h4" subtitle="If you're an influencer or content creator with a following, you can promote ContCave while shooting at our properties and earn benefits/discounts." />
+                <Heading title="Promote and earn" variant="h4" subtitle="If you're an influencer or content creator with a following, you can promote ContCave while shooting at our properties and earn benefits/discounts." />
 
                 <div className="grid md:grid-cols-2 gap-6">
                     <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">
-                        <Heading title="How It Works" variant="h5" />
+                        <Heading title="How it works" variant="h5" />
                         <ol className="space-y-3 text-muted-foreground">
                             <li className="flex items-center">
                                 <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">1</span>
@@ -239,7 +239,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                     </div>
 
                     <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">
-                        <Heading title="Benefits for Influencers" variant="h5" className="mb-4" />
+                        <Heading title="Benefits for influencers" variant="h5" className="mb-4" />
                         <ul className="list-disc marker:text-success pl-5 space-y-3 text-sm text-muted-foreground leading-6 font-medium">
                             <li>Exclusive discounts on future bookings.</li>
                             <li>Featured promotion on our platform and social media channels.</li>
@@ -250,7 +250,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
 
                 <div className="mt-2 pt-2 border-t border-info/20 flex items-center justify-between flex-wrap gap-4">
                     <Heading
-                        title="Follow and Tag Us Now!"
+                        title="Follow and tag us now!"
                         variant="h5"
                     />
                     <div className="flex items-center gap-3">

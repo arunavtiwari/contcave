@@ -73,7 +73,7 @@ const OwnerEnableModal: React.FC<Props> = ({
     <div className="space-y-5">
       <Input
         id="email"
-        label="Email Address"
+        label="Email address"
         type="email"
         placeholder="your.email@example.com"
         required
@@ -84,7 +84,7 @@ const OwnerEnableModal: React.FC<Props> = ({
 
       <Input
         id="phone"
-        label="Phone Number"
+        label="Phone number"
         type="number"
         placeholder="10-digit mobile number"
         required
@@ -115,7 +115,7 @@ const OwnerEnableModal: React.FC<Props> = ({
       isOpen={isOpen}
       onCloseAction={onClose}
       onSubmitAction={handleSubmit(onSubmit)}
-      title="Ready to List Your Studio?"
+      title="Ready to list your studio?"
       body={body}
       actionLabel="Continue to Verification"
       customWidth="max-w-2xl"

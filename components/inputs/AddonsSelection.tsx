@@ -123,7 +123,7 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
             <div className="space-y-12 w-full">
                 {selectedAddons.length > 0 && (
                     <div className="space-y-6">
-                        <Heading title="Selected Addons" variant="h6" />
+                        <Heading title="Selected add-ons" variant="h6" />
                         <div className={cn(
                             "grid gap-6",
                             rentModal ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'
@@ -150,7 +150,7 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
                 {availableAddons.length > 0 && (
                     <div className="space-y-6">
                         {!rentModal && (
-                            <Heading title="Available Addons" variant="h6" />
+                            <Heading title="Available add-ons" variant="h6" />
                         )}
                         <div className={cn(
                             "grid gap-6",
@@ -182,7 +182,7 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
                             <p className="text-sm font-bold">No Addons Available</p>
                             <p className="text-xs text-muted-foreground">Start by creating your own custom addons</p>
                         </div>
-                        <Button rounded fit onClick={handleCreateCustomAddon} label="Create Custom Addon" className="mt-2" />
+                        <Button rounded fit onClick={handleCreateCustomAddon} label="Create custom add-on" className="mt-2" />
                     </div>
                 )}
             </div>

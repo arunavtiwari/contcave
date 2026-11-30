@@ -44,7 +44,7 @@ export default function DeletePropertyModal({
                 </div>
             </div>
             <div className="mt-2">
-                <label htmlFor="delete-property-confirm" className="text-[13px] font-semibold text-muted-foreground block mb-2 uppercase tracking-wide">
+                <label htmlFor="delete-property-confirm" className="mb-2 block text-sm font-medium text-foreground">
                     To verify, type the property name:
                 </label>
                 <div className="font-mono text-sm block text-foreground p-3 mb-3 bg-muted rounded-xl select-all border border-border">
@@ -67,7 +67,7 @@ export default function DeletePropertyModal({
             isOpen={isOpen}
             onCloseAction={onCloseAction}
             onSubmitAction={onConfirmAction}
-            title="Delete Property"
+            title="Delete property"
             body={bodyContent}
             actionLabel={isLoading ? "Deleting..." : "Delete Property"}
             secondaryActionLabel="Cancel"

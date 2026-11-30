@@ -29,7 +29,7 @@ const ProductionConcierge = () => {
     <section id="production-concierge" className="py-section bg-muted/30">
       <Container>
         <SectionHeader
-          badge="Production Concierge"
+          badge="Production concierge"
           title="One coordinator. Your entire shoot, handled."
         />
 

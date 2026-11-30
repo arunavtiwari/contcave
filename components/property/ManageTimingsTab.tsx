@@ -18,7 +18,7 @@ const ManageTimingsTab: React.FC<ManageTimingsTabProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-5 sm:gap-8">
-      <Heading title="Manage Studio Availability" subtitle="Update your working hours manually" />
+      <Heading title="Manage studio availability" subtitle="Update your working hours manually" />
       <ManageTimings
         listingId={listingId}
         defaultStartTime={operationalHours?.start ?? ""}

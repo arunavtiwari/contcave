@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatStatus } from "@/lib/utils";
 
 let cashfreePromise: Promise<Cashfree | null> | null = null;
 function getCashfree(mode: "sandbox" | "production") {
@@ -76,7 +76,7 @@ export default function PostBookingPaymentClient({
     <main className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-2xl items-center px-4 py-10">
       <section className="w-full rounded-xl border border-border bg-card p-6 sm:p-8">
         <div className="space-y-2">
-          <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">{status.replaceAll("_", " ")}</p>
+          <p className="text-sm font-medium text-muted-foreground">{formatStatus(status)}</p>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>

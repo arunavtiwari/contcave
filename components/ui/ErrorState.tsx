@@ -83,7 +83,7 @@ export default function ErrorState({
       <div className="flex flex-wrap items-center justify-center gap-3">
         {reset && (
           <Button
-            label="Try Again"
+            label="Try again"
             icon={FiRotateCw}
             onClick={() => reset()}
             fit

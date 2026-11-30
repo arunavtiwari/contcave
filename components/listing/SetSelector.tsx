@@ -91,11 +91,11 @@ export default function SetSelector({
             <div className="flex items-center justify-between">
                 <Heading
                     as="h2"
-                    title="Select Sets"
+                    title="Select sets"
                     variant="h5"
                 />
                 {onBookEntireStudio && !selectedPackage && (
-                    <Button fit onClick={onBookEntireStudio} label="Book the Entire Studio" />
+                    <Button fit onClick={onBookEntireStudio} label="Book the entire studio" />
                 )}
             </div>
 

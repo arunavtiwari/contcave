@@ -23,7 +23,7 @@ export default function Error({
                 subtitle="We encountered an error while loading this page."
                 center
             />
-            <Button label="Try Again" onClick={() => reset()} fit />
+            <Button label="Try again" onClick={() => reset()} fit />
         </div>
     );
 }

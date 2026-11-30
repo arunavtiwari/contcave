@@ -29,7 +29,7 @@ const PackagesStep: React.FC<PackagesStepProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      <Heading title="Create Packages" subtitle="Offer bundles at a discounted price" variant="h5" />
+      <Heading title="Create packages" subtitle="Offer bundles at a discounted price" variant="h5" />
       <PackagesForm
         value={packages || []}
         onChange={(v) => setValue("packages", v, { shouldDirty: true, shouldValidate: true })}

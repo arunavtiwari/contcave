@@ -162,7 +162,7 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
           isOpen={isRefundOpen}
           onCloseAction={() => setRefundOpen(false)}
           onSubmitAction={handleRefundContact}
-          title="Booking Cancelled"
+          title="Booking cancelled"
           body={(() => {
             const r = reservations.find((x) => x.id === refundReservationId);
             const studioName = r?.listing?.title || "this studio";

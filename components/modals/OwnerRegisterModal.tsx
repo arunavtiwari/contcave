@@ -83,17 +83,17 @@ function OwnerRegisterModal() {
             disabled={isLoading}
             isOpen={uiStore.modals.ownerRegister}
             testId="owner-register-modal"
-            title="Register as Owner"
+            title="Register as owner"
             actionLabel="Register"
             onCloseAction={() => uiStore.onClose("ownerRegister")}
             onSubmitAction={handleSubmit(onSubmit)}
             body={
                 <div className="flex flex-col gap-6">
-                    <Heading title="Welcome to ContCave" subtitle="Create an Owner Account!" center />
+                    <Heading title="Welcome to ContCave" subtitle="Create an owner account!" center />
 
                     <Input
                         id="email"
-                        label="Email Address"
+                        label="Email address"
                         type="email"
                         autoComplete="email"
                         placeholder="Enter your email"
@@ -104,7 +104,7 @@ function OwnerRegisterModal() {
 
                     <Input
                         id="name"
-                        label="Full Name"
+                        label="Full name"
                         placeholder="Enter your full name"
                         disabled={isLoading}
                         register={formRegister("name")}
@@ -113,7 +113,7 @@ function OwnerRegisterModal() {
 
                     <Input
                         id="phone"
-                        label="Phone Number"
+                        label="Phone number"
                         placeholder="Enter your phone number"
                         type="tel"
                         disabled={isLoading}

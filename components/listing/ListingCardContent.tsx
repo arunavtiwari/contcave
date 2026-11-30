@@ -92,7 +92,7 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
                         </p>
                     </>
                 ) : (
-                    <p className="max-w-[45%] shrink-0 truncate pt-1.5 text-[10px] font-semibold text-muted-foreground/70 uppercase tracking-wider leading-none">
+                    <p className="max-w-[45%] shrink-0 truncate pt-1.5 text-xs font-medium text-muted-foreground leading-none">
                         {locationLine}
                     </p>
                 )}

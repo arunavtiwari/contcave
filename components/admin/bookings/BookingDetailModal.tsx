@@ -3,11 +3,12 @@ import type { AdminBookingDetail, AdminBookingPayment, AdminBookingRow } from "@
 import { bookingStatus, CompactPill, documentTypeLabel, MutedDash, PdfActions } from "@/components/admin/bookings/shared";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import Modal from "@/components/modals/Modal";
+import { DetailItem, DetailLabel, DetailSection } from "@/components/ui/DetailList";
 import Skeleton from "@/components/ui/Skeleton";
 import Tooltip from "@/components/ui/Tooltip";
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import type { PayoutBreakdown } from "@/lib/payout/breakdown";
-import { cn, formatINR, formatISTDate, formatISTDateTime } from "@/lib/utils";
+import { cn, formatINR, formatISTDate, formatISTDateTime, formatStatus } from "@/lib/utils";
 
 function statusVariant(status: string) {
   if (["SUCCESS", "EMAIL_SENT", "STORED", "GENERATED"].includes(status)) return "success";
@@ -63,24 +64,6 @@ function normalizeAddons(value: unknown) {
     .filter((item): item is { name: string; qty: number; price: number } => Boolean(item));
 }
 
-function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xs font-semibold uppercase text-muted-foreground">{label}</div>
-      <div className="mt-1 min-h-5 wrap-break-word text-sm text-foreground">{value || <MutedDash />}</div>
-    </div>
-  );
-}
-
-function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-lg border border-border bg-background p-4">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
 function PaymentCard({ payment }: { payment: AdminBookingPayment }) {
   return (
     <div className="rounded-lg border border-border p-3">
@@ -97,7 +80,7 @@ function PaymentCard({ payment }: { payment: AdminBookingPayment }) {
             <Tooltip content={invoice.label}>
               <span className="font-mono text-xs">{invoice.invoiceNumber}</span>
             </Tooltip>
-            <CompactPill label={invoice.status} variant={statusVariant(invoice.status)} />
+            <CompactPill label={formatStatus(invoice.status)} variant={statusVariant(invoice.status)} />
             {invoice.url ? (
               <div className="flex gap-2">
                 <PdfActions href={invoice.url} label={invoice.label.toLowerCase()} size="sm" />
@@ -171,7 +154,7 @@ function SkeletonDetailSection({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-background p-4">
+    <section className="rounded-xl border border-border bg-background p-4 sm:p-5">
       <Skeleton className="h-4 w-40 rounded-md" />
       <div className="mt-3">
         {children ?? (
@@ -314,7 +297,7 @@ export default function BookingDetailModal({
                         <td className="px-3 py-2">{documentTypeLabel(voucher.voucherType)}</td>
                         <td className="px-3 py-2 text-right font-medium text-foreground">{formatINR(voucher.amount)}</td>
                         <td className="px-3 py-2 text-center">
-                          <CompactPill label={voucher.status} variant={statusVariant(voucher.status)} />
+                          <CompactPill label={formatStatus(voucher.status)} variant={statusVariant(voucher.status)} />
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">
                           {voucher.issuedAt ? formatISTDateTime(voucher.issuedAt) : "—"}
@@ -347,7 +330,7 @@ export default function BookingDetailModal({
           <DetailSection title="Booking composition">
             <div className="grid gap-4 lg:grid-cols-3">
               <div>
-                <div className="text-xs font-semibold uppercase text-muted-foreground">Package</div>
+                <DetailLabel>Package</DetailLabel>
                 {detail.selectedPackage ? (
                   <div className="mt-2 rounded-lg border border-border p-3">
                     <div className="font-medium text-foreground">{detail.selectedPackage.title}</div>
@@ -371,7 +354,7 @@ export default function BookingDetailModal({
               </div>
 
               <div>
-                <div className="text-xs font-semibold uppercase text-muted-foreground">Sets</div>
+                <DetailLabel>Sets</DetailLabel>
                 {detail.selectedSets.length > 0 ? (
                   <div className="mt-2 space-y-2">
                     {detail.selectedSets.map((set) => (
@@ -389,12 +372,12 @@ export default function BookingDetailModal({
               </div>
 
               <div>
-                <div className="text-xs font-semibold uppercase text-muted-foreground">Add-ons</div>
+                <DetailLabel>Add-ons</DetailLabel>
                 {addons.length > 0 ? (
                   <div className="mt-2 space-y-2">
                     {addons.map((addon) => (
                       <div key={`${addon.name}-${addon.qty}`} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                        <span className="min-w-0 truncate text-sm font-medium" title={addon.name}>{addon.name}</span>
+                        <span className="min-w-0 wrap-break-word text-sm font-medium">{addon.name}</span>
                         <span className="shrink-0 text-sm text-muted-foreground">{addon.qty} x {formatINR(addon.price)}</span>
                       </div>
                     ))}
@@ -412,7 +395,7 @@ export default function BookingDetailModal({
                 {detail.rejectReason ? <DetailItem label="Reject reason" value={detail.rejectReason} /> : null}
                 {hasPricingSnapshot ? (
                   <div>
-                    <div className="text-xs font-semibold uppercase text-muted-foreground">Pricing Snapshot</div>
+                    <DetailLabel>Pricing snapshot</DetailLabel>
                     <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-muted p-3 text-xs text-foreground">
                       {JSON.stringify(pricingSnapshot, null, 2)}
                     </pre>
