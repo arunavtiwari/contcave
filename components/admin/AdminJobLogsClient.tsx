@@ -46,23 +46,23 @@ type Props = {
 type Filters = { job: string; status: string };
 
 const KNOWN_JOBS: SelectOption[] = [
-  { value: ALL, label: "All Schedules & Jobs" },
+  { value: ALL, label: "All schedules & jobs" },
   { value: "post-booking-fast", label: "post-booking-fast (10m)" },
   { value: "post-booking-complete", label: "post-booking-complete (10m)" },
   { value: "payout-splits", label: "payout-splits (30m)" },
-  { value: "booking-reminders", label: "booking-reminders (Daily 10 AM)" },
-  { value: "invoice-retry", label: "invoice-retry (Hourly)" },
-  { value: "month-end-invoices", label: "month-end-invoices (Monthly)" },
+  { value: "booking-reminders", label: "booking-reminders (daily 10 AM)" },
+  { value: "invoice-retry", label: "invoice-retry (hourly)" },
+  { value: "month-end-invoices", label: "month-end-invoices (monthly)" },
   { value: "pending-approval-expiry", label: "pending-approval-expiry" },
   { value: "extension-expiry", label: "extension-expiry" },
   { value: "additional-charge-expiry", label: "additional-charge-expiry" },
   { value: "auto-complete", label: "auto-complete" },
-  { value: "booking-reminder", label: "booking-reminder (One-off)" },
-  { value: "review-reminder", label: "review-reminder (One-off)" },
+  { value: "booking-reminder", label: "booking-reminder (one-off)" },
+  { value: "review-reminder", label: "review-reminder (one-off)" },
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
-  { value: ALL, label: "All Statuses" },
+  { value: ALL, label: "All statuses" },
   { value: "SUCCESS", label: "Success" },
   { value: "PARTIAL", label: "Partial" },
   { value: "FAILED", label: "Failed" },

@@ -3,7 +3,7 @@ import { TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 export const JOB_LOG_TABLE_CLASS = "min-w-230 table-fixed";
 
 export const JOB_LOG_COLUMNS = [
-  { label: "Schedule / Job", width: "w-50" },
+  { label: "Schedule / job", width: "w-50" },
   { label: "Status", width: "w-27.5", className: "text-center" },
   { label: "Summary of changes", width: "w-80" },
   { label: "Modified", width: "w-25", className: "text-center" },

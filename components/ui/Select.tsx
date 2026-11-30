@@ -177,7 +177,7 @@ function getSelectStyles<
     }),
     valueContainer: (provided, state) => ({
       ...provided,
-      padding: state.isMulti && state.hasValue ? "4px 6px" : dims.padding,
+      padding: state.isMulti && state.hasValue && state.selectProps.controlShouldRenderValue !== false ? "4px 6px" : dims.padding,
       gap: size === "xs" ? "2px" : "4px",
     }),
     singleValue: (provided) => ({
@@ -288,16 +288,25 @@ function Select<
   defaultOptions,
   maxMenuHeight = 280,
   components: userComponents,
+  valueSummary,
   ...props
 }: CustomSelectProps<Option, IsMulti, Group> & {
   label?: string;
   description?: string;
   hint?: string;
   required?: boolean;
+  /** Multi-select shown as one line ("All sets", "2 sets") with a ticked, stay-open option list instead of chips. */
+  valueSummary?: string;
 }) {
   const generatedId = React.useId();
   const reactSelectId = props.inputId ?? generatedId;
-  const customStyles = getSelectStyles<Option, IsMulti, Group>(size, error);
+  const baseStyles = getSelectStyles<Option, IsMulti, Group>(size, error);
+  const customStyles: StylesConfig<Option, IsMulti, Group> = valueSummary
+    ? { ...baseStyles, placeholder: (provided, state) => ({ ...baseStyles.placeholder?.(provided, state), color: "var(--color-foreground)" }) }
+    : baseStyles;
+  const summaryProps = valueSummary
+    ? { placeholder: valueSummary, controlShouldRenderValue: false, hideSelectedOptions: false, closeMenuOnSelect: false }
+    : {};
   const [isMounted, setIsMounted] = React.useState(false);
 
   React.useEffect(() => {
@@ -393,6 +402,7 @@ function Select<
             cacheOptions={cacheOptions}
             defaultOptions={defaultOptions}
             {...props}
+            {...summaryProps}
           />
         ) : (
           <ReactSelect
@@ -406,6 +416,7 @@ function Select<
             menuPlacement="auto"
             maxMenuHeight={maxMenuHeight}
             {...props}
+            {...summaryProps}
           />
         )}
       </div>

@@ -143,7 +143,7 @@ export default function CreateCuratedListingForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="title"
-          label="Studio Name"
+          label="Studio name"
           required
           placeholder="The White Loft Studio"
           error={errors.title?.message}
@@ -207,7 +207,7 @@ export default function CreateCuratedListingForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="priceRangeMin"
-          label="Est. Price Min (₹/hr)"
+          label="Est. price min (₹/hr)"
           type="number"
           min={0}
           placeholder="800"
@@ -216,7 +216,7 @@ export default function CreateCuratedListingForm({
         />
         <Input
           id="priceRangeMax"
-          label="Est. Price Max (₹/hr)"
+          label="Est. price max (₹/hr)"
           type="number"
           min={0}
           placeholder="1500"
@@ -241,14 +241,14 @@ export default function CreateCuratedListingForm({
       />
 
       <RichTextEditor
-        label="Terms & Conditions"
+        label="Terms & conditions"
         value={watch("customTerms") ?? ""}
         onChange={(html) => setValue("customTerms", html, { shouldDirty: true })}
       />
 
       <Input
         id="contactEmail"
-        label="Contact Email (Internal)"
+        label="Contact email (internal)"
         description="Never shown publicly. Used to send the studio an outreach email."
         type="email"
         placeholder="owner@studio.com"
@@ -258,7 +258,7 @@ export default function CreateCuratedListingForm({
 
       <Input
         id="curatedSource"
-        label="Source Notes"
+        label="Source notes"
         placeholder="Google Maps, studio website, Instagram, etc."
         error={errors.curatedSource?.message}
         {...register("curatedSource")}

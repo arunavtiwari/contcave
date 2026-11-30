@@ -15,7 +15,7 @@ import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
 import StarRating from "@/components/ui/StarRating";
 import Textarea from "@/components/ui/Textarea";
-import { formatISTDate } from "@/lib/utils";
+import { formatShortDate } from "@/lib/utils";
 
 interface ReviewRow {
     id: string;
@@ -188,7 +188,7 @@ export default function ListingReviewsModal({
                                         </div>
                                         <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{rv.comment}</p>
                                         <div className="mt-1 text-[11px] text-muted-foreground/70">
-                                            {formatISTDate(rv.createdAt, { month: "short", day: "numeric", year: "numeric" })}
+                                            {formatShortDate(rv.createdAt)}
                                         </div>
                                     </div>
                                     {rv.source === "WHATSAPP" && (

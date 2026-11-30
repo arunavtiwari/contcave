@@ -10,6 +10,8 @@ import Button from "@/components/ui/Button";
 import DatePicker from "@/components/ui/DatePicker";
 import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
+const ALL_SETS_OPTION: SelectOption = { value: "all", label: "All sets" };
+
 export interface ListingBlock {
     id: string;
     listingId: string;
@@ -108,11 +110,15 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
         }
     };
 
-
-    const setOptions = sets.map((s) => ({
-        value: s.id,
-        label: s.name,
-    }));
+    const setOptions: SelectOption[] = [ALL_SETS_OPTION, ...sets.map((s) => ({ value: s.id, label: s.name }))];
+    const selectedSets = newBlock.setIds.length > 0
+        ? setOptions.filter((opt) => newBlock.setIds.includes(opt.value))
+        : [ALL_SETS_OPTION];
+    const changeSets = (selected: readonly SelectOption[] | null) => {
+        const values = (selected ?? []).map((opt) => opt.value);
+        const pickedAll = values.at(-1) === ALL_SETS_OPTION.value;
+        setNewBlock({ ...newBlock, setIds: pickedAll ? [] : values.filter((value) => value !== ALL_SETS_OPTION.value) });
+    };
 
     if (!mounted) return null;
 
@@ -149,24 +155,27 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                         />
                     </div>
 
-                    <div className="md:col-span-2">
-                        <Select
-                            inputId="blockSets"
-                            label="Sets"
-                            hint="Leave empty to block the whole studio"
-                            isMulti
-                            options={setOptions}
-                            value={setOptions.filter((opt) => newBlock.setIds.includes(opt.value))}
-                            onChange={(selected) =>
-                                setNewBlock({
-                                    ...newBlock,
-                                    setIds: selected ? (selected as SelectOption[]).map((opt) => opt.value) : [],
-                                })
-                            }
-                            placeholder="All sets"
-                            size="sm"
-                        />
-                    </div>
+                    {sets.length > 0 && (
+                        <div className="md:col-span-2">
+                            <Select
+                                inputId="blockSets"
+                                label="Sets"
+                                isMulti
+                                isClearable={false}
+                                options={setOptions}
+                                value={selectedSets}
+                                valueSummary={
+                                    newBlock.setIds.length === 0
+                                        ? ALL_SETS_OPTION.label
+                                        : newBlock.setIds.length === 1
+                                            ? selectedSets[0]?.label
+                                            : `${newBlock.setIds.length} sets`
+                                }
+                                onChange={(selected) => changeSets(selected as readonly SelectOption[] | null)}
+                                size="sm"
+                            />
+                        </div>
+                    )}
 
                     <div className="md:col-span-2">
                         <Input

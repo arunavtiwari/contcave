@@ -18,7 +18,7 @@ import { parseAdminPage } from "@/lib/admin/pagination";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Space Owners",
+  title: "Space owners",
 };
 
 const ADMIN_OWNER_TABS = new Set<AdminOwnerTab>([

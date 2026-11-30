@@ -52,7 +52,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
-import { cn, formatINR, formatISTDate } from "@/lib/utils";
+import { cn, formatINR, formatISTDate, formatShortDate } from "@/lib/utils";
 
 interface AdminOwnersClientProps extends AdminOwnersPageData {
   searchQuery: string;
@@ -61,11 +61,11 @@ interface AdminOwnersClientProps extends AdminOwnersPageData {
 const OWNERS_PATH = "/admin/dashboard/owners";
 
 const OWNER_TABS: Array<{ key: AdminOwnerTab; label: string }> = [
-  { key: "all", label: "All Owners" },
-  { key: "verified", label: "Fully Verified" },
-  { key: "pending", label: "Pending Verification" },
-  { key: "withListings", label: "Active Hosts" },
-  { key: "gstRegistered", label: "GST Registered" },
+  { key: "all", label: "All owners" },
+  { key: "verified", label: "Fully verified" },
+  { key: "pending", label: "Pending verification" },
+  { key: "withListings", label: "Active hosts" },
+  { key: "gstRegistered", label: "GST registered" },
 ];
 
 function verificationBadge(owner: AdminOwnerRow) {
@@ -73,13 +73,13 @@ function verificationBadge(owner: AdminOwnerRow) {
     return { label: "Verified", variant: "success" as const, stageText: "All KYC Passed" };
   }
   if (owner.verificationStage === 3) {
-    return { label: "Bank Pending", variant: "warning" as const, stageText: "Stage 3: Bank Review" };
+    return { label: "Bank pending", variant: "warning" as const, stageText: "Stage 3: Bank Review" };
   }
   if (owner.verificationStage === 2) {
-    return { label: "Aadhaar Done", variant: "warning" as const, stageText: "Stage 2: Aadhaar Verified" };
+    return { label: "Aadhaar done", variant: "warning" as const, stageText: "Stage 2: Aadhaar Verified" };
   }
   if (owner.verificationStage === 1) {
-    return { label: "Contact Only", variant: "warning" as const, stageText: "Stage 1: Contact Verified" };
+    return { label: "Contact only", variant: "warning" as const, stageText: "Stage 1: Contact Verified" };
   }
   return { label: "Unverified", variant: "secondary" as const, stageText: "Stage 0: KYC Incomplete" };
 }
@@ -371,7 +371,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
 
                     {/* Joined Date */}
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {formatISTDate(owner.createdAt)}
+                      {formatShortDate(owner.createdAt)}
                     </TableCell>
 
                     {/* Actions */}
@@ -572,7 +572,7 @@ function OwnerDetailModal({
           </div>
 
           {/* KYC VERIFICATION BREAKDOWN */}
-          <DetailSection title="Verification & KYC Status" icon={FiShield}>
+          <DetailSection title="Verification & KYC status" icon={FiShield}>
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="flex items-center gap-2 rounded-lg border border-border p-2.5 bg-muted/10">
                 {owner.emailVerified ? (
@@ -633,14 +633,14 @@ function OwnerDetailModal({
           </DetailSection>
 
           {/* BANKING & PAYOUT CONFIGURATION */}
-          <DetailSection title="Banking & Payout Details" icon={FiBriefcase}>
+          <DetailSection title="Banking & payout details" icon={FiBriefcase}>
             {owner.paymentDetails ? (
               <div className="grid gap-4 sm:grid-cols-3">
-                <DetailItem label="Bank Name" value={owner.paymentDetails.bankName} />
-                <DetailItem label="Account Holder" value={owner.paymentDetails.accountHolderName} />
-                <DetailItem label="Account Number" value={owner.paymentDetails.accountNumberMasked} />
-                <DetailItem label="IFSC Code" value={owner.paymentDetails.ifscCode} />
-                <DetailItem label="Company Name" value={owner.paymentDetails.companyName} />
+                <DetailItem label="Bank name" value={owner.paymentDetails.bankName} />
+                <DetailItem label="Account holder" value={owner.paymentDetails.accountHolderName} />
+                <DetailItem label="Account number" value={owner.paymentDetails.accountNumberMasked} />
+                <DetailItem label="IFSC code" value={owner.paymentDetails.ifscCode} />
+                <DetailItem label="Company name" value={owner.paymentDetails.companyName} />
                 <DetailItem
                   label="GSTIN"
                   value={
@@ -652,10 +652,10 @@ function OwnerDetailModal({
                   }
                 />
                 <div className="sm:col-span-2">
-                  <DetailItem label="Billing / Studio Address" value={owner.paymentDetails.companyAddress} />
+                  <DetailItem label="Billing / studio address" value={owner.paymentDetails.companyAddress} />
                 </div>
                 <DetailItem
-                  label="Cashfree Vendor ID"
+                  label="Cashfree vendor ID"
                   value={
                     owner.paymentDetails.cashfreeVendorId ? (
                       <span className="font-mono text-xs text-primary">
@@ -729,7 +729,7 @@ function OwnerDetailModal({
           </DetailSection>
 
           {/* RECENT BOOKINGS BREAKDOWN */}
-          <DetailSection title="Recent Bookings on Owner Spaces" icon={FiCalendar}>
+          <DetailSection title="Recent bookings on owner spaces" icon={FiCalendar}>
             {owner.listings.some((l) => l.reservations.length > 0) ? (
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {owner.listings.flatMap((l) =>

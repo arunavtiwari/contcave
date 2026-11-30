@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
 import type { BookingDownload } from "@/lib/admin/bookingDownloads";
-import { formatINR, formatISTDate } from "@/lib/utils";
+import { formatINR, formatShortDate } from "@/lib/utils";
 
 type Props = {
   rows: AdminBookingRow[];
@@ -106,7 +106,7 @@ export default function BookingsTable({
                     </TableCell>
                   )}
                   <TableCell className="whitespace-nowrap">
-                    <div className="text-xs font-medium text-foreground">{formatISTDate(booking.startDate)}</div>
+                    <div className="text-xs font-medium text-foreground">{formatShortDate(booking.startDate)}</div>
                     <div className="text-xs text-muted-foreground">{booking.startTime} - {booking.endTime}</div>
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap font-medium text-foreground">
