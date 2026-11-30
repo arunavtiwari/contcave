@@ -23,4 +23,9 @@ describe("buildCSP script-src", () => {
     expect(policy).not.toContain("'strict-dynamic'");
     expect(policy).toContain("'unsafe-eval'");
   });
+
+  it("admits the Google Maps script where strict-dynamic does not apply", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(scriptSrc(buildCSP("abc"))).toContain("https://maps.googleapis.com");
+  });
 });

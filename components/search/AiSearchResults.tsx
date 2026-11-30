@@ -13,6 +13,7 @@ import StudioThumb from "@/components/search/StudioThumb";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import ShimmerText from "@/components/ui/ShimmerText";
 import Skeleton from "@/components/ui/Skeleton";
 import WhatsAppLinkButton from "@/components/ui/WhatsAppLinkButton";
 import type { AiSearchState } from "@/hooks/useAiSearch";
@@ -100,7 +101,7 @@ function LoadingRows() {
         <div className="space-y-1 p-2" aria-busy="true">
             <p className="flex items-center gap-2 px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">
                 <IoSparkles className="animate-pulse text-foreground" aria-hidden />
-                Finding studios that fit your shoot…
+                <ShimmerText>Finding studios that fit your shoot…</ShimmerText>
             </p>
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
                 <div key={index} className="flex gap-3 px-3 py-2">

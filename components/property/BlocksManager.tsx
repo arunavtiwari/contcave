@@ -10,7 +10,7 @@ import Button from "@/components/ui/Button";
 import DatePicker from "@/components/ui/DatePicker";
 import Input from "@/components/ui/Input";
 import Select, { SelectOption } from "@/components/ui/Select";
-const ALL_SETS_OPTION: SelectOption = { value: "all", label: "All sets" };
+import { ALL_SETS, blockSetsSummary, toggleBlockSet } from "@/lib/listing/blockSets";
 
 export interface ListingBlock {
     id: string;
@@ -110,14 +110,15 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
         }
     };
 
-    const setOptions: SelectOption[] = [ALL_SETS_OPTION, ...sets.map((s) => ({ value: s.id, label: s.name }))];
-    const selectedSets = newBlock.setIds.length > 0
-        ? setOptions.filter((opt) => newBlock.setIds.includes(opt.value))
-        : [ALL_SETS_OPTION];
-    const changeSets = (selected: readonly SelectOption[] | null) => {
-        const values = (selected ?? []).map((opt) => opt.value);
-        const pickedAll = values.at(-1) === ALL_SETS_OPTION.value;
-        setNewBlock({ ...newBlock, setIds: pickedAll ? [] : values.filter((value) => value !== ALL_SETS_OPTION.value) });
+    const allSetIds = sets.map((s) => s.id);
+    const isAllSets = newBlock.setIds.length === 0;
+    const setOptions: SelectOption[] = [
+        { value: ALL_SETS, label: "All sets", indeterminate: !isAllSets },
+        ...sets.map((s) => ({ value: s.id, label: s.name })),
+    ];
+    const selectedSets = setOptions.filter((opt) => isAllSets || newBlock.setIds.includes(opt.value));
+    const changeSets = (clicked?: SelectOption) => {
+        if (clicked) setNewBlock({ ...newBlock, setIds: toggleBlockSet(newBlock.setIds, allSetIds, clicked.value) });
     };
 
     if (!mounted) return null;
@@ -164,14 +165,8 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                                 isClearable={false}
                                 options={setOptions}
                                 value={selectedSets}
-                                valueSummary={
-                                    newBlock.setIds.length === 0
-                                        ? ALL_SETS_OPTION.label
-                                        : newBlock.setIds.length === 1
-                                            ? selectedSets[0]?.label
-                                            : `${newBlock.setIds.length} sets`
-                                }
-                                onChange={(selected) => changeSets(selected as readonly SelectOption[] | null)}
+                                valueSummary={blockSetsSummary(newBlock.setIds, new Map(sets.map((s) => [s.id, s.name])))}
+                                onChange={(_selected, meta) => changeSets(meta.option as SelectOption | undefined)}
                                 size="sm"
                             />
                         </div>

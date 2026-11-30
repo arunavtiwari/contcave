@@ -107,7 +107,8 @@ export function buildCSP(nonce?: string): string {
             'https://googleads.g.doubleclick.net',
             'https://connect.facebook.net',
             'https://va.vercel-scripts.com',
-            'https://sdk.cashfree.com'
+            'https://sdk.cashfree.com',
+            'https://maps.googleapis.com'
         ].filter(Boolean)
     }
 
