@@ -36,7 +36,7 @@ const NAV_ITEMS = [
         permission: "spot.manage",
     },
     {
-        name: "Job Logs",
+        name: "Job logs",
         href: "/admin/dashboard/logs",
         icon: LuScrollText,
         permission: "logs.view",

@@ -50,7 +50,7 @@ describe("admin navigation", () => {
     });
 
     it("shows admins every page, including users", () => {
-        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Owners", "Users", "Spot", "Job Logs"]);
+        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Owners", "Users", "Spot", "Job logs"]);
         expect(adminHomeFor(UserRole.ADMIN)).toBe("/admin/dashboard/listings");
     });
 

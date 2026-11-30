@@ -3,10 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { FiMail } from "react-icons/fi";
 import { toast } from "sonner";
 
 import { inviteStaffUserAction } from "@/app/actions/adminUserActions";
 import Modal from "@/components/modals/Modal";
+import Callout from "@/components/ui/Callout";
 import Input from "@/components/ui/Input";
 import RadioGroup from "@/components/ui/RadioGroup";
 import { ROLE_LABELS } from "@/lib/admin/userRoles";
@@ -72,9 +74,9 @@ export default function InviteStaffModal({ isOpen, onClose }: { isOpen: boolean;
               )}
             />
           </fieldset>
-          <p className="text-sm text-muted-foreground">
-            New users get an email to set their password, then sign in at the admin login.
-          </p>
+          <Callout icon={FiMail} title="They'll get an email to set a password">
+            Then they sign in at the admin login.
+          </Callout>
         </form>
       )}
     />

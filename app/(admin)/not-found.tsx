@@ -4,7 +4,7 @@ import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 
 export const metadata: Metadata = {
-    title: "Page Not Found — Admin",
+    title: "Page not found — admin",
     robots: { index: false, follow: false },
 };
 
@@ -18,7 +18,7 @@ export default function AdminNotFound() {
                 center
             />
             <Button
-                label="Back to Admin Dashboard"
+                label="Back to admin dashboard"
                 href="/admin"
                 fit
             />

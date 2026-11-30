@@ -66,6 +66,7 @@ export default function Tooltip({
             )}
           >
             {content}
+            <Radix.Arrow className="z-100003 size-3 translate-y-[calc(-50%_-_1px)] rotate-45 rounded-br-[2px] border-r border-b border-border bg-background fill-background" />
           </Radix.Content>
         </Radix.Portal>
       </Radix.Root>
