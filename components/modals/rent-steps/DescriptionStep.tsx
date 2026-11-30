@@ -76,7 +76,7 @@ const DescriptionStep: React.FC<DescriptionStepProps> = ({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
-            id="price"
+            id="price" placeholder="e.g. 1500"
             label="Price per hour"
             formatPrice
             type="number"
@@ -86,7 +86,7 @@ const DescriptionStep: React.FC<DescriptionStepProps> = ({
             required
           />
           <Input
-            id="extraHourPrice"
+            id="extraHourPrice" placeholder="e.g. 1500"
             label="Extra hour rate"
             description="Charged per hour when a booking runs over"
             formatPrice

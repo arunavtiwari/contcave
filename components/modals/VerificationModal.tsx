@@ -281,6 +281,7 @@ const VerificationModal: React.FC<Props> = ({
             <div className="flex-1">
               <Input
                 id="email"
+                placeholder="you@example.com"
                 label="Email"
                 type="email"
                 required
@@ -304,7 +305,7 @@ const VerificationModal: React.FC<Props> = ({
           {emailCodeSent && !userState?.email_verified && (
             <div className="flex gap-3 items-end">
               <div className="flex-1">
-                <Input id="emailVerificationCode" label="Email verification code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(digitsOnly(event.target.value, 6))} disabled={isBusy} />
+                <Input id="emailVerificationCode" placeholder="6-digit code" label="Email verification code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailCode} onChange={(event) => setEmailCode(digitsOnly(event.target.value, 6))} disabled={isBusy} />
               </div>
               <div className="min-w-30">
                 <Button label="Confirm" onClick={confirmEmailCode} loading={busyAction === "email"} disabled={!/^\d{6}$/.test(emailCode) || isBusy} />
@@ -315,6 +316,7 @@ const VerificationModal: React.FC<Props> = ({
           <div>
             <Input
               id="phone"
+              placeholder="10-digit mobile number"
               label="Phone number"
               type="number"
               required

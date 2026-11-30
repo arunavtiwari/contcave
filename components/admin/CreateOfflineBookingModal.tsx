@@ -922,7 +922,7 @@ export default function CreateOfflineBookingModal({
               )
             ) : (
               <Input
-                id="hoursBooked"
+                id="hoursBooked" placeholder="e.g. 4"
                 label="Duration (Hours)"
                 type="number"
                 step="0.5"
@@ -1034,7 +1034,7 @@ export default function CreateOfflineBookingModal({
             />
 
             <Input
-              id="price"
+              id="price" placeholder="e.g. 5000"
               label="Agreed Price (₹ INR, excl. GST)"
               type="number"
               required
@@ -1129,7 +1129,7 @@ export default function CreateOfflineBookingModal({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Input
-              id="commissionPercent"
+              id="commissionPercent" placeholder="e.g. 12"
               label="Commission %"
               type="number"
               step="0.5"
@@ -1186,7 +1186,7 @@ export default function CreateOfflineBookingModal({
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {watchNonGstModel === "principal" ? (
                 <Input
-                  id="customStudioPrice"
+                  id="customStudioPrice" placeholder="e.g. 4500"
                   label="Custom studio price (optional)"
                   type="number"
                   formatPrice

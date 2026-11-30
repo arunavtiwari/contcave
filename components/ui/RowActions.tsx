@@ -31,6 +31,7 @@ export default function RowActions({ ariaLabel, actions, emptyTooltip, disabled 
             disabled={disabled && !isEmpty}
             aria-disabled={isEmpty || undefined}
             tooltip={isEmpty ? emptyTooltip : undefined}
+            className="ml-auto"
         />
     );
     if (isEmpty) return trigger;
@@ -51,7 +52,7 @@ export default function RowActions({ ariaLabel, actions, emptyTooltip, disabled 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-            <DropdownMenuContent className="min-w-56">
+            <DropdownMenuContent>
                 {regular.map(item)}
                 {regular.length > 0 && destructive.length > 0 && <DropdownMenuSeparator />}
                 {destructive.map(item)}

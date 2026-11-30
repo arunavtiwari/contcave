@@ -10,7 +10,6 @@ import { logoutAdmin } from "@/app/actions/logoutAdmin";
 import Button from "@/components/ui/Button";
 import Sheet, { SheetTitle } from "@/components/ui/Sheet";
 import { adminHomeFor, navItemsFor } from "@/constants/adminNav";
-import { ROLE_LABELS } from "@/lib/admin/userRoles";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/user";
 
@@ -19,17 +18,12 @@ const itemClass =
 
 function Brand({ role }: { role: UserRole }) {
     return (
-        <>
-            <Link
-                href={adminHomeFor(role)}
-                className="flex items-center gap-2 rounded-lg border border-transparent transition-opacity hover:opacity-90 focus-visible:border-foreground focus-visible:outline-none"
-            >
-                <Image src="/assets/logo.png" alt="Contcave Logo" width={100} height={30} priority className="h-6 w-auto object-contain" />
-            </Link>
-            <span className="rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {ROLE_LABELS[role]}
-            </span>
-        </>
+        <Link
+            href={adminHomeFor(role)}
+            className="flex items-center rounded-lg border border-transparent transition-opacity hover:opacity-90 focus-visible:border-foreground focus-visible:outline-none"
+        >
+            <Image src="/assets/logo.png" alt="Contcave" width={100} height={30} priority className="h-6 w-auto object-contain" />
+        </Link>
     );
 }
 
@@ -37,7 +31,7 @@ function SidebarNav({ role }: { role: UserRole }) {
     const pathname = usePathname();
     return (
         <>
-            <nav aria-label="Admin" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+            <nav aria-label="Admin" className="flex-1 space-y-4 overflow-y-auto px-2 py-4">
                 <div>
                     <ul className="space-y-1">
                         {navItemsFor(role).map((item) => {
@@ -67,7 +61,7 @@ function SidebarNav({ role }: { role: UserRole }) {
                     </ul>
                 </div>
             </nav>
-            <div className="border-t border-border/80 p-3">
+            <div className="border-t border-border/80 p-2">
                 <Button
                     variant="ghost"
                     onClick={() => void logoutAdmin()}
@@ -118,7 +112,7 @@ export default function AdminSidebar({ role }: { role: UserRole }) {
                 <SidebarNav role={role} />
             </Sheet>
 
-            <aside className="sticky top-0 hidden h-screen w-64 shrink-0 select-none flex-col overflow-hidden border-r border-border bg-white md:flex">
+            <aside className="sticky top-0 hidden h-screen w-56 shrink-0 select-none flex-col overflow-hidden border-r border-border bg-white md:flex">
                 <div className="flex h-14 items-center justify-between border-b border-border/80 px-4">
                     <Brand role={role} />
                 </div>

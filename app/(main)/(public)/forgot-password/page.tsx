@@ -52,7 +52,7 @@ const ForgotPasswordPage = () => {
                     </div>
                     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
                         <Input
-                            id="email"
+                            id="email" placeholder="you@example.com"
                             label="Email Address"
                             type="email"
                             autoComplete="email"

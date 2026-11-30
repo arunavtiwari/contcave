@@ -258,7 +258,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onClear={handleSearchClear}
-            placeholder="Search by owner name, email, phone, studio…"
+            placeholder="Search owners"
           />
         </form>
         <Button
@@ -321,8 +321,8 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
 
                     {/* Contact & Location */}
                     <TableCell className="whitespace-nowrap">
-                      <div className="text-xs font-medium text-foreground">{owner.phone || "-"}</div>
-                      <div className="text-xs text-muted-foreground">{owner.location || "-"}</div>
+                      <div className={cn("text-xs", owner.phone ? "font-medium text-foreground" : "text-muted-foreground")}>{owner.phone || "—"}</div>
+                      {owner.location && <div className="text-xs text-muted-foreground">{owner.location}</div>}
                     </TableCell>
 
                     {/* Verification Status — bank, GSTIN and payout specifics live in the detail modal */}
@@ -379,8 +379,8 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
                       <RowActions
                         ariaLabel={`Actions for ${owner.name}`}
                         actions={[
-                          { label: "View details", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) },
-                          { label: "Edit details", icon: FiEdit2, onSelect: () => setEditOwnerId(owner.id) },
+                          { label: "View", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) },
+                          { label: "Edit", icon: FiEdit2, onSelect: () => setEditOwnerId(owner.id) },
                         ]}
                       />
                     </TableCell>
@@ -408,7 +408,7 @@ function DetailItem({ label, value }: { label: string; value: React.ReactNode })
   return (
     <div className="min-w-0">
       <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-1 min-h-5 wrap-break-word text-sm text-foreground">{value || "-"}</div>
+      <div className="mt-1 min-h-5 wrap-break-word text-sm text-foreground">{value || "—"}</div>
     </div>
   );
 }

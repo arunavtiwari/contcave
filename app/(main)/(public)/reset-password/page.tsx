@@ -85,7 +85,7 @@ const ResetPasswordContent = () => {
                     </div>
                     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
                         <PasswordInput
-                            id="password"
+                            id="password" placeholder="Enter a new password"
                             label="New Password"
                             autoComplete="new-password"
                             disabled={isLoading}
@@ -99,7 +99,7 @@ const ResetPasswordContent = () => {
                             errors={errors}
                         />
                         <PasswordInput
-                            id="confirmPassword"
+                            id="confirmPassword" placeholder="Re-enter the new password"
                             label="Confirm Password"
                             autoComplete="new-password"
                             disabled={isLoading}

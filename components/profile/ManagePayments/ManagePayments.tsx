@@ -10,10 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { paymentFormFields } from "@/lib/payout/paymentForm";
 import { PaymentProfile } from "@/types/payment";
 import { Transaction } from "@/types/transaction";
-import { SafeUser } from "@/types/user";
 
 interface Props {
-    profile: SafeUser | null;
     paymentDetails?: PaymentProfile | null;
     transactions?: Transaction[];
     paymentDataLoading?: boolean;
@@ -23,7 +21,6 @@ interface Props {
 type TabType = "Transaction History" | "Payment Details";
 
 const ManagePayments: React.FC<Props> = ({
-    profile,
     paymentDetails: propPaymentDetails,
     transactions: propTransactions,
     paymentDataLoading,
@@ -53,9 +50,9 @@ const ManagePayments: React.FC<Props> = ({
         setSelectedTab(tab);
     }, [selectedTab]);
 
-    const handleSave = useCallback(async (form: FormData, isEditing: boolean = false): Promise<void> => {
+    const handleSave = useCallback(async (form: FormData, isUpdate: boolean): Promise<void> => {
         const body = new FormData();
-        Object.entries(paymentFormFields(form, isEditing)).forEach(([key, value]) => body.append(key, value));
+        Object.entries(paymentFormFields(form, isUpdate)).forEach(([key, value]) => body.append(key, value));
 
         try {
             const data = await apiCall('/api/payment-details', {
@@ -118,7 +115,6 @@ const ManagePayments: React.FC<Props> = ({
 
                 <TabsContent value="Payment Details" className="w-full">
                     <PaymentDetails
-                        profile={profile}
                         paymentDetails={propPaymentDetails}
                         onSave={handleSave}
                     />
