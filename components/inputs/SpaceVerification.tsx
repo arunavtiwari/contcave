@@ -4,6 +4,8 @@ import { BsFileEarmarkPdf } from "react-icons/bs";
 import { FiX } from "react-icons/fi";
 import { toast } from "sonner";
 
+import { DetailLabel } from "@/components/ui/DetailList";
+
 import ImageUpload from './ImageUpload';
 
 export interface VerificationDocument {
@@ -115,7 +117,7 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
                         </div>
 
                         <div className="bg-muted/50 rounded-xl p-4 border border-border">
-                            <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Accepted Documents</h5>
+                            <DetailLabel className="mb-3">Accepted documents</DetailLabel>
                             <ul className="space-y-2.5">
                                 {[
                                     "Property Deed",
@@ -140,7 +142,7 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
                     <div className="flex flex-col gap-4 h-full">
                         <div className="flex-1 min-h-50">
                             <ImageUpload
-                                label="Verification Document"
+                                label="Verification document"
                                 onChange={() => { }}
                                 values={[]}
                                 onFilesChange={handleFilesChange}

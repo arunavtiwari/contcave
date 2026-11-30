@@ -25,7 +25,7 @@ const SyncCalendarTab: React.FC<SyncCalendarTabProps> = ({
     <div className="flex flex-col gap-5 sm:gap-8 items-center">
       <div className="flex justify-between w-full items-center">
         <Heading
-          title="Connect Your Google Calendar"
+          title="Connect your Google Calendar"
           subtitle="Sync offline and ContCave bookings to keep your availability up to date—automatically"
         />
         {!isCalendarConnected && (

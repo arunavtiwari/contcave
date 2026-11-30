@@ -65,14 +65,14 @@ const PrivacyPolicy = () => {
               </p>
             </div>
 
-            <SectionTitle number={1} title="Information We Collect" />
+            <SectionTitle number={1} title="Information we collect" />
             <div className="space-y-2">
               <Clause>
                 We collect personal information that you voluntarily provide to us when you register on the platform, express an interest in obtaining information about us or our products and services, when you participate in activities on the platform, or otherwise when you contact us.
               </Clause>
             </div>
 
-            <SectionTitle number={2} title="How We Use Your Information" />
+            <SectionTitle number={2} title="How we use your information" />
             <div className="space-y-2">
               <Clause>
                 We use personal information collected via our platform for a variety of business purposes:
@@ -85,28 +85,28 @@ const PrivacyPolicy = () => {
               </ul>
             </div>
 
-            <SectionTitle number={3} title="Sharing Your Information" />
+            <SectionTitle number={3} title="Sharing your information" />
             <div className="space-y-2">
               <Clause>
                 We only share information with your consent, to comply with laws, to provide you with services, to protect your rights, or to fulfill business obligations.
               </Clause>
             </div>
 
-            <SectionTitle number={4} title="Cookie Policy" />
+            <SectionTitle number={4} title="Cookie policy" />
             <div className="space-y-2">
               <Clause>
                 We may use cookies and similar tracking technologies to access or store information. Specific information about how we use such technologies and how you can refuse certain cookies is set out in our Cookie Policy.
               </Clause>
             </div>
 
-            <SectionTitle number={5} title="Data Security" />
+            <SectionTitle number={5} title="Data security" />
             <div className="space-y-2">
               <Clause>
                 We aim to protect your personal information through a system of organizational and technical security measures. However, no electronic transmission over the internet or information storage technology can be guaranteed to be 100% secure.
               </Clause>
             </div>
 
-            <SectionTitle number={6} title="Information About Third-Party Studios" />
+            <SectionTitle number={6} title="Information about third-party studios" />
             <div className="space-y-2">
               <Clause>
                 ContCave may collect and publish publicly available information about studios that have not registered with our platform, for the purpose of enabling brand discovery. This information is sourced from public directories, Google Maps, studio websites, and social media profiles.
@@ -116,7 +116,7 @@ const PrivacyPolicy = () => {
               </Clause>
             </div>
 
-            <SectionTitle number={7} title="Contact Us" />
+            <SectionTitle number={7} title="Contact us" />
             <div className="space-y-2">
               <Clause>
                 If you have questions or comments about this policy, you may email us at:

@@ -32,6 +32,7 @@ import AdminTabs from "@/components/admin/AdminTabs";
 import EditOwnerModal from "@/components/admin/EditOwnerModal";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import { DetailItem, DetailSection } from "@/components/ui/DetailList";
 import Pill from "@/components/ui/Pill";
 import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
@@ -50,9 +51,10 @@ import {
 } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
+import { listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
-import { cn, formatINR, formatISTDate, formatShortDate } from "@/lib/utils";
+import { cn, formatINR, formatISTDate, formatShortDate, formatStatus } from "@/lib/utils";
 
 interface AdminOwnersClientProps extends AdminOwnersPageData {
   searchQuery: string;
@@ -73,15 +75,15 @@ function verificationBadge(owner: AdminOwnerRow) {
     return { label: "Verified", variant: "success" as const, stageText: "All KYC Passed" };
   }
   if (owner.verificationStage === 3) {
-    return { label: "Bank pending", variant: "warning" as const, stageText: "Stage 3: Bank Review" };
+    return { label: "Bank pending", variant: "warning" as const, stageText: "Stage 3: bank review" };
   }
   if (owner.verificationStage === 2) {
-    return { label: "Aadhaar done", variant: "warning" as const, stageText: "Stage 2: Aadhaar Verified" };
+    return { label: "Aadhaar done", variant: "warning" as const, stageText: "Stage 2: Aadhaar verified" };
   }
   if (owner.verificationStage === 1) {
-    return { label: "Contact only", variant: "warning" as const, stageText: "Stage 1: Contact Verified" };
+    return { label: "Contact only", variant: "warning" as const, stageText: "Stage 1: contact verified" };
   }
-  return { label: "Unverified", variant: "secondary" as const, stageText: "Stage 0: KYC Incomplete" };
+  return { label: "Unverified", variant: "secondary" as const, stageText: "Stage 0: KYC incomplete" };
 }
 
 interface OwnerDetailState {
@@ -404,39 +406,6 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
   );
 }
 
-function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-1 min-h-5 wrap-break-word text-sm text-foreground">{value || "—"}</div>
-    </div>
-  );
-}
-
-function DetailSection({
-  title,
-  icon: Icon,
-  children,
-}: {
-  title: string;
-  icon?: React.ComponentType<{ size?: number; className?: string }>;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-border bg-background p-4 sm:p-5">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        {Icon && (
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon size={14} />
-          </div>
-        )}
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      </div>
-      <div className="mt-3.5">{children}</div>
-    </section>
-  );
-}
-
 /** Mirrors the loaded profile exactly, so nothing shifts once the data arrives. */
 function OwnerDetailSkeleton() {
   return (
@@ -505,11 +474,11 @@ function OwnerDetailSkeleton() {
 function SkeletonSection({ titleWidth, children }: { titleWidth: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-border bg-background p-4 sm:p-5">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
+      <div className="flex items-center gap-2">
         <Skeleton className="h-6 w-6 rounded-lg" />
         <Skeleton className={cn("h-4 rounded-md", titleWidth)} />
       </div>
-      <div className="mt-3.5">{children}</div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
@@ -561,7 +530,7 @@ function OwnerDetailModal({
 
             <div className="flex flex-wrap items-center gap-2">
               <Pill
-                label={owner.isVerified ? "Verified Host" : `Stage ${owner.verificationStage}`}
+                label={owner.isVerified ? "Verified host" : `Stage ${owner.verificationStage}`}
                 variant={owner.isVerified ? "success" : "warning"}
                 size="sm"
               />
@@ -623,7 +592,7 @@ function OwnerDetailModal({
                   <FiX className="text-muted-foreground" size={16} />
                 )}
                 <div>
-                  <div className="text-xs font-medium text-foreground">Bank Account</div>
+                  <div className="text-xs font-medium text-foreground">Bank account</div>
                   <div className="text-[11px] text-muted-foreground">
                     {owner.bankVerified ? "Name Matched" : "Unverified"}
                   </div>
@@ -675,7 +644,7 @@ function OwnerDetailModal({
           </DetailSection>
 
           {/* SPACES & STUDIOS LIST */}
-          <DetailSection title={`Studios & Spaces (${owner.listings.length})`} icon={FiHome}>
+          <DetailSection title={`Studios (${owner.listings.length})`} icon={FiHome}>
             {owner.listings.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {owner.listings.map((listing) => (
@@ -689,8 +658,8 @@ function OwnerDetailModal({
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Pill
-                          label={listing.status}
-                          variant={listing.status === "VERIFIED" ? "success" : "warning"}
+                          label={listingStatusLabel(listing.status)}
+                          variant={listingStatusVariant(listing.status)}
                           size="xs"
                         />
                         {listing.active && (
@@ -749,7 +718,7 @@ function OwnerDetailModal({
                       </div>
                       <div className="text-right">
                         <div className="font-medium text-foreground">{formatINR(r.totalPrice)}</div>
-                        <Pill label={r.status} variant="outline" size="xs" />
+                        <Pill label={formatStatus(r.status)} variant="outline" size="xs" />
                       </div>
                     </div>
                   ))
@@ -768,7 +737,7 @@ function OwnerDetailModal({
     <Modal
       isOpen={state.isOpen}
       onCloseAction={onClose}
-      title={owner ? `Space Owner: ${owner.name}` : "Owner Details"}
+      title={owner ? owner.name : "Space owner"}
       customWidth="max-w-4xl"
       body={modalBody}
     />

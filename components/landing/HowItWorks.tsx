@@ -11,8 +11,8 @@ const HowItWorks = () => {
     <section className="py-section bg-background">
       <Container>
         <SectionHeader
-          badge="Quick & Easy"
-          title="How it Works"
+          badge="Quick & easy"
+          title="How it works"
         />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

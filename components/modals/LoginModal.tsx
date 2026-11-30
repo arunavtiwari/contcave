@@ -77,11 +77,11 @@ function LoginModal() {
       onSubmitAction={handleSubmit(onSubmit)}
       body={
         <div className="flex flex-col gap-4">
-          <Heading title="Welcome Back" subtitle="Login to your Account!" center />
+          <Heading title="Welcome back" subtitle="Log in to your account" center />
 
           <Input
             id="email"
-            label="Email Address"
+            label="Email address"
             type="email"
             autoComplete="email"
             placeholder="Enter your email"

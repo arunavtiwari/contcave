@@ -66,7 +66,7 @@ const CancellationPolicy = () => {
               </p>
             </div>
 
-            <SectionTitle number={1} title="Cancellation Timeframes" />
+            <SectionTitle number={1} title="Cancellation timeframes" />
             <div className="space-y-2">
               <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
                 <li>
@@ -81,14 +81,14 @@ const CancellationPolicy = () => {
               </ul>
             </div>
 
-            <SectionTitle number={2} title="Special Considerations" />
+            <SectionTitle number={2} title="Special considerations" />
             <div className="space-y-2">
               <Clause>
                 In exceptional circumstances such as emergencies or unforeseen events, we may evaluate refund requests on a case-by-case basis. Documentation may be required for such requests.
               </Clause>
             </div>
 
-            <SectionTitle number={3} title="How to Cancel a Booking" />
+            <SectionTitle number={3} title="How to cancel a booking" />
             <div className="space-y-2">
               <ol className="pl-6 space-y-1 list-decimal text-muted-foreground text-sm">
                 <li>Log in to your account on our platform.</li>
@@ -99,14 +99,14 @@ const CancellationPolicy = () => {
               </ol>
             </div>
 
-            <SectionTitle number={4} title="Refund Process" />
+            <SectionTitle number={4} title="Refund process" />
             <div className="space-y-2">
               <Clause>
                 Refunds, if applicable, will be processed back to the original payment method within <strong>5–7 business days</strong>. Please note that additional processing time may be required depending on your bank or payment provider.
               </Clause>
             </div>
 
-            <SectionTitle number={5} title="Contact Us" />
+            <SectionTitle number={5} title="Contact us" />
             <div className="space-y-2">
               <Clause>
                 If you have questions or concerns about cancellations or refunds, please contact our support team at:

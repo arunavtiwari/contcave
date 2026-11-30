@@ -27,19 +27,19 @@ const AboutCTA = () => {
                             viewport={{ once: true }}
                             className="flex flex-col items-center gap-6"
                         >
-                            <p className="text-xs font-semibold uppercase tracking-widest text-foreground rounded-full border border-foreground/10 px-4 py-2 w-fit">
+                            <p className="text-xs font-semibold text-foreground rounded-full border border-foreground/10 px-4 py-2 w-fit">
                                 Take the plunge
                             </p>
 
                             <Heading
-                                title="Join the First Wave"
+                                title="Join the first wave"
                                 subtitle="Be part of the movement to make creative spaces in India more accessible, celebrated, and sustainable."
                                 variant="h2"
                                 center
                             />
 
                             <Button
-                                label="Get Involved"
+                                label="Get involved"
                                 href="https://docs.google.com/forms/d/e/1FAIpQLSdYngGwgLaHCYcejKqCvwsdhxykFbr2UxxCHdXusQrXDaubWA/viewform"
                                 target="_blank"
                                 size="lg"

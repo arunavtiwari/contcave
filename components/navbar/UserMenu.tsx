@@ -56,16 +56,16 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
       <DropdownMenuContent className="min-w-64 p-1.5">
             {currentUser ? (
               <>
-                <DropdownMenuItem href="/dashboard/bookings" label="My Bookings" icon={FiCalendar} size="lg" />
-                <DropdownMenuItem href="/dashboard/favorites" label="My Favorites" icon={FiHeart} size="lg" />
+                <DropdownMenuItem href="/dashboard/bookings" label="My bookings" icon={FiCalendar} size="lg" />
+                <DropdownMenuItem href="/dashboard/favorites" label="My favorites" icon={FiHeart} size="lg" />
                 {isOwner(currentUser.role) && (
                   <>
-                    <DropdownMenuItem href="/dashboard/reservations" label="Customer Reservations" icon={FiUserCheck} size="lg" />
-                    <DropdownMenuItem href="/dashboard/properties" label="My Properties" icon={MdApartment} size="lg" />
+                    <DropdownMenuItem href="/dashboard/reservations" label="Customer reservations" icon={FiUserCheck} size="lg" />
+                    <DropdownMenuItem href="/dashboard/properties" label="My properties" icon={MdApartment} size="lg" />
                     <DropdownMenuItem onSelect={() => uiStore.onOpen("rent")} label="List your space" icon={FiPlusCircle} size="lg" />
                   </>
                 )}
-                <DropdownMenuItem href="/dashboard/profile" label="My Profile" icon={FiUser} size="lg" />
+                <DropdownMenuItem href="/dashboard/profile" label="My profile" icon={FiUser} size="lg" />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Log out" icon={FiLogOut} tone="destructive" size="lg" />
               </>

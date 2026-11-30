@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import {
     FiCheck,
@@ -36,6 +35,7 @@ import { AdminListingSkeletonRows, CuratedListingSkeletonRows, NAME_COLUMN_WIDTH
 import AdminPage from "@/components/admin/AdminPage";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import { DetailItem, DetailSection } from "@/components/ui/DetailList";
 import Pill from "@/components/ui/Pill";
 import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import SafeHtml from "@/components/ui/SafeHtml";
@@ -58,6 +58,7 @@ import Textarea from "@/components/ui/Textarea";
 import Tooltip from "@/components/ui/Tooltip";
 import { adminEditListingHref } from "@/constants/adminNav";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
+import { type ListingStatus, listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { cn, formatINR, formatISTDateTime, formatShortDate } from "@/lib/utils";
 
@@ -68,7 +69,6 @@ const ListingReviewsModal = dynamic(
     { ssr: false }
 );
 
-type ListingStatus = "PENDING" | "VERIFIED" | "REJECTED";
 type ConfirmAction = "approve" | "reject" | null;
 type ViewMode = "STANDARD" | "CURATED";
 
@@ -78,18 +78,6 @@ const STATUS_OPTIONS: Array<{ value: "ALL" | ListingStatus; label: string }> = [
     { value: "VERIFIED", label: "Approved" },
     { value: "REJECTED", label: "Rejected" },
 ];
-
-function statusVariant(status: ListingStatus) {
-    if (status === "VERIFIED") return "success";
-    if (status === "REJECTED") return "destructive";
-    return "warning";
-}
-
-function statusLabel(status: ListingStatus) {
-    if (status === "VERIFIED") return "Approved";
-    if (status === "REJECTED") return "Rejected";
-    return "Pending";
-}
 
 function yesNo(value: boolean | null | undefined) {
     return value ? "Yes" : "No";
@@ -124,7 +112,7 @@ async function copyShareLink(url: string, expiresAt: string | null) {
 function KycPill({ verified, size }: { verified: boolean; size?: "xs" | "sm" | "md" }) {
     return (
         <Pill
-            label={verified ? "KYC Verified" : "KYC Incomplete"}
+            label={verified ? "KYC verified" : "KYC incomplete"}
             icon={FiShield}
             variant={verified ? "success" : "warning"}
             size={size}
@@ -132,23 +120,9 @@ function KycPill({ verified, size }: { verified: boolean; size?: "xs" | "sm" | "
 );
 }
 
-function Detail({ label, value }: { label: string; value: unknown }) {
-    return (
-        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3">
-            <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap wrap-break-word text-sm font-medium text-foreground">{detailValue(value)}</dd>
-        </div>
-    );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <section className="space-y-3">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
-            {children}
-        </section>
-    );
-}
+const Detail = ({ label, value }: { label: string; value: unknown }) => (
+    <DetailItem label={label} value={detailValue(value)} className="rounded-xl border border-border bg-muted/30 p-3" />
+);
 
 function DocumentLink({
     href,
@@ -351,7 +325,7 @@ function ReviewModal({
                         </div>
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-center gap-2">
-                                <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="sm" />
+                                <Pill label={listingStatusLabel(listing.status)} variant={listingStatusVariant(listing.status)} size="sm" />
                                 {listing.listingType === "CURATED" && (
                                     <Pill label="ContCave curated" variant="warning" size="sm" />
                                 )}
@@ -390,16 +364,16 @@ function ReviewModal({
                         </div>
                     </div>
 
-                    <Section title="Host & KYC">
+                    <DetailSection bordered={false} title="Host & KYC">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                             <Detail label="Host name" value={listing.user?.name} />
                             <Detail label="Email" value={listing.user?.email} />
                             <Detail label="Phone" value={listing.user?.phone} />
                         </div>
                         <KycGrid listing={listing} />
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Documents">
+                    <DetailSection bordered={false} title="Documents">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                             {listing.verifications.documents.length > 0 ? listing.verifications.documents.map((doc, index) => (
                                 <DocumentLink
@@ -413,15 +387,15 @@ function ReviewModal({
                             )}
                             <DocumentLink href={agreementUrl} title="Signed agreement PDF" meta="Private document" />
                         </div>
-                    </Section>
+                    </DetailSection>
 
                     {listing.videoSrc && (
-                        <Section title="Video tour">
+                        <DetailSection bordered={false} title="Video tour">
                             <video src={listing.videoSrc} controls className="w-full max-w-2xl rounded-xl border border-border" />
-                        </Section>
+                        </DetailSection>
                     )}
 
-                    <Section title="Listing details">
+                    <DetailSection bordered={false} title="Listing details">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
                             <Detail label="Carpet area" value={`${listing.carpetArea} sq ft`} />
                             <Detail label="Maximum pax" value={listing.maximumPax} />
@@ -432,17 +406,17 @@ function ReviewModal({
                             <Detail label="Shoot types" value={listing.type} />
                             <Detail label="Actual location" value={listing.actualLocation} />
                         </div>
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Amenities">
+                    <DetailSection bordered={false} title="Amenities">
                         <div className="flex flex-wrap gap-2">
                             {allAmenities.length > 0 ? allAmenities.map((item) => (
                                 <Pill key={item} label={item} variant="subtle" size="xs" />
                             )) : <span className="text-sm text-muted-foreground">No amenities provided.</span>}
                         </div>
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Add-ons">
+                    <DetailSection bordered={false} title="Add-ons">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                             {addons.length > 0 ? addons.map((addon, index) => (
                                 <Detail
@@ -452,9 +426,9 @@ function ReviewModal({
                                 />
                             )) : <span className="text-sm text-muted-foreground">No add-ons defined.</span>}
                         </div>
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Sets">
+                    <DetailSection bordered={false} title="Sets">
                         {listing.sets.length > 0 ? (
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {listing.sets.map((set) => (
@@ -463,7 +437,7 @@ function ReviewModal({
                                             {set.images.length > 0 ? (
                                                 <Image src={set.images[0]} alt={set.name} fill className="object-cover" sizes="(max-width: 640px) 100vw, 33vw" />
                                             ) : (
-                                                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No Image</div>
+                                                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No image</div>
                                             )}
                                         </div>
                                         <div className="p-3">
@@ -476,9 +450,9 @@ function ReviewModal({
                         ) : (
                             <Detail label="Sets" value={listing.hasSets ? "No set data provided" : "Entire studio listing"} />
                         )}
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Packages">
+                    <DetailSection bordered={false} title="Packages">
                         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             {listing.packages.length > 0 ? listing.packages.map((pkg) => (
                                 <Detail
@@ -488,20 +462,20 @@ function ReviewModal({
                                 />
                             )) : <Detail label="Packages" value="No packages defined" />}
                         </div>
-                    </Section>
+                    </DetailSection>
 
-                    <Section title="Description">
+                    <DetailSection bordered={false} title="Description">
                         <div className="rounded-xl border border-border bg-background p-4">
                             <SafeHtml html={listing.description} className="text-sm" />
                         </div>
-                    </Section>
+                    </DetailSection>
 
                     {listing.customTerms && (
-                        <Section title="Custom terms">
+                        <DetailSection bordered={false} title="Custom terms">
                             <div className="rounded-xl border border-border bg-background p-4">
                                 <SafeHtml html={listing.customTerms} className="text-sm" />
                             </div>
-                        </Section>
+                        </DetailSection>
                     )}
                 </div>
             }
@@ -978,7 +952,7 @@ export default function AdminListingsClient({
                                                 <TableCell className="text-sm text-muted-foreground">{listing.locationValue}</TableCell>
                                                 <TableCell className="text-right text-sm font-semibold text-foreground tabular-nums">{listing.enquiryCount ?? 0}</TableCell>
                                                 <TableCell className="text-center">
-                                                    <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="xs" />
+                                                    <Pill label={listingStatusLabel(listing.status)} variant={listingStatusVariant(listing.status)} size="xs" />
                                                 </TableCell>
                                                 <TableCell className="text-center">
                                                     <Pill label={label} variant={variant} size="xs" />
@@ -1097,7 +1071,7 @@ export default function AdminListingsClient({
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-center">
-                                                <Pill label={statusLabel(listing.status)} variant={statusVariant(listing.status)} size="xs" />
+                                                <Pill label={listingStatusLabel(listing.status)} variant={listingStatusVariant(listing.status)} size="xs" />
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap text-right text-sm font-semibold text-foreground tabular-nums">
                                                 {listing.price != null ? formatINR(listing.price) : "—"}

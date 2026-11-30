@@ -57,7 +57,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post }) => {
                     {post.meta.description || "Explore insights and stories about studio booking and production workflows..."}
                 </p>
                 <div className="mt-auto">
-                    <Button label="Read Article" variant="outline" size="sm" fit rounded />
+                    <Button label="Read article" variant="outline" size="sm" fit rounded />
                 </div>
             </div>
         </Link>

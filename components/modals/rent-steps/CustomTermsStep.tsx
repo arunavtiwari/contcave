@@ -16,7 +16,7 @@ const CustomTermsStep: React.FC<CustomTermsStepProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      <Heading title="Custom Terms & Conditions" subtitle="Add your own rules for the space (Optional)" variant="h5" />
+      <Heading title="Custom terms & conditions" subtitle="Add your own rules for the space (optional)" variant="h5" />
       <LexicalEditor
         value={customTerms || ""}
         onChange={(html) => setValue("customTerms", html, { shouldDirty: true, shouldValidate: true })}

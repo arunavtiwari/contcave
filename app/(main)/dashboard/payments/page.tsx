@@ -20,7 +20,7 @@ const PaymentsPage = async () => {
     }
 
     if (!isOwner(currentUser.role)) {
-        return <EmptyState title="Access Denied" subtitle="Only owners can manage payments" />;
+        return <EmptyState title="Access denied" subtitle="Only owners can manage payments" />;
     }
 
     const [paymentDetailsResult, transactions] = await Promise.all([

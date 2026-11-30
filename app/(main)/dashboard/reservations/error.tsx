@@ -23,7 +23,7 @@ export default function ReservationsError({
                 subtitle="We couldn't retrieve your reservations. Please try again."
                 center
             />
-            <Button label="Try Again" onClick={() => reset()} fit />
+            <Button label="Try again" onClick={() => reset()} fit />
         </div>
     );
 }

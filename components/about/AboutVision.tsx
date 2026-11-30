@@ -30,8 +30,8 @@ const AboutVision = () => {
     return (
         <section className="relative overflow-hidden">
             <SectionHeader
-                badge="The Roadmap"
-                title="Our Vision"
+                badge="The roadmap"
+                title="Our vision"
                 center
                 className="mb-20"
             />

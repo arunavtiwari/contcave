@@ -232,7 +232,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
 
             {post.tags?.length ? (
               <div className="pt-8 border-t border-border">
-                <Heading title="Related Topics" variant="h6" className="text-foreground mb-4" />
+                <Heading title="Related topics" variant="h6" className="text-foreground mb-4" />
                 <div className="flex flex-wrap gap-2">
                   {post.tags.map((tag) => (
                     <span

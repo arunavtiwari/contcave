@@ -12,7 +12,7 @@ interface SettingsTabProps {
 const SettingsTab: React.FC<SettingsTabProps> = ({ setIsDeleteModalOpen }) => {
   return (
     <div className="flex flex-col gap-5 sm:gap-8 min-h-150">
-      <Heading title="Property Settings" subtitle="Manage your property settings and danger zone actions" />
+      <Heading title="Property settings" subtitle="Manage your property settings and danger zone actions" />
 
       <div className="flex flex-col gap-4 p-6 border-2 border-destructive/20 rounded-xl bg-destructive/10">
         <h3 className="text-lg font-semibold text-danger-text">Danger Zone</h3>

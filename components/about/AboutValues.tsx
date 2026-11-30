@@ -28,8 +28,8 @@ const AboutValues = () => {
     return (
         <section>
             <SectionHeader
-                badge="Our Values"
-                title="What We Stand For"
+                badge="Our values"
+                title="What we stand for"
                 center
                 className="mb-16"
             />

@@ -8,7 +8,7 @@ export default function PaymentsLoading() {
   return (
     <div className="flex flex-col w-full gap-8">
       <Heading
-        title="Manage Payments"
+        title="Manage payments"
         subtitle="View your payment details and past transactions."
       />
       <PaymentTabsSkeleton />

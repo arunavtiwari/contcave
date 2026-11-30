@@ -13,7 +13,7 @@ const AboutStory = () => {
             viewport={{ once: true }}
             className="max-w-4xl mx-auto"
         >
-            <SectionHeader badge="The Journey" title="Our Story" center />
+            <SectionHeader badge="The journey" title="Our story" center />
             <div className="space-y-6 text-lg text-muted-foreground font-light leading-relaxed text-center mt-8">
                 <p>
                     We started <strong className="text-foreground font-semibold">ContCave</strong> with one belief: no creative

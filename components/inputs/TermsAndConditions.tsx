@@ -300,7 +300,7 @@ const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, on
                                         className="hidden"
                                     />
                                     <Button
-                                        label="Upload Signature Image"
+                                        label="Upload signature image"
                                         variant="outline"
                                         size="sm"
                                         onClick={() => document.getElementById('signature-upload')?.click()}

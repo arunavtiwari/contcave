@@ -78,7 +78,7 @@ const ResetPasswordContent = () => {
                 <div className="bg-background py-8 px-4 border border-border sm:rounded-lg sm:px-10">
                     <div className="mb-6">
                         <Heading
-                            title="Reset Password"
+                            title="Reset password"
                             subtitle="Enter your new password"
                             center
                         />
@@ -86,7 +86,7 @@ const ResetPasswordContent = () => {
                     <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
                         <PasswordInput
                             id="password" placeholder="Enter a new password"
-                            label="New Password"
+                            label="New password"
                             autoComplete="new-password"
                             disabled={isLoading}
                             register={register("password", {
@@ -100,7 +100,7 @@ const ResetPasswordContent = () => {
                         />
                         <PasswordInput
                             id="confirmPassword" placeholder="Re-enter the new password"
-                            label="Confirm Password"
+                            label="Confirm password"
                             autoComplete="new-password"
                             disabled={isLoading}
                             register={register("confirmPassword", {
@@ -112,7 +112,7 @@ const ResetPasswordContent = () => {
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            label="Reset Password"
+                            label="Reset password"
                         />
                     </form>
                 </div>
