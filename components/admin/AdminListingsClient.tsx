@@ -853,7 +853,7 @@ export default function AdminListingsClient({
                             value={searchInput}
                             onChange={(event) => setSearchInput(event.target.value)}
                             onClear={() => setSearchInput("")}
-                            placeholder="Search by studio, owner or email"
+                            placeholder="Search listings"
                             data-testid="admin-listing-search"
                         />
                     </div>

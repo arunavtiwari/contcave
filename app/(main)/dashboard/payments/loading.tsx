@@ -1,6 +1,6 @@
 import React from "react";
 
-import PaymentDetailsSkeleton from "@/components/profile/ManagePayments/PaymentDetailsSkeleton";
+import { PaymentDetailsSkeleton } from "@/components/profile/ManagePayments/PaymentDetails";
 import PaymentTabsSkeleton from "@/components/profile/ManagePayments/PaymentTabsSkeleton";
 import Heading from "@/components/ui/Heading";
 

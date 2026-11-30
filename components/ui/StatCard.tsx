@@ -62,8 +62,12 @@ export default function StatCard({ label, value, subtext, icon: Icon, tone, isLo
   );
 }
 
-const STAT_GRID_COLUMNS = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 6: "xl:grid-cols-6" } as const;
+const STAT_GRID_COLUMNS = {
+  3: "grid-cols-1 sm:grid-cols-3",
+  4: "grid-cols-2 xl:grid-cols-4",
+  6: "grid-cols-2 md:grid-cols-3 xl:grid-cols-6",
+} as const;
 
 export function StatGrid({ columns = 4, children }: { columns?: keyof typeof STAT_GRID_COLUMNS; children: React.ReactNode }) {
-  return <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-3", STAT_GRID_COLUMNS[columns])}>{children}</div>;
+  return <div className={cn("grid gap-3", STAT_GRID_COLUMNS[columns])}>{children}</div>;
 }

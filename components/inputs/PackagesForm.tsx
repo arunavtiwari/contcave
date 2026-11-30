@@ -240,6 +240,7 @@ export default function PackagesForm({
                                   <div className="w-20">
                                     <Input
                                       id={`pkg-${idx}-eq-qty-${item.id}`}
+                                      placeholder="1"
                                       type="number"
                                       aria-label={`Quantity of ${item.name} in this package`}
                                       value={ref.quantity}

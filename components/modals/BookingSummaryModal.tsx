@@ -202,7 +202,7 @@ export default function BookingSummaryModal({
             )}
           </div>
           <Input
-            id="guestName"
+            id="guestName" placeholder="e.g. Priya Sharma"
             label="Full name"
             required
             autoComplete="name"

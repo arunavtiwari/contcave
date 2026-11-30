@@ -158,6 +158,7 @@ export default function EquipmentEditor({
                             />
                             <Input
                                 id={`equipment-qty-${item.id}`}
+                                placeholder="1"
                                 label="Qty"
                                 type="number"
                                 min={1}
@@ -184,6 +185,7 @@ export default function EquipmentEditor({
                                     <div className="w-32">
                                         <Input
                                             id={`equipment-price-${item.id}`}
+                                            placeholder="e.g. 500"
                                             label="Price (₹ per booking)"
                                             type="number"
                                             min={1}

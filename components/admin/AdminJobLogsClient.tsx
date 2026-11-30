@@ -270,7 +270,7 @@ export default function AdminJobLogsClient({
                     <TableCell className="text-right">
                       <RowActions
                         ariaLabel={`Actions for ${job.jobName} run`}
-                        actions={[{ label: "View details", icon: FiEye, onSelect: () => setSelectedLog(job) }]}
+                        actions={[{ label: "View", icon: FiEye, onSelect: () => setSelectedLog(job) }]}
                       />
                     </TableCell>
                   </TableRow>

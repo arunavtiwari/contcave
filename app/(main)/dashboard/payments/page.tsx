@@ -32,7 +32,6 @@ const PaymentsPage = async () => {
 
     return (
         <ManagePayments
-            profile={currentUser}
             paymentDetails={paymentDetails}
             transactions={transactions || []}
             paymentDataLoading={false}

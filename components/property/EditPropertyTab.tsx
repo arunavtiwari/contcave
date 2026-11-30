@@ -125,7 +125,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
       {canEditContcaveNote && !isCurated && (
         <Textarea
-          id="contcaveNote"
+          id="contcaveNote" placeholder="Write a note"
           label="Note from ContCave"
           description="Optional. Guests see it in the booking summary before they pay."
           variant="horizontal"
