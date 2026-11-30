@@ -11,6 +11,7 @@ import {
   FiCheck,
   FiDollarSign,
   FiDownload,
+  FiEdit2,
   FiExternalLink,
   FiEye,
   FiHome,
@@ -28,6 +29,7 @@ import {
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
+import EditOwnerModal from "@/components/admin/EditOwnerModal";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
@@ -108,6 +110,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
     error: null,
   });
 
+  const [editOwnerId, setEditOwnerId] = useState<string | null>(null);
   const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
   if (searchQuery !== prevSearchQuery) {
     setPrevSearchQuery(searchQuery);
@@ -375,7 +378,10 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
                     <TableCell className="text-right whitespace-nowrap">
                       <RowActions
                         ariaLabel={`Actions for ${owner.name}`}
-                        actions={[{ label: "View details", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) }]}
+                        actions={[
+                          { label: "View details", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) },
+                          { label: "Edit details", icon: FiEdit2, onSelect: () => setEditOwnerId(owner.id) },
+                        ]}
                       />
                     </TableCell>
                   </TableRow>
@@ -391,6 +397,8 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
       <OwnerDetailModal
         state={detailModal}
         onClose={() => setDetailModal((prev) => ({ ...prev, isOpen: false }))}
+      />
+      <EditOwnerModal ownerId={editOwnerId} onClose={() => setEditOwnerId(null)}
       />
     </AdminPage>
   );

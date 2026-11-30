@@ -35,6 +35,7 @@ export interface InputProps
         Omit<VariantProps<typeof inputVariants>, "error"> {
     label?: string;
     description?: string;
+    hint?: string;
     register?: UseFormRegisterReturn;
     id: string;
     error?: string;
@@ -54,6 +55,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type = "text",
         label,
         description,
+        hint,
         formatPrice,
         register,
         id,
@@ -92,6 +94,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 id={id}
                 label={label}
                 description={description}
+                hint={hint}
                 error={errorMsg}
                 required={required}
                 variant={variant}

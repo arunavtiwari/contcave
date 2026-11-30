@@ -7,10 +7,16 @@ import { createAction } from "@/lib/actions-utils";
 import { requirePermission } from "@/lib/admin/guard";
 import { parseAdminPage } from "@/lib/admin/pagination";
 import { containsText } from "@/lib/db/textSearch";
+import { UserFacingError } from "@/lib/errors";
 import { listingShareLink } from "@/lib/listing/preview";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { withoutMaskedFields } from "@/lib/payout/paymentForm";
+import { savePaymentDetails } from "@/lib/payout/savePaymentDetails";
 import prisma from "@/lib/prismadb";
+import { encryptionService } from "@/lib/security/encryption";
 import { rolesWith } from "@/lib/user/permissions";
+import { UserService } from "@/lib/user/service";
+import { userUpdateSchema } from "@/schemas/user";
 import { UserRole } from "@/types/user";
 
 export type AdminOwnerTab = "all" | "verified" | "pending" | "withListings" | "gstRegistered";
@@ -83,12 +89,7 @@ export interface AdminOwnersPageData {
   summary: AdminOwnersSummary;
 }
 
-function maskAccountNumber(acc?: string | null): string {
-  if (!acc) return "-";
-  const trimmed = acc.trim();
-  if (trimmed.length <= 4) return trimmed;
-  return `••••${trimmed.slice(-4)}`;
-}
+const maskAccountNumber = (acc?: string | null) => (acc?.trim() ? encryptionService.mask(acc.trim(), 4) : "-");
 
 const EARNING_RESERVATION_STATUSES = ["CONFIRMED", "CHECKED_IN", "COMPLETED"] as const;
 
@@ -484,8 +485,57 @@ export async function getAdminOwnersOperations(params: {
   };
 }
 
+const ownerIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Invalid owner ID");
+
+async function findOwner(ownerId: string) {
+  const owner = await prisma.user.findUnique({
+    where: { id: ownerId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      email_verified: true,
+      phone_verified: true,
+      aadhaar_verified: true,
+      bank_verified: true,
+      markedForDeletion: true,
+      _count: { select: { listings: true } },
+    },
+  });
+  const isListedOwner = owner && (owner.role === UserRole.OWNER || owner._count.listings > 0);
+  if (!owner?.email || owner.markedForDeletion || !isListedOwner) throw new UserFacingError("Space owner not found", 404);
+  return owner;
+}
+
+const auditOwnerEdit = (actorId: string, ownerId: string, action: string, fields: string[]) =>
+  prisma.auditLog.create({ data: { userId: actorId, action, resource: "User", resourceId: ownerId, metadata: { fields } } });
+
+export const updateOwnerContactAction = createAction(
+  userUpdateSchema.pick({ name: true, phone: true, location: true }).extend({ ownerId: ownerIdSchema }),
+  { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
+  async ({ ownerId, ...fields }, { user }) => {
+    const owner = await findOwner(ownerId);
+    await UserService.updateProfile(owner.email!, fields);
+    await auditOwnerEdit(user.id, ownerId, "OWNER_CONTACT_UPDATED", Object.keys(fields));
+    return { saved: true };
+  }
+);
+
+export const updateOwnerPaymentDetailsAction = createAction(
+  z.object({ ownerId: ownerIdSchema, fields: z.record(z.string().max(40), z.string().max(600)) }),
+  { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
+  async ({ ownerId, fields }, { user }) => {
+    const owner = await findOwner(ownerId);
+    const saved = await savePaymentDetails(owner, fields);
+    await auditOwnerEdit(user.id, ownerId, "OWNER_PAYOUT_DETAILS_UPDATED", Object.keys(withoutMaskedFields(fields)));
+    return { message: saved.message };
+  }
+);
+
 export const getAdminOwnerDetailAction = createAction(
-  z.object({ ownerId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid owner ID") }),
+  z.object({ ownerId: ownerIdSchema }),
   { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
   async ({ ownerId }) => {
     const owner = await prisma.user.findUnique({
