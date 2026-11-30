@@ -222,19 +222,19 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
 
     {extensionReservation && <Modal isOpen onCloseAction={() => !deletingId && setExtensionReservation(null)} onSubmitAction={submitExtension} title="Extend Session" body={<div className="space-y-4">
       {extensionAvailability && <p className="text-sm text-muted-foreground">{extensionAvailability.maxDurationMinutes > 0 ? `Available until ${extensionAvailability.maxEndTime} (${extensionAvailability.maxDurationMinutes} minutes)` : extensionAvailability.reason || "No extension slot is available"}</p>}
-      <Input id="extension-duration" label="Duration (minutes)" type="number" min={1} max={extensionAvailability?.maxDurationMinutes || undefined} value={extensionDuration} onChange={(event) => {
+      <Input id="extension-duration" placeholder="e.g. 30" label="Duration (minutes)" type="number" min={1} max={extensionAvailability?.maxDurationMinutes || undefined} value={extensionDuration} onChange={(event) => {
         const minutes = Number(event.target.value);
         setExtensionDuration(minutes);
         if (extensionReservation?.listing) setExtensionAmount(extensionPriceFor(extraHourRate(extensionReservation.listing), minutes));
       }} disabled={!!deletingId} />
-      <Input id="extension-amount" label="Amount" type="number" min={1} value={extensionAmount} onChange={(event) => setExtensionAmount(Number(event.target.value))} disabled={!!deletingId} />
+      <Input id="extension-amount" placeholder="e.g. 500" label="Amount" type="number" min={1} value={extensionAmount} onChange={(event) => setExtensionAmount(Number(event.target.value))} disabled={!!deletingId} />
     </div>} actionLabel="Send Payment Link" actionDisabled={Boolean(extensionAvailability && (extensionAvailability.maxDurationMinutes <= 0 || extensionDuration > extensionAvailability.maxDurationMinutes)) || extensionDuration < 1 || extensionAmount < 1} />}
 
     {chargeReservation && <Modal isOpen onCloseAction={() => { if (!deletingId) { setChargeReservation(null); setEditingChargeId(null); } }} onSubmitAction={submitCharge} title={editingChargeId ? "Edit Charge" : chargeType === "DAMAGE" ? "Damage Charge" : "Add Services"} body={<div className="space-y-4">
       {listingAddonItems.length > 0 && <div><div className="mb-2 text-sm font-medium">Listing services</div><div className="flex flex-wrap gap-2">{listingAddonItems.map((addon) => <Button key={addon.id} variant="outline" fit className="h-auto flex-col items-start gap-0 rounded-md px-3 py-2 text-left font-normal" onClick={() => { setChargeName(addon.name); setChargeQty(addon.qty); setChargeUnitPrice(addon.price); }} disabled={!!deletingId}><span className="block font-medium">{addon.name}</span><span className="block text-xs text-muted-foreground">{formatINR(addon.price)}</span></Button>)}</div></div>}
-      <Input id="charge-name" label="Item name" value={chargeName} onChange={(event) => setChargeName(event.target.value)} disabled={!!deletingId} />
-      <div className="grid grid-cols-2 gap-3"><Input id="charge-qty" label="Qty" type="number" min={1} value={chargeQty} onChange={(event) => setChargeQty(Number(event.target.value))} disabled={!!deletingId} /><Input id="charge-unit-price" label="Unit price" type="number" min={1} value={chargeUnitPrice} onChange={(event) => setChargeUnitPrice(Number(event.target.value))} disabled={!!deletingId} /></div>
-      <Textarea id="charge-note" label="Note" rows={3} value={chargeNote} onChange={(event) => setChargeNote(event.target.value)} disabled={!!deletingId} />
+      <Input id="charge-name" placeholder="e.g. Extra light stand" label="Item name" value={chargeName} onChange={(event) => setChargeName(event.target.value)} disabled={!!deletingId} />
+      <div className="grid grid-cols-2 gap-3"><Input id="charge-qty" placeholder="1" label="Qty" type="number" min={1} value={chargeQty} onChange={(event) => setChargeQty(Number(event.target.value))} disabled={!!deletingId} /><Input id="charge-unit-price" placeholder="e.g. 500" label="Unit price" type="number" min={1} value={chargeUnitPrice} onChange={(event) => setChargeUnitPrice(Number(event.target.value))} disabled={!!deletingId} /></div>
+      <Textarea id="charge-note" placeholder="What the charge is for" label="Note" rows={3} value={chargeNote} onChange={(event) => setChargeNote(event.target.value)} disabled={!!deletingId} />
     </div>} actionLabel={editingChargeId ? "Update Charge" : "Send Payment Link"} actionDisabled={!chargeName.trim() || chargeQty < 1 || chargeUnitPrice < 1 || (chargeType === "DAMAGE" && !chargeNote.trim())} />}
   </>;
 }

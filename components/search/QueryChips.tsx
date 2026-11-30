@@ -102,9 +102,9 @@ export default function QueryChips({ parsed, cityOptions, onApply }: QueryChipsP
             case "startTime":
                 return <Input id="search-start" type="time" value={draft.startTime ?? ""} onChange={(event) => update({ startTime: event.target.value || null })} />;
             case "hours":
-                return <Input id="search-hours" type="number" min={1} max={24} value={draft.hours ?? ""} onChange={(event) => update({ hours: toNumber(event.target.value) })} />;
+                return <Input id="search-hours" placeholder="Hours" type="number" min={1} max={24} value={draft.hours ?? ""} onChange={(event) => update({ hours: toNumber(event.target.value) })} />;
             case "crew":
-                return <Input id="search-crew" type="number" min={1} max={500} value={draft.crew ?? ""} onChange={(event) => update({ crew: toNumber(event.target.value) })} />;
+                return <Input id="search-crew" placeholder="People" type="number" min={1} max={500} value={draft.crew ?? ""} onChange={(event) => update({ crew: toNumber(event.target.value) })} />;
             case "budget":
                 return (
                     <div className="space-y-3">

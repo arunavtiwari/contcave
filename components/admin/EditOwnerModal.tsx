@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { FiCreditCard, FiUser } from "react-icons/fi";
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import {
 } from "@/app/actions/adminOwnerActions";
 import Modal from "@/components/modals/Modal";
 import PaymentDetails from "@/components/profile/ManagePayments/PaymentDetails";
-import Button from "@/components/ui/Button";
+import { FORM_LABEL_WIDTH, FormActions, FormSection } from "@/components/ui/FormSection";
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
@@ -37,46 +37,93 @@ const toPaymentProfile = (owner: OwnerDetail): PaymentProfile | null =>
     : null;
 
 function ContactForm({ owner, onSaved }: { owner: OwnerDetail; onSaved: () => void }) {
-  const [contact, setContact] = useState<Contact>({ name: owner.name, phone: owner.phone, location: owner.location });
+  const [saved, setSaved] = useState<Contact>({ name: owner.name, phone: owner.phone, location: owner.location });
+  const [contact, setContact] = useState<Contact>(saved);
   const [isSaving, startSaving] = useTransition();
-  const isDirty = contact.name !== owner.name || contact.phone !== owner.phone || contact.location !== owner.location;
+  const isDirty = contact.name !== saved.name || contact.phone !== saved.phone || contact.location !== saved.location;
+  const fieldProps = { variant: "horizontal" as const, labelWidth: FORM_LABEL_WIDTH, size: "md" as const, disabled: isSaving };
 
-  const save = () =>
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    const next = { name: contact.name.trim(), phone: contact.phone, location: contact.location.trim() };
     startSaving(async () => {
-      const result = await updateOwnerContactAction({
-        ownerId: owner.id,
-        name: contact.name.trim(),
-        phone: contact.phone,
-        location: contact.location.trim(),
-      });
+      const result = await updateOwnerContactAction({ ownerId: owner.id, ...next });
       if (!result.success) {
         toast.error(result.error || "Contact details could not be saved");
         return;
       }
+      setSaved(next);
+      setContact(next);
       toast.success("Contact details saved");
       onSaved();
     });
+  };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Input id="ownerName" label="Name" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="off" />
-      <Input id="ownerEmail" label="Email" value={owner.email} disabled hint="Email is the owner's sign-in and can't be changed here" />
-      <Input
-        id="ownerPhone"
-        label="Phone"
-        type="tel"
-        inputMode="numeric"
-        customLeftContent="+91"
-        maxLength={10}
-        value={contact.phone}
-        onChange={(e) => setContact({ ...contact, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
-        hint={contact.phone !== owner.phone ? "The owner will need to verify the new number" : undefined}
-      />
-      <Input id="ownerLocation" label="Location" value={contact.location} onChange={(e) => setContact({ ...contact, location: e.target.value })} />
-      <Button label="Save contact details" onClick={save} loading={isSaving} disabled={!isDirty || isSaving} className="sm:w-fit" />
-    </div>
+    <form onSubmit={save} className="flex flex-col gap-6">
+      <FormSection title="Contact information" subtitle="How guests and the ContCave team reach this owner.">
+        <Input
+          {...fieldProps}
+          id="ownerName"
+          label="Name"
+          placeholder="e.g. Priya Sharma"
+          autoComplete="off"
+          value={contact.name}
+          onChange={(e) => setContact({ ...contact, name: e.target.value })}
+        />
+        <Input
+          {...fieldProps}
+          id="ownerEmail"
+          label="Email"
+          value={owner.email}
+          disabled
+          hint="The owner signs in with this email, so it can't be changed here"
+        />
+        <Input
+          {...fieldProps}
+          id="ownerPhone"
+          label="Phone"
+          type="tel"
+          inputMode="numeric"
+          autoComplete="off"
+          customLeftContent="+91"
+          placeholder="10-digit mobile number"
+          maxLength={10}
+          value={contact.phone}
+          onChange={(e) => setContact({ ...contact, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+          hint={contact.phone !== saved.phone ? "The owner will need to verify the new number" : undefined}
+        />
+        <Input
+          {...fieldProps}
+          id="ownerLocation"
+          label="Location"
+          placeholder="e.g. Kalkaji, New Delhi"
+          value={contact.location}
+          onChange={(e) => setContact({ ...contact, location: e.target.value })}
+        />
+      </FormSection>
+      <FormActions isDirty={isDirty} isSaving={isSaving} onDiscard={() => setContact(saved)} />
+    </form>
   );
 }
+
+const FormSkeleton = () => (
+  <div className="flex flex-col gap-5" aria-busy="true">
+    <Skeleton className="h-10 w-48 rounded-xl" />
+    <div className="flex flex-col gap-1.5">
+      <Skeleton className="h-6 w-48 rounded-lg" />
+      <Skeleton className="h-4 w-64 rounded-md" />
+    </div>
+    <div className="space-y-4 rounded-xl border border-border p-6">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div key={index} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-10">
+          <Skeleton className={`h-4 w-24 rounded-md ${FORM_LABEL_WIDTH}`} />
+          <Skeleton className="h-11 w-full flex-1 rounded-xl" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string | null; onClose: () => void }) {
   const router = useRouter();
@@ -99,10 +146,11 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
   }, [ownerId]);
 
   const refresh = () => router.refresh();
+  const paymentProfile = useMemo(() => (owner ? toPaymentProfile(owner) : null), [owner]);
 
-  const savePayout = async (form: FormData, isEditing?: boolean) => {
+  const savePayout = async (form: FormData, isUpdate: boolean) => {
     if (!owner) return;
-    const result = await updateOwnerPaymentDetailsAction({ ownerId: owner.id, fields: paymentFormFields(form, Boolean(isEditing)) });
+    const result = await updateOwnerPaymentDetailsAction({ ownerId: owner.id, fields: paymentFormFields(form, isUpdate) });
     if (!result.success) throw new Error(result.error || "Payout details could not be saved");
     refresh();
   };
@@ -110,15 +158,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
   const body = error ? (
     <p className="py-8 text-center text-sm text-danger-text">{error}</p>
   ) : !owner ? (
-    <div className="flex flex-col gap-4" aria-busy="true">
-      <Skeleton className="h-10 w-56 rounded-xl" />
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="flex flex-col gap-1.5">
-          <Skeleton className="h-5 w-20 rounded-md" />
-          <Skeleton className="h-10 w-full rounded-xl" />
-        </div>
-      ))}
-    </div>
+    <FormSkeleton />
   ) : (
     <Tabs defaultValue="contact" className="w-full gap-5">
       <TabsList>
@@ -129,7 +169,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
         <ContactForm key={owner.id} owner={owner} onSaved={refresh} />
       </TabsContent>
       <TabsContent value="payout" className="w-full">
-        <PaymentDetails profile={{ id: owner.id }} paymentDetails={toPaymentProfile(owner)} onSave={savePayout} />
+        <PaymentDetails paymentDetails={paymentProfile} onSave={savePayout} />
       </TabsContent>
     </Tabs>
   );
@@ -139,7 +179,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
       isOpen={Boolean(ownerId)}
       onCloseAction={onClose}
       title={owner ? `Edit ${owner.name}` : "Edit owner"}
-      customWidth="max-w-2xl"
+      customWidth="max-w-3xl"
       body={body}
     />
   );

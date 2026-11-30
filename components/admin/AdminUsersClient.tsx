@@ -92,7 +92,7 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
             name="q"
             aria-label="Search users"
             defaultValue={search}
-            placeholder="Search by name, email or phone"
+            placeholder="Search users"
           />
         </form>
         <Button label="Add staff" icon={FiUserPlus} fit size="sm" onClick={() => setIsInviteOpen(true)} />

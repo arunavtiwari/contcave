@@ -108,13 +108,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     className
                 )}>
                     {customLeftContent && (
-                        <div className="pl-3.5 pr-1 flex items-center justify-center pointer-events-none text-muted-foreground text-sm select-none shrink-0">
+                        <div className="pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground text-sm select-none shrink-0">
                             {customLeftContent}
                         </div>
                     )}
 
                     {formatPrice && (
-                        <div className="pl-3.5 pr-1 flex items-center justify-center pointer-events-none text-muted-foreground shrink-0">
+                        <div className="pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground shrink-0">
                             <FaIndianRupeeSign size={size === "sm" ? 13 : 15} />
                         </div>
                     )}
@@ -128,7 +128,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         className={cn(
                             "flex-1 bg-transparent border-none focus:ring-0 focus:outline-none outline-none h-full w-full min-w-0 placeholder:text-muted-foreground/70",
                             size === "xs" ? "text-xs pr-2" : size === "lg" ? "text-base pr-4" : "text-sm pr-3.5",
-                            (!customLeftContent && !formatPrice) && (size === "xs" ? "pl-2" : size === "lg" ? "pl-4" : "pl-3.5")
+                            customLeftContent || formatPrice ? "pl-2" : size === "xs" ? "pl-2" : size === "lg" ? "pl-4" : "pl-3.5"
                         )}
                         ref={ref}
                         required={required}

@@ -82,7 +82,7 @@ function PaymentsTable({ rows, audience }: { rows: PaymentRow[]; audience: Trans
                     {audience === "owner" && <TableHead>Customer</TableHead>}
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="w-24 text-center">Actions</TableHead>
+                    <TableHead className="w-24 text-right">Actions</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -94,7 +94,7 @@ function PaymentsTable({ rows, audience }: { rows: PaymentRow[]; audience: Trans
                         {audience === "owner" && <TableCell className="max-w-40 truncate">{row.payer}</TableCell>}
                         <TableCell className="text-right font-medium tabular-nums">{row.amount}</TableCell>
                         <TableCell className="text-center"><StatusPill status={row.status} /></TableCell>
-                        <TableCell className="text-center"><RowMenu row={row} /></TableCell>
+                        <TableCell className="text-right"><RowMenu row={row} /></TableCell>
                     </TableRow>
                 ))}
             </TableBody>
