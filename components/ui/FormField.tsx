@@ -76,7 +76,7 @@ const FormField = ({
                             className="text-sm font-medium leading-5 text-foreground"
                         >
                             {label}
-                            {required && <span className="text-danger-text ml-1">*</span>}
+                            {required && <span aria-hidden="true" className="text-danger-text ml-1">*</span>}
                         </LabelTag>
                         {hint && <InfoHint label={label}>{hint}</InfoHint>}
                     </div>
