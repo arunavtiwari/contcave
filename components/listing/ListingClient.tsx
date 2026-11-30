@@ -12,7 +12,7 @@ import ListingReservation from "@/components/listing/ListingReservation";
 import ListingTitle from "@/components/listing/ListingTitle";
 import PackageSetModal from "@/components/modals/PackageSetModal";
 import { categories } from "@/components/navbar/categoriesData";
-import Callout from "@/components/ui/Callout";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import { useStickyTop } from "@/hooks/useStickyTop";
 import { type TrackedStudio,trackStudioView } from "@/lib/analytics/tracking";
 import {
@@ -425,9 +425,13 @@ function ListingClient({
       <Container>
         <div className="mx-auto w-full max-w-300 pb-24">
           {isPreview && (
-            <Callout role="status" icon={FiEye} title="Preview: this studio isn't live yet" className="mb-6">
-              This is how guests will see it once it&apos;s approved. It&apos;s hidden from search, and bookings and enquiries are turned off until then.
-            </Callout>
+            <Alert variant="warning" role="status" className="mb-6">
+              <FiEye />
+              <AlertTitle>Preview: this studio isn&apos;t live yet</AlertTitle>
+              <AlertDescription>
+                This is how guests will see it once it&apos;s approved. It&apos;s hidden from search, and bookings and enquiries are turned off until then.
+              </AlertDescription>
+            </Alert>
           )}
           <div className="flex flex-col gap-2">
             <ListingHead

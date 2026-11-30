@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { inviteStaffUserAction } from "@/app/actions/adminUserActions";
 import Modal from "@/components/modals/Modal";
-import Callout from "@/components/ui/Callout";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Input from "@/components/ui/Input";
 import RadioGroup from "@/components/ui/RadioGroup";
 import { ROLE_LABELS } from "@/lib/admin/userRoles";
@@ -74,9 +74,11 @@ export default function InviteStaffModal({ isOpen, onClose }: { isOpen: boolean;
               )}
             />
           </fieldset>
-          <Callout icon={FiMail} title="They'll get an email to set a password">
-            Then they sign in at the admin login.
-          </Callout>
+          <Alert variant="info" role="note">
+            <FiMail />
+            <AlertTitle>They&apos;ll get an email to set a password</AlertTitle>
+            <AlertDescription>Then they sign in at the admin login.</AlertDescription>
+          </Alert>
         </form>
       )}
     />
