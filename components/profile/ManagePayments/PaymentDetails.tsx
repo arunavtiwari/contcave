@@ -79,7 +79,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave 
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="flex w-full flex-col gap-6">
-            <FormSection title="Bank account information" subtitle="Provide your bank information.">
+            <FormSection title="Bank account information" subtitle="Where payouts are sent.">
                 <Input {...field("accountHolderName")} label="Account holder name" required placeholder="e.g. John Doe" />
                 <Input {...field("bankName")} label="Bank name" required placeholder="e.g. HDFC Bank" />
                 <Input {...field("accountNumber")} label="Account number" required inputMode="numeric" placeholder="Enter account number" />
@@ -87,7 +87,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave 
                 <Input {...field("ifscCode")} label="IFSC code" required placeholder="e.g. HDFC0001234" maxLength={11} />
             </FormSection>
 
-            <FormSection title="Tax information" subtitle="Provide your tax information.">
+            <FormSection title="Tax information" subtitle="Used on GST invoices.">
                 <Input {...field("companyName")} label="Company name" required={hasGst} placeholder="e.g. Acme Studios Pvt Ltd" />
                 <Input {...field("companyAddress")} label="Registered address" required={hasGst} placeholder="e.g. 123 Studio Road, Sector 5, Mumbai" />
                 <Input {...field("gstin")} label="GSTIN" placeholder="e.g. 07AAAAA0000A1Z5" maxLength={15} />

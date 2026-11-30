@@ -10,6 +10,7 @@ import {
   updateOwnerContactAction,
   updateOwnerPaymentDetailsAction,
 } from "@/app/actions/adminOwnerActions";
+import CitySelect from "@/components/inputs/CitySelect";
 import Modal from "@/components/modals/Modal";
 import PaymentDetails from "@/components/profile/ManagePayments/PaymentDetails";
 import { FORM_LABEL_WIDTH, FormActions, FormSection } from "@/components/ui/FormSection";
@@ -40,14 +41,17 @@ function ContactForm({ owner, onSaved }: { owner: OwnerDetail; onSaved: () => vo
   const [saved, setSaved] = useState<Contact>({ name: owner.name, phone: owner.phone, location: owner.location });
   const [contact, setContact] = useState<Contact>(saved);
   const [isSaving, startSaving] = useTransition();
-  const isDirty = contact.name !== saved.name || contact.phone !== saved.phone || contact.location !== saved.location;
+  const next: Contact = { name: contact.name.trim(), phone: contact.phone, location: contact.location.trim() };
+  const changes = Object.fromEntries(
+    (Object.keys(next) as (keyof Contact)[]).filter((key) => next[key] !== saved[key]).map((key) => [key, next[key]])
+  ) as Partial<Contact>;
+  const isDirty = Object.keys(changes).length > 0;
   const fieldProps = { variant: "horizontal" as const, labelWidth: FORM_LABEL_WIDTH, size: "md" as const, disabled: isSaving };
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    const next = { name: contact.name.trim(), phone: contact.phone, location: contact.location.trim() };
     startSaving(async () => {
-      const result = await updateOwnerContactAction({ ownerId: owner.id, ...next });
+      const result = await updateOwnerContactAction({ ownerId: owner.id, ...changes });
       if (!result.success) {
         toast.error(result.error || "Contact details could not be saved");
         return;
@@ -93,13 +97,13 @@ function ContactForm({ owner, onSaved }: { owner: OwnerDetail; onSaved: () => vo
           onChange={(e) => setContact({ ...contact, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
           hint={contact.phone !== saved.phone ? "The owner will need to verify the new number" : undefined}
         />
-        <Input
-          {...fieldProps}
-          id="ownerLocation"
+        <CitySelect
           label="Location"
-          placeholder="e.g. Kalkaji, New Delhi"
-          value={contact.location}
-          onChange={(e) => setContact({ ...contact, location: e.target.value })}
+          variant="horizontal"
+          labelWidth={FORM_LABEL_WIDTH}
+          size="md"
+          locationValue={contact.location}
+          onChange={(city) => setContact({ ...contact, location: city.label })}
         />
       </FormSection>
       <FormActions isDirty={isDirty} isSaving={isSaving} onDiscard={() => setContact(saved)} />
