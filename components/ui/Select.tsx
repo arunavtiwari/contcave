@@ -7,6 +7,7 @@ import ReactSelect, {
   components,
   type DropdownIndicatorProps,
   type GroupBase,
+  type MenuProps,
   type MultiValueRemoveProps,
   type OptionProps,
   type Props as ReactSelectProps,
@@ -93,6 +94,19 @@ const CustomMultiValueRemove = <
     </components.MultiValueRemove>
   );
 };
+
+const stopScrollLock = (event: React.SyntheticEvent) => event.stopPropagation();
+
+/** The menu is portalled to <body>; a dialog's scroll lock would otherwise swallow its wheel and touch scrolling. */
+const CustomMenu = <
+  Option,
+  IsMulti extends boolean,
+  Group extends GroupBase<Option>
+>(
+  props: MenuProps<Option, IsMulti, Group>
+) => (
+  <components.Menu {...props} innerProps={{ ...props.innerProps, onWheel: stopScrollLock, onTouchMove: stopScrollLock }} />
+);
 
 const CustomOption = <
   Option,
@@ -320,6 +334,7 @@ function Select<
       DropdownIndicator: CustomDropdownIndicator,
       ClearIndicator: CustomClearIndicator,
       MultiValueRemove: CustomMultiValueRemove,
+      Menu: CustomMenu,
       Option: CustomOption,
       IndicatorSeparator: () => null,
       ...userComponents,
