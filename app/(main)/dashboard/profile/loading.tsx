@@ -6,7 +6,7 @@ import Skeleton from "@/components/ui/Skeleton";
 export default function ProfileLoading() {
   return (
     <div className="flex flex-col w-full gap-8">
-      <Heading title="My Profile" subtitle="Manage your profile information." />
+      <Heading title="My profile" subtitle="Manage your profile information." />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-8">
           <div className="bg-background rounded-2xl border border-border overflow-hidden">

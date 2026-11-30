@@ -7,7 +7,7 @@ export default function ReferralLoading() {
   return (
     <div className="flex flex-col w-full gap-8">
       <Heading
-        title="Share with Friends and Earn Rewards"
+        title="Share with friends and earn rewards"
         subtitle="Refer your friends to ContCave and both of you can earn rewards"
       />
 

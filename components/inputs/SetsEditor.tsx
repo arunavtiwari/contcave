@@ -207,7 +207,7 @@ export default function SetsEditor({
                                         <div>
                                             <Input
                                                 id={`set-name-${index}`}
-                                                label="Set Name *"
+                                                label="Set name *"
                                                 type="text"
                                                 value={set.name}
                                                 onChange={(e) =>
@@ -260,7 +260,7 @@ export default function SetsEditor({
                                         />
 
                                         <TaxonomyPillSelect
-                                            label="Set Features"
+                                            label="Set features"
                                             description="Physical features present in this set"
                                             vocab={SET_FEATURES}
                                             value={set.setFeatures ?? []}
@@ -290,7 +290,7 @@ export default function SetsEditor({
                                                 ))}
                                             </div>
                                             <ImageUpload
-                                                label="Set Images"
+                                                label="Set images"
                                                 uid={`set-upload-${index}`}
                                                 onChange={(newUrls) => {
                                                     updateSet(index, { images: newUrls });
@@ -310,7 +310,7 @@ export default function SetsEditor({
                     onClick={addSet}
                     disabled={disabled || sets.length >= 50}
                     variant="outline"
-                    label="Add Set"
+                    label="Add set"
                     icon={IoAdd}
                     className="w-full border-dashed"
                 />

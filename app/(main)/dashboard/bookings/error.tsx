@@ -23,7 +23,7 @@ export default function BookingsError({
                 subtitle="We couldn't retrieve your bookings. Please try again."
                 center
             />
-            <Button label="Try Again" onClick={() => reset()} fit />
+            <Button label="Try again" onClick={() => reset()} fit />
         </div>
     );
 }

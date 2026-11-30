@@ -59,7 +59,7 @@ function CustomAddonModal({ save }: Props) {
       customHeight="h-auto max-h-[600px]"
       nestedModal={true}
       isOpen={uiStore.modals.addon}
-      title="Create Add-On"
+      title="Create add-on"
       actionLabel="Create"
       onCloseAction={() => uiStore.onClose("addon")}
       onSubmitAction={handleSubmit(onSubmit)}
@@ -68,7 +68,7 @@ function CustomAddonModal({ save }: Props) {
           <div className="flex flex-col gap-4 items-center">
             <Input
               id="name"
-              label="Name of Add-on"
+              label="Name of add-on"
               placeholder="e.g. Smoke Machine"
               register={register("name")}
               errors={errors}
@@ -88,7 +88,7 @@ function CustomAddonModal({ save }: Props) {
 
               <ImageUpload
                 uid="addon-image-upload"
-                label="Add-on Image"
+                label="Add-on image"
                 onChange={(value) => setImage(value.slice(-1))}
                 values={[]}
                 onFilesChange={(files) => {

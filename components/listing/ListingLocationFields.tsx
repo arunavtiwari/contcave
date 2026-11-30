@@ -65,7 +65,7 @@ export default function ListingLocationFields({
       />
       <Input
         id="additionalInfo"
-        label="Additional Info"
+        label="Additional info"
         type="text"
         variant={variant}
         disabled={disabled}

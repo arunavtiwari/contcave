@@ -74,7 +74,7 @@ const StudioShowcase: React.FC<StudioShowcaseProps> = ({ listings }) => {
       <Container>
         <div className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <SectionHeader
-            badge="Exclusive Collection"
+            badge="Exclusive collection"
             title="Studios on ContCave"
             className="mb-0!"
           />

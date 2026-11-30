@@ -100,7 +100,7 @@ function PropertiesClient({ firstPage, currentUser }: Props) {
         isOpen={isModalOpen}
         onCloseAction={() => setIsModalOpen(false)}
         onSubmitAction={handleConfirmDelete}
-        title="Archive Property"
+        title="Archive property"
         actionLabel="Archive"
         secondaryActionAction={() => setIsModalOpen(false)}
         secondaryActionLabel="Cancel"

@@ -18,7 +18,7 @@ const ManageBlocksTab: React.FC<ManageBlocksTabProps> = ({
   return (
     <div className="flex flex-col gap-5 sm:gap-8">
       <Heading
-        title="Manage Availability Blocks"
+        title="Manage availability blocks"
         subtitle="Block specific sets or the entire listing for maintenance or personal use"
       />
       <BlocksManager

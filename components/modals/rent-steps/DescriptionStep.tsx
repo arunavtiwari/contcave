@@ -34,7 +34,7 @@ const DescriptionStep: React.FC<DescriptionStepProps> = ({
       <Heading title="Describe your space" subtitle="Keep it clear and concise." variant="h5" />
       <Input
         id="title"
-        label="Studio Name / Title"
+        label="Studio name / title"
         disabled={isLoading}
         register={register("title")}
         errors={errors}
@@ -51,7 +51,7 @@ const DescriptionStep: React.FC<DescriptionStepProps> = ({
         <div className="grid grid-cols-2 gap-3">
           <Input
             id="priceRangeMin"
-            label="Est. Price Min (₹/hr)"
+            label="Est. price min (₹/hr)"
             formatPrice
             type="number"
             disabled={isLoading}
@@ -61,7 +61,7 @@ const DescriptionStep: React.FC<DescriptionStepProps> = ({
           />
           <Input
             id="priceRangeMax"
-            label="Est. Price Max (₹/hr)"
+            label="Est. price max (₹/hr)"
             formatPrice
             type="number"
             disabled={isLoading}

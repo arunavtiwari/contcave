@@ -81,7 +81,7 @@ const SocialProof = () => {
     <section className="py-section bg-muted/30">
       <Container>
         <SectionHeader
-          badge="Real shoots · Real reviews"
+          badge="Real shoots · real reviews"
           title="Real shoots, real spaces."
         />
 

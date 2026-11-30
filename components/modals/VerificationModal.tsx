@@ -273,7 +273,7 @@ const VerificationModal: React.FC<Props> = ({
       return (
         <div className="space-y-6">
           <div className="space-y-1">
-            <Heading title="Contact Info" variant="h5" />
+            <Heading title="Contact info" variant="h5" />
             <p className="text-sm text-muted-foreground">Verify your email and save a contact phone number to continue.</p>
           </div>
 
@@ -344,7 +344,7 @@ const VerificationModal: React.FC<Props> = ({
             <div className="bg-success/10 border border-success/20 rounded-2xl p-6 flex items-center gap-4">
               <FaCheckCircle className="text-success text-2xl" />
               <div>
-                <Heading title="Aadhaar Verified" variant="h6" className="text-success-text" />
+                <Heading title="Aadhaar verified" variant="h6" className="text-success-text" />
                 <p className="text-sm text-success-text font-medium">Identity confirmed securely.</p>
               </div>
             </div>
@@ -382,7 +382,7 @@ const VerificationModal: React.FC<Props> = ({
       return (
         <div className="space-y-6">
           <div className="space-y-1">
-            <Heading title="Bank Details" variant="h5" />
+            <Heading title="Bank details" variant="h5" />
             <p className="text-sm text-muted-foreground">For secure payouts directly to your account.</p>
           </div>
 
@@ -390,7 +390,7 @@ const VerificationModal: React.FC<Props> = ({
             <div className="bg-success/10 border border-success/20 rounded-2xl p-6">
               <div className="flex items-center gap-3">
                 <FaCheckCircle className="text-success text-2xl" />
-                <Heading title="Bank Verified" variant="h6" className="text-success-text" />
+                <Heading title="Bank verified" variant="h6" className="text-success-text" />
               </div>
               <p className="ml-9 text-sm text-success-text font-medium mt-1">Holder: {userState.bank_verified_name}</p>
             </div>
@@ -434,7 +434,6 @@ const VerificationModal: React.FC<Props> = ({
                 errors={errors}
                 disabled={isBusy}
                 placeholder="BANK0000001"
-                className="uppercase"
               />
               <Input
                 id="bankName"
@@ -453,7 +452,9 @@ const VerificationModal: React.FC<Props> = ({
                 disabled={isBusy}
                 placeholder="07AAAAA0000A1Z5"
                 maxLength={15}
-                className="uppercase"
+                onChange={(event) => {
+                  event.target.value = event.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15);
+                }}
               />
               <div className="md:col-span-2">
                 <Input
@@ -488,7 +489,7 @@ const VerificationModal: React.FC<Props> = ({
         <div className="bg-success/10 p-5 rounded-full mb-6">
           <FaCheckCircle className="text-5xl text-success" />
         </div>
-        <Heading title="All Set!" variant="h4" className="mb-2" />
+        <Heading title="All set!" variant="h4" className="mb-2" />
         <p className="text-muted-foreground font-medium">You have successfully verified your profile.</p>
       </div>
     );
@@ -518,7 +519,7 @@ const VerificationModal: React.FC<Props> = ({
       isOpen={isOpen}
       testId="verification-modal"
       onCloseAction={onCloseAction}
-      title="Verification Center"
+      title="Verification center"
       actionLabel={step === 3 ? "Complete" : step === 4 ? undefined : step === 2 && !userState?.aadhaar_verified ? "Verify Document" : "Continue"}
       onSubmitAction={step === 4 ? undefined : handleNextClick}
       disabled={isBusy}

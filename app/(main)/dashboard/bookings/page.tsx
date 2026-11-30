@@ -21,7 +21,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const BookingPage = ({ searchParams }: { searchParams: SearchParams }) => {
   return (
     <div className="space-y-8">
-      <Heading title="My Bookings" subtitle="Spaces booked by you" />
+      <Heading title="My bookings" subtitle="Spaces booked by you" />
       <Suspense fallback={<BookingGridSkeleton />}>
         <BookingContent searchParams={searchParams} />
       </Suspense>

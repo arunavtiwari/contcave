@@ -23,7 +23,7 @@ export default function PropertiesError({
                 subtitle="We couldn't retrieve your properties. Please try again."
                 center
             />
-            <Button label="Try Again" onClick={() => reset()} fit />
+            <Button label="Try again" onClick={() => reset()} fit />
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import { FiAlertTriangle } from "react-icons/fi";
 
+import { DetailLabel } from "@/components/ui/DetailList";
 import {
   panEntityLabel,
   PAYOUT_MODEL_LABELS,
@@ -70,7 +71,7 @@ export default function PayoutBreakdownTable({ breakdown }: { breakdown: PayoutB
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-background px-3 py-1.5">
-          <div className="pt-1 text-[11px] font-semibold uppercase text-muted-foreground">Customer</div>
+          <DetailLabel className="pt-1">Customer</DetailLabel>
           <Row label="Booking value (ex-GST)" value={formatINR(b.baseValue)} />
           <Row
             label={b.customerGst > 0 ? "GST 18%" : "GST"}
@@ -81,7 +82,7 @@ export default function PayoutBreakdownTable({ breakdown }: { breakdown: PayoutB
         </div>
 
         <div className="rounded-lg border border-border bg-background px-3 py-1.5">
-          <div className="pt-1 text-[11px] font-semibold uppercase text-muted-foreground">Studio payout</div>
+          <DetailLabel className="pt-1">Studio payout</DetailLabel>
           {isB ? (
             <Row
               label={`Studio share (${pct(1 - b.commissionPct)})`}

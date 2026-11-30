@@ -22,7 +22,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const ReservationsPage = ({ searchParams }: { searchParams: SearchParams }) => {
   return (
     <div className="space-y-8">
-      <Heading title="Customer Reservations" subtitle="Bookings on your properties" />
+      <Heading title="Customer reservations" subtitle="Bookings on your properties" />
       <Suspense fallback={<BookingGridSkeleton />}>
         <ReservationsContent searchParams={searchParams} />
       </Suspense>
@@ -46,7 +46,7 @@ async function ReservationsContent({ searchParams }: { searchParams: SearchParam
   if (firstPage.items.length === 0) {
     return (
       <EmptyState
-        title="No Reservation found"
+        title="No reservations found"
         subtitle="Looks like you have no reservations on your properties."
       />
     );

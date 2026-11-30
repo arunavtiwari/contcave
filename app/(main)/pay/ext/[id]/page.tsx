@@ -27,7 +27,7 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
   const txn = extension.transactions[0];
   return (
     <PostBookingPaymentClient
-      title="Session Extension"
+      title="Session extension"
       subtitle={`${extension.reservation.listing.title} extension until ${extension.requestedEndTime}`}
       amount={extension.extraAmount}
       lines={[{

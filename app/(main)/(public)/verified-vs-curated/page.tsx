@@ -73,7 +73,7 @@ export default async function VerifiedVsCuratedPage() {
   return (
     <main className="min-h-screen bg-background">
       <PageBanner
-        title="Verified vs Curated"
+        title="Verified vs curated"
         subtitle="Every studio on ContCave carries one of two labels. Here's what each means for your shoot."
       />
 
@@ -135,13 +135,13 @@ export default async function VerifiedVsCuratedPage() {
                 <Heading
                   title="Planning a shoot?"
                   variant="h5"
-                  subtitle="Verified studios can be booked and paid for right away. For Curated ones, enquire and we'll confirm the details for you."
+                  subtitle="Verified studios can be booked and paid for right away. For curated ones, enquire and we'll confirm the details for you."
                 />
                 <Button label="Browse studios" href="/studios" rounded fit />
               </div>
               <div className="flex flex-col items-start gap-4 rounded-2xl border border-success/30 bg-success/5 p-6">
                 <Heading
-                  title="Own a studio listed as Curated?"
+                  title="Own a studio listed as curated?"
                   variant="h5"
                   subtitle="Claim it and get verified to manage your listing, take bookings and appear higher in search. It takes about 5 minutes."
                 />

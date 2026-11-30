@@ -27,7 +27,7 @@ import {
 import Tooltip from "@/components/ui/Tooltip";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
-import { formatISTDateTime } from "@/lib/utils";
+import { formatISTDateTime, formatStatus } from "@/lib/utils";
 
 const LOGS_PATH = "/admin/dashboard/logs";
 const ALL = "ALL";
@@ -251,7 +251,7 @@ export default function AdminJobLogsClient({
                       <div className="mt-0.5 text-xs text-muted-foreground">{job.durationMs}ms</div>
                     </TableCell>
                     <TableCell className="text-center">
-                      <CompactPill label={job.status} variant={variant} />
+                      <CompactPill label={formatStatus(job.status)} variant={variant} />
                     </TableCell>
                     <TableCell>
                       <div className="text-xs font-medium text-foreground">{job.summary}</div>

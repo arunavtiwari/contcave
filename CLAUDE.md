@@ -93,7 +93,9 @@ Every interactive control comes from `components/ui`. Check there before buildin
 
 - Behaviour comes from Radix (focus, keyboard, ARIA, scroll lock); the look is ours (Tailwind tokens in `styles/globals.css`, `cva` variants, `cn`). `components.json` is set up for shadcn, using `react-icons` instead of lucide.
 - Dialogs: `Dialog` is the one base. `components/modals/Modal.tsx` (title, body, actions) and `Sheet` (phone panel) are built on it, and so is every custom media dialog. Never hand-build a `fixed inset-0` overlay.
-- Also shared: `Tabs` (`keepMounted` keeps hidden panels in the HTML for SEO), `NavTabs` (link tabs), `Popover`, `DropdownMenu`, `Tooltip`, `Switch`, `RadioGroup`, `Checkbox`, `Input`, `SearchInput`, `Textarea`, `Select`, `Spinner`, `LoadingOverlay`, `Button` (including `variant="link"`).
+- Also shared: `Tabs` (`keepMounted` keeps hidden panels in the HTML for SEO), `NavTabs` (link tabs), `Popover`, `DropdownMenu`, `Tooltip`, `Switch`, `RadioGroup`, `Checkbox`, `Input`, `SearchInput`, `Textarea`, `Select`, `Spinner`, `LoadingOverlay`, `Button` (including `variant="link"`), `FormSection`/`FormActions` (settings forms), `DetailList` (`DetailItem`, `DetailLabel`, `DetailSection` for read-only details).
+- Stored status codes reach the UI through `formatStatus` (`lib/utils.ts`), never raw (`DELIVERY_BLOCKED` → "Delivery blocked").
+- ESLint enforces the system outside `components/ui` (`eslint.config.js`): no HTML `title`, raw `select`/`textarea`, `uppercase`, shadows, focus rings or hand-built `fixed inset-0` overlays, and sentence-case `title`/`label`/`subtitle`/`badge` strings.
 - Focus is a border colour change only: no `ring-*` focus styles and no shadows.
 - Layers: page chrome stays below `z-100000`; dialogs are `z-100001`; menus, popovers and Select menus `z-100002`; tooltips `z-100003`.
 

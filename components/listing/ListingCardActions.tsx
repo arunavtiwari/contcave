@@ -154,7 +154,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
             <div className="flex-1 min-w-0">
                 {onEdit && id && !reservation && (
                     <Button
-                        label="Manage Studio"
+                        label="Manage studio"
                         href={`/dashboard/properties/${id}`}
                         disabled={disabled}
                         size="sm"
@@ -190,10 +190,10 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
                             <div className="flex flex-col gap-1.5">
                                 <div className={onCheckIn && onNoShow ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
                                     {onCheckIn && (
-                                        <Button label="Check In" variant="success" onClick={(e) => { e?.stopPropagation(); onCheckIn(String(reservation.id)); }} disabled={disabled || !checkInOpen} size="sm" />
+                                        <Button label="Check in" variant="success" onClick={(e) => { e?.stopPropagation(); onCheckIn(String(reservation.id)); }} disabled={disabled || !checkInOpen} size="sm" />
                                     )}
                                     {onNoShow && (
-                                        <Button label="No Show" variant="outline" onClick={(e) => { e?.stopPropagation(); setIsNoShowConfirmOpen(true); }} disabled={disabled || !noShowOpen} size="sm" />
+                                        <Button label="No show" variant="outline" onClick={(e) => { e?.stopPropagation(); setIsNoShowConfirmOpen(true); }} disabled={disabled || !noShowOpen} size="sm" />
                                     )}
                                 </div>
                                 {sessionEnded && (
@@ -204,7 +204,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
 
                         {isHost && reservation.status === "CHECKED_IN" && onComplete && (
                             <Button
-                                label="Complete Session"
+                                label="Complete session"
                                 variant="success"
                                 onClick={(e) => { e?.stopPropagation(); onComplete(String(reservation.id)); }}
                                 disabled={disabled}

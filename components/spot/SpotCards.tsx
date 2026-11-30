@@ -39,7 +39,7 @@ const SHELL = "overflow-hidden rounded-2xl border border-border bg-background";
 function CardHeader({ eyebrow, title, meta }: { eyebrow: string; title: string; meta?: string }) {
     return (
         <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{eyebrow}</p>
+            <p className="text-xs font-medium text-muted-foreground">{eyebrow}</p>
             <h4 className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-foreground">{title}</h4>
             {meta && <p className="mt-0.5 text-sm text-muted-foreground">{meta}</p>}
         </div>

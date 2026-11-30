@@ -2,6 +2,7 @@
 
 import React from "react";
 
+import { DetailLabel } from "@/components/ui/DetailList";
 import FormField from "@/components/ui/FormField";
 import ToggleChip from "@/components/ui/ToggleChip";
 import { TaxonomyItem } from "@/lib/taxonomy";
@@ -66,7 +67,7 @@ const TaxonomyPillSelect: React.FC<TaxonomyPillSelectProps> = ({
                 <div className="flex w-full flex-col gap-4">
                     {groups.map((group) => (
                         <div key={group} className="flex flex-col gap-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+                            <DetailLabel>{group}</DetailLabel>
                             {renderPills(vocab.filter((item) => item.group === group))}
                         </div>
                     ))}

@@ -35,9 +35,9 @@ const SetsStep: React.FC<SetsStepProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <Heading title="Manage Sets" subtitle="Configure individual rooms or areas" variant="h5" />
+      <Heading title="Manage sets" subtitle="Configure individual rooms or areas" variant="h5" />
       
-      <FormField label="Pricing Type" variant="horizontal">
+      <FormField label="Pricing type" variant="horizontal">
         <div className="flex gap-4 w-full">
           <Button
             onClick={() => {
@@ -45,7 +45,7 @@ const SetsStep: React.FC<SetsStepProps> = ({
               setSetsError("");
             }}
             variant={additionalSetPricingType === "FIXED" ? "default" : "outline"}
-            label="Fixed Add-on"
+            label="Fixed add-on"
             fit
             className="flex-1"
           />
@@ -55,7 +55,7 @@ const SetsStep: React.FC<SetsStepProps> = ({
               setSetsError("");
             }}
             variant={additionalSetPricingType === "HOURLY" ? "default" : "outline"}
-            label="Hourly Add-on"
+            label="Hourly add-on"
             fit
             className="flex-1"
           />

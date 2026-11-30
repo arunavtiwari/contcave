@@ -44,7 +44,7 @@ export default function PackageList({ packages, onSelect, selectedPackageId, has
     <div className="flex flex-col gap-4">
       <Heading
         as="h2"
-        title="Available Packages"
+        title="Available packages"
         variant="h5"
       />
 

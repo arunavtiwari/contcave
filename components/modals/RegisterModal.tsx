@@ -97,7 +97,7 @@ function RegisterModal() {
       onSubmitAction={handleSubmit(onSubmit)}
       body={
         <div className="flex flex-col gap-6">
-          <Heading title="Welcome to ContCave" subtitle="Create an Account!" center />
+          <Heading title="Welcome to ContCave" subtitle="Create an account!" center />
 
           <Input
             id="email"
@@ -112,7 +112,7 @@ function RegisterModal() {
 
           <Input
             id="name"
-            label="User Name"
+            label="User name"
             placeholder="Enter your name"
             disabled={isLoading}
             register={formRegister("name")}

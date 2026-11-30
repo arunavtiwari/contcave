@@ -193,7 +193,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
 
     return (
         <div className="flex flex-col w-full gap-8">
-            <Heading title="My Profile" subtitle="Manage your profile information." />
+            <Heading title="My profile" subtitle="Manage your profile information." />
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
 
                 <div className="lg:col-span-2 space-y-8">
@@ -336,7 +336,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                     </div>
 
                     <div className="bg-background rounded-2xl border border-border p-8">
-                        <Heading title="Personal Details" variant="h5" className="mb-6" />
+                        <Heading title="Personal details" variant="h5" className="mb-6" />
 
                         <div className="space-y-6">
 
@@ -537,13 +537,13 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                             <div className="text-center space-y-4">
                                 <FaUser className="w-12 h-12 text-foreground mx-auto" />
                                 <Heading
-                                    title="Become an Owner"
+                                    title="Become an owner"
                                     variant="h5"
                                     subtitle="Register yourself as a space owner to start hosting and get verified."
                                     center
                                 />
                                 <Button
-                                    label="Register as Owner"
+                                    label="Register as owner"
                                     onClick={() => setShowOwnerModal(true)}
                                     icon={FaUser}
                                 />
@@ -561,14 +561,14 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                     className="mx-auto object-contain"
                                 />
                                 <Heading
-                                    title="Verification Pending"
+                                    title="Verification pending"
                                     variant="h5"
                                     subtitle="Verify your details to unlock space owner features and start hosting."
                                     center
                                 />
                                 <div className="space-y-3">
                                     <Button
-                                        label="Start Verification"
+                                        label="Start verification"
                                         onClick={() => setShowVerificationModal(true)}
                                         icon={FaShieldAlt}
                                     />
@@ -587,15 +587,15 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                     className="mx-auto"
                                 />
 
-                                <Heading title="Profile Verified" variant="h5" subtitle="Your profile is verified! You can now list spaces and manage payments." center />
+                                <Heading title="Profile verified" variant="h5" subtitle="Your profile is verified! You can now list spaces and manage payments." center />
                                 <div className="space-y-3">
                                     <Button
-                                        label="List Your Space"
+                                        label="List your space"
                                         onClick={onRent}
                                         icon={FaHome}
                                     />
                                     <Button
-                                        label="Payment Details"
+                                        label="Payment details"
                                         href="/dashboard/payments"
                                         icon={FaCreditCard}
                                         variant="outline"

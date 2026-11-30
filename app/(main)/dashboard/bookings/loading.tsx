@@ -6,7 +6,7 @@ import Heading from "@/components/ui/Heading";
 export default function BookingsLoading() {
   return (
     <div className="space-y-8">
-      <Heading title="My Bookings" subtitle="Spaces booked by you" />
+      <Heading title="My bookings" subtitle="Spaces booked by you" />
       <BookingGridSkeleton />
     </div>
   );

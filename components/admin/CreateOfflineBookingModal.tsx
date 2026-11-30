@@ -29,6 +29,7 @@ import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import DatePicker from "@/components/ui/DatePicker";
+import { DetailLabel } from "@/components/ui/DetailList";
 import Input from "@/components/ui/Input";
 import Pill from "@/components/ui/Pill";
 import Select, { SelectOption } from "@/components/ui/Select";
@@ -628,7 +629,7 @@ export default function CreateOfflineBookingModal({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">Owner Email:</span>
-                  <span className="font-medium text-foreground mt-0.5 block truncate" title={selectedStudio.hostEmail}>
+                  <span className="mt-0.5 block wrap-break-word font-medium text-foreground">
                     {selectedStudio.hostEmail || "N/A"}
                   </span>
                 </div>
@@ -1261,13 +1262,13 @@ export default function CreateOfflineBookingModal({
 
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <div className="rounded-lg border border-border p-3">
-          <div className="text-[11px] uppercase text-muted-foreground">Invoice email</div>
+          <DetailLabel>Invoice email</DetailLabel>
           <div className="mt-0.5 text-foreground">
             {!created.customerEmailProvided ? "Not sent: no customer email" : created.emailSent ? "Sent to the customer" : "Not sent yet; retry from Failures"}
           </div>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <div className="text-[11px] uppercase text-muted-foreground">WhatsApp</div>
+          <DetailLabel>WhatsApp</DetailLabel>
           <div className="mt-0.5 text-foreground">
             {!created.customerPhoneProvided ? "Not sent: no customer phone" : created.whatsappSent ? "Sent to the customer" : "Not sent"}
           </div>
@@ -1275,7 +1276,7 @@ export default function CreateOfflineBookingModal({
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Payout breakdown (saved)</div>
+        <DetailLabel className="mb-2">Payout breakdown (saved)</DetailLabel>
         <PayoutBreakdownTable breakdown={created.payoutBreakdown} />
       </div>
 

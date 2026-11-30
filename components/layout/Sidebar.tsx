@@ -74,7 +74,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({ listingId, menuType = "mai
                 <>
                     <div className="mt-5 hidden sm:block">
                         <Button
-                            label="Check Bookings"
+                            label="Check bookings"
                             href="/dashboard/reservations"
                             variant="default"
                             rounded

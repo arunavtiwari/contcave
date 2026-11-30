@@ -463,7 +463,7 @@ function ListingInfo({
       <Divider />
 
       <div className="flex flex-col gap-4">
-        <Heading as="h2" title="Operational Timings" variant="h5" />
+        <Heading as="h2" title="Operational timings" variant="h5" />
         <div className="flex gap-10">
           {(opDaysStart || opDaysEnd) && (
             <div>
@@ -483,7 +483,7 @@ function ListingInfo({
       <Divider />
 
       <div className="flex flex-col gap-4">
-        <Heading as="h2" title="Additional Information" variant="h5" />
+        <Heading as="h2" title="Additional information" variant="h5" />
         {(carpetArea || carpetArea === 0) && (
           <div className="flex gap-10">
             <div className="w-1/2">
@@ -513,7 +513,7 @@ function ListingInfo({
       <Divider />
 
       <div className="flex flex-col gap-4">
-        <Heading as="h2" title="Listed Services" variant="h5" />
+        <Heading as="h2" title="Listed services" variant="h5" />
         <div className="flex flex-wrap gap-2">
           {type.map((service: string, index: number) => (
             <Pill
@@ -616,7 +616,7 @@ function ListingInfo({
       {!isRichTextEmpty(fullListing.customTerms) && (
         <>
           <div className="flex flex-col gap-3">
-            <Heading as="h2" title="Terms & Conditions by Host" variant="h5" />
+            <Heading as="h2" title="Terms & conditions by host" variant="h5" />
             <div className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
               <SafeHtml html={termsHtml} />
             </div>
@@ -625,7 +625,7 @@ function ListingInfo({
             <Modal
               isOpen={isTermsModalOpen}
               onCloseAction={() => setIsTermsModalOpen(false)}
-              title="Terms & Conditions by Host"
+              title="Terms & conditions by host"
               body={
                 <div className="max-h-[60vh] overflow-y-auto pr-2 text-sm leading-relaxed text-foreground space-y-3">
                   <SafeHtml html={termsHtml} />
@@ -639,9 +639,9 @@ function ListingInfo({
       )}
 
       <div className="flex flex-col gap-4">
-        <Heading as="h2" title="Cancellation Policy" variant="h5" />
+        <Heading as="h2" title="Cancellation policy" variant="h5" />
         <p>{CANCELLATION_POLICY_SUMMARY}</p>
-        <Button variant="link" size="sm" href="/cancellation" label="Know more about Cancellation Policy" />
+        <Button variant="link" size="sm" href="/cancellation" label="Know more about cancellation policy" />
 
       </div>
 
