@@ -7,6 +7,7 @@ import TransactionHistory from "@/components/profile/ManagePayments/TransactionH
 import Heading from "@/components/ui/Heading";
 import Skeleton from "@/components/ui/Skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { paymentFormFields } from "@/lib/payout/paymentForm";
 import { PaymentProfile } from "@/types/payment";
 import { Transaction } from "@/types/transaction";
 import { SafeUser } from "@/types/user";
@@ -53,76 +54,13 @@ const ManagePayments: React.FC<Props> = ({
     }, [selectedTab]);
 
     const handleSave = useCallback(async (form: FormData, isEditing: boolean = false): Promise<void> => {
-        if (!form) {
-            throw new Error('No form data provided');
-        }
-
-        if (!form.has('userId') && profile?.id) {
-            form.append('userId', profile.id);
-        }
-
-        const sanitizedForm = new FormData();
-        let accountNumberMasked = false;
-
-        form.forEach((value, key) => {
-            if (key === 'accountNumber') {
-                const stringVal = value?.toString() ?? '';
-                if (/\*+/.test(stringVal)) {
-                    accountNumberMasked = true;
-                    return;
-                }
-            }
-            if (key === 'gstin') {
-                const stringVal = value?.toString() ?? '';
-                if (/\*+/.test(stringVal)) {
-                    return;
-                }
-            }
-            sanitizedForm.append(key, value);
-        });
-
-        let requiredFields = [
-            'userId',
-            'accountHolderName',
-            'bankName',
-            'accountNumber',
-            'ifscCode'
-        ];
-
-        if (accountNumberMasked || !sanitizedForm.has('accountNumber')) {
-            requiredFields = requiredFields.filter(field => field !== 'accountNumber');
-        }
-
-        const missingOrEmptyFields = requiredFields.filter(field => {
-            const hasField = form.has(field);
-            const value = form.get(field);
-            if (!hasField && !isEditing) return true;
-            if (hasField && (value === null || value === undefined || (typeof value === 'string' && value.trim() === ''))) {
-                return true;
-            }
-            return false;
-        });
-
-        if (missingOrEmptyFields.length > 0) {
-            throw new Error(`Missing or empty required fields: ${missingOrEmptyFields.join(', ')}`);
-        }
-
-        const finalAccountNumber = form.get('accountNumber') as string;
-        const isMasked = finalAccountNumber && (finalAccountNumber.includes('*') || /^\*+$/.test(finalAccountNumber));
-
-        if (finalAccountNumber && !isMasked) {
-            const cleanAccountNumber = finalAccountNumber.trim();
-            if (!/^\d+$/.test(cleanAccountNumber)) throw new Error('Account number must contain only digits');
-            if (cleanAccountNumber.length < 9) throw new Error('Account number must be at least 9 digits');
-            if (cleanAccountNumber.length > 20) throw new Error('Account number must be 20 digits or less');
-        } else if (isMasked) {
-            form.delete('accountNumber');
-        }
+        const body = new FormData();
+        Object.entries(paymentFormFields(form, isEditing)).forEach(([key, value]) => body.append(key, value));
 
         try {
             const data = await apiCall('/api/payment-details', {
                 method: 'POST',
-                body: form,
+                body,
                 headers: {},
             });
 
@@ -138,7 +76,7 @@ const ManagePayments: React.FC<Props> = ({
             console.error('Error saving payment details:', error);
             throw error;
         }
-    }, [profile?.id, apiCall, onPaymentDetailsUpdate]);
+    }, [apiCall, onPaymentDetailsUpdate]);
 
     if (paymentDataLoading) {
         return (

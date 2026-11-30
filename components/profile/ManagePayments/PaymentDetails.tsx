@@ -100,17 +100,9 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ profile, paymentDetails
 
                 form.append("ifscCode", values.ifscCode.toUpperCase().trim());
 
-                if (values.companyName) {
-                    form.append("companyName", values.companyName.trim());
-                }
-                if (values.companyAddress) {
-                    form.append("companyAddress", values.companyAddress.trim());
-                }
-                if (values.gstin) {
-                    form.append("gstin", values.gstin.toUpperCase().trim());
-                }
-
-                form.append("updatedAt", new Date().toISOString());
+                form.append("companyName", (values.companyName ?? "").trim());
+                form.append("companyAddress", (values.companyAddress ?? "").trim());
+                form.append("gstin", (values.gstin ?? "").toUpperCase().trim());
 
                 await onSave?.(form, hasExistingData);
 
