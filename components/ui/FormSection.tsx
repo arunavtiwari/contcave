@@ -10,7 +10,7 @@ export const FORM_LABEL_WIDTH = "sm:w-72";
 export function FormSection({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <Heading title={title} subtitle={subtitle} variant="h4" />
+      <Heading title={title} subtitle={subtitle} variant="h6" as="h3" subtitleClassName="text-sm" />
       <fieldset className="space-y-4 rounded-xl border border-border p-6">
         <legend className="sr-only">{title}</legend>
         {children}
