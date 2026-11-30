@@ -274,6 +274,7 @@ function Select<
   Group extends GroupBase<Option> = GroupBase<Option>
 >({
   variant = "vertical",
+  labelWidth,
   size = "sm",
   label,
   description,
@@ -295,6 +296,7 @@ function Select<
   description?: string;
   hint?: string;
   required?: boolean;
+  labelWidth?: string;
   /** Multi-select shown as one line ("All sets", "2 sets") with a ticked, stay-open option list instead of chips. */
   valueSummary?: string;
 }) {
@@ -349,6 +351,7 @@ function Select<
         error={error}
         required={required}
         variant={variant}
+        labelWidth={labelWidth}
       >
         <div className={cn("w-full", className)}>
           <div
@@ -385,6 +388,7 @@ function Select<
       error={error}
       required={required}
       variant={variant}
+      labelWidth={labelWidth}
     >
       <div className={cn("w-full", className)}>
         {isAsync ? (
