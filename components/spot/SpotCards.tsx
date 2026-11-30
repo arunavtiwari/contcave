@@ -123,9 +123,9 @@ function StudiosCard({ card, onAsk, disabled }: Props & { card: CardOf<"studios"
             {card.notices.map((notice) => (
                 <p key={notice} className="text-sm text-muted-foreground">{notice}</p>
             ))}
-            <div className="-mx-5">
+            <div className="-mx-4">
                 <ul
-                    className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     aria-label={`${card.items.length} studios`}
                 >
                     {card.items.map((pick) => (

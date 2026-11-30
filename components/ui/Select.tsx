@@ -15,6 +15,7 @@ import ReactSelect, {
 } from "react-select";
 import AsyncSelect from "react-select/async";
 
+import { CheckboxIndicator } from "@/components/ui/Checkbox";
 import FormField from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +117,17 @@ const CustomOption = <
   props: OptionProps<Option, IsMulti, Group>
 ) => {
   const isXs = (props.selectProps as CustomSelectProps<Option, IsMulti, Group>).size === "xs";
+  if (props.selectProps.controlShouldRenderValue === false && props.isMulti) {
+    const indeterminate = Boolean((props.data as { indeterminate?: boolean }).indeterminate);
+    return (
+      <components.Option {...props}>
+        <div className={cn("flex w-full items-center gap-2.5", isXs ? "text-xs" : "text-sm")}>
+          <CheckboxIndicator checked={props.isSelected} indeterminate={indeterminate} />
+          <span className="truncate">{props.label}</span>
+        </div>
+      </components.Option>
+    );
+  }
   return (
     <components.Option {...props}>
       <div className={cn("flex items-center justify-between w-full gap-2", isXs ? "text-xs" : "text-sm")}>
@@ -214,7 +226,7 @@ function getSelectStyles<
       fontSize: dims.fontSize,
       padding: size === "xs" ? "4px 8px" : "7px 10px",
       borderRadius: "0.375rem",
-      backgroundColor: state.isSelected
+      backgroundColor: state.isSelected && state.selectProps.controlShouldRenderValue !== false
         ? "var(--color-muted)"
         : state.isFocused
         ? "var(--color-muted)"

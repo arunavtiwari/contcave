@@ -157,7 +157,7 @@ export default function Calendar({ selected, onSelect, minDate, maxDate, isDateD
                       !isSameMonth(day, monthStart) && "text-muted-foreground/40",
                       isSameMonth(day, monthStart) && !isSelected && "text-foreground hover:bg-muted",
                       isToday(day) && !isSelected && "border-foreground/30 font-semibold",
-                      isSelected && "bg-foreground text-background font-semibold hover:bg-foreground/90 focus-visible:border-neutral-500",
+                      isSelected && "bg-foreground text-background font-semibold hover:bg-neutral-800 focus-visible:border-neutral-500",
                       isDayDisabled && "cursor-not-allowed opacity-30 hover:bg-transparent"
                     )}
                   >

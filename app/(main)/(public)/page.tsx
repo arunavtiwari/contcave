@@ -127,7 +127,7 @@ export default async function Home() {
 
       <FAQ
         items={homeFaqs(liveIn)}
-        title={<>Questions? We have <span className="text-muted-foreground italic">Answers</span></>}
+        title={<>Questions? We have <span className="italic">Answers</span></>}
         description="Everything you need to know about booking, payments, and studio protocols."
       />
 
