@@ -24,6 +24,8 @@ type InvoiceDocumentType =
   | "CUSTOMER_ARKANET_TAX_INVOICE"
   | "OWNER_MONTHLY_COMMISSION_INVOICE"
   | "OWNER_MONTHLY_BILL_OF_SUPPLY"
+  | "SUPPLEMENTARY_INVOICE"
+  | "CREDIT_NOTE"
   | "RECEIPT_VOUCHER"
   | "REFUND_VOUCHER"
   | "DAMAGE_RECEIPT";
@@ -343,12 +345,15 @@ function documentTitle(documentType: InvoiceDocumentType) {
   if (documentType === "RECEIPT_VOUCHER") return "RECEIPT VOUCHER";
   if (documentType === "REFUND_VOUCHER") return "REFUND VOUCHER";
   if (documentType === "DAMAGE_RECEIPT") return "DAMAGE RECEIPT";
+  if (documentType === "SUPPLEMENTARY_INVOICE") return "SUPPLEMENTARY INVOICE";
+  if (documentType === "CREDIT_NOTE") return "CREDIT NOTE";
   return "TAX INVOICE";
 }
 
 function partyTitles(documentType: InvoiceDocumentType): [string, string] {
   if (documentType === "RECEIPT_VOUCHER" || documentType === "DAMAGE_RECEIPT") return ["Issued By", "Received From"];
   if (documentType === "REFUND_VOUCHER") return ["Issued By", "Refunded To"];
+  if (documentType === "CREDIT_NOTE") return ["Issued By", "Issued To"];
   return ["Billed By", "Billed To"];
 }
 

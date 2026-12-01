@@ -63,3 +63,25 @@ export const invoiceRecipientSchema = z.object({
     customerName: z.string().trim().min(2, "Enter your full name.").max(100),
     customerAddress: z.string().trim().min(10, "Enter your full address.").max(500),
 });
+
+export const cancelBookingSchema = z.object({
+    reservationId: objectIdSchema,
+    kind: z.enum(["CUSTOMER", "STUDIO"]),
+});
+
+/** Admin cancellation: any party's cancellation, or a misrepresented studio with the rebooking cost to recover. */
+export const adminCancelBookingSchema = z.object({
+    reservationId: objectIdSchema,
+    kind: z.enum(["CUSTOMER", "STUDIO", "MISREPRESENTATION"]),
+    recoveryAmount: z.coerce.number().min(0).max(10_000_000).optional(),
+    recoveryReason: z.string().trim().max(500).optional(),
+}).refine((value) => !value.recoveryAmount || (value.kind === "MISREPRESENTATION" && (value.recoveryReason?.length ?? 0) >= 5), {
+    message: "Describe the rebooking cost in a few words",
+    path: ["recoveryReason"],
+});
+
+export const adminRefundBookingSchema = z.object({
+    reservationId: objectIdSchema,
+    amount: z.coerce.number().positive("Enter an amount").max(10_000_000),
+    reason: z.string().trim().min(5, "Give a short reason").max(500),
+});

@@ -32,6 +32,16 @@ export function legacyPayoutFields(gstOwner: GstOwner, amount: number) {
     } satisfies Prisma.TransactionUncheckedUpdateInput;
 }
 
+/** V2 non-GST studios: the studio's share of the kept value, nothing deducted (TDS for non-GST studios waits for the CA). */
+export function principalPayoutFields(payout: number, keptValue: number, amount: number) {
+    return {
+        payoutAmountToOwner: payout,
+        payoutPercentToOwner: percentOf(payout, amount),
+        gstOwnedBy: "ARKANET",
+        baseAmountBeforeGst: keptValue,
+    } satisfies Prisma.TransactionUncheckedUpdateInput;
+}
+
 /** V2 GST-studio payments: the net payout after commission, GST on commission, TCS and TDS. */
 export function gstStudioPayoutFields(breakdown: PayoutBreakdown, amount: number) {
     return {

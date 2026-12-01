@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
 import { PostBookingService } from "@/lib/post-booking/service";
+import { CancellationService } from "@/lib/reservation/cancellation";
 import { ReservationService } from "@/lib/reservation/service";
 import {
     additionalChargeIdSchema,
+    cancelBookingSchema,
     checkBookingSchema,
     createAdditionalChargeSchema,
     createExtensionRequestSchema,
@@ -45,6 +47,24 @@ export const updateReservationAction = createAction(
         await ReservationService.updateStatus(data.reservationId, user.id, data.status, data.rejectReason, user.role === UserRole.ADMIN);
         revalidatePath("/dashboard/reservations");
         return { success: true };
+    }
+);
+
+/** The refund a customer or studio would get for cancelling a confirmed booking, shown before they confirm. */
+export const getCancellationQuoteAction = createAction(
+    cancelBookingSchema,
+    { requireAuth: true },
+    async (data, { user }) => await CancellationService.quote(data.reservationId, data.kind, { id: user.id, staff: false })
+);
+
+export const cancelBookingAction = createAction(
+    cancelBookingSchema,
+    { requireAuth: true },
+    async (data, { user }) => {
+        const result = await CancellationService.cancel({ reservationId: data.reservationId, kind: data.kind, actor: { id: user.id, staff: false } });
+        revalidatePath("/dashboard/reservations");
+        revalidatePath("/dashboard/bookings");
+        return result;
     }
 );
 

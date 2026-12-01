@@ -41,6 +41,7 @@ export type SafeReservation = Omit<
     | "completedAt"
     | "noShowAt"
     | "refundRecordedAt"
+    | "cancelledAt"
     | "billingDetailId"
     | "billingSnapshot"
     | "extensionNudgeSentAt"
@@ -81,6 +82,7 @@ export type SafeReservation = Omit<
     refundAmount?: number | null;
     refundRecordedAt?: string | null;
     refundNote?: string | null;
+    cancelledAt?: string | null;
     pendingExtensionCount?: number;
     pendingChargeCount?: number;
     pendingCharges?: Array<{

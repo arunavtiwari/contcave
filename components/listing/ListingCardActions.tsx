@@ -16,6 +16,7 @@ import { IoInformationCircleOutline } from "react-icons/io5";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
+import { canCancel } from "@/lib/reservation/cancellationPolicy";
 import { canCheckInNow, canMarkNoShowNow, hasSessionEnded } from "@/lib/reservation/status";
 import { SafeReservation } from "@/types/reservation";
 
@@ -26,7 +27,7 @@ interface ListingCardActionsProps {
     onApprove?: (id: string) => void;
     onChat?: (id: string) => void;
     onDelete?: (id: string) => void;
-    onCancel?: (id: string) => void;
+    onCancelBooking?: (reservation: SafeReservation) => void;
     onReject?: (id: string) => void;
     onCheckIn?: (id: string) => void;
     onComplete?: (id: string) => void;
@@ -47,7 +48,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
     onApprove,
     onChat,
     onDelete,
-    onCancel,
+    onCancelBooking,
     onReject,
     onCheckIn,
     onComplete,
@@ -74,7 +75,8 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
     const noShowOpen = session ? canMarkNoShowNow(session) : false;
     const sessionEnded = session ? hasSessionEnded(session) : false;
     const isTerminal = Boolean(reservation && ["CANCELLED", "COMPLETED", "NO_SHOW", "REFUNDED", "PARTIALLY_REFUNDED"].includes(reservation.status));
-    const showActions = onEdit || onDelete || onCancel || (isPendingApproval && isHost) || (!isPendingApproval && onChat)
+    const canCancelBooking = Boolean(onCancelBooking && reservation && canCancel(reservation, isHost ? "STUDIO" : "CUSTOMER"));
+    const showActions = onEdit || onDelete || canCancelBooking || (isPendingApproval && isHost) || (!isPendingApproval && onChat)
         || onCheckIn || onComplete || onNoShow || onExtend || onAddCharge || onShowInfo;
 
     if (!showActions) return null;
@@ -122,11 +124,11 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
         });
     }
 
-    if (onCancel && isPendingApproval && reservation) {
+    if (canCancelBooking && onCancelBooking && reservation) {
         menuItems.push({
-            label: "Cancel request",
+            label: isPendingApproval ? "Cancel request" : "Cancel booking",
             icon: FiXCircle,
-            onClick: () => onCancel(String(reservation.id)),
+            onClick: () => onCancelBooking(reservation),
             isDestructive: true,
         });
     }

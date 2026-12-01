@@ -9,12 +9,14 @@ import { toast } from "sonner";
 import { loadHostReservationsPageAction } from "@/app/actions/dashboardListActions";
 import {
   cancelAdditionalChargeAction,
+  cancelBookingAction,
   cancelExtensionRequestAction,
   checkInReservationAction,
   completeReservationAction,
   createAdditionalChargeAction,
   createExtensionRequestAction,
   deleteReservationAction,
+  getCancellationQuoteAction,
   getExtensionAvailabilityAction,
   markNoShowReservationAction,
   updateAdditionalChargeAction,
@@ -22,6 +24,7 @@ import {
 } from "@/app/actions/reservationActions";
 import ImageUpload from "@/components/inputs/ImageUpload";
 import ListingCard from "@/components/listing/ListingCard";
+import CancelBookingModal from "@/components/modals/CancelBookingModal";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
@@ -93,6 +96,8 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
   const [chargeUnitPrice, setChargeUnitPrice] = useState(0);
   const [chargeNote, setChargeNote] = useState("");
   const [chargeProof, setChargeProof] = useState<File | null>(null);
+  const [cancellingId, setCancellingId] = useState("");
+  const loadCancellationQuote = useCallback(() => getCancellationQuoteAction({ reservationId: cancellingId, kind: "STUDIO" }), [cancellingId]);
 
   const resetModal = useCallback(() => {
     setModalOpen(false); setModalAction(""); setRejectReasonOption(""); setRejectReasonText("");
@@ -226,10 +231,12 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
           <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: {formatINR(charge.totalAmount)}</div>
           <div className="mt-2 flex gap-3 text-xs font-semibold"><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => handleEditCharge(reservation, charge.id)} label="Edit" /><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => cancelPendingCharge(charge.id)} label="Cancel" /></div>
         </div>)}
-        <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onDelete={handleDeleteModal} onApprove={onApprove} onReject={onReject} onCheckIn={(id) => runReservationAction(id, checkInReservationAction, "Reservation checked in")} onComplete={(id) => runReservationAction(id, completeReservationAction, "Reservation completed")} onNoShow={(id) => runReservationAction(id, markNoShowReservationAction, "Reservation marked no-show")} onExtend={handleExtend} onAddCharge={handleAddCharge} onChat={onChat} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost />
+        <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onDelete={handleDeleteModal} onApprove={onApprove} onReject={onReject} onCheckIn={(id) => runReservationAction(id, checkInReservationAction, "Reservation checked in")} onComplete={(id) => runReservationAction(id, completeReservationAction, "Reservation completed")} onNoShow={(id) => runReservationAction(id, markNoShowReservationAction, "Reservation marked no-show")} onExtend={handleExtend} onAddCharge={handleAddCharge} onCancelBooking={(reservation) => setCancellingId(reservation.id)} onChat={onChat} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost />
       </div>)}
     </div>
     <InfiniteListFooter sentinelRef={hostReservations.sentinelRef} status={hostReservations.status} onRetry={hostReservations.retry} noun="reservations" />
+
+    {cancellingId && <CancelBookingModal loadQuote={loadCancellationQuote} confirm={() => cancelBookingAction({ reservationId: cancellingId, kind: "STUDIO" })} onClose={() => setCancellingId("")} onCancelled={() => { setCancellingId(""); router.refresh(); }} />}
 
     <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} showClient />
 
