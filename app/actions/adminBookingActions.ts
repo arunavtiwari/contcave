@@ -8,6 +8,7 @@ import { createAction } from "@/lib/actions-utils";
 import { type BookingDownload, byPurpose, documentLabel, PAYMENT_PURPOSE_LABELS } from "@/lib/admin/bookingDownloads";
 import { getBookingDownloads, getOwnerMonthlyInvoices } from "@/lib/admin/bookingDownloadsQuery";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
+import { countDamageClaims, findDamageClaims } from "@/lib/admin/damageClaims";
 import { financeMonthOptions, isMonthClosed, monthLabel, referenceInFollowingMonth, resolveFinanceMonth } from "@/lib/admin/financeMonth";
 import {
   groupBookingsByOwner,
@@ -32,10 +33,13 @@ import { invoiceableTransactionWhere } from "@/lib/invoice/documentTypes";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { type PayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 import { PayoutService } from "@/lib/payout/service";
 import { hasValidGST } from "@/lib/payout/utils";
+import { PostBookingService } from "@/lib/post-booking/service";
 import prisma from "@/lib/prismadb";
 import { rolesWith } from "@/lib/user/permissions";
+import { objectIdSchema } from "@/schemas/common";
 import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
 
 type AdminGstModel = "GST_STUDIO_AGENT" | "NON_GST_PRINCIPAL" | "UNKNOWN";
@@ -155,6 +159,7 @@ export type AdminPayoutRow = {
   payoutSplitAt?: string | null;
   payoutDoneAt?: string | null;
   status: TransactionStatus;
+  breakdown: PayoutBreakdown | null;
 };
 
 export type AdminAuditRow = {
@@ -400,6 +405,8 @@ export async function getAdminBookingOperations(
     failedVoucherTotal,
     payoutTotal,
     auditTotal,
+    damageClaims,
+    damageClaimTotal,
   ] = await Promise.all([
     tab === "bookings" ? prisma.reservation.findMany({
       select: {
@@ -435,6 +442,7 @@ export async function getAdminBookingOperations(
         payoutAmountToOwner: true,
         payoutSplitAt: true,
         payoutDoneAt: true,
+        metadata: true,
         status: true,
         reservation: {
           select: {
@@ -477,6 +485,8 @@ export async function getAdminBookingOperations(
     allows("failures") ? prisma.paymentVoucher.count({ where: failedVoucherWhere }) : Promise.resolve(0),
     allows("payouts") ? prisma.transaction.count({ where: payoutWhere }) : Promise.resolve(0),
     allows("audit") ? prisma.auditLog.count({ where: auditWhere }) : Promise.resolve(0),
+    tab === "damageClaims" ? findDamageClaims(skip, pageSize) : Promise.resolve([]),
+    allows("damageClaims") ? countDamageClaims() : Promise.resolve(0),
   ]);
 
   const bookingRows: AdminBookingRow[] = reservations.map((reservation) => {
@@ -506,6 +516,7 @@ export async function getAdminBookingOperations(
     payoutSplitAt: iso(txn.payoutSplitAt),
     payoutDoneAt: iso(txn.payoutDoneAt),
     status: txn.status,
+    breakdown: transactionPayoutBreakdown(txn.metadata),
   }));
 
   const auditRows: AdminAuditRow[] = audits.map((audit) => ({
@@ -523,6 +534,7 @@ export async function getAdminBookingOperations(
     payouts: payoutTotal,
     failures: failedInvoiceTotal + failedVoucherTotal,
     audit: auditTotal,
+    damageClaims: damageClaimTotal,
   };
   const tabCounts: Partial<Record<AdminBookingTab, number>> = Object.fromEntries(
     allowedTabs.map(({ key }) => [key, countByTab[key]])
@@ -540,6 +552,7 @@ export async function getAdminBookingOperations(
     documents,
     payouts: payoutRows,
     audits: auditRows,
+    damageClaims,
   };
 }
 
@@ -871,5 +884,27 @@ export const getAdminStudioForOfflineBookingAction = createAction(
     const studio = await getAdminStudioForOfflineBooking(listingId);
     if (!studio) throw new UserFacingError("Studio not found", 404);
     return studio;
+  }
+);
+
+const damageClaimIdSchema = z.object({ chargeId: objectIdSchema });
+
+export const approveDamageClaimAction = createAction(
+  damageClaimIdSchema,
+  { requireAuth: true, allowedRoles: rolesWith("bookings.manage") },
+  async ({ chargeId }, { user }) => {
+    const { id, status } = await PostBookingService.approveDamageClaim(chargeId, user.id);
+    revalidatePath("/admin/dashboard/bookings");
+    return { id, status };
+  }
+);
+
+export const rejectDamageClaimAction = createAction(
+  damageClaimIdSchema.extend({ reason: z.string().trim().min(5, "Give a short reason").max(500) }),
+  { requireAuth: true, allowedRoles: rolesWith("bookings.manage") },
+  async ({ chargeId, reason }, { user }) => {
+    await PostBookingService.rejectDamageClaim(chargeId, user.id, reason);
+    revalidatePath("/admin/dashboard/bookings");
+    return { id: chargeId };
   }
 );

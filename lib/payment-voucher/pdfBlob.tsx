@@ -1,8 +1,9 @@
+import type { PaymentVoucherType } from "@prisma/client";
 import { Document, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 export type VoucherPdfData = {
   voucherNumber: string;
-  voucherType: "RECEIPT_VOUCHER" | "REFUND_VOUCHER";
+  voucherType: PaymentVoucherType;
   issuedAt: Date;
   bookingId?: string | null;
   customerName: string;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ownerPayoutFields, payoutGstOwner } from "@/lib/payout/ownerPayout";
+import { computePayoutBreakdown } from "@/lib/payout/breakdown";
+import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner } from "@/lib/payout/ownerPayout";
 
 const registered = { companyName: "Studio LLP", gstin: "07ABCDE1234F1Z5", companyAddress: null };
 
@@ -20,9 +21,21 @@ describe("payoutGstOwner", () => {
     });
 });
 
-describe("ownerPayoutFields", () => {
+describe("legacyPayoutFields", () => {
     it("pays the GST to the studio only when the studio owns it", () => {
-        expect(ownerPayoutFields("STUDIO", 1180)).toMatchObject({ gstOwnedBy: "STUDIO", baseAmountBeforeGst: 1000, payoutAmountToOwner: 1060 });
-        expect(ownerPayoutFields("ARKANET", 1180)).toMatchObject({ gstOwnedBy: "ARKANET", baseAmountBeforeGst: 1000, payoutAmountToOwner: 880 });
+        expect(legacyPayoutFields("STUDIO", 1180)).toMatchObject({ gstOwnedBy: "STUDIO", baseAmountBeforeGst: 1000, payoutAmountToOwner: 1060 });
+        expect(legacyPayoutFields("ARKANET", 1180)).toMatchObject({ gstOwnedBy: "ARKANET", baseAmountBeforeGst: 1000, payoutAmountToOwner: 880 });
+    });
+});
+
+describe("gstStudioPayoutFields", () => {
+    it("records the net payout and its share of what the customer paid", () => {
+        const breakdown = computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin: "29ABCFA1234F1Z5", propertyStateCode: "29" });
+        expect(gstStudioPayoutFields(breakdown, 2832)).toEqual({
+            payoutAmountToOwner: 2477.76,
+            payoutPercentToOwner: 87.49,
+            gstOwnedBy: "STUDIO",
+            baseAmountBeforeGst: 2400,
+        });
     });
 });

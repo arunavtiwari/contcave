@@ -70,12 +70,12 @@ export function safeDownloadName(value: string) {
   return name || "document.pdf";
 }
 
-export async function createPrivateDocumentDownloadUrl(ref: string, filename: string) {
+export async function createPrivateDocumentDownloadUrl(ref: string, filename: string, contentType = "application/pdf") {
   const { bucket, key } = getPrivateDocumentLocation(ref);
   const command = new GetObjectCommand({
     Bucket: bucket,
     Key: key,
-    ResponseContentType: "application/pdf",
+    ResponseContentType: contentType,
     ResponseContentDisposition: `inline; filename="${safeDownloadName(filename)}"`,
     ResponseCacheControl: "private, no-store",
   });

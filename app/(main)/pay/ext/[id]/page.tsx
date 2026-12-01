@@ -25,6 +25,7 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
   }
 
   const txn = extension.transactions[0];
+  const needsRecipient = await PostBookingService.extensionNeedsRecipientAddress(extension);
   return (
     <PostBookingPaymentClient
       title="Session extension"
@@ -38,6 +39,9 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
       paymentSessionId={txn?.cfPaymentSessionId}
       mode={(process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox"}
       status={extension.status}
+      recipient={needsRecipient
+        ? { saveUrl: `/api/pay/ext/${extension.id}/recipient?token=${encodeURIComponent(token)}`, defaultName: extension.reservation.user.name ?? "" }
+        : undefined}
     />
   );
 }

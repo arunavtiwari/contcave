@@ -10,8 +10,10 @@
  *                  What-if only until the bill-of-supply invoice is built.
  */
 
+import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
+
 const CONTCAVE_STATE_CODE = "09"; // UP
-const DEFAULT_COMMISSION_PCT = 0.12;
+const DEFAULT_COMMISSION_PCT = PLATFORM_COMMISSION_PERCENT / 100;
 
 const GST = 0.18;
 const ECOM_TCS_RATE = 0.005; // GST e-commerce TCS
@@ -37,6 +39,8 @@ export type PayoutBreakdownInput = {
     /** Ex-GST value booked through us for this studio owner earlier in the FY. */
     fyGrossSoFar?: number;
     commissionPct?: number;
+    /** What the customer actually paid (GST-inclusive); the GST line is the remainder over the base value. */
+    collected?: number;
     /** Model B only: overrides the base value used for the studio's cut. */
     customStudioPrice?: number | null;
 };
@@ -117,6 +121,23 @@ export const PAYOUT_MODEL_LABELS: Record<PayoutModel, string> = {
 const PASSTHROUGH_BLOCKED_REASON =
     "Pass-through bookings need a bill of supply, which isn't built yet. Use this to check the numbers only; record the booking as principal (B) for now.";
 
+/**
+ * Booking value an individual or HUF studio bears e-commerce TDS on, given its financial-year total
+ * before this booking. Nothing is due while the year stays within ₹5,00,000. Whether crossing the
+ * limit makes the earlier amounts taxable too is CA question 4 (plan section 15); until answered,
+ * only the booking that crosses the limit and later ones bear TDS.
+ */
+export function individualTdsBase(fyGrossBefore: number, bookingValue: number): number {
+    if (fyGrossBefore + bookingValue <= ECOM_TDS_INDIVIDUAL_THRESHOLD) return 0;
+    return bookingValue;
+}
+
+function customerAmounts(baseValue: number, paid: number | undefined) {
+    if (paid !== undefined) return { collected: round2(paid), customerGst: round2(paid - baseValue) };
+    const customerGst = round2(baseValue * GST);
+    return { collected: round2(baseValue + customerGst), customerGst };
+}
+
 export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreakdown {
     const notes: string[] = [];
     const BV = round2(Math.max(0, input.baseValue || 0));
@@ -155,23 +176,22 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         tcs = round2(BV * ECOM_TCS_RATE);
         tdsSection = "E-commerce TDS §393(1) (erstwhile 194-O)";
         const individualLike = entityType === "P" || entityType === "H";
-        if (individualLike && fyGross + BV <= ECOM_TDS_INDIVIDUAL_THRESHOLD) {
+        const tdsBase = individualLike ? individualTdsBase(fyGross, BV) : BV;
+        if (tdsBase === 0) {
             notes.push(`No e-commerce TDS: ${panEntityLabel(entityType)} below ₹5,00,000 for the FY (₹${Math.round(fyGross + BV).toLocaleString("en-IN")} incl. this booking).`);
         } else {
             tdsRate = ECOM_TDS_RATE;
-            tds = round2(BV * tdsRate);
+            tds = round2(tdsBase * tdsRate);
         }
         if (!entityType) notes.push("Couldn't read the PAN from the GSTIN; TDS applied at 0.1% without the individual threshold.");
 
-        customerGst = round2(BV * GST);
-        collected = round2(BV + customerGst);
+        ({ collected, customerGst } = customerAmounts(BV, input.collected));
         payout = round2(collected - commission - commissionGst - tcs - tds);
         contcaveKeeps = commission;
         gstWeRemit = commissionGst;
         notes.push("Commission GST, TCS and TDS are passed through to the government, not kept.");
     } else if (model === "B_PRINCIPAL") {
-        customerGst = round2(BV * GST);
-        collected = round2(BV + customerGst);
+        ({ collected, customerGst } = customerAmounts(BV, input.collected));
         const studioBase = input.customStudioPrice && input.customStudioPrice > 0 ? input.customStudioPrice : BV;
         studioAmount = round2(studioBase * (1 - commissionPct));
 
@@ -240,4 +260,43 @@ export function financialYearStart(date = new Date()): Date {
     const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
     const year = ist.getUTCMonth() >= 3 ? ist.getUTCFullYear() : ist.getUTCFullYear() - 1;
     return new Date(Date.UTC(year, 3, 1) - 5.5 * 60 * 60 * 1000);
+}
+
+const PAYOUT_MODELS = new Set<string>(Object.keys(PAYOUT_MODEL_LABELS));
+const BREAKDOWN_AMOUNTS = ["baseValue", "commissionPct", "collected", "customerGst", "commission", "commissionGst", "tcs", "tds", "tdsRate", "payout"] as const;
+
+/** A breakdown stored as JSON (transaction metadata or pricing snapshot), or null when it isn't one. */
+export function readPayoutBreakdown(value: unknown): PayoutBreakdown | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    if (typeof record.model !== "string" || !PAYOUT_MODELS.has(record.model)) return null;
+    if (!BREAKDOWN_AMOUNTS.every((key) => typeof record[key] === "number")) return null;
+    return { ...record, notes: Array.isArray(record.notes) ? record.notes : [] } as PayoutBreakdown;
+}
+
+/** The breakdown stored on a transaction's metadata, if any. */
+export function transactionPayoutBreakdown(metadata: unknown): PayoutBreakdown | null {
+    return metadata && typeof metadata === "object" && !Array.isArray(metadata)
+        ? readPayoutBreakdown((metadata as { payoutBreakdown?: unknown }).payoutBreakdown)
+        : null;
+}
+
+/** The deduction lines an owner sees for a GST-studio payout, signed as they affect the payout. */
+export function payoutStatementLines(b: PayoutBreakdown): Array<{ label: string; amount: number }> {
+    return [
+        { label: "Booking value", amount: b.baseValue },
+        { label: "GST 18%", amount: b.customerGst },
+        { label: `Commission ${Number((b.commissionPct * 100).toFixed(2))}%`, amount: -b.commission },
+        { label: "GST on commission", amount: -b.commissionGst },
+        { label: "TCS 0.5%", amount: -b.tcs },
+        { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -b.tds },
+    ];
+}
+
+/** One line for messages that can't hold a table (WhatsApp template parameters allow no line breaks). */
+export function payoutSummaryText(b: PayoutBreakdown): string {
+    const rs = (amount: number) => `Rs. ${Math.abs(amount).toFixed(2)}`;
+    const [booking, gst, ...deductions] = payoutStatementLines(b);
+    const less = deductions.map((line) => `${line.label} ${rs(line.amount)}`).join(", ");
+    return `${rs(b.payout)} (${booking.label.toLowerCase()} ${rs(booking.amount)} + ${gst.label} ${rs(gst.amount)}, less ${less})`;
 }

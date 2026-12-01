@@ -1,7 +1,9 @@
 import { Document, Font, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import path from "path";
 
-import { DEFAULT_SAC_CODE } from "@/constants/gst";
+import { GST_PERCENT } from "@/constants/gst";
+
+import { type TaxHead, taxSplit } from "./taxHead";
 
 Font.register({
   family: "Geist",
@@ -21,7 +23,18 @@ type InvoiceDocumentType =
   | "CUSTOMER_STUDIO_TAX_INVOICE"
   | "CUSTOMER_ARKANET_TAX_INVOICE"
   | "OWNER_MONTHLY_COMMISSION_INVOICE"
-  | "OWNER_MONTHLY_BILL_OF_SUPPLY";
+  | "OWNER_MONTHLY_BILL_OF_SUPPLY"
+  | "RECEIPT_VOUCHER"
+  | "REFUND_VOUCHER"
+  | "DAMAGE_RECEIPT";
+
+/** Printed only on V2 customer documents. */
+export type GstDocumentFields = {
+  taxHead: TaxHead;
+  placeOfSupply: string;
+  reverseCharge: boolean;
+  issuedOnBehalfOf: string | null;
+};
 
 export type InvoiceParty = {
   name: string;
@@ -31,6 +44,8 @@ export type InvoiceParty = {
   email?: string | null;
   gstin?: string | null;
   label?: string;
+  /** V2 buyers: "State name (code)", printed as the state of customer. */
+  stateLabel?: string | null;
 };
 
 export type InvoiceLineItem = {
@@ -78,6 +93,12 @@ export type InvoicePDFData = {
   taxBreakup?: InvoiceTaxBreakup | null;
   totalAmount: number;
   notes: string[];
+  /** Omitted on a damage receipt, which records compensation, not a supply. */
+  sac?: { code: string; description?: string };
+  gst?: GstDocumentFields;
+  /** Seller on whose behalf ContCave issues a document that carries no GST fields. */
+  issuedOnBehalfOf?: string | null;
+  referenceLine?: string | null;
 };
 
 const styles = StyleSheet.create({
@@ -319,7 +340,40 @@ function numberToWordsINR(num: number): string {
 
 function documentTitle(documentType: InvoiceDocumentType) {
   if (documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY") return "BILL OF SUPPLY";
+  if (documentType === "RECEIPT_VOUCHER") return "RECEIPT VOUCHER";
+  if (documentType === "REFUND_VOUCHER") return "REFUND VOUCHER";
+  if (documentType === "DAMAGE_RECEIPT") return "DAMAGE RECEIPT";
   return "TAX INVOICE";
+}
+
+function partyTitles(documentType: InvoiceDocumentType): [string, string] {
+  if (documentType === "RECEIPT_VOUCHER" || documentType === "DAMAGE_RECEIPT") return ["Issued By", "Received From"];
+  if (documentType === "REFUND_VOUCHER") return ["Issued By", "Refunded To"];
+  return ["Billed By", "Billed To"];
+}
+
+function headerMeta(data: InvoicePDFData) {
+  return [
+    `No: ${data.invoiceNumber}`,
+    `Date: ${longDate(data.invoiceDate)}`,
+    ...(data.gst
+      ? [`Place of supply: ${data.gst.placeOfSupply}`, `Reverse charge: ${data.gst.reverseCharge ? "Yes" : "No"}`]
+      : data.placeOfSupply ? [`Place of Supply: ${data.placeOfSupply}`] : []),
+    ...(data.referenceLine ? [data.referenceLine] : []),
+  ].join("\n");
+}
+
+function gstTotals(tax: InvoiceTaxBreakup, gst: GstDocumentFields) {
+  const split = taxSplit(tax, gst.taxHead).map((part) => `${part.label} ${part.percent}% ${money(part.amount)}`).join(" + ");
+  return (
+    <>
+      <View style={styles.totalRow}>
+        <Text style={styles.valueBold}>GST @ {GST_PERCENT}%</Text>
+        <Text style={styles.valueBold}>{money(tax.totalTax)}</Text>
+      </View>
+      <Text style={styles.muted}>({split})</Text>
+    </>
+  );
 }
 
 function documentTypeMeta(documentType: InvoiceDocumentType) {
@@ -338,6 +392,7 @@ function partyBlock(title: string, party: InvoiceParty) {
       {party.phone ? <Text style={styles.value}>Phone: {party.phone}</Text> : null}
       {party.email ? <Text style={styles.value}>Email: {party.email}</Text> : null}
       {party.gstin ? <Text style={styles.valueBold}>GSTIN: {party.gstin}</Text> : null}
+      {party.stateLabel ? <Text style={styles.value}>State of customer: {party.stateLabel}</Text> : null}
     </View>
   );
 }
@@ -354,6 +409,9 @@ const InvoiceDocument = (data: InvoicePDFData) => {
     totalTax: data.gstAmount || 0,
   };
   const showTax = tax.totalTax > 0;
+  const [sellerTitle, buyerTitle] = partyTitles(data.documentType);
+  const onBehalfOf = data.gst?.issuedOnBehalfOf ?? data.issuedOnBehalfOf ?? null;
+  const isSupply = Boolean(data.sac);
 
   return (
     <Document>
@@ -362,17 +420,13 @@ const InvoiceDocument = (data: InvoicePDFData) => {
           <View style={styles.brandBox}>
             <Text style={styles.brandName}>{data.billedBy.name}</Text>
             <Text style={styles.brandSub}>
-              {data.documentType === "CUSTOMER_STUDIO_TAX_INVOICE" ? "STUDIO PARTNER VIA CONTCAVE" : "CONTCAVE BILLING"}
+              {data.documentType === "CUSTOMER_STUDIO_TAX_INVOICE" || onBehalfOf ? "STUDIO PARTNER VIA CONTCAVE" : "CONTCAVE BILLING"}
             </Text>
           </View>
           <View style={styles.docBox}>
             <Text style={styles.docLabel}>DOCUMENT</Text>
             <Text style={styles.docTitle}>{documentTitle(data.documentType)}</Text>
-            <Text style={styles.docMeta}>
-              No: {data.invoiceNumber}
-              {"\n"}Date: {longDate(data.invoiceDate)}
-              {data.placeOfSupply ? `\nPlace of Supply: ${data.placeOfSupply}` : ""}
-            </Text>
+            <Text style={styles.docMeta}>{headerMeta(data)}</Text>
           </View>
         </View>
 
@@ -384,7 +438,8 @@ const InvoiceDocument = (data: InvoicePDFData) => {
             </View>
             <View style={styles.metaItem}>
               <Text style={styles.label}>SAC Code</Text>
-              <Text style={styles.valueBold}>{DEFAULT_SAC_CODE}</Text>
+              <Text style={styles.valueBold}>{data.sac?.code ?? "Not applicable"}</Text>
+              {data.sac?.description ? <Text style={styles.muted}>{data.sac.description}</Text> : null}
             </View>
             <View style={styles.metaItem}>
               <Text style={styles.label}>{data.bookingId ? "Booking ID" : "Document Type"}</Text>
@@ -394,8 +449,8 @@ const InvoiceDocument = (data: InvoicePDFData) => {
         </View>
 
         <View style={[styles.section, styles.row]}>
-          {partyBlock("Billed By", data.billedBy)}
-          {partyBlock("Billed To", data.billedTo)}
+          {partyBlock(sellerTitle, data.billedBy)}
+          {partyBlock(buyerTitle, data.billedTo)}
         </View>
 
         {(data.studioName || data.bookingDate || data.durationLabel) ? (
@@ -424,7 +479,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
             <Text style={[styles.th, styles.colSac]}>SAC</Text>
             <Text style={[styles.th, styles.colQty]}>Qty</Text>
             <Text style={[styles.th, styles.colRate]}>Rate</Text>
-            <Text style={[styles.th, styles.colAmount]}>Taxable Value</Text>
+            <Text style={[styles.th, styles.colAmount]}>{isSupply ? "Taxable Value" : "Amount"}</Text>
           </View>
           {data.lineItems.map((item, index) => (
             <View key={`${item.description}-${index}`} style={styles.tableRow}>
@@ -432,7 +487,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
                 <Text style={styles.td}>{item.description}</Text>
                 {item.subText ? <Text style={styles.muted}>{item.subText}</Text> : null}
               </View>
-              <Text style={[styles.td, styles.colSac]}>{item.sac || DEFAULT_SAC_CODE}</Text>
+              <Text style={[styles.td, styles.colSac]}>{item.sac || data.sac?.code || "-"}</Text>
               <Text style={[styles.td, styles.colQty]}>{item.quantity ?? "-"}</Text>
               <Text style={[styles.td, styles.colRate]}>{item.rate != null ? money(item.rate) : "-"}</Text>
               <Text style={[styles.td, styles.colAmount]}>{money(item.taxableValue)}</Text>
@@ -443,10 +498,10 @@ const InvoiceDocument = (data: InvoicePDFData) => {
         <View style={styles.totalsWrap} wrap={false}>
           <View style={styles.totals}>
             <View style={styles.totalRow}>
-              <Text style={styles.value}>Taxable Amount</Text>
+              <Text style={styles.value}>{isSupply ? "Taxable Amount" : "Amount"}</Text>
               <Text style={styles.value}>{money(data.amount)}</Text>
             </View>
-            {showTax ? (
+            {showTax && data.gst ? gstTotals(tax, data.gst) : showTax ? (
               <>
                 {tax.igstAmount > 0 ? (
                   <View style={styles.totalRow}>
@@ -484,6 +539,12 @@ const InvoiceDocument = (data: InvoicePDFData) => {
           <Text style={styles.valueBold}>Amount in Words</Text>
           <Text style={styles.value}>Rupees {numberToWordsINR(data.totalAmount)} Only</Text>
         </View>
+
+        {onBehalfOf ? (
+          <View style={styles.section} wrap={false}>
+            <Text style={styles.valueBold}>Issued by ContCave as authorised representative of {onBehalfOf}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.notes} wrap={false}>
           <Text style={styles.sectionTitle}>Terms and Notes</Text>

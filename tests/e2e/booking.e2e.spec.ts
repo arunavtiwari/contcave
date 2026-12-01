@@ -34,7 +34,7 @@ async function selectBookableSlot(page: Page) {
 function postPayment(page: Page, data: Record<string, unknown>) {
   return page.request.post("/api/payments/cashfree/process", {
     headers: { Origin: new URL(page.url()).origin },
-    data: { selectedAddons: [], instantBooking: true, ...data },
+    data: { selectedAddons: [], instantBooking: true, customerStateCode: "07", ...data },
   });
 }
 
@@ -52,6 +52,9 @@ test("a customer pays for a studio and the server refuses duplicate, over-quanti
 
   const summary = page.getByTestId("booking-summary-modal");
   await expect(summary).toBeVisible();
+  await summary.getByLabel("Number of people").fill("2");
+  await summary.locator("#customerState").fill("Delhi");
+  await summary.locator("#customerState").press("Enter");
   await summary.locator('input[type="checkbox"]').last().check();
   await summary.getByTestId("booking-summary-modal-primary-action").click();
   await completeCashfreeCheckout(page);

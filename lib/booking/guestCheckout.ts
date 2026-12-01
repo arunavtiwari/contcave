@@ -8,7 +8,7 @@ export type GuestBuyerInput = {
     name: string;
     phone: string;
     email: string;
-    billing?: { companyName: string; gstin: string; billingAddress: string } | null;
+    billing?: { companyName: string; gstin: string; billingAddress: string; stateCode: string } | null;
 };
 
 export type GuestBuyer = {
@@ -68,14 +68,18 @@ export async function resolveGuestBuyer(input: GuestBuyerInput): Promise<GuestBu
         const gstin = input.billing.gstin.trim().toUpperCase();
         const existing = await prisma.billingDetails.findFirst({
             where: { userId: user.id, gstin },
-            select: { id: true },
+            select: { id: true, stateCode: true },
         });
+        if (existing && !existing.stateCode) {
+            await prisma.billingDetails.update({ where: { id: existing.id }, data: { stateCode: input.billing.stateCode } });
+        }
         billingDetailId = existing?.id ?? (await prisma.billingDetails.create({
             data: {
                 userId: user.id,
                 companyName: input.billing.companyName.trim(),
                 gstin,
                 billingAddress: input.billing.billingAddress.trim(),
+                stateCode: input.billing.stateCode,
                 isDefault: false,
             },
             select: { id: true },

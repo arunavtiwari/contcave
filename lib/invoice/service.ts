@@ -4,8 +4,8 @@ import {
   Prisma,
 } from "@prisma/client";
 
-import { ARKANET_VENTURES_GST, DEFAULT_SAC_CODE, GST_RATE, PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
-import { GST_STATE_NAMES_BY_CODE, isValidGstStateCode } from "@/constants/gstStateCodes";
+import { ARKANET_VENTURES_GST, DEFAULT_SAC_CODE, GST_RATE, PLATFORM_COMMISSION_PERCENT, RENTING_SAC } from "@/constants/gst";
+import { GST_STATE_NAMES_BY_CODE } from "@/constants/gstStateCodes";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
@@ -20,7 +20,19 @@ import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
-import { CUSTOMER_INVOICE_TYPES, invoiceableTransactionWhere, invoiceCoveredTransactionIds } from "./documentTypes";
+import { customerBilling, customerParty, v2CustomerParty } from "./customerSnapshot";
+import { formatDocumentNumber } from "./documentNumber";
+import { CUSTOMER_INVOICE_TYPES, invoiceableTransactionWhere, invoiceCoveredTransactionIds, paymentLineLabel } from "./documentTypes";
+import { getFinancialYear } from "./financialYear";
+import { isV2 } from "./flow";
+import {
+  assertPropertyStateCode,
+  assertValidGstin,
+  getArkanetParty,
+  gstDocumentContext,
+  resolveDocumentSeller,
+  supplierStatement,
+} from "./gstDocument";
 import { inclusiveTaxBreakup } from "./inclusiveTaxBreakup";
 import {
   monthlyBillableReservationWhere,
@@ -31,13 +43,14 @@ import {
 } from "./monthlyOwnerScope";
 import { generateInvoicePDFBlob, InvoiceLineItem, InvoiceParty, InvoicePDFData, InvoiceTaxBreakup } from "./pdfBlob";
 import { reconcileLineItems } from "./reconcileLineItems";
+import { allocateDocumentNumber, isSellerSeriesCode } from "./sellerSeries";
+import { normalizeGstin } from "./sellerSnapshot";
+import { isIntraState } from "./taxHead";
 
 const IST_TIME_ZONE = "Asia/Kolkata";
 const MAX_RETRY_COUNT = 5;
 const DELIVERY_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const MAX_GST_INVOICE_NUMBER_LENGTH = 16;
 const BOOKING_END_INVOICE_SWEEP_DAYS = 7;
 const CUSTOMER_INVOICE_LOCK_LEASE_MS = 5 * 60 * 1000;
 const CUSTOMER_INVOICE_LOCK_WAIT_MS = 30_000;
@@ -134,14 +147,6 @@ function memoize<T>(load: () => T): () => T {
   return () => (loaded ??= { value: load() }).value;
 }
 
-function paymentLineLabel(txn: { purpose: string; metadata: Prisma.JsonValue }) {
-  if (txn.purpose === "EXTENSION") return "Session extension";
-  if (txn.purpose === "ADDITIONAL_CHARGE") {
-    return (txn.metadata as { type?: string } | null)?.type === "DAMAGE" ? "Damage charge" : "Additional services";
-  }
-  return "Studio booking";
-}
-
 async function loadInvoiceTransactions(ids: string[]) {
   const transactions = await prisma.transaction.findMany({
     where: { id: { in: ids } },
@@ -173,51 +178,10 @@ type MonthPeriod = {
   key: string;
 };
 
-type BillingSnapshot = {
-  id?: string;
-  companyName: string;
-  gstin: string;
-  billingAddress: string;
-};
-
 const e2eAttachmentCache = new Map<string, AttachmentInput>();
 
 function roundMoney(value: number) {
   return Number((Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2));
-}
-
-function normalizeGstin(value: string | null | undefined) {
-  return value?.trim().toUpperCase().replace(/\s+/g, "") || "";
-}
-
-function assertValidGstin(value: string | null | undefined, label: string) {
-  const gstin = normalizeGstin(value);
-  if (!GSTIN_PATTERN.test(gstin)) {
-    throw new Error(`${label} GSTIN is missing or malformed`);
-  }
-  if (!isValidGstStateCode(gstin.slice(0, 2))) {
-    throw new Error(`${label} GSTIN has an invalid state code`);
-  }
-  return gstin;
-}
-
-function assertPropertyStateCode(value: string | null | undefined) {
-  const code = value?.trim();
-  if (!isValidGstStateCode(code)) {
-    throw new Error("Listing property GST state code is missing or invalid; backfill it before invoice generation");
-  }
-  return code as string;
-}
-
-function parseBillingSnapshot(value: Prisma.JsonValue | null | undefined): BillingSnapshot | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const snapshot = value as Record<string, unknown>;
-  const companyName = typeof snapshot.companyName === "string" ? snapshot.companyName.trim() : "";
-  const gstin = typeof snapshot.gstin === "string" ? snapshot.gstin.trim().toUpperCase() : "";
-  const billingAddress = typeof snapshot.billingAddress === "string" ? snapshot.billingAddress.trim() : "";
-  const id = typeof snapshot.id === "string" ? snapshot.id : undefined;
-  if (!companyName || !gstin || !billingAddress) return null;
-  return { id, companyName, gstin, billingAddress };
 }
 
 function calculateTaxBreakup(taxableValueInput: number, supplierGstinInput: string, posStateCode: string): InvoiceTaxBreakup {
@@ -312,18 +276,6 @@ function formatDateIST(value: Date) {
   }).format(value);
 }
 
-function getFinancialYear(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: IST_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(date);
-  const year = Number(parts.find((part) => part.type === "year")?.value);
-  const month = Number(parts.find((part) => part.type === "month")?.value);
-  const start = month >= 4 ? year : year - 1;
-  return `${start}-${String(start + 1).slice(-2)}`;
-}
-
 function getMonthKey(date: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: IST_TIME_ZONE,
@@ -385,6 +337,7 @@ async function seriesCodeOwners(code: string) {
 }
 
 async function seriesCodeUsedByAnotherOwner(code: string, ownerId: string) {
+  if (await isSellerSeriesCode(code)) return true;
   const owners = await seriesCodeOwners(code);
   return !owners.has(ownerId) && owners.size > 0;
 }
@@ -405,22 +358,6 @@ async function ownerSeriesCode(ownerId: string): Promise<string> {
     }
   }
   throw new Error("Could not allocate a unique invoice series for this owner");
-}
-
-function formatInvoiceNumber(params: {
-  documentType: InvoiceDocumentType;
-  series: string;
-  financialYear: string;
-  sequence: number;
-}) {
-  const [fyStartRaw, fyEndRaw] = params.financialYear.split("-");
-  const fyShort = `${fyStartRaw.slice(-2)}${fyEndRaw}`;
-  const seq = String(params.sequence).padStart(3, "0");
-  const invoiceNumber = `${params.series}-${fyShort}-${seq}`;
-  if (invoiceNumber.length > MAX_GST_INVOICE_NUMBER_LENGTH) {
-    throw new Error(`Invoice number ${invoiceNumber} exceeds ${MAX_GST_INVOICE_NUMBER_LENGTH} characters`);
-  }
-  return invoiceNumber;
 }
 
 async function allocateInvoiceNumber(tx: TxClient, params: {
@@ -454,12 +391,7 @@ async function allocateInvoiceNumber(tx: TxClient, params: {
 
   return {
     sequence,
-    invoiceNumber: formatInvoiceNumber({
-      documentType: params.documentType,
-      series,
-      financialYear: params.financialYear,
-      sequence,
-    }),
+    documentNumber: formatDocumentNumber(series, params.financialYear, sequence),
   };
 }
 
@@ -503,18 +435,6 @@ async function createInvoiceWithIdempotency(params: {
       throw error;
     }
   });
-}
-
-function getArkanetParty(): InvoiceParty {
-  return {
-    name: "ContCave",
-    legalName: ARKANET_VENTURES_GST.companyName,
-    address: ARKANET_VENTURES_GST.address,
-    phone: "7800000930",
-    email: "info@contcave.com",
-    gstin: ARKANET_VENTURES_GST.gstin,
-    label: "By Arkanet Ventures LLP",
-  };
 }
 
 function actualLocationLabel(value: Prisma.JsonValue | null | undefined) {
@@ -762,29 +682,33 @@ export class InvoiceService {
     const reservation = first.reservation;
     const listing = reservation.listing;
     const owner = listing.user;
-    const billingSnapshot = parseBillingSnapshot(reservation.billingSnapshot);
-    const billing = billingSnapshot || reservation.billingDetail || null;
+    const billing = customerBilling(reservation);
 
-    const studioHasGst = recordedGstOwner(transactions) === "STUDIO";
-    const studioPayment = studioHasGst ? decryptOwnerGstProfile(owner.paymentDetails) : null;
-    const studioGstin = studioHasGst ? assertValidGstin(studioPayment?.gstin, "Studio") : null;
-    const supplierGstin = studioGstin || assertValidGstin(ARKANET_VENTURES_GST.gstin, "ContCave");
+    const location = actualLocationLabel(listing.actualLocation);
+    const v2Seller = isV2(reservation) ? await resolveDocumentSeller(reservation, owner, location || listing.locationValue) : null;
+    const studioHasGst = (v2Seller ? v2Seller.type : recordedGstOwner(transactions)) === "STUDIO";
     const propertyStateCode = assertPropertyStateCode(listing.propertyStateCode);
     const documentType: InvoiceDocumentType = studioHasGst
       ? "CUSTOMER_STUDIO_TAX_INVOICE"
       : "CUSTOMER_ARKANET_TAX_INVOICE";
-    const financialYear = getFinancialYear(new Date());
+    const issuedAt = new Date();
+    const financialYear = getFinancialYear(issuedAt);
     const totalAmount = roundMoney(
       transactions.length === 1 ? first.amount || reservation.totalPrice : transactions.reduce((sum, txn) => sum + txn.amount, 0)
     );
-    const intraState = supplierGstin.slice(0, 2) === propertyStateCode;
+    const gst =v2Seller ? gstDocumentContext(v2Seller, propertyStateCode) : null;
+
+    const legacyStudioSeller = studioHasGst && !v2Seller;
+    const studioPayment = legacyStudioSeller ? decryptOwnerGstProfile(owner.paymentDetails) : null;
+    const studioGstin = legacyStudioSeller ? assertValidGstin(studioPayment?.gstin, "Studio") : null;
+    const supplierGstin = v2Seller?.gstin || studioGstin || assertValidGstin(ARKANET_VENTURES_GST.gstin, "ContCave");
+    const intraState = gst ? isIntraState(gst.taxHead) : supplierGstin.slice(0, 2) === propertyStateCode;
     const taxBreakup = inclusiveTaxBreakup(totalAmount, intraState);
     const amount = taxBreakup.taxableValue;
     const gstAmount = taxBreakup.totalTax;
-    const issuedAt = new Date();
-    const location = actualLocationLabel(listing.actualLocation);
+    const sac = gst ? RENTING_SAC : { code: DEFAULT_SAC_CODE };
 
-    const billedBy: InvoiceParty = studioHasGst
+    const billedBy: InvoiceParty = v2Seller?.party ?? (legacyStudioSeller
       ? {
         name: studioPayment?.companyName || owner.name || "Studio Partner",
         legalName: studioPayment?.companyName || owner.name || "Studio Partner",
@@ -794,12 +718,12 @@ export class InvoiceService {
         gstin: studioGstin,
         label: "Generated via ContCave",
       }
-      : getArkanetParty();
+      : getArkanetParty());
 
     const lineItemFor = (txn: CustomerInvoiceTransaction, taxable: number): InvoiceLineItem => ({
       description: paymentLineLabel(txn),
       subText: `${listing.title} processed via ContCave`,
-      sac: DEFAULT_SAC_CODE,
+      sac: sac.code,
       quantity: "1",
       rate: taxable,
       taxableValue: taxable,
@@ -822,24 +746,15 @@ export class InvoiceService {
       ? [`Adjusted against the advance received under receipt voucher${receipts.length > 1 ? "s" : ""} ${receipts.map((receipt) => receipt.voucherNumber).join(", ")}. Balance payable: nil.`]
       : [];
 
-    const billedTo: InvoiceParty = billing
-      ? {
-        name: billing.companyName,
-        legalName: billing.companyName,
-        address: billing.billingAddress,
-        gstin: billing.gstin,
-        email: deliverableEmail(first.user.email),
-      }
-      : {
-        name: first.user.name || deliverableEmail(first.user.email) || "Customer",
-        email: deliverableEmail(first.user.email),
-      };
+    const billedTo = v2Seller ? v2CustomerParty(reservation, first.user) : customerParty(billing, first.user);
 
     const pdfData: InvoicePDFData = {
       documentType,
       invoiceNumber: "",
       invoiceDate: issuedAt,
-      placeOfSupply: placeOfSupply(listing.actualLocation, listing.locationValue, propertyStateCode),
+      placeOfSupply: gst ? null : placeOfSupply(listing.actualLocation, listing.locationValue, propertyStateCode),
+      gst: gst?.pdf,
+      sac,
       paymentMode: "Collected via ContCave",
       bookingId: reservation.bookingId,
       studioName: listing.title,
@@ -854,7 +769,9 @@ export class InvoiceService {
       totalAmount,
       notes: [
         ...advanceNote,
-        ...(studioHasGst
+        ...(v2Seller?.type === "STUDIO"
+          ? supplierStatement(v2Seller)
+          : studioHasGst
           ? [
             `This invoice is issued by ${billedBy.legalName || billedBy.name}, generated through the ContCave platform on the studio's behalf.`,
             "Place of supply is based on the studio location for services related to immovable property.",
@@ -870,20 +787,23 @@ export class InvoiceService {
       ],
     };
 
-    const seriesCode = studioHasGst ? await ownerSeriesCode(owner.id) : undefined;
+    const seriesCode = legacyStudioSeller ? await ownerSeriesCode(owner.id) : undefined;
     const invoice = await createInvoiceWithIdempotency({
       idempotencyKey,
       create: async (tx) => {
-      const allocated = await allocateInvoiceNumber(tx, {
-        documentType,
-        financialYear,
-        ownerId: studioHasGst ? owner.id : null,
-        ownerSeriesCode: seriesCode,
-      });
+      const allocated = v2Seller
+        ? await allocateDocumentNumber(tx, { kind: "TAX_INVOICE", seller: v2Seller, financialYear })
+        : await allocateInvoiceNumber(tx, {
+          documentType,
+          financialYear,
+          ownerId: studioHasGst ? owner.id : null,
+          ownerSeriesCode: seriesCode,
+        });
 
       return await tx.invoice.create({
         data: {
-          invoiceNumber: allocated.invoiceNumber,
+          ...gst?.stored,
+          invoiceNumber: allocated.documentNumber,
           userId: first.userId,
           reservationId: reservation.id,
           transactionId: first.id,
@@ -1148,6 +1068,7 @@ export class InvoiceService {
         ? `${GST_STATE_NAMES_BY_CODE[ownerGstinForCommission!.slice(0, 2)]} (${ownerGstinForCommission!.slice(0, 2)})`
         : owner.location || "India",
       billingPeriod,
+      sac: { code: DEFAULT_SAC_CODE },
       billedBy: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? getArkanetParty() : ownerParty,
       billedTo: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? ownerParty : getArkanetParty(),
       lineItems,
@@ -1183,7 +1104,7 @@ export class InvoiceService {
 
       return await tx.invoice.create({
         data: {
-          invoiceNumber: allocated.invoiceNumber,
+          invoiceNumber: allocated.documentNumber,
           userId: ownerId,
           amount,
           gstAmount,

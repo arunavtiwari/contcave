@@ -69,7 +69,7 @@ describe("booking tabs", () => {
     });
 
     it("gives admins every tab and keeps their row actions", () => {
-        expect(bookingTabsFor(UserRole.ADMIN).map((tab) => tab.key)).toEqual(["bookings", "ownerInvoices", "vouchers", "payouts", "failures", "audit"]);
+        expect(bookingTabsFor(UserRole.ADMIN).map((tab) => tab.key)).toEqual(["bookings", "ownerInvoices", "vouchers", "payouts", "damageClaims", "failures", "audit"]);
         expect(bookingTabFor(UserRole.ADMIN, "audit")).toBe("audit");
         expect(bookingTabFor(UserRole.ADMIN, "nonsense")).toBe("bookings");
         expect(showsBookingDownloads(UserRole.ADMIN)).toBe(false);
