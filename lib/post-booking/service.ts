@@ -146,7 +146,7 @@ function isUniqueConstraintError(error: unknown) {
 async function paymentDocumentTarget(txnId: string) {
   const txn = await prisma.transaction.findUnique({
     where: { id: txnId },
-    select: { purpose: true, metadata: true, reservation: { select: { status: true, invoiceFlow: true } } },
+    select: { purpose: true, metadata: true, reservation: { select: { status: true, cancelledAt: true, invoiceFlow: true } } },
   });
   if (!txn?.reservation) throw new Error("Payment has no reservation");
   return { reservation: txn.reservation, isV2Damage: isV2DamagePayment(txn.reservation, txn) };

@@ -68,13 +68,13 @@ type VoucherTransaction = Prisma.TransactionGetPayload<{ include: typeof voucher
 
 type V2Voucher = { seller: DocumentSeller; gst: GstDocumentContext; tax: InvoiceTaxBreakup };
 
-async function v2VoucherContext(transaction: VoucherTransaction): Promise<V2Voucher | null> {
+async function v2VoucherContext(transaction: VoucherTransaction, amount: number): Promise<V2Voucher | null> {
   const reservation = transaction.reservation;
   if (!reservation || !isV2(reservation)) return null;
   const listing = reservation.listing;
   const seller = await resolveDocumentSeller(reservation, listing.user, listing.locationValue);
   const gst = gstDocumentContext(seller, assertPropertyStateCode(listing.propertyStateCode));
-  return { seller, gst, tax: inclusiveTaxFor(transaction.amount, gst.taxHead) };
+  return { seller, gst, tax: inclusiveTaxFor(amount, gst.taxHead) };
 }
 
 /** V2 vouchers print on the shared tax-document layout, in the real seller's name with the GST on the amount. */
@@ -174,6 +174,28 @@ async function renderDamageReceipt(data: VoucherPdfData, seller: DocumentSeller,
     paymentRef: data.paymentRef ?? null,
   });
   return Buffer.from(await (await generateInvoicePDFBlob(pdfData)).arrayBuffer());
+}
+
+/** One refund from one payment: several partial refunds of a payment each get their own voucher, idempotent per Cashfree refund id. */
+export type VoucherRefund = { refundId: string; amount: number };
+
+function storedRefund(metadata: Prisma.JsonValue | null | undefined, amount: number): VoucherRefund | null {
+  const refundId = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata.refundId : null;
+  return typeof refundId === "string" ? { refundId, amount } : null;
+}
+
+/** The refund voucher already issued for a payment, if any: a payment refunded in full before partial refunds existed has one, keyed by the payment alone. */
+async function issuedRefundOf(transactionId: string): Promise<VoucherRefund | null> {
+  const voucher = await prisma.paymentVoucher.findFirst({
+    where: { voucherType: "REFUND_VOUCHER", transactionId },
+    orderBy: { createdAt: "desc" },
+    select: { metadata: true, amount: true },
+  });
+  return voucher ? storedRefund(voucher.metadata, voucher.amount) : null;
+}
+
+function voucherKey(voucherType: PaymentVoucherType, transactionId: string, refund: VoucherRefund | null) {
+  return refund ? `${voucherType}:${transactionId}:${refund.refundId}` : `${voucherType}:${transactionId}`;
 }
 
 const VOUCHER_TITLES: Record<PaymentVoucherType, string> = {
@@ -403,8 +425,9 @@ export class PaymentVoucherService {
     return await this.retryVoucherEmail(voucher.id);
   }
 
-  static async ensureRefundVoucherForTransaction(transactionIdInput: string, reason?: string | null): Promise<VoucherResult> {
-    return await this.ensureVoucherForTransaction(transactionIdInput, "REFUND_VOUCHER", reason || undefined);
+  /** Without `refund`, the payment's latest refund voucher (or, for an old full refund, its only one). */
+  static async ensureRefundVoucherForTransaction(transactionIdInput: string, reason?: string | null, refund?: VoucherRefund): Promise<VoucherResult> {
+    return await this.ensureVoucherForTransaction(transactionIdInput, "REFUND_VOUCHER", reason || undefined, refund);
   }
 
   /** Plan section 6: a paid V2 damage charge gets a damage receipt (no GST) instead of a receipt voucher. */
@@ -416,12 +439,13 @@ export class PaymentVoucherService {
   private static async ensureVoucherForTransaction(
     transactionIdInput: string,
     voucherType: PaymentVoucherType,
-    reason?: string
+    reason?: string,
+    refundInput?: VoucherRefund
   ): Promise<VoucherResult> {
     const transactionId = assertObjectId(transactionIdInput, "transactionId");
-    const existing = await prisma.paymentVoucher.findUnique({
-      where: { idempotencyKey: `${voucherType}:${transactionId}` },
-    });
+    const refund = voucherType === "REFUND_VOUCHER" ? refundInput ?? await issuedRefundOf(transactionId) : null;
+    const idempotencyKey = voucherKey(voucherType, transactionId, refund);
+    const existing = await prisma.paymentVoucher.findUnique({ where: { idempotencyKey } });
     if (existing?.voucherUrl && existing.storedAt) {
       return { voucher: existing, attachment: await downloadVoucherAttachment(existing) };
     }
@@ -436,13 +460,14 @@ export class PaymentVoucherService {
     if (voucherType !== "REFUND_VOUCHER" && transaction.status !== "SUCCESS" && transaction.status !== "REFUNDED") {
       throw new Error("Cannot create a receipt voucher for a payment that was never received");
     }
-    if (voucherType === "REFUND_VOUCHER" && transaction.status !== "REFUNDED") {
+    const refunded = refund ? (transaction.refundedAmount ?? 0) + 0.005 >= refund.amount : transaction.status === "REFUNDED";
+    if (voucherType === "REFUND_VOUCHER" && !refunded) {
       throw new Error("Cannot create a refund voucher before the transaction is refunded");
     }
 
+    const amount = refund?.amount ?? transaction.amount;
     const issuedAt = new Date();
     const financialYear = getFinancialYear(issuedAt);
-    const idempotencyKey = `${voucherType}:${transaction.id}`;
     const linkedVoucher = voucherType === "REFUND_VOUCHER"
       ? await prisma.paymentVoucher.findFirst({
         where: { voucherType: "RECEIPT_VOUCHER", transactionId },
@@ -451,7 +476,7 @@ export class PaymentVoucherService {
       : null;
 
     const damageSeller = voucherType === "DAMAGE_RECEIPT" ? await damageReceiptSeller(transaction) : null;
-    const v2 = damageSeller ? null : await v2VoucherContext(transaction);
+    const v2 = damageSeller ? null : await v2VoucherContext(transaction, amount);
     const seriesSeller = damageSeller ?? v2?.seller;
 
     const voucher = await createVoucherWithIdempotency({
@@ -469,7 +494,7 @@ export class PaymentVoucherService {
             reservationId: transaction.reservationId,
             transactionId: transaction.id,
             linkedVoucherId: linkedVoucher?.id || null,
-            amount: transaction.amount,
+            amount,
             voucherUrl: "",
             voucherType,
             financialYear,
@@ -483,6 +508,7 @@ export class PaymentVoucherService {
               cfOrderId: transaction.cfOrderId,
               cfPaymentId: transaction.cfPaymentId,
               reason: reason || transaction.description || null,
+              refundId: refund?.refundId ?? null,
             } as Prisma.InputJsonObject,
           },
         });
@@ -499,7 +525,7 @@ export class PaymentVoucherService {
       bookingDate: booking.date,
       bookingTime: formatBookingTime(booking.startTime, booking.endTime),
       paymentRef: transaction.cfPaymentId || transaction.cfOrderId || transaction.cfTxnRef || transaction.id,
-      amount: transaction.amount,
+      amount,
       note: reason,
     } satisfies VoucherPdfData;
 
@@ -585,7 +611,7 @@ export class PaymentVoucherService {
     if (voucher.retryCount >= MAX_RETRY_COUNT) throw new Error("Receipt/refund email retry limit reached");
     if (!voucher.voucherUrl) {
       if (!voucher.transactionId) throw new Error("Receipt/refund PDF is not stored and cannot be regenerated");
-      await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType);
+      await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType, undefined, storedRefund(voucher.metadata, voucher.amount) ?? undefined);
       return await this.retryVoucherEmail(voucher.id);
     }
     if (!deliverableEmail(voucher.user.email)) {

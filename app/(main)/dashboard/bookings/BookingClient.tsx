@@ -8,12 +8,14 @@ import { toast } from "sonner";
 
 import { loadBookingsPageAction } from "@/app/actions/dashboardListActions";
 import {
+  cancelBookingAction,
   createChargePaymentLinkAction,
   createExtensionPaymentLinkAction,
   deleteReservationAction,
-  updateReservationAction
+  getCancellationQuoteAction,
 } from "@/app/actions/reservationActions";
 import ListingCard from "@/components/listing/ListingCard";
+import CancelBookingModal from "@/components/modals/CancelBookingModal";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
@@ -21,7 +23,6 @@ import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
-import { openWhatsAppSupport } from "@/lib/whatsapp/whatsappSupport";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
 
@@ -38,39 +39,14 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
   const bookings = useInfiniteList({ initial: firstPage, loadPage: loadBookingsPage, followInitial: true });
   const reservations = bookings.list.items;
   const [deletingId, setDeletingId] = useState("");
-  const [isModalOpen, setModalOpen] = useState(false);
-  const [modalAction, setModalAction] = useState<"cancel" | "delete" | "">("");
   const [selectedId, setSelectedId] = useState("");
-  const [isRefundOpen, setRefundOpen] = useState(false);
-  const [refundReservationId, setRefundReservationId] = useState<string>("");
+  const [cancellingId, setCancellingId] = useState("");
   const bookingDetail = useReservationDetail(linkedReservation);
 
-  const resetModal = useCallback(() => {
-    setModalOpen(false);
-    setModalAction("");
-    setSelectedId("");
-  }, []);
-
-  const handleCancelModal = useCallback((id: string) => {
-    setSelectedId(id);
-    setModalAction("cancel");
-    setModalOpen(true);
-  }, []);
-
-  const handleDeleteModal = useCallback((id: string) => {
-    setSelectedId(id);
-    setModalAction("delete");
-    setModalOpen(true);
-  }, []);
-
-  const handleRefundContact = useCallback(() => {
-    const r = reservations.find((x) => x.id === refundReservationId);
-    const studio = r?.listing?.title || "the studio";
-    const rid = r?.bookingId || refundReservationId;
-    const msg = `Hi ContCave team, I cancelled my booking for ${studio}. Reservation ID: RID. Please help with refund.`;
-    openWhatsAppSupport(msg.replace("RID", rid));
-    setRefundOpen(false);
-  }, [reservations, refundReservationId]);
+  const resetModal = useCallback(() => setSelectedId(""), []);
+  const handleDeleteModal = useCallback((id: string) => setSelectedId(id), []);
+  const handleCancelBooking = useCallback((reservation: SafeReservation) => setCancellingId(reservation.id), []);
+  const loadCancellationQuote = useCallback(() => getCancellationQuoteAction({ reservationId: cancellingId, kind: "CUSTOMER" }), [cancellingId]);
 
   const onChat = useCallback((id: string) => {
     window.open(`/dashboard/chat/${id}`, "_blank");
@@ -88,47 +64,25 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
     else toast.error(res.error || "Unable to open payment link");
   }, []);
 
-  const handleConfirmAction = useCallback(() => {
+  const handleConfirmDelete = useCallback(() => {
     if (!selectedId) return toast.error("No reservation selected.");
-
-    if (modalAction === "cancel") {
-      setDeletingId(selectedId);
-      updateReservationAction({ reservationId: selectedId, status: "CANCELLED" })
-        .then((res: { success?: boolean; error?: string }) => {
-          if (res.success) {
-            toast.success("Reservation cancelled", { id: "Reservation_Cancelled" });
-            setRefundReservationId(selectedId);
-            setRefundOpen(true);
-            router.refresh();
-          } else toast.error(res.error || "Something went wrong cancelling the reservation.", { id: "Reservation_Error_2" });
-        })
-        .catch((error: unknown) => {
-          const msg = error instanceof Error ? error.message : "Something went wrong cancelling the reservation.";
-          toast.error(msg, { id: "Reservation_Error_2" });
-        })
-        .finally(() => {
-          setDeletingId("");
-          resetModal();
-        });
-    } else if (modalAction === "delete") {
-      setDeletingId(selectedId);
-      deleteReservationAction({ reservationId: selectedId })
-        .then((res: { success?: boolean; error?: string }) => {
-          if (res.success) {
-            toast.info("Reservation deleted", { id: "Reservation_Deleted" });
-            router.refresh();
-          } else toast.error(res.error || "Something went wrong deleting the reservation.", { id: "Reservation_Error_1" });
-        })
-        .catch((error: unknown) => {
-          const msg = error instanceof Error ? error.message : "Something went wrong deleting the reservation.";
-          toast.error(msg, { id: "Reservation_Error_1" });
-        })
-        .finally(() => {
-          setDeletingId("");
-          resetModal();
-        });
-    }
-  }, [modalAction, selectedId, router, resetModal]);
+    setDeletingId(selectedId);
+    deleteReservationAction({ reservationId: selectedId })
+      .then((res: { success?: boolean; error?: string }) => {
+        if (res.success) {
+          toast.info("Reservation deleted", { id: "Reservation_Deleted" });
+          router.refresh();
+        } else toast.error(res.error || "Something went wrong deleting the reservation.", { id: "Reservation_Error_1" });
+      })
+      .catch((error: unknown) => {
+        const msg = error instanceof Error ? error.message : "Something went wrong deleting the reservation.";
+        toast.error(msg, { id: "Reservation_Error_1" });
+      })
+      .finally(() => {
+        setDeletingId("");
+        resetModal();
+      });
+  }, [selectedId, router, resetModal]);
 
   return (
     <>
@@ -145,7 +99,7 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
                 Pending {reservation.pendingCharges![0].type === "DAMAGE" ? "damage" : "service"} charge: Rs. {reservation.pendingCharges![0].totalAmount}
               </Button>
             )}
-            <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onCancel={handleCancelModal} onChat={onChat} onDelete={handleDeleteModal} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost={false} />
+            <ListingCard data={reservation.listing} reservation={reservation} actionId={reservation.id} onCancelBooking={handleCancelBooking} onChat={onChat} onDelete={handleDeleteModal} onShowInfo={bookingDetail.show} disabled={deletingId === reservation.id} currentUser={currentUser} allowScale={false} isHost={false} />
           </div>
         ))}
       </div>
@@ -153,22 +107,16 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
 
       <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} />
 
-      {isModalOpen && (
-        <Modal isOpen={isModalOpen} onCloseAction={() => !deletingId && setModalOpen(false)} onSubmitAction={handleConfirmAction} title={modalAction === "cancel" ? "Cancel Reservation" : "Delete Reservation"} body={<p className="text-center">Are you sure you want to {modalAction === "cancel" ? "cancel" : "delete"} this reservation?</p>} actionLabel={modalAction === "cancel" ? "Cancel Reservation" : "Delete Reservation"} />
+      {selectedId && (
+        <Modal isOpen onCloseAction={() => !deletingId && resetModal()} onSubmitAction={handleConfirmDelete} title="Delete reservation" body={<p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel="Delete reservation" />
       )}
 
-      {isRefundOpen && (
-        <Modal
-          isOpen={isRefundOpen}
-          onCloseAction={() => setRefundOpen(false)}
-          onSubmitAction={handleRefundContact}
-          title="Booking cancelled"
-          body={(() => {
-            const r = reservations.find((x) => x.id === refundReservationId);
-            const studioName = r?.listing?.title || "this studio";
-            return <div className="space-y-4"><p>We&apos;re sorry to hear you couldn&apos;t go ahead with your booking at {studioName}.</p><p>Refunds are handled by the ContCave team according to the booking policy. Tap below to contact support so they can review and record the refund outcome.</p></div>;
-          })()}
-          actionLabel="Contact Support on WhatsApp"
+      {cancellingId && (
+        <CancelBookingModal
+          loadQuote={loadCancellationQuote}
+          confirm={() => cancelBookingAction({ reservationId: cancellingId, kind: "CUSTOMER" })}
+          onClose={() => setCancellingId("")}
+          onCancelled={() => { setCancellingId(""); router.refresh(); }}
         />
       )}
     </>

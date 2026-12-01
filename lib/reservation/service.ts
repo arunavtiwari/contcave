@@ -19,17 +19,19 @@ import {
     sendReservationRejectedCustomer,
 } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
-import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
+import { CUSTOMER_DOCUMENT_TYPES } from "@/lib/invoice/documentTypes";
 import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { CANCELLATION_COMMISSION, type CommissionRule } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { payoutGstOwner } from "@/lib/payout/ownerPayout";
 import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields } from "@/lib/payout/transactionPayout";
 import { gstOwnerFor } from "@/lib/payout/utils";
 import { damageClaimStatusLabel } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
+import { RefundService } from "@/lib/refund/service";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
 import { formatReservationDate, parseReservationEndTimeForDate, parseReservationTimeForDate } from "@/lib/reservation/time";
@@ -72,10 +74,10 @@ const safeReservationInclude = {
     },
     invoices: {
         where: {
-            documentType: { in: CUSTOMER_INVOICE_TYPES },
+            documentType: { in: CUSTOMER_DOCUMENT_TYPES },
             invoiceUrl: { not: "" },
         },
-        select: { id: true, createdAt: true, transactionIds: true, transaction: { select: { purpose: true } } },
+        select: { id: true, createdAt: true, documentType: true, transactionIds: true, transaction: { select: { purpose: true } } },
     },
     paymentVouchers: {
         where: { voucherUrl: { not: "" } },
@@ -181,11 +183,13 @@ async function bookingPayoutData(tx: Prisma.TransactionClient, params: {
     gstProfile: OwnerGstProfile | null;
     transaction: PayoutTransaction;
     completedAt: Date | null;
+    commission?: CommissionRule;
 }): Promise<Prisma.TransactionUncheckedUpdateInput> {
     const fields = await transactionPayoutFields(tx, {
         reservation: params.reservation,
         transaction: params.transaction,
         legacyGstOwner: () => payoutGstOwner(params.transaction, params.gstProfile),
+        commission: params.commission,
     });
     if (!params.completedAt || !params.gstProfile) return fields;
     const payoutDueAt = isV2(params.reservation)
@@ -284,57 +288,7 @@ const GUEST_SET_PASSWORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class ReservationService {
     private static async refundSuccessfulReservationTransactions(reservationId: string, note: string, refundIdPrefix: string) {
-        const txns = await prisma.transaction.findMany({
-            where: {
-                reservationId,
-                status: "SUCCESS",
-            },
-            select: {
-                id: true,
-                amount: true,
-                cfOrderId: true,
-                payoutSplitAt: true,
-            },
-        });
-
-        for (const txn of txns) {
-            if (!txn.cfOrderId) {
-                throw new Error("Cannot refund booking because Cashfree order ID is missing");
-            }
-
-            if (txn.payoutSplitAt) {
-                throw new Error("Cannot automatically refund after owner payout split is configured. Contact support.");
-            }
-
-            const refundId = `${refundIdPrefix}_${txn.id}`;
-            try {
-                await cfCreateRefund({
-                    order_id: txn.cfOrderId,
-                    refund_amount: txn.amount,
-                    refund_id: refundId,
-                    refund_note: note,
-                });
-            } catch (error) {
-                const message = toNotificationError(error);
-                if (!/already|duplicate|exist/i.test(message)) {
-                    throw error;
-                }
-                console.warn("[ReservationService] Treating existing Cashfree refund as success", { refundId, txnId: txn.id });
-            }
-
-            await prisma.transaction.update({
-                where: { id: txn.id },
-                data: {
-                    status: "REFUNDED",
-                    description: note,
-                    payoutDueAt: null,
-                },
-            });
-
-            await PaymentVoucherService.ensureRefundVoucherForTransaction(txn.id, note).catch((error) => {
-                console.error("[ReservationService] Refund voucher generation failed:", toNotificationError(error));
-            });
-        }
+        await RefundService.refund({ reservationId, amount: "ALL", note, refundIdPrefix });
     }
     private static async assertNoConfiguredPayoutSplit(reservationId: string) {
         const txn = await prisma.transaction.findFirst({
@@ -1160,7 +1114,7 @@ export class ReservationService {
                 select: payoutTransactionSelect,
             });
             for (const transaction of transactions) {
-                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: noShowAt });
+                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: noShowAt, commission: CANCELLATION_COMMISSION });
                 await tx.transaction.update({ where: { id: transaction.id }, data: payoutData });
             }
             await tx.reservationSlot.deleteMany({ where: { reservationId } });
@@ -1877,6 +1831,7 @@ export class ReservationService {
             completedAt: r.completedAt?.toISOString() || null,
             noShowAt: r.noShowAt?.toISOString() || null,
             refundRecordedAt: r.refundRecordedAt?.toISOString() || null,
+            cancelledAt: r.cancelledAt?.toISOString() || null,
             pendingExtensionCount: extensionRequests?.filter((item) => item.status === "PENDING_PAYMENT").length || 0,
             pendingChargeCount: additionalCharges?.filter((item) => item.status === "PENDING_PAYMENT").length || 0,
             pendingExtensions: extensionRequests?.map((item) => ({
@@ -1910,6 +1865,7 @@ export class ReservationService {
                 customerInvoices: invoices.map((invoice) => ({
                     id: invoice.id,
                     createdAt: invoice.createdAt,
+                    documentType: invoice.documentType,
                     purpose: invoice.transactionIds.length > 0 ? "BASE_BOOKING" : invoice.transaction?.purpose ?? null,
                 })),
             }),

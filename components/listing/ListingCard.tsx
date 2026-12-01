@@ -61,7 +61,7 @@ interface ListingCardProps {
   onApprove?: (id: string) => void;
   onChat?: (id: string) => void;
   onDelete?: (id: string) => void;
-  onCancel?: (id: string) => void;
+  onCancelBooking?: (reservation: SafeReservation) => void;
   onReject?: (id: string) => void;
   onCheckIn?: (id: string) => void;
   onComplete?: (id: string) => void;
@@ -93,7 +93,7 @@ const ListingCard: React.FC<ListingCardProps> = ({
   onApprove,
   onChat,
   onDelete,
-  onCancel,
+  onCancelBooking,
   onReject,
   onCheckIn,
   onComplete,
@@ -230,7 +230,7 @@ const ListingCard: React.FC<ListingCardProps> = ({
             onApprove={onApprove}
             onChat={onChat}
             onDelete={onDelete}
-            onCancel={onCancel}
+            onCancelBooking={onCancelBooking}
             onReject={onReject}
             onCheckIn={onCheckIn}
             onComplete={onComplete}

@@ -11,15 +11,17 @@ import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendCustomerPaymentInvoice } from "@/lib/email/templates";
+import { UserFacingError } from "@/lib/errors";
 import { decryptOwnerGstProfile, type OwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
 import type { GstOwner } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
-import { isInvoiceEligible, PAYOUT_ELIGIBLE_RESERVATION_STATUSES } from "@/lib/reservation/status";
+import { isInvoiceEligible, settledReservationWhere } from "@/lib/reservation/status";
 import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
+import { FINANCIAL_CREDIT_NOTE_NOTE, isFinancialCreditNote, RECIPIENT_REVERSAL_NOTE } from "./creditNote";
 import { customerBilling, customerParty, v2CustomerParty } from "./customerSnapshot";
 import { formatDocumentNumber } from "./documentNumber";
 import { CUSTOMER_INVOICE_TYPES, invoiceableTransactionWhere, invoiceCoveredTransactionIds, paymentLineLabel } from "./documentTypes";
@@ -30,6 +32,7 @@ import {
   assertValidGstin,
   getArkanetParty,
   gstDocumentContext,
+  inclusiveTaxFor,
   resolveDocumentSeller,
   supplierStatement,
 } from "./gstDocument";
@@ -69,6 +72,16 @@ const customerInvoiceTransactionInclude = {
 
 type CustomerInvoiceTransaction = Prisma.TransactionGetPayload<{ include: typeof customerInvoiceTransactionInclude }>;
 
+const creditNoteInvoiceInclude = {
+  user: true,
+  reservation: {
+    include: {
+      billingDetail: true,
+      listing: { include: { user: { select: { phone: true, email: true } } } },
+    },
+  },
+} satisfies Prisma.InvoiceInclude;
+
 type CustomerInvoiceBatch = { transactions: CustomerInvoiceTransaction[]; isFinal: boolean };
 
 type CustomerInvoiceOutcome =
@@ -99,8 +112,13 @@ function coveringInvoiceWhere(transactionId: string): Prisma.InvoiceWhereInput {
 
 function customerInvoiceKey(batch: CustomerInvoiceBatch) {
   const [first] = batch.transactions;
-  return batch.isFinal ? `customer:final:${first.reservationId}` : `customer:payment:${first.id}`;
+  return batch.isFinal ? finalInvoiceKey(first.reservationId!) : `customer:payment:${first.id}`;
 }
+
+/** What a payment still bills after refunds made before the invoice (each on its refund voucher). */
+const invoicedAmount = (txn: { amount: number; refundedAmount: number | null }) => roundMoney(txn.amount - (txn.refundedAmount ?? 0));
+
+const finalInvoiceKey = (reservationId: string) => `customer:final:${reservationId}`;
 
 function recordedGstOwner(transactions: CustomerInvoiceTransaction[]): GstOwner {
   const owners = new Set(transactions.map((txn) => txn.gstOwnedBy));
@@ -511,15 +529,19 @@ function getInvoiceEmailSubject(invoice: Invoice) {
   if (invoice.documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY") {
     return `Studio bill of supply ${invoice.invoiceNumber}`;
   }
+  if (invoice.documentType === "CREDIT_NOTE") return `Your ContCave credit note ${invoice.invoiceNumber}`;
   return `Your ContCave invoice ${invoice.invoiceNumber}`;
 }
 
+const EMAIL_DOCUMENT_LABELS: Partial<Record<InvoiceDocumentType, string>> = {
+  OWNER_MONTHLY_COMMISSION_INVOICE: "monthly commission invoice",
+  OWNER_MONTHLY_BILL_OF_SUPPLY: "bill of supply",
+  SUPPLEMENTARY_INVOICE: "supplementary invoice",
+  CREDIT_NOTE: "credit note",
+};
+
 function getInvoiceEmailHtml(invoice: Invoice, recipientName?: string | null) {
-  const documentLabel = invoice.documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
-    ? "monthly commission invoice"
-    : invoice.documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY"
-      ? "bill of supply"
-      : "tax invoice";
+  const documentLabel = EMAIL_DOCUMENT_LABELS[invoice.documentType] ?? "tax invoice";
   const invoiceUrl = invoice.invoiceUrl
     ? `<p><a href="${escapeEmailHtml(`${getValidatedBaseUrl()}/api/documents/invoices/${invoice.id}`)}" style="color:#111827;font-weight:600;">View invoice PDF</a></p>`
     : "";
@@ -634,7 +656,7 @@ export class InvoiceService {
     throw new Error(outcomes.find((outcome) => !outcome.ok)?.error ?? "Customer invoice was not issued");
   }
 
-  private static async findCustomerInvoiceCovering(transactionId: string) {
+  static async findCustomerInvoiceCovering(transactionId: string) {
     return await prisma.invoice.findFirst({
       where: { documentType: { in: CUSTOMER_INVOICE_TYPES }, ...coveringInvoiceWhere(transactionId) },
       orderBy: { createdAt: "desc" },
@@ -688,13 +710,15 @@ export class InvoiceService {
     const v2Seller = isV2(reservation) ? await resolveDocumentSeller(reservation, owner, location || listing.locationValue) : null;
     const studioHasGst = (v2Seller ? v2Seller.type : recordedGstOwner(transactions)) === "STUDIO";
     const propertyStateCode = assertPropertyStateCode(listing.propertyStateCode);
-    const documentType: InvoiceDocumentType = studioHasGst
-      ? "CUSTOMER_STUDIO_TAX_INVOICE"
-      : "CUSTOMER_ARKANET_TAX_INVOICE";
+    const supplementary = Boolean(v2Seller) && !isFinal;
+    const documentType: InvoiceDocumentType = supplementary
+      ? "SUPPLEMENTARY_INVOICE"
+      : studioHasGst ? "CUSTOMER_STUDIO_TAX_INVOICE" : "CUSTOMER_ARKANET_TAX_INVOICE";
+    const cancellationCharge = Boolean(v2Seller && isFinal && reservation.cancelledAt);
     const issuedAt = new Date();
     const financialYear = getFinancialYear(issuedAt);
     const totalAmount = roundMoney(
-      transactions.length === 1 ? first.amount || reservation.totalPrice : transactions.reduce((sum, txn) => sum + txn.amount, 0)
+      transactions.length === 1 ? invoicedAmount(first) || reservation.totalPrice : transactions.reduce((sum, txn) => sum + invoicedAmount(txn), 0)
     );
     const gst =v2Seller ? gstDocumentContext(v2Seller, propertyStateCode) : null;
 
@@ -721,7 +745,7 @@ export class InvoiceService {
       : getArkanetParty());
 
     const lineItemFor = (txn: CustomerInvoiceTransaction, taxable: number): InvoiceLineItem => ({
-      description: paymentLineLabel(txn),
+      description: cancellationCharge ? `Cancellation charge: ${paymentLineLabel(txn).toLowerCase()}` : paymentLineLabel(txn),
       subText: `${listing.title} processed via ContCave`,
       sac: sac.code,
       quantity: "1",
@@ -731,20 +755,26 @@ export class InvoiceService {
     const lineItems = transactions.length === 1
       ? [applyTaxToLineItem(lineItemFor(first, amount), taxBreakup)]
       : reconcileLineItems(transactions.map((txn) => {
-        const lineTax = inclusiveTaxBreakup(txn.amount, intraState);
+        const lineTax = inclusiveTaxBreakup(invoicedAmount(txn), intraState);
         return applyTaxToLineItem(lineItemFor(txn, lineTax.taxableValue), lineTax);
       }), taxBreakup);
 
-    const receipts = isFinal
+    const vouchers = isFinal
       ? await prisma.paymentVoucher.findMany({
-        where: { transactionId: { in: transactions.map((txn) => txn.id) }, voucherType: "RECEIPT_VOUCHER" },
-        select: { voucherNumber: true },
+        where: { transactionId: { in: transactions.map((txn) => txn.id) }, voucherType: { in: ["RECEIPT_VOUCHER", "REFUND_VOUCHER"] } },
+        select: { voucherNumber: true, voucherType: true },
         orderBy: { createdAt: "asc" },
       })
       : [];
+    const numbers = (type: "RECEIPT_VOUCHER" | "REFUND_VOUCHER") => vouchers.filter((voucher) => voucher.voucherType === type).map((voucher) => voucher.voucherNumber);
+    const [receipts, refunds] = [numbers("RECEIPT_VOUCHER"), numbers("REFUND_VOUCHER")];
+    const refundNote = refunds.length > 0 ? `, less the refund under refund voucher${refunds.length > 1 ? "s" : ""} ${refunds.join(", ")}` : "";
     const advanceNote = receipts.length > 0
-      ? [`Adjusted against the advance received under receipt voucher${receipts.length > 1 ? "s" : ""} ${receipts.map((receipt) => receipt.voucherNumber).join(", ")}. Balance payable: nil.`]
+      ? [`Adjusted against the advance received under receipt voucher${receipts.length > 1 ? "s" : ""} ${receipts.join(", ")}${refundNote}. Balance payable: nil.`]
       : [];
+    const finalInvoice = supplementary
+      ? await prisma.invoice.findFirst({ where: { idempotencyKey: finalInvoiceKey(reservation.id) }, select: { invoiceNumber: true } })
+      : null;
 
     const billedTo = v2Seller ? v2CustomerParty(reservation, first.user) : customerParty(billing, first.user);
 
@@ -767,7 +797,9 @@ export class InvoiceService {
       gstAmount,
       taxBreakup,
       totalAmount,
+      referenceLine: finalInvoice ? `Supplementary to tax invoice ${finalInvoice.invoiceNumber}` : null,
       notes: [
+        ...(cancellationCharge ? ["Cancellation charge kept under the booking's cancellation policy, at the same rate and place of supply as the booking."] : []),
         ...advanceNote,
         ...(v2Seller?.type === "STUDIO"
           ? supplierStatement(v2Seller)
@@ -792,7 +824,7 @@ export class InvoiceService {
       idempotencyKey,
       create: async (tx) => {
       const allocated = v2Seller
-        ? await allocateDocumentNumber(tx, { kind: "TAX_INVOICE", seller: v2Seller, financialYear })
+        ? await allocateDocumentNumber(tx, { kind: supplementary ? "SUPPLEMENTARY_INVOICE" : "TAX_INVOICE", seller: v2Seller, financialYear })
         : await allocateInvoiceNumber(tx, {
           documentType,
           financialYear,
@@ -839,6 +871,130 @@ export class InvoiceService {
     pdfData.invoiceNumber = invoice.invoiceNumber;
     await auditInvoice(invoice, "INVOICE_GENERATED", { invoiceNumber: invoice.invoiceNumber, documentType });
     return await renderAndStore(invoice, pdfData);
+  }
+
+  /**
+   * Plan section 3: money returned after a V2 invoice is a credit note against that invoice, in the same seller's name,
+   * place of supply and tax split; all credit notes together never exceed the invoice. One credit note per invoice per refund.
+   */
+  static async issueCreditNote(params: { invoiceId: string; transactionId: string; amount: number; reason: string; refundKey: string }): Promise<Invoice> {
+    const invoice = await prisma.invoice.findUnique({ where: { id: assertObjectId(params.invoiceId, "invoiceId") }, include: creditNoteInvoiceInclude });
+    if (!invoice?.reservation || !CUSTOMER_INVOICE_TYPES.includes(invoice.documentType) || !isV2(invoice.reservation)) {
+      throw new Error("Credit notes are issued only against invoices of V2 bookings");
+    }
+    const idempotencyKey = `credit-note:${invoice.id}:${params.refundKey}`;
+    const existing = await prisma.invoice.findFirst({ where: { idempotencyKey } });
+    if (existing?.invoiceUrl && existing.storedAt) return existing;
+
+    const amount = roundMoney(params.amount);
+    const credited = await prisma.invoice.aggregate({
+      where: { linkedInvoiceId: invoice.id, documentType: "CREDIT_NOTE", NOT: { idempotencyKey } },
+      _sum: { totalAmount: true },
+    });
+    if (roundMoney((credited._sum.totalAmount ?? 0) + amount) > invoice.totalAmount) {
+      throw new UserFacingError(`Credit notes against ${invoice.invoiceNumber} can't exceed its ${formatInr(invoice.totalAmount)}`);
+    }
+
+    const { reservation } = invoice;
+    const seller = await resolveDocumentSeller(reservation, reservation.listing.user, reservation.listing.locationValue);
+    const placeOfSupplyStateCode = invoice.placeOfSupplyStateCode ?? assertPropertyStateCode(reservation.listing.propertyStateCode);
+    const gst = gstDocumentContext(seller, placeOfSupplyStateCode);
+    const issuedAt = new Date();
+    const financial = isFinancialCreditNote(invoice.issuedAt ?? invoice.createdAt, issuedAt);
+    const tax = financial ? zeroTaxBreakup(amount) : inclusiveTaxFor(amount, gst.taxHead);
+    const financialYear = getFinancialYear(issuedAt);
+    const lineItems = [applyTaxToLineItem({
+      description: `Credit against tax invoice ${invoice.invoiceNumber}`,
+      subText: params.reason,
+      sac: RENTING_SAC.code,
+      quantity: "1",
+      rate: tax.taxableValue,
+      taxableValue: tax.taxableValue,
+    }, tax)];
+
+    const creditNote = await createInvoiceWithIdempotency({
+      idempotencyKey,
+      create: async (tx) => {
+        const allocated = await allocateDocumentNumber(tx, { kind: "CREDIT_NOTE", seller, financialYear });
+        return await tx.invoice.create({
+          data: {
+            ...gst.stored,
+            invoiceNumber: allocated.documentNumber,
+            userId: invoice.userId,
+            reservationId: reservation.id,
+            transactionId: params.transactionId,
+            transactionIds: [],
+            billingId: invoice.billingId,
+            amount: tax.taxableValue,
+            gstAmount: tax.totalTax,
+            totalAmount: amount,
+            taxableValue: tax.taxableValue,
+            cgstRate: tax.cgstRate,
+            cgstAmount: tax.cgstAmount,
+            sgstRate: tax.sgstRate,
+            sgstAmount: tax.sgstAmount,
+            igstRate: tax.igstRate,
+            igstAmount: tax.igstAmount,
+            invoiceUrl: "",
+            documentType: "CREDIT_NOTE",
+            issuerType: invoice.issuerType,
+            recipientType: "CUSTOMER",
+            financialYear,
+            issuedAt,
+            generatedAt: issuedAt,
+            sequence: allocated.sequence,
+            idempotencyKey,
+            status: "GENERATED",
+            lineItems: lineItems as unknown as Prisma.InputJsonValue,
+            totals: { amount: tax.taxableValue, gstAmount: tax.totalTax, totalAmount: amount, taxBreakup: tax } as unknown as Prisma.InputJsonObject,
+            linkedInvoiceId: invoice.id,
+            financialCreditNote: financial,
+            pendingRecipientReversal: !financial && Boolean(customerBilling(reservation)),
+          },
+        });
+      },
+    });
+    await auditInvoice(creditNote, "INVOICE_GENERATED", { invoiceNumber: creditNote.invoiceNumber, documentType: "CREDIT_NOTE", linkedInvoice: invoice.invoiceNumber, reason: params.reason });
+    return await this.renderCreditNote(creditNote.id);
+  }
+
+  /** Renders a credit note from its stored row, so a failed upload can be retried with exactly the issued figures. */
+  private static async renderCreditNote(creditNoteId: string): Promise<Invoice> {
+    const creditNote = await prisma.invoice.findUniqueOrThrow({ where: { id: creditNoteId }, include: creditNoteInvoiceInclude });
+    const linked = creditNote.linkedInvoiceId ? await prisma.invoice.findUnique({ where: { id: creditNote.linkedInvoiceId } }) : null;
+    const { reservation } = creditNote;
+    if (!reservation || !linked || !creditNote.placeOfSupplyStateCode) throw new Error("Credit note is missing its booking or invoice");
+    const seller = await resolveDocumentSeller(reservation, reservation.listing.user, reservation.listing.locationValue);
+    const gst = gstDocumentContext(seller, creditNote.placeOfSupplyStateCode);
+    const tax = (creditNote.totals as { taxBreakup?: InvoiceTaxBreakup } | null)?.taxBreakup ?? zeroTaxBreakup(creditNote.totalAmount);
+    const pdfData: InvoicePDFData = {
+      documentType: "CREDIT_NOTE",
+      invoiceNumber: creditNote.invoiceNumber,
+      invoiceDate: creditNote.issuedAt ?? creditNote.createdAt,
+      gst: gst.pdf,
+      sac: RENTING_SAC,
+      paymentMode: "Refunded via ContCave",
+      bookingId: reservation.bookingId,
+      studioName: reservation.listing.title,
+      bookingDate: reservation.startDate,
+      durationLabel: `${reservation.startTime} - ${reservation.endTime}`,
+      billedBy: seller.party,
+      billedTo: v2CustomerParty(reservation, creditNote.user),
+      lineItems: creditNote.lineItems as unknown as InvoiceLineItem[],
+      amount: creditNote.amount,
+      gstAmount: creditNote.gstAmount,
+      taxBreakup: tax,
+      totalAmount: creditNote.totalAmount,
+      referenceLine: `Against tax invoice ${linked.invoiceNumber} dated ${formatDateIST(linked.issuedAt ?? linked.createdAt)}`,
+      notes: [
+        creditNote.financialCreditNote
+          ? FINANCIAL_CREDIT_NOTE_NOTE
+          : `This credit note reduces the value of tax invoice ${linked.invoiceNumber} by ${formatInr(creditNote.totalAmount)}, including GST of ${formatInr(creditNote.gstAmount ?? 0)}.`,
+        ...(creditNote.pendingRecipientReversal ? [RECIPIENT_REVERSAL_NOTE] : []),
+        ...supplierStatement(seller),
+      ],
+    };
+    return (await renderAndStore(creditNote, pdfData)).invoice;
   }
 
   static async sendCustomerInvoice(transactionIdInput: string): Promise<Invoice> {
@@ -1240,11 +1396,13 @@ export class InvoiceService {
     if (!invoice) throw new Error("Invoice not found");
     if (invoice.retryCount >= MAX_RETRY_COUNT) throw new Error("Invoice email retry limit reached");
     if (!invoice.invoiceUrl) {
-      if (
-        (invoice.documentType === "CUSTOMER_ARKANET_TAX_INVOICE" || invoice.documentType === "CUSTOMER_STUDIO_TAX_INVOICE")
-        && invoice.transactionId
-      ) {
+      if (CUSTOMER_INVOICE_TYPES.includes(invoice.documentType) && invoice.transactionId) {
         await this.ensureCustomerInvoiceForTransaction(invoice.transactionId);
+        return await this.retryFailedInvoiceEmail(invoice.id);
+      }
+
+      if (invoice.documentType === "CREDIT_NOTE") {
+        await this.renderCreditNote(invoice.id);
         return await this.retryFailedInvoiceEmail(invoice.id);
       }
 
@@ -1264,10 +1422,7 @@ export class InvoiceService {
 
       throw new Error("Invoice PDF is not stored and cannot be regenerated");
     }
-    if (
-      (invoice.documentType === "CUSTOMER_ARKANET_TAX_INVOICE" || invoice.documentType === "CUSTOMER_STUDIO_TAX_INVOICE")
-      && invoice.transactionId
-    ) {
+    if (CUSTOMER_INVOICE_TYPES.includes(invoice.documentType) && invoice.transactionId) {
       return await this.sendCustomerInvoice(invoice.transactionId);
     }
     return await this.sendInvoiceEmail(invoice.id);
@@ -1398,11 +1553,11 @@ export class InvoiceService {
           { OR: [{ emailSentAt: null }, { emailSentAt: { isSet: false } }] },
           {
             OR: [
-              { documentType: { in: ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"] } },
+              { documentType: { in: ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY", "CREDIT_NOTE"] } },
               {
                 documentType: { in: CUSTOMER_INVOICE_TYPES },
                 transactionId: { not: null },
-                reservation: { is: { status: { in: PAYOUT_ELIGIBLE_RESERVATION_STATUSES } } },
+                reservation: { is: settledReservationWhere },
               },
             ],
           },

@@ -39,6 +39,8 @@ export type PayoutBreakdownInput = {
     /** Ex-GST value booked through us for this studio owner earlier in the FY. */
     fyGrossSoFar?: number;
     commissionPct?: number;
+    /** Value the commission is taken on, when it differs from the base value (a cancellation fee keeps 20% of the whole booking). */
+    commissionBase?: number;
     /** What the customer actually paid (GST-inclusive); the GST line is the remainder over the base value. */
     collected?: number;
     /** Model B only: overrides the base value used for the studio's cut. */
@@ -52,6 +54,7 @@ export type PayoutBreakdown = {
     placeOfSupplyStateCode: string | null;
     baseValue: number;
     commissionPct: number;
+    commissionBase: number;
     collected: number;
     customerGst: number;
     commission: number;
@@ -154,7 +157,8 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         : supplierState === placeOfSupply ? "CGST_SGST" : "IGST";
     if (!placeOfSupply) notes.push("Property state code is missing, so the GST type assumes inter-state (IGST).");
 
-    const commission = round2(BV * commissionPct);
+    const commissionBase = round2(input.commissionBase ?? BV);
+    const commission = round2(commissionBase * commissionPct);
     const commissionGst = round2(commission * GST);
 
     const pan = model === "A_AGENT" ? panFromGstin(gstin) : normalizePan(input.studioPan);
@@ -237,6 +241,7 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         placeOfSupplyStateCode: placeOfSupply,
         baseValue: BV,
         commissionPct,
+        commissionBase,
         collected,
         customerGst,
         commission,
@@ -281,12 +286,17 @@ export function transactionPayoutBreakdown(metadata: unknown): PayoutBreakdown |
         : null;
 }
 
+function commissionLabel(b: PayoutBreakdown) {
+    const label = `Commission ${Number((b.commissionPct * 100).toFixed(2))}%`;
+    return b.commissionBase && b.commissionBase !== b.baseValue ? `${label} of Rs. ${b.commissionBase.toFixed(2)}` : label;
+}
+
 /** The deduction lines an owner sees for a GST-studio payout, signed as they affect the payout. */
 export function payoutStatementLines(b: PayoutBreakdown): Array<{ label: string; amount: number }> {
     return [
         { label: "Booking value", amount: b.baseValue },
         { label: "GST 18%", amount: b.customerGst },
-        { label: `Commission ${Number((b.commissionPct * 100).toFixed(2))}%`, amount: -b.commission },
+        { label: commissionLabel(b), amount: -b.commission },
         { label: "GST on commission", amount: -b.commissionGst },
         { label: "TCS 0.5%", amount: -b.tcs },
         { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -b.tds },

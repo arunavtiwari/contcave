@@ -1,6 +1,10 @@
 import type { InvoiceDocumentType, Prisma } from "@prisma/client";
 
-export const CUSTOMER_INVOICE_TYPES: InvoiceDocumentType[] = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE"];
+/** Customer invoices: each covers the payments it bills, so a payment is invoiced once. */
+export const CUSTOMER_INVOICE_TYPES: InvoiceDocumentType[] = ["CUSTOMER_STUDIO_TAX_INVOICE", "CUSTOMER_ARKANET_TAX_INVOICE", "SUPPLEMENTARY_INVOICE"];
+
+/** Every invoice-type document a customer receives for a booking, credit notes included. */
+export const CUSTOMER_DOCUMENT_TYPES: InvoiceDocumentType[] = [...CUSTOMER_INVOICE_TYPES, "CREDIT_NOTE"];
 
 const legacyBooking = { OR: [{ invoiceFlow: "LEGACY" }, { invoiceFlow: null }, { invoiceFlow: { isSet: false } }] } satisfies Prisma.ReservationWhereInput;
 

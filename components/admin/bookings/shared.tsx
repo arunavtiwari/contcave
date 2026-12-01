@@ -85,6 +85,8 @@ const DOCUMENT_TYPE_LABELS: Record<AdminDocumentRow["documentType"], string> = {
   CUSTOMER_ARKANET_TAX_INVOICE: "Customer Arkanet tax invoice",
   OWNER_MONTHLY_COMMISSION_INVOICE: "Owner commission invoice",
   OWNER_MONTHLY_BILL_OF_SUPPLY: "Owner bill of supply",
+  SUPPLEMENTARY_INVOICE: "Supplementary invoice",
+  CREDIT_NOTE: "Credit note",
   RECEIPT_VOUCHER: "Receipt voucher",
   REFUND_VOUCHER: "Refund voucher",
   DAMAGE_RECEIPT: "Damage receipt",
