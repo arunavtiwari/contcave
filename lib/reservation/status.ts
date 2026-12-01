@@ -1,4 +1,4 @@
-import type { ReservationStatus } from "@prisma/client";
+import type { Prisma, ReservationStatus } from "@prisma/client";
 
 import { parseReservationEndTimeForDate, parseReservationTimeForDate } from "./time";
 
@@ -8,18 +8,29 @@ export const ACTIVE_RESERVATION_STATUSES: ReservationStatus[] = [
   "CHECKED_IN",
 ];
 
-export const PAYOUT_ELIGIBLE_RESERVATION_STATUSES: ReservationStatus[] = [
+const PAYOUT_ELIGIBLE_RESERVATION_STATUSES: ReservationStatus[] = [
   "COMPLETED",
   "NO_SHOW",
 ];
 
+/** V2 cancellations that keep a fee (24–72 hours: 50%; under 24 hours: everything) are invoiced and paid out like a completed booking. */
+const FEE_KEEPING_CANCELLATION_STATUSES: ReservationStatus[] = ["CANCELLED", "PARTIALLY_REFUNDED"];
+
+/** Bookings that are over and whose kept payments are invoiced and paid out. A fully refunded booking keeps no successful payment, so its payments never qualify. */
+export const settledReservationWhere = {
+  OR: [
+    { status: { in: PAYOUT_ELIGIBLE_RESERVATION_STATUSES } },
+    { status: { in: FEE_KEEPING_CANCELLATION_STATUSES }, cancelledAt: { not: null } },
+  ],
+} satisfies Prisma.ReservationWhereInput;
 
 export function isChatReadOnly(status: ReservationStatus) {
   return !ACTIVE_RESERVATION_STATUSES.includes(status);
 }
 
-export function isInvoiceEligible(params: { status: ReservationStatus }) {
-  return PAYOUT_ELIGIBLE_RESERVATION_STATUSES.includes(params.status);
+export function isInvoiceEligible(params: { status: ReservationStatus; cancelledAt?: Date | null }) {
+  return PAYOUT_ELIGIBLE_RESERVATION_STATUSES.includes(params.status)
+    || (FEE_KEEPING_CANCELLATION_STATUSES.includes(params.status) && Boolean(params.cancelledAt));
 }
 
 export function canCreatePostBookingCharge(params: {

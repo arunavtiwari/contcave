@@ -33,7 +33,7 @@ export async function getBookingDownloads(reservationIds: string[]): Promise<Rec
   const [invoices, vouchers] = await Promise.all([
     prisma.invoice.findMany({
       where: { ...byReservation, documentType: { notIn: [...OWNER_MONTHLY_INVOICE_TYPES] } },
-      select: { id: true, reservationId: true, invoiceUrl: true, createdAt: true, transaction: { select: { purpose: true } } },
+      select: { id: true, reservationId: true, invoiceUrl: true, createdAt: true, documentType: true, transaction: { select: { purpose: true } } },
     }),
     prisma.paymentVoucher.findMany({
       where: byReservation,
@@ -44,7 +44,7 @@ export async function getBookingDownloads(reservationIds: string[]): Promise<Rec
   return Object.fromEntries(reservationIds.map((reservationId) => [reservationId, bookingDownloads({
     customerInvoices: invoices
       .filter((invoice) => invoice.reservationId === reservationId && invoice.invoiceUrl)
-      .map((invoice) => ({ id: invoice.id, createdAt: invoice.createdAt, purpose: invoice.transaction?.purpose ?? null })),
+      .map((invoice) => ({ id: invoice.id, createdAt: invoice.createdAt, documentType: invoice.documentType, purpose: invoice.transaction?.purpose ?? null })),
     vouchers: vouchers
       .filter((voucher) => voucher.reservationId === reservationId && voucher.voucherUrl)
       .map((voucher) => ({ id: voucher.id, createdAt: voucher.createdAt, voucherType: voucher.voucherType, purpose: voucher.transaction?.purpose ?? null })),

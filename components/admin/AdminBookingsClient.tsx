@@ -337,6 +337,7 @@ export default function AdminBookingsClient({
         booking={selectedBooking}
         detail={bookingDetail}
         onClose={closeBookingDetail}
+        onChanged={canManage ? () => { closeBookingDetail(); router.refresh(); } : undefined}
       />
 
       <CreateOfflineBookingModal

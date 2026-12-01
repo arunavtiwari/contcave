@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
-import { type BookingDownload, byPurpose, documentLabel, PAYMENT_PURPOSE_LABELS } from "@/lib/admin/bookingDownloads";
+import { type BookingDownload, byPurpose, customerDocumentKind, documentLabel, PAYMENT_PURPOSE_LABELS } from "@/lib/admin/bookingDownloads";
 import { getBookingDownloads, getOwnerMonthlyInvoices } from "@/lib/admin/bookingDownloadsQuery";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { countDamageClaims, findDamageClaims } from "@/lib/admin/damageClaims";
@@ -28,8 +28,9 @@ import {
 } from "@/lib/admin/offlineBooking";
 import { pageSkip, parseAdminPage } from "@/lib/admin/pagination";
 import { UserFacingError } from "@/lib/errors";
-import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
+import { CUSTOMER_DOCUMENT_TYPES, CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
 import { invoiceableTransactionWhere } from "@/lib/invoice/documentTypes";
+import { isV2 } from "@/lib/invoice/flow";
 import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -38,9 +39,12 @@ import { PayoutService } from "@/lib/payout/service";
 import { hasValidGST } from "@/lib/payout/utils";
 import { PostBookingService } from "@/lib/post-booking/service";
 import prisma from "@/lib/prismadb";
+import { CancellationService } from "@/lib/reservation/cancellation";
+import { canCancel, type CancellationKind } from "@/lib/reservation/cancellationPolicy";
 import { rolesWith } from "@/lib/user/permissions";
 import { objectIdSchema } from "@/schemas/common";
 import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
+import { adminCancelBookingSchema, adminRefundBookingSchema } from "@/schemas/reservation";
 
 type AdminGstModel = "GST_STUDIO_AGENT" | "NON_GST_PRINCIPAL" | "UNKNOWN";
 
@@ -78,6 +82,11 @@ export type AdminBookingDetail = {
   };
   payments: AdminBookingPayment[];
   totalCollected: number;
+  /** V2 bookings: the cancellations ContCave can make now, and whether money can still be refunded. */
+  cancellationKinds: CancellationKind[];
+  canRefund: boolean;
+  refundAmount: number | null;
+  recovery: { amount: number; recoveredAmount: number } | null;
 };
 
 export type AdminBookingPayment = {
@@ -684,6 +693,11 @@ export const getAdminBookingDetailAction = createAction(
       select: {
         bookingId: true,
         createdAt: true,
+        status: true,
+        startDate: true,
+        startTime: true,
+        invoiceFlow: true,
+        refundAmount: true,
         rejectReason: true,
         selectedAddons: true,
         pricingSnapshot: true,
@@ -702,9 +716,9 @@ export const getAdminBookingDetailAction = createAction(
           },
         },
         invoices: {
-          where: { documentType: { in: CUSTOMER_INVOICE_TYPES } },
+          where: { documentType: { in: CUSTOMER_DOCUMENT_TYPES } },
           orderBy: { createdAt: "asc" },
-          select: { id: true, invoiceNumber: true, status: true, invoiceUrl: true, transactionId: true, transactionIds: true },
+          select: { id: true, invoiceNumber: true, documentType: true, status: true, invoiceUrl: true, transactionId: true, transactionIds: true },
         },
         Transaction: {
           orderBy: { createdAt: "desc" },
@@ -740,7 +754,7 @@ export const getAdminBookingDetailAction = createAction(
 
     if (!reservation) throw new UserFacingError("Booking not found", 404);
 
-    const [selectedSets, selectedPackage] = await Promise.all([
+    const [selectedSets, selectedPackage, recovery] = await Promise.all([
       reservation.setIds.length
         ? prisma.listingSet.findMany({
             where: { id: { in: reservation.setIds } },
@@ -761,6 +775,7 @@ export const getAdminBookingDetailAction = createAction(
             },
           })
         : Promise.resolve(null),
+      prisma.studioRecovery.findUnique({ where: { reservationId }, select: { amount: true, recoveredAmount: true } }),
     ]);
 
     const transaction = reservation.Transaction.find((candidate) => candidate.purpose === "BASE_BOOKING");
@@ -801,13 +816,17 @@ export const getAdminBookingDetailAction = createAction(
         cfTxnRef: payment.cfTxnRef,
         invoices: reservation.invoices.filter((invoice) => invoiceCoveredTransactionIds(invoice).includes(payment.id)).map((invoice) => ({
           id: invoice.id,
-          label: documentLabel("CUSTOMER_INVOICE", invoice.transactionIds.length > 0 ? "BASE_BOOKING" : payment.purpose),
+          label: documentLabel(customerDocumentKind(invoice.documentType), invoice.transactionIds.length > 0 ? "BASE_BOOKING" : payment.purpose),
           invoiceNumber: invoice.invoiceNumber,
           status: invoice.status,
           url: invoice.invoiceUrl ? `/api/documents/invoices/${invoice.id}` : undefined,
         })),
       })),
       totalCollected: payments.reduce((sum, payment) => sum + payment.amount, 0),
+      cancellationKinds: (["CUSTOMER", "STUDIO", "MISREPRESENTATION"] as const).filter((kind) => reservation.status !== "PENDING_APPROVAL" && canCancel(reservation, kind)),
+      canRefund: isV2(reservation) && payments.length > 0,
+      refundAmount: reservation.refundAmount,
+      recovery,
       vouchers: reservation.paymentVouchers.map((voucher) => ({
         id: voucher.id,
         voucherNumber: voucher.voucherNumber,
@@ -906,5 +925,44 @@ export const rejectDamageClaimAction = createAction(
     await PostBookingService.rejectDamageClaim(chargeId, user.id, reason);
     revalidatePath("/admin/dashboard/bookings");
     return { id: chargeId };
+  }
+);
+
+const bookingManagers = { requireAuth: true, allowedRoles: rolesWith("bookings.manage") } as const;
+
+export const getAdminCancellationQuoteAction = createAction(
+  adminCancelBookingSchema,
+  bookingManagers,
+  async ({ reservationId, kind }, { user }) => await CancellationService.quote(reservationId, kind, { id: user.id, staff: true })
+);
+
+export const adminCancelBookingAction = createAction(
+  adminCancelBookingSchema,
+  bookingManagers,
+  async ({ reservationId, kind, recoveryAmount, recoveryReason }, { user }) => {
+    const result = await CancellationService.cancel({
+      reservationId,
+      kind,
+      actor: { id: user.id, staff: true },
+      recovery: recoveryAmount ? { amount: recoveryAmount, reason: recoveryReason ?? "" } : undefined,
+    });
+    revalidatePath("/admin/dashboard/bookings");
+    return result;
+  }
+);
+
+export const getAdminRefundQuoteAction = createAction(
+  z.object({ reservationId: objectIdSchema }),
+  bookingManagers,
+  async ({ reservationId }) => await CancellationService.refundQuote(reservationId)
+);
+
+export const adminRefundBookingAction = createAction(
+  adminRefundBookingSchema,
+  bookingManagers,
+  async ({ reservationId, amount, reason }, { user }) => {
+    const result = await CancellationService.refund({ reservationId, amount, reason, actorId: user.id });
+    revalidatePath("/admin/dashboard/bookings");
+    return result;
   }
 );

@@ -93,6 +93,10 @@ enum InvoiceDocumentType {
   CUSTOMER_ARKANET_TAX_INVOICE
   OWNER_MONTHLY_COMMISSION_INVOICE
   OWNER_MONTHLY_BILL_OF_SUPPLY
+  /// V2: a charge paid after the final invoice (Rule 46, s.31).
+  SUPPLEMENTARY_INVOICE
+  /// V2: money returned after an invoice, against that invoice (s.34, Rule 53).
+  CREDIT_NOTE
 }
 
 enum InvoicePartyType {
@@ -453,6 +457,8 @@ model Reservation {
   refundNote              String?
   extensionNudgeSentAt    DateTime?
   rejectReason            String?
+  /// V2 cancellations of confirmed bookings (customer, studio or misrepresentation).
+  cancelledAt             DateTime?
   invoiceFlow             InvoiceFlow?
   sellerType              SellerType?
   sellerGstin             String?
@@ -655,6 +661,7 @@ model Transaction {
   gstOwnedBy          String? @default("STUDIO") // "STUDIO" or "ARKANET"
   baseAmountBeforeGst Float? // Amount before GST (for calculation clarity)
   sellerPan           String? // V2 GST-studio payments: the seller's PAN, for its financial-year TDS total
+  refundedAmount      Float? // Total refunded to the customer from this payment
 
   // -------- Common ----------
   customerPhone String?
@@ -755,48 +762,54 @@ model ReservationChatMessage {
 }
 
 model Invoice {
-  id                     String              @id @default(auto()) @map("_id") @db.ObjectId
-  invoiceNumber          String              @unique
-  userId                 String              @db.ObjectId
-  reservationId          String?             @db.ObjectId
-  transactionId          String?             @db.ObjectId
-  transactionIds         String[]            @db.ObjectId
-  billingId              String?             @db.ObjectId
-  amount                 Float
-  gstAmount              Float?
-  totalAmount            Float
-  taxableValue           Float?
-  cgstRate               Float?
-  cgstAmount             Float?
-  sgstRate               Float?
-  sgstAmount             Float?
-  igstRate               Float?
-  igstAmount             Float?
-  invoiceUrl             String
-  documentType           InvoiceDocumentType @default(CUSTOMER_ARKANET_TAX_INVOICE)
-  issuerType             InvoicePartyType    @default(ARKANET)
-  recipientType          InvoicePartyType    @default(CUSTOMER)
-  financialYear          String?
-  periodStart            DateTime?
-  periodEnd              DateTime?
-  issuedAt               DateTime?
-  generatedAt            DateTime?
-  storedAt               DateTime?
-  emailSentAt            DateTime?
-  sequence               Int?
-  idempotencyKey         String?
-  status                 InvoiceStatus       @default(STORED)
-  emailError             String?
-  retryCount             Int                 @default(0)
-  lineItems              Json?
-  totals                 Json?
-  sellerGstin            String?
-  sellerLegalName        String?
-  sellerStateCode        String?
-  placeOfSupplyStateCode String?
-  reverseCharge          Boolean?
-  createdAt              DateTime            @default(now())
-  updatedAt              DateTime            @updatedAt
+  id                       String              @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceNumber            String              @unique
+  userId                   String              @db.ObjectId
+  reservationId            String?             @db.ObjectId
+  transactionId            String?             @db.ObjectId
+  transactionIds           String[]            @db.ObjectId
+  billingId                String?             @db.ObjectId
+  amount                   Float
+  gstAmount                Float?
+  totalAmount              Float
+  taxableValue             Float?
+  cgstRate                 Float?
+  cgstAmount               Float?
+  sgstRate                 Float?
+  sgstAmount               Float?
+  igstRate                 Float?
+  igstAmount               Float?
+  invoiceUrl               String
+  documentType             InvoiceDocumentType @default(CUSTOMER_ARKANET_TAX_INVOICE)
+  issuerType               InvoicePartyType    @default(ARKANET)
+  recipientType            InvoicePartyType    @default(CUSTOMER)
+  financialYear            String?
+  periodStart              DateTime?
+  periodEnd                DateTime?
+  issuedAt                 DateTime?
+  generatedAt              DateTime?
+  storedAt                 DateTime?
+  emailSentAt              DateTime?
+  sequence                 Int?
+  idempotencyKey           String?
+  status                   InvoiceStatus       @default(STORED)
+  emailError               String?
+  retryCount               Int                 @default(0)
+  lineItems                Json?
+  totals                   Json?
+  sellerGstin              String?
+  sellerLegalName          String?
+  sellerStateCode          String?
+  placeOfSupplyStateCode   String?
+  reverseCharge            Boolean?
+  /// Credit notes: the tax invoice or supplementary invoice they adjust.
+  linkedInvoiceId          String?             @db.ObjectId
+  /// Credit notes to a business customer: the tax reduction waits until the customer reverses its input credit (s.34(2) proviso).
+  pendingRecipientReversal Boolean?
+  /// Credit notes issued after the s.34(2) time limit carry no GST.
+  financialCreditNote      Boolean?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
 
   user           User            @relation(fields: [userId], references: [id])
   reservation    Reservation?    @relation(fields: [reservationId], references: [id])
@@ -853,6 +866,21 @@ model DocumentSequence {
   nextNumber Int                @default(1)
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
+}
+
+/// Plan 12.8: the rebooking cost a studio bears for a misrepresented or inaccessible booking, deducted from its later payouts.
+model StudioRecovery {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId         String   @db.ObjectId
+  reservationId   String   @unique @db.ObjectId
+  amount          Float
+  recoveredAmount Float    @default(0)
+  reason          String
+  createdById     String   @db.ObjectId
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 model InvoiceIdempotencyLock {

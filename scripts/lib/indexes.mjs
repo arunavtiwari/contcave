@@ -79,6 +79,7 @@ const COLLECTIONS = {
   InvoiceSeriesCode: [unique("ownerId"), unique("code")],
   SellerSeriesCode: [unique("sellerKey"), unique("code")],
   DocumentSequence: [unique("series")],
+  StudioRecovery: [unique("reservationId"), index("ownerId")],
   InvoiceIdempotencyLock: [unique("idempotencyKey")],
   PaymentVoucher: [
     unique("voucherNumber"),

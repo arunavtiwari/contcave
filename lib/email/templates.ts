@@ -643,6 +643,79 @@ export async function sendReservationRefundCustomer(input: {
     });
 }
 
+/** A confirmed booking was cancelled (by the customer, the studio or ContCave); the refund voucher(s) are attached. */
+export async function sendBookingCancelledCustomer(input: {
+    toEmail: string;
+    toName?: string;
+    studioName: string;
+    startDate: string;
+    startTime: string;
+    endTime: string;
+    paid: number;
+    refund: number;
+    reason: string;
+    attachments: AttachmentInput[];
+}) {
+    await sendEmail({
+        toEmail: input.toEmail,
+        toName: input.toName || "",
+        subject: `Your ContCave booking is cancelled: ${input.studioName}`,
+        html: buildReservationEmailHtml({
+            greetingName: input.toName || "there",
+            intro: input.refund > 0
+                ? `Your booking at ${input.studioName} is cancelled. ${formatInr(input.refund)} is being refunded to your original payment method, and the refund voucher is attached.`
+                : `Your booking at ${input.studioName} is cancelled. Under the cancellation policy no refund is due, and your tax invoice follows in a separate email.`,
+            studioName: input.studioName,
+            startDate: input.startDate,
+            startTime: input.startTime,
+            endTime: input.endTime,
+            totalPrice: input.refund,
+            amountLines: [{ label: "Paid", amount: input.paid }],
+            amountLabel: "Refund",
+            detailsHeading: "Cancellation details",
+            nextSteps: [
+                `Reason: ${input.reason}`,
+                ...(input.refund > 0 ? ["Refunds usually reach you within 5 to 7 business days, depending on your bank."] : []),
+                ...(input.refund > 0 && input.refund < input.paid ? ["Your tax invoice for the amount kept follows in a separate email."] : []),
+            ],
+        }),
+        attachments: input.attachments,
+    });
+}
+
+export async function sendBookingCancelledOwner(input: {
+    toEmail: string;
+    toName?: string;
+    studioName: string;
+    bookingId: string;
+    startDate: string;
+    startTime: string;
+    endTime: string;
+    bookingValue: number;
+    reason: string;
+    studioPaid: boolean;
+}) {
+    await sendEmail({
+        toEmail: input.toEmail,
+        toName: input.toName || "",
+        subject: `Booking cancelled: ${input.studioName}`,
+        html: buildReservationEmailHtml({
+            greetingName: input.toName || "there",
+            intro: `Booking ${input.bookingId} at ${input.studioName} is cancelled and the slot is free again. ${input.studioPaid
+                ? "Your share of the cancellation charge is paid out with your next payouts."
+                : "No payout is due for this booking."}`,
+            studioName: input.studioName,
+            startDate: input.startDate,
+            startTime: input.startTime,
+            endTime: input.endTime,
+            totalPrice: input.bookingValue,
+            amountLabel: "Booking value",
+            detailsHeading: "Cancellation details",
+            nextSteps: [`Reason: ${input.reason}`],
+        }),
+    });
+}
+
 export async function sendPayoutProcessedOwner(input: {
     toEmail: string;
     toName?: string;

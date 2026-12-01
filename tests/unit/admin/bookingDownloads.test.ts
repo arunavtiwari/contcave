@@ -22,9 +22,9 @@ describe("bookingDownloads", () => {
                 { id: "v-charge", voucherType: "RECEIPT_VOUCHER", purpose: "ADDITIONAL_CHARGE", createdAt: at(15) },
             ],
             customerInvoices: [
-                { id: "i-charge", purpose: "ADDITIONAL_CHARGE", createdAt: at(15) },
-                { id: "i-base", purpose: "BASE_BOOKING", createdAt: at(10) },
-                { id: "i-ext", purpose: "EXTENSION", createdAt: at(13) },
+                { id: "i-charge", purpose: "ADDITIONAL_CHARGE", createdAt: at(15), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
+                { id: "i-base", purpose: "BASE_BOOKING", createdAt: at(10), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
+                { id: "i-ext", purpose: "EXTENSION", createdAt: at(13), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
             ],
         }));
 
@@ -43,14 +43,14 @@ describe("bookingDownloads", () => {
     it("numbers repeated payments of the same kind", () => {
         expect(labels(booking({
             customerInvoices: [
-                { id: "a", purpose: "EXTENSION", createdAt: at(13) },
-                { id: "b", purpose: "EXTENSION", createdAt: at(14) },
+                { id: "a", purpose: "EXTENSION", createdAt: at(13), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
+                { id: "b", purpose: "EXTENSION", createdAt: at(14), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
             ],
         }))).toEqual(["Customer invoice – extension", "Customer invoice – extension (2)"]);
     });
 
     it("shows a legacy invoice with no payment as the customer invoice", () => {
-        expect(labels(booking({ customerInvoices: [{ id: "legacy", purpose: null, createdAt: at(3) }] }))).toEqual(["Customer invoice"]);
+        expect(labels(booking({ customerInvoices: [{ id: "legacy", purpose: null, createdAt: at(3), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" }] }))).toEqual(["Customer invoice"]);
     });
 
     it("lists damage receipts after refunds and before invoices, without a payment suffix", () => {
@@ -59,8 +59,18 @@ describe("bookingDownloads", () => {
                 { id: "d", purpose: "ADDITIONAL_CHARGE", createdAt: at(12), voucherType: "DAMAGE_RECEIPT" },
                 { id: "r", purpose: "BASE_BOOKING", createdAt: at(1), voucherType: "RECEIPT_VOUCHER" },
             ],
-            customerInvoices: [{ id: "i", purpose: "BASE_BOOKING", createdAt: at(13) }],
+            customerInvoices: [{ id: "i", purpose: "BASE_BOOKING", createdAt: at(13), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" }],
         }))).toEqual(["Payment voucher", "Damage receipt", "Customer invoice"]);
+    });
+
+    it("names supplementary invoices and credit notes by their type", () => {
+        expect(labels(booking({
+            customerInvoices: [
+                { id: "final", purpose: "BASE_BOOKING", createdAt: at(10), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" },
+                { id: "si", purpose: "EXTENSION", createdAt: at(11), documentType: "SUPPLEMENTARY_INVOICE" },
+                { id: "cn", purpose: "BASE_BOOKING", createdAt: at(12), documentType: "CREDIT_NOTE" },
+            ],
+        }))).toEqual(["Customer invoice", "Credit note", "Supplementary invoice – extension"]);
     });
 
     it("returns nothing when no document exists", () => {

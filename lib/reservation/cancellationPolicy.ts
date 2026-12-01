@@ -1,0 +1,50 @@
+import type { InvoiceFlow, ReservationStatus } from "@prisma/client";
+
+import { parseReservationTimeForDate } from "./time";
+
+/** Who ends a confirmed booking: the customer (policy refund), the studio (full refund), or ContCave for a misrepresented or inaccessible studio (full refund plus recovery). */
+export type CancellationKind = "CUSTOMER" | "STUDIO" | "MISREPRESENTATION";
+
+const HOUR_MS = 60 * 60 * 1000;
+const FULL_REFUND_HOURS = 72;
+const HALF_REFUND_HOURS = 24;
+
+/** Plan section 4: share of the paid amount refunded. The customer gets everything back 72+ hours before the start, half from 24 to 72 hours, nothing under 24 hours. */
+export function refundShare(kind: CancellationKind, startAt: Date, now: Date): number {
+  if (kind !== "CUSTOMER") return 1;
+  const hoursBefore = (startAt.getTime() - now.getTime()) / HOUR_MS;
+  if (hoursBefore >= FULL_REFUND_HOURS) return 1;
+  if (hoursBefore >= HALF_REFUND_HOURS) return 0.5;
+  return 0;
+}
+
+type CancellableBooking = {
+  invoiceFlow?: InvoiceFlow | null;
+  status: ReservationStatus;
+  startDate: Date | string;
+  startTime: string;
+};
+
+export function bookingStartAt(booking: Pick<CancellableBooking, "startDate" | "startTime">): Date | null {
+  return parseReservationTimeForDate(booking.startDate instanceof Date ? booking.startDate : new Date(booking.startDate), booking.startTime);
+}
+
+const MISREPRESENTATION_STATUSES: ReservationStatus[] = ["CONFIRMED", "CHECKED_IN", "COMPLETED", "NO_SHOW"];
+
+/**
+ * A customer can withdraw a request the studio hasn't approved (full refund). On V2 bookings the customer and the studio
+ * can cancel a confirmed booking until it starts, and ContCave can cancel for misrepresentation until it is refunded.
+ */
+export function canCancel(booking: CancellableBooking, kind: CancellationKind, now = new Date()): boolean {
+  if (kind === "CUSTOMER" && booking.status === "PENDING_APPROVAL") return true;
+  if (booking.invoiceFlow !== "V2") return false;
+  if (kind === "MISREPRESENTATION") return MISREPRESENTATION_STATUSES.includes(booking.status);
+  const startAt = bookingStartAt(booking);
+  return booking.status === "CONFIRMED" && Boolean(startAt && now.getTime() < startAt.getTime());
+}
+
+/** The status a cancelled booking ends in: fully refunded, partly refunded, or cancelled with nothing refunded. */
+export function cancelledStatus(share: number): ReservationStatus {
+  if (share >= 1) return "REFUNDED";
+  return share > 0 ? "PARTIALLY_REFUNDED" : "CANCELLED";
+}
