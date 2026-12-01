@@ -14,7 +14,7 @@ import { FaBolt } from "react-icons/fa";
 import { updateUser } from "@/app/actions/updateUser";
 import Calendar from "@/components/inputs/Calendar";
 import TimeSlotPicker from "@/components/inputs/TimeSlotPicker";
-import BookingSummaryModal, { type GuestCheckoutDetails, type ShootDetails } from "@/components/modals/BookingSummaryModal";
+import BookingSummaryModal, { type GuestCheckoutDetails, type InvoiceRecipient, type ShootDetails } from "@/components/modals/BookingSummaryModal";
 import PhoneModal from "@/components/modals/PhoneModal";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
@@ -86,7 +86,9 @@ type Props = {
   instantBooking: boolean;
   selectedAddons?: Addon[];
   currentUserPhone?: string | null;
+  currentUserName?: string | null;
   isAuthenticated: boolean;
+  businessInvoicesBlocked?: boolean;
   minBookingHours?: number;
   reservations?: SafeReservation[];
 
@@ -160,7 +162,9 @@ export default function ListingReservation({
   instantBooking,
   selectedAddons = [],
   currentUserPhone = null,
+  currentUserName = null,
   isAuthenticated,
+  businessInvoicesBlocked = false,
   minBookingHours,
 
   selectedPackage = null,
@@ -378,7 +382,7 @@ export default function ListingReservation({
   }, [phoneInput, trackingStudio]);
 
   const startPayment = useCallback(
-    async (controller: AbortController, billingDetailId: string | null, shootDetails: ShootDetails, guest?: GuestCheckoutDetails) => {
+    async (controller: AbortController, billingDetailId: string | null, shootDetails: ShootDetails, recipient: InvoiceRecipient, guest?: GuestCheckoutDetails) => {
       if (!listingId || !selectedDate || !localTimes.start || !localTimes.end)
         return;
       const startDateStr = formatLocalYmd(selectedDate);
@@ -397,7 +401,9 @@ export default function ListingReservation({
         customerName?: string;
         customerPhone?: string;
         customerEmail?: string;
-        guestBilling?: { companyName: string; gstin: string; billingAddress: string } | null;
+        customerStateCode: string;
+        customerAddress?: string;
+        guestBilling?: GuestCheckoutDetails["billing"];
         setIds?: string[];
         setPackageId?: string | null;
         pricingSnapshot?: unknown;
@@ -419,6 +425,9 @@ export default function ListingReservation({
         billingDetailId,
         pax: shootDetails.pax,
         shootType: shootDetails.shootType,
+        customerStateCode: recipient.customerStateCode,
+        customerAddress: recipient.customerAddress,
+        ...(recipient.customerName ? { customerName: recipient.customerName } : {}),
         ...(guest
           ? {
             customerName: guest.name,
@@ -523,7 +532,7 @@ export default function ListingReservation({
     setShowSummaryModal(true);
   }, [ready, isAuthenticated, ensurePhone, trackingStudio, computedTotal, gstAmount, instantBooking]);
 
-  const handleConfirmModal = useCallback((billingDetailId: string | null, shootDetails: ShootDetails, guest?: GuestCheckoutDetails) => {
+  const handleConfirmModal = useCallback((billingDetailId: string | null, shootDetails: ShootDetails, recipient: InvoiceRecipient, guest?: GuestCheckoutDetails) => {
     setShowSummaryModal(false);
     setIsPaying(true);
     if (trackingStudio) {
@@ -538,7 +547,7 @@ export default function ListingReservation({
     const controller = new AbortController();
     inflight.current = controller;
 
-    startPayment(controller, billingDetailId, shootDetails, guest).catch((e) => {
+    startPayment(controller, billingDetailId, shootDetails, recipient, guest).catch((e) => {
       if (mountedRef.current && e?.name !== "AbortError") {
         setErr(e?.message || "Payment initiation failed. Please try again.");
         setIsPaying(false);
@@ -724,6 +733,8 @@ export default function ListingReservation({
         contcaveNote={contcaveNote}
         maximumPax={maximumPax}
         isGuest={!isAuthenticated}
+        accountName={currentUserName}
+        businessInvoicesBlocked={businessInvoicesBlocked}
         onLoginAction={() => {
           setShowSummaryModal(false);
           uiStore.onOpen("login");

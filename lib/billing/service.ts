@@ -1,7 +1,7 @@
 
 import { UserFacingError } from "@/lib/errors";
 import prisma from "@/lib/prismadb";
-import { billingSchema } from "@/schemas/billing";
+import { billingProfileSchema, billingSchema, GSTIN_STATE_MISMATCH, gstinMatchesState } from "@/schemas/billing";
 
 function serializeBillingRecord<T extends { createdAt: Date; updatedAt: Date }>(record: T) {
     return {
@@ -28,7 +28,7 @@ export class BillingService {
      * Manages 'isDefault' atomicity.
      */
     static async upsertRecord(userId: string, data: Record<string, unknown>) {
-        const validation = billingSchema.safeParse(data);
+        const validation = billingProfileSchema.safeParse(data);
         if (!validation.success) throw new UserFacingError(validation.error.issues[0]?.message || "Invalid billing details");
 
         const validData = validation.data;
@@ -47,6 +47,7 @@ export class BillingService {
                 update: {
                     companyName: validData.companyName,
                     billingAddress: validData.billingAddress,
+                    stateCode: validData.stateCode,
                     isDefault,
                 },
                 create: {
@@ -54,6 +55,7 @@ export class BillingService {
                     companyName: validData.companyName,
                     gstin: validData.gstin,
                     billingAddress: validData.billingAddress,
+                    stateCode: validData.stateCode,
                     isDefault,
                 }
             });
@@ -73,6 +75,10 @@ export class BillingService {
         const validData = validation.data;
         const existing = await prisma.billingDetails.findUnique({ where: { id: recordId } });
         if (!existing || existing.userId !== userId) throw new UserFacingError("Billing record not found", 404);
+        const gstin = validData.gstin ?? existing.gstin;
+        const stateCode = validData.stateCode ?? existing.stateCode;
+        if (!stateCode) throw new UserFacingError("Select your state");
+        if (!gstinMatchesState({ gstin, stateCode })) throw new UserFacingError(GSTIN_STATE_MISMATCH);
 
         const record = await prisma.$transaction(async (tx) => {
             if (validData.isDefault) {
@@ -86,8 +92,9 @@ export class BillingService {
                 where: { id: recordId },
                 data: {
                     companyName: validData.companyName ?? existing.companyName,
-                    gstin: validData.gstin ?? existing.gstin,
+                    gstin,
                     billingAddress: validData.billingAddress ?? existing.billingAddress,
+                    stateCode,
                     isDefault: validData.isDefault ?? existing.isDefault,
                 }
             });

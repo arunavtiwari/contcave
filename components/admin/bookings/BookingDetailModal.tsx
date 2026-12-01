@@ -7,7 +7,7 @@ import { DetailItem, DetailLabel, DetailSection } from "@/components/ui/DetailLi
 import Skeleton from "@/components/ui/Skeleton";
 import Tooltip from "@/components/ui/Tooltip";
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
-import type { PayoutBreakdown } from "@/lib/payout/breakdown";
+import { readPayoutBreakdown } from "@/lib/payout/breakdown";
 import { cn, formatINR, formatISTDate, formatISTDateTime, formatStatus } from "@/lib/utils";
 
 function statusVariant(status: string) {
@@ -199,10 +199,7 @@ export default function BookingDetailModal({
   const addons = normalizeAddons(detail.selectedAddons);
   const pricingSnapshot = asRecord(detail.pricingSnapshot);
   const hasPricingSnapshot = Object.keys(pricingSnapshot).length > 0;
-  const storedBreakdown = asRecord(pricingSnapshot.payoutBreakdown);
-  const payoutBreakdown = typeof storedBreakdown.model === "string" && typeof storedBreakdown.payout === "number"
-    ? (storedBreakdown as unknown as PayoutBreakdown)
-    : null;
+  const payoutBreakdown = readPayoutBreakdown(pricingSnapshot.payoutBreakdown);
   const status = bookingStatus(booking);
 
   return (

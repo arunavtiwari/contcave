@@ -29,6 +29,7 @@ export const createAdditionalChargeSchema = z.object({
     type: z.enum(["SERVICE", "DAMAGE"]),
     items: z.array(additionalChargeItemSchema).min(1).max(20),
     note: z.string().trim().max(500).optional(),
+    proofDocumentRef: z.string().trim().max(1024).optional(),
 }).refine((value) => value.type !== "DAMAGE" || Boolean(value.note?.trim()), {
     message: "Damage charges require a note",
     path: ["note"],
@@ -56,3 +57,9 @@ export const checkBookingSchema = z.object({
     listingId: objectIdSchema,
 });
 
+
+/** Rule 46(e): an unregistered customer's name and address once the booking reaches ₹50,000. */
+export const invoiceRecipientSchema = z.object({
+    customerName: z.string().trim().min(2, "Enter your full name.").max(100),
+    customerAddress: z.string().trim().min(10, "Enter your full address.").max(500),
+});

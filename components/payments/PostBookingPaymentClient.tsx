@@ -3,9 +3,13 @@
 import { Cashfree, load } from "@cashfreepayments/cashfree-js";
 import { useState } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Textarea from "@/components/ui/Textarea";
 import { formatINR, formatStatus } from "@/lib/utils";
+import { invoiceRecipientSchema } from "@/schemas/reservation";
 
 let cashfreePromise: Promise<Cashfree | null> | null = null;
 function getCashfree(mode: "sandbox" | "production") {
@@ -28,7 +32,11 @@ type Props = {
   status: string;
   lines: PaymentLine[];
   rejectUrl?: string;
+  /** Asked when this payment takes the booking to ₹50,000 and the invoice has no recipient address yet. */
+  recipient?: { saveUrl: string; defaultName: string };
 };
+
+type RecipientErrors = { customerName?: string; customerAddress?: string };
 
 export default function PostBookingPaymentClient({
   title,
@@ -39,15 +47,41 @@ export default function PostBookingPaymentClient({
   status,
   lines,
   rejectUrl,
+  recipient,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [customerName, setCustomerName] = useState(recipient?.defaultName ?? "");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [recipientErrors, setRecipientErrors] = useState<RecipientErrors>({});
   const canPay = status === "PENDING_PAYMENT" && Boolean(paymentSessionId);
+
+  async function saveRecipient() {
+    if (!recipient) return true;
+    const parsed = invoiceRecipientSchema.safeParse({ customerName, customerAddress });
+    if (!parsed.success) {
+      const fields = z.flattenError(parsed.error).fieldErrors;
+      setRecipientErrors({ customerName: fields.customerName?.[0], customerAddress: fields.customerAddress?.[0] });
+      return false;
+    }
+    const response = await fetch(recipient.saveUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(parsed.data),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body?.success) throw new Error(body?.error || "Your details could not be saved");
+    return true;
+  }
 
   async function pay() {
     if (!paymentSessionId) return;
     setLoading(true);
     try {
+      if (!(await saveRecipient())) {
+        setLoading(false);
+        return;
+      }
       const cf = await getCashfree(mode);
       if (!cf) throw new Error("Unable to initialize payment gateway");
       await cf.checkout({ paymentSessionId, redirectTarget: "_self" });
@@ -97,10 +131,37 @@ export default function PostBookingPaymentClient({
           </div>
         </div>
 
+        {recipient && canPay ? (
+          <div className="mt-6 space-y-4">
+            <Input
+              id="recipientName"
+              label="Full name"
+              required
+              autoComplete="name"
+              maxLength={100}
+              placeholder="e.g. Priya Sharma"
+              value={customerName}
+              error={recipientErrors.customerName}
+              onChange={(e) => { setCustomerName(e.target.value); setRecipientErrors((prev) => ({ ...prev, customerName: undefined })); }}
+            />
+            <Textarea
+              id="recipientAddress"
+              label="Full address"
+              required
+              autoComplete="street-address"
+              maxLength={500}
+              placeholder="House, street, area, city, PIN code"
+              value={customerAddress}
+              error={recipientErrors.customerAddress}
+              onChange={(e) => { setCustomerAddress(e.target.value); setRecipientErrors((prev) => ({ ...prev, customerAddress: undefined })); }}
+            />
+          </div>
+        ) : null}
+
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button label={canPay ? "Pay Now" : "Payment Unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className="flex-1" />
+          <Button label={canPay ? "Pay Now" : "Payment Unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className="sm:flex-1" />
           {rejectUrl && status === "PENDING_PAYMENT" ? (
-            <Button label="Reject" variant="outline" onClick={reject} loading={rejecting} disabled={loading} className="flex-1" />
+            <Button label="Reject" variant="outline" onClick={reject} loading={rejecting} disabled={loading} className="sm:flex-1" />
           ) : null}
         </div>
       </section>

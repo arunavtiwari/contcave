@@ -2,12 +2,13 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 
+import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import type { OwnerGstProfile } from "@/lib/payment-details";
-import { calculatePayoutDetails, type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
+import type { PayoutBreakdown } from "@/lib/payout/breakdown";
+import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
+import { amountBeforeGst } from "@/lib/pricing";
 
 export type RecordedPayout = { gstOwnedBy: string | null; payoutAmountToOwner: number | null };
-
-export const recordedPayoutSelect = { gstOwnedBy: true, payoutAmountToOwner: true } as const;
 
 const isGstOwner = (value: string | null): value is GstOwner => value === "STUDIO" || value === "ARKANET";
 
@@ -16,12 +17,27 @@ export function payoutGstOwner(recorded: RecordedPayout | null, gstProfile: Owne
     return recorded && recorded.payoutAmountToOwner != null && isGstOwner(recorded.gstOwnedBy) ? recorded.gstOwnedBy : gstOwnerFor(gstProfile);
 }
 
-export function ownerPayoutFields(gstOwner: GstOwner, amount: number) {
-    const payout = calculatePayoutDetails(amount, gstOwner === "STUDIO");
+const percentOf = (part: number, total: number) => Number(((part / total) * 100).toFixed(2));
+
+/** Legacy bookings and non-GST studios: 88% of the base value, plus the GST for a GST studio; nothing else is deducted. */
+export function legacyPayoutFields(gstOwner: GstOwner, amount: number) {
+    const baseAmount = amountBeforeGst(amount);
+    const studioShareOfBase = baseAmount - baseAmount * (PLATFORM_COMMISSION_PERCENT / 100);
+    const payout = gstOwner === "STUDIO" ? studioShareOfBase + (amount - baseAmount) : studioShareOfBase;
     return {
-        payoutAmountToOwner: payout.payoutToStudio,
-        payoutPercentToOwner: payout.payoutPercentOfTotal,
-        gstOwnedBy: payout.gstOwnedBy,
-        baseAmountBeforeGst: payout.baseAmount,
+        payoutAmountToOwner: Number(payout.toFixed(2)),
+        payoutPercentToOwner: percentOf(payout, amount),
+        gstOwnedBy: gstOwner,
+        baseAmountBeforeGst: Number(baseAmount.toFixed(2)),
+    } satisfies Prisma.TransactionUncheckedUpdateInput;
+}
+
+/** V2 GST-studio payments: the net payout after commission, GST on commission, TCS and TDS. */
+export function gstStudioPayoutFields(breakdown: PayoutBreakdown, amount: number) {
+    return {
+        payoutAmountToOwner: breakdown.payout,
+        payoutPercentToOwner: percentOf(breakdown.payout, amount),
+        gstOwnedBy: "STUDIO",
+        baseAmountBeforeGst: breakdown.baseValue,
     } satisfies Prisma.TransactionUncheckedUpdateInput;
 }

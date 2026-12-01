@@ -77,6 +77,8 @@ const COLLECTIONS = {
   ],
   InvoiceSequence: [unique("scopeKey"), index("financialYear", "series")],
   InvoiceSeriesCode: [unique("ownerId"), unique("code")],
+  SellerSeriesCode: [unique("sellerKey"), unique("code")],
+  DocumentSequence: [unique("series")],
   InvoiceIdempotencyLock: [unique("idempotencyKey")],
   PaymentVoucher: [
     unique("voucherNumber"),

@@ -87,6 +87,7 @@ const DOCUMENT_TYPE_LABELS: Record<AdminDocumentRow["documentType"], string> = {
   OWNER_MONTHLY_BILL_OF_SUPPLY: "Owner bill of supply",
   RECEIPT_VOUCHER: "Receipt voucher",
   REFUND_VOUCHER: "Refund voucher",
+  DAMAGE_RECEIPT: "Damage receipt",
 };
 
 export const documentTypeLabel = (value: AdminDocumentRow["documentType"]) => DOCUMENT_TYPE_LABELS[value];

@@ -2,18 +2,20 @@ import "server-only";
 
 import { PaymentDetails, Prisma } from "@prisma/client";
 
-import { getGstStateCodeFromStateName, isValidGstStateCode } from "@/constants/gstStateCodes";
+import { isValidGstStateCode } from "@/constants/gstStateCodes";
 import { offlinePlaceholderEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
+import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
 import { decryptOwnerGstProfile, decryptOwnerPaymentDetails, ownerGstSelect } from "@/lib/payment-details";
-import { computePayoutBreakdown, financialYearStart, type PayoutBreakdown } from "@/lib/payout/breakdown";
+import { computePayoutBreakdown, financialYearStart, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
+import { panFyGrossBefore } from "@/lib/payout/transactionPayout";
 import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
 import { addGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { ReservationService } from "@/lib/reservation/service";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { generateBookingId } from "@/lib/utils";
-import { CreateAdminOfflineBookingInput } from "@/schemas/offlineBooking";
+import { CreateAdminOfflineBookingInput, offlineBookingNeedsRecipientAddress } from "@/schemas/offlineBooking";
 import { SafeUser, UserRole } from "@/types/user";
 
 interface AdminStudioSetOption {
@@ -55,7 +57,7 @@ export interface AdminStudioOption {
   bankAccountLast4?: string;
   bankIfsc?: string;
   address: string;
-  propertyStateCode: string;
+  propertyStateCode: string | null;
   price: number;
   gstin: string;
   gstOwner: GstOwner;
@@ -72,9 +74,7 @@ export interface AdminStudioOption {
 export interface OfflineBookingCreationResult {
   bookingId: string;
   reservationId: string;
-  invoiceNumber?: string;
-  /** Private document route for the invoice PDF, when one was generated. */
-  invoiceId?: string;
+  /** The confirmation email with the receipt voucher reached the customer. */
   emailSent: boolean;
   whatsappSent: boolean;
   /** False when no customer email was given, so the invoice must be downloaded and shared. */
@@ -199,7 +199,8 @@ export async function getAdminStudioForOfflineBooking(
   if (!l) return null;
 
   const payment = decryptOwnerPaymentDetails(l.user?.paymentDetails as PaymentDetails | null);
-  const ownerFyGrossSoFar = await getOwnerFyGrossSoFar(l.user?.id || "").catch(() => 0);
+  const flowStamp = invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(payment), profile: payment, ownerName: l.user?.name }, new Date());
+  const ownerFyGrossSoFar = await offlineFyGrossSoFar(l.user?.id || "", flowStamp).catch(() => 0);
   const decryptedGstin = payment?.gstin || "";
   const bankIfsc = payment?.ifscCode || "";
   const bankAccountLast4 = payment?.accountNumber ? payment.accountNumber.slice(-4) : "";
@@ -217,7 +218,7 @@ export async function getAdminStudioForOfflineBooking(
     bankAccountLast4: bankAccountLast4 || undefined,
     bankIfsc: bankIfsc || undefined,
     address: studioAddress(l),
-    propertyStateCode: l.propertyStateCode || "07",
+    propertyStateCode: l.propertyStateCode ?? null,
     price: l.price || 0,
     gstin: decryptedGstin,
     gstOwner: gstOwnerFor(payment),
@@ -245,6 +246,18 @@ export async function getAdminStudioForOfflineBooking(
   };
 }
 
+type FlowStamp = ReturnType<typeof invoiceFlowStamp>;
+
+/** The seller's PAN when a new booking follows the V2 flow with a GST studio as seller; its TDS year total is then tracked per PAN. */
+const v2StudioPan = (stamp: FlowStamp) => (isV2(stamp) && stamp.sellerType === "STUDIO" ? panFromGstin(stamp.sellerGstin) : null);
+
+/** Ex-GST value booked before now in the financial year, for the TDS thresholds: per PAN for V2 GST studios (shared with online payouts), per owner otherwise. */
+async function offlineFyGrossSoFar(ownerId: string, stamp: FlowStamp): Promise<number> {
+  const pan = v2StudioPan(stamp);
+  if (pan) return panFyGrossBefore(prisma, pan, ownerId, { id: "", createdAt: new Date() });
+  return getOwnerFyGrossSoFar(ownerId);
+}
+
 /**
  * Ex-GST value of paid bookings (and extensions) at this owner's studios since 1 April. Used for
  * the TDS thresholds, which are per studio owner, not per listing. Amounts are stored GST-inclusive.
@@ -268,7 +281,7 @@ async function getOwnerFyGrossSoFar(ownerId: string): Promise<number> {
 /**
  * Creates an offline booking record end-to-end:
  * 1. Resolves/creates customer User and optional customer BillingDetails (GST)
- * 2. Resolves studio Listing and ensures propertyStateCode is compliant
+ * 2. Resolves studio Listing and requires its GST state code (place of supply)
  * 3. Generates unique booking ID and Reservation record (CONFIRMED)
  * 4. Creates calendar slot blocks (skipping already reserved slots)
  * 5. Creates Transaction record (SUCCESS)
@@ -283,7 +296,7 @@ export async function createOfflineBooking(
   // 1. Resolve Studio Listing from Platform
   const listing = await prisma.listing.findUnique({
     where: { id: data.listingId },
-    include: { user: { select: { id: true, paymentDetails: { select: ownerGstSelect } } } },
+    include: { user: { select: { id: true, name: true, paymentDetails: { select: ownerGstSelect } } } },
   });
 
   if (!listing) {
@@ -298,23 +311,10 @@ export async function createOfflineBooking(
     ? actualLoc.display_name
     : listing.locationValue || "Studio Address";
 
-  // Ensure listing has a valid propertyStateCode for invoice generation
-  let effectiveStateCode = listing.propertyStateCode;
-  if (!isValidGstStateCode(effectiveStateCode)) {
-    if (data.propertyStateCode && isValidGstStateCode(data.propertyStateCode)) {
-      effectiveStateCode = data.propertyStateCode;
-    } else if (data.studioGst && isValidGstStateCode(data.studioGst.slice(0, 2))) {
-      effectiveStateCode = data.studioGst.slice(0, 2);
-    } else {
-      const stateFromName = getGstStateCodeFromStateName(listing.locationValue);
-      effectiveStateCode = stateFromName && isValidGstStateCode(stateFromName) ? stateFromName : "07";
-    }
-
-    await prisma.listing.update({
-      where: { id: listing.id },
-      data: { propertyStateCode: effectiveStateCode },
-    });
-    listing.propertyStateCode = effectiveStateCode;
+  // Place of supply is the studio's state, so the listing must already carry it.
+  const effectiveStateCode = listing.propertyStateCode;
+  if (!effectiveStateCode || !isValidGstStateCode(effectiveStateCode)) {
+    throw new UserFacingError("This studio has no valid state on its address. Edit the listing's location before booking it.");
   }
 
   // 2. Resolve Customer User. Contact details are optional: without an email the customer gets
@@ -352,9 +352,11 @@ export async function createOfflineBooking(
     }
   }
 
-  // 3. Customer GST / Billing Details
+  // 3. Customer GST / Billing Details. Unregistered customers from ₹50,000 also give name and address (Rule 46(e)).
   let billingDetailId: string | undefined;
-  let billingSnapshot: Record<string, string> | undefined;
+  let billingSnapshot: Record<string, string> = offlineBookingNeedsRecipientAddress(data)
+    ? { customerStateCode: data.customerStateCode, customerName, customerAddress: data.customerAddress?.trim() || "" }
+    : { customerStateCode: data.customerStateCode };
 
   if (data.customerGst) {
     const normalizedGstin = data.customerGst.toUpperCase().trim();
@@ -375,13 +377,20 @@ export async function createOfflineBooking(
           companyName,
           gstin: normalizedGstin,
           billingAddress,
+          stateCode: data.customerStateCode,
           isDefault: true,
         },
+      });
+    } else if (billing.stateCode !== data.customerStateCode) {
+      billing = await prisma.billingDetails.update({
+        where: { id: billing.id },
+        data: { stateCode: data.customerStateCode },
       });
     }
 
     billingDetailId = billing.id;
     billingSnapshot = {
+      ...billingSnapshot,
       id: billing.id,
       companyName,
       gstin: normalizedGstin,
@@ -417,6 +426,7 @@ export async function createOfflineBooking(
   // the automatic split never touches them; this breakdown is the record of what the studio is
   // owed and what we owe (commission invoice, commission GST, TCS/TDS).
   const studioGstin = ownerPayment?.gstin?.trim().toUpperCase() || data.studioGst?.trim().toUpperCase() || null;
+  const flowStamp = invoiceFlowStamp({ gstOwnedBy, profile: ownerPayment, ownerName: listing.user?.name }, new Date());
   const payoutBreakdown = computePayoutBreakdown({
     baseValue: data.price,
     studioGstin,
@@ -424,7 +434,7 @@ export async function createOfflineBooking(
     nonGstModel: data.nonGstModel,
     studioPan: data.studioPan,
     studioHasNoPan: data.studioHasNoPan,
-    fyGrossSoFar: await getOwnerFyGrossSoFar(listing.user?.id || listing.userId),
+    fyGrossSoFar: await offlineFyGrossSoFar(listing.user?.id || listing.userId, flowStamp),
     commissionPct: data.commissionPercent / 100,
     customStudioPrice: data.customStudioPrice,
   });
@@ -442,8 +452,9 @@ export async function createOfflineBooking(
     totalPrice: totalWithGst,
     totalPriceInt: Math.round(totalWithGst),
     status: "CONFIRMED",
+    ...flowStamp,
     billingDetailId,
-    billingSnapshot: billingSnapshot || undefined,
+    billingSnapshot,
     setIds: selectedSetIds,
     includedSetId: includedSetId || undefined,
     setPackageId: data.packageId || undefined,
@@ -505,6 +516,7 @@ export async function createOfflineBooking(
           payoutAmountToOwner: 0,
           payoutPercentToOwner: 0,
           gstOwnedBy,
+          sellerPan: v2StudioPan(flowStamp),
           metadata: {
             offline: true,
             bookingType: data.bookingType,
@@ -530,31 +542,24 @@ export async function createOfflineBooking(
       throw error;
     });
 
-  // 7. Trigger standard booking confirmation side effects (Invoice generation, Customer email with PDF, Host email, WhatsApp notifications, Calendar sync)
-  let invoiceNumber: string | undefined;
-  let invoiceId: string | undefined;
+  // 7. Booking confirmation side effects: receipt voucher, customer email with it, WhatsApp, calendar sync. The tax invoice follows when the booking ends.
   let emailSent = false;
   let whatsappSent = false;
 
   try {
     await ReservationService.ensurePostReservationSideEffects(transaction.id);
 
-    // Read generated invoice
-    const inv = await prisma.invoice.findFirst({
-      where: { transactionId: transaction.id },
-      select: { id: true, invoiceNumber: true, invoiceUrl: true, emailSentAt: true, status: true },
-      orderBy: { createdAt: "desc" },
-    });
-    if (inv) {
-      invoiceNumber = inv.invoiceNumber;
-      invoiceId = inv.invoiceUrl ? inv.id : undefined;
-      emailSent = Boolean(inv.emailSentAt || inv.status === "EMAIL_SENT");
-    }
-
-    const updatedTxn = await prisma.transaction.findUnique({
-      where: { id: transaction.id },
-      select: { whatsappSentCustomer: true },
-    });
+    const [receipt, updatedTxn] = await Promise.all([
+      prisma.paymentVoucher.findUnique({
+        where: { idempotencyKey: `RECEIPT_VOUCHER:${transaction.id}` },
+        select: { emailSentAt: true },
+      }),
+      prisma.transaction.findUnique({
+        where: { id: transaction.id },
+        select: { whatsappSentCustomer: true },
+      }),
+    ]);
+    emailSent = Boolean(receipt?.emailSentAt);
     whatsappSent = Boolean(updatedTxn?.whatsappSentCustomer);
   } catch (sideEffectErr) {
     console.error("[OfflineBooking] Post-reservation side effects failed:", sideEffectErr);
@@ -563,8 +568,6 @@ export async function createOfflineBooking(
   return {
     bookingId,
     reservationId: reservation.id,
-    invoiceNumber,
-    invoiceId,
     emailSent,
     whatsappSent,
     customerEmailProvided: Boolean(providedEmail),

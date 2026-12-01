@@ -1,155 +1,383 @@
-# ContCave GST plan
+# ContCave GST & invoicing plan: final
 
-Every planned finance change, why it's needed, and the rule it comes from. For review before building. Checked on 29 Nov 2026 against the CGST and IGST Acts and Rules, CBIC circulars, rate notifications (including the 22 Sept 2025 rate changes), the GST Council TCS FAQ and the Income-tax Acts, then independently fact-checked. This is research, not a professional tax opinion.
+**Status:** approved for build, 1 Dec 2026. This replaces the 29 Nov plan.
+Research, not a professional tax opinion. The open points for the CA are listed in section 13.
 
-**Scope:** applies only to bookings made after this goes live. Bookings made before go-live keep working exactly as they do today, with their documents untouched and no special handling. Each booking is marked with the way it is handled when it's created, so no setting or switch is needed.
+## What changed since the 29 Nov plan
 
-## The short version
+- **Cancellation policy settled** (section 4). ContCave keeps 20% on partial cancellations and no-shows. The old "Decision A" is closed.
+- **Non-GST studios:** ContCave stays the seller. The bill of supply is replaced by a self-invoice under reverse charge plus payment vouchers.
+- **TDS is 0.1% for every studio**, GST or not. Rent TDS (10%) and contract TDS (2%) are dropped.
+- **PAN:** taken from the GSTIN for GST studios, and collected at onboarding for non-GST studios.
+- **Invoice numbers continue.** The series does not reset each financial year; we only add a per-seller prefix to stop duplicates.
+- **Place of supply comes from the studio's address**, never from the GSTIN. A GSTIN in a different state means IGST, plus an admin flag.
+- **GST shows as one bold line with the CGST/SGST/IGST split underneath.**
+- **New statement** on GST-studio invoices: input tax credit comes from the studio, and ContCave is the marketplace.
+- **Host terms clause 12 rewritten** (section 12). Agent authorisation already exists in 12.5(a).
+- **Defaults chosen** for points not yet confirmed (section 14). Build with these.
+- **Admin panel for the accounts team** (section 11.1–11.2): access to every document and settlement statement, plus creating credit notes and payment vouchers by hand.
 
-- Customers get a **receipt voucher when they pay** and **one tax invoice when their booking ends**.
-- Refunds get the right document: a **refund voucher** before the invoice, a **credit note** after it.
-- Non-GST studios get the right monthly document: a **self-invoice (reverse charge)** instead of a "bill of supply".
-- **Online payouts deduct the same as offline**: GST on the commission, TCS and TDS, with TDS on non-GST studios corrected to the rent rule.
-- **Damage charges**: no GST and no commission.
+---
 
-## 1. Who is involved
+## 1. Scope
+
+- The new flow applies only to **bookings whose first payment is made after go-live**.
+- Bookings made before go-live keep working exactly as today, with their documents untouched.
+- Each booking is stamped with its flow (`legacy` / `v2`) and its seller type when it is created. No runtime switch is needed.
+
+## 2. Who sells to the customer
 
 | | GST-registered studio | Non-GST studio |
 |---|---|---|
-| Who sells to the customer | The **studio**. ContCave creates the customer's documents in the studio's name and GSTIN as its authorised agent under the host agreement, as marketplaces do for their sellers | **ContCave**, in its own name and GSTIN |
-| What ContCave earns | 12% commission, billed to the owner monthly (+18% GST) | Keeps 12%; pays the studio 88% |
-| Monthly document per owner | ContCave **commission invoice** | ContCave **self-invoice (reverse charge)**; a **payment voucher** goes with each payout |
-| Rule | Signed as authorised representative, Rule 46(q) | A bill of supply (Rule 49) can only be issued by a registered person |
+| Seller to the customer | **The studio.** ContCave issues the documents in the studio's legal name and GSTIN as its authorised representative (host terms 12.5(a); Rule 46(q)) | **ContCave**, in its own name and UP GSTIN |
+| ContCave earns | 12% commission (20% on partial cancellations and no-shows), invoiced monthly + 18% GST | Keeps 12% (20% on partial cancellations and no-shows) as its margin |
+| Monthly document per owner | ContCave **commission invoice** | ContCave **self-invoice (reverse charge)**, plus a **payment voucher** with each payout |
+| Deductions from payout | Commission + GST on commission, TCS 0.5%, TDS 0.1% | TDS 0.1% |
 
-The customer can be an individual (no GSTIN) or a business (with GSTIN). That only changes what is printed on the invoice, never which documents are issued.
+- The seller is fixed at the booking's first payment. If a studio changes GST status mid-month, each booking keeps the seller it started with.
+- A customer can be an individual (no GSTIN) or a business (with GSTIN). This only changes what is printed, never which documents are issued.
 
-## 2. The main change: when the customer's documents are issued
+## 3. When customer documents are issued
 
-| Moment | Today | After | Why |
-|---|---|---|---|
-| Customer pays | Booking payment: tax invoice **and** receipt voucher for the same money. Extension and extra-charge payments: a tax invoice only, no receipt voucher | **Receipt voucher** only, for every payment, showing the GST on that payment | The shoot hasn't happened yet, so the money is an advance. GST is due when an advance arrives, and the receipt voucher is the document for it. CGST s.13, s.31(3)(d), Rule 50 |
-| Booking ends (marked complete) | Nothing | **One final tax invoice** for everything supplied (booking, extensions, extra hours), adjusting the advances | A service invoice may be issued after the service, within 30 days. One invoice per booking is cleaner. CGST s.31(2), Rule 47 |
-| Booking never marked complete | Nothing | An automatic job issues the final invoice after the session's end time | So no booking misses the 30-day limit. Rule 47 |
+| Moment | Document | Rule |
+|---|---|---|
+| Customer pays (base booking, extension, overtime, cleaning, late check-out) | **Receipt voucher**, showing the GST on that payment | Advance: CGST s.13, s.31(3)(d), Rule 50 |
+| Booking marked complete | **One final tax invoice** for everything supplied, adjusting all receipt vouchers | s.31(2), Rule 47 (within 30 days) |
+| Booking never marked complete | Automatic job issues the final invoice **24 hours after the session's end time** | Rule 47 |
+| Charge after the final invoice | **Supplementary invoice** for that charge only | |
+| Money returned before the final invoice | **Refund voucher** against the receipt voucher it reverses | s.31(3)(e), Rule 51 |
+| Money returned after the final invoice | **Credit note** against the final invoice | s.34(1), Rule 53 |
 
-**Built (29 Nov 2026):** the timing above is live on the existing invoice engine (same rates, seller, service code and numbering). Every payment gets a receipt voucher. When the booking is completed or marked no-show, one final tax invoice is issued with a line for each payment (booking, extensions, extra charges), adjusted against those receipt vouchers. Customer invoices now work out GST from the amount paid, so taxable value + GST always equals exactly what was paid, and the lines add up exactly to the totals (the "Tax maths" row in section 5 is done). A charge paid after that gets its own supplementary invoice. An hourly job issues any invoice that is missing. Also built: every payment records the seller's GST status from the same decision the invoices use (section 6 fix); each owner has a guaranteed-unique invoice series, existing series continue unchanged (section 5, invoice numbers); monthly owner documents are created once, on the 1st for the whole previous month, dated its last day (section 6); payments under review and slot-conflict refunds get receipt (and refund) vouchers (section 4); receipt and refund vouchers retry automatically and show in the admin Failures tab (section 8); customers can download every document from their booking (section 8); the Finance page exports a monthly document register (section 9, without the TCS/TDS columns, which depend on section 7).
+Today the code issues a tax invoice **and** a receipt voucher at payment. That stops for v2 bookings.
 
-## 3. Worked example: ₹2,400 booking (2 hours × ₹1,200)
+## 4. Cancellation policy (finance rules)
 
-Studio in the same state as its GSTIN, so GST shows as CGST + SGST. For a studio in another state it shows as IGST, with the same totals.
+"Booking value" means the amount before GST. GST follows the money: refunded GST goes back on the refund voucher, and kept amounts are taxed at 18%.
 
-**GST-registered studio** (owner is a firm or company)
+| Case | Customer refund | Studio gets | ContCave keeps | Documents |
+|---|---|---|---|---|
+| Customer cancels 72+ hrs before | 100% | 0 | 0 | Refund voucher(s); no invoice |
+| Customer cancels 24–72 hrs before | 50% | 30% of booking value | 20% | Refund voucher for the 50% + tax invoice for the 50% kept, issued at cancellation |
+| Customer cancels under 24 hrs / no-show | 0 | 80% | 20% | Tax invoice for the full amount, issued at cancellation or when marked no-show |
+| Studio cancels after confirmation | 100% | 0 | 0 | Refund voucher(s); no invoice; no commission |
+| Studio misrepresented / inaccessible | 100% | 0, and the studio pays the rebooking cost (capped at booking value) | 0 | Refund voucher(s), or a credit note if invoiced; rebooking cost recovered from the studio's future payouts as a "Recovery" line (no GST until the CA confirms, section 13) |
+
+Notes:
+- Kept cancellation fees use the same SAC (997212), the same 18% rate and the same place of supply as the booking (Circular 178/10/2022 paras 11.3–11.4).
+- For a GST studio, the 20% goes on the monthly commission invoice as commission, with 18% GST on it.
+- For a non-GST studio, the studio's 30% or 80% share goes on the self-invoice.
+
+## 5. Worked examples (₹2,400 booking = 2 hrs × ₹1,200)
+
+The studio is in the same state as the seller's GSTIN, so GST shows as CGST + SGST. In another state it shows as IGST, with the same totals.
+
+### 5.1 Normal booking
+
+**GST studio**
 
 | | ₹ |
 |---|---:|
-| Customer pays (₹2,400 + 18% GST) | 2,832.00 |
-| ContCave commission, 12% of ₹2,400 | − 288.00 |
-| GST on the commission, 18% | − 51.84 |
-| GST TCS, 0.5% of ₹2,400 | − 12.00 |
-| Income-tax TDS, 0.1% of ₹2,400 | − 2.40 |
-| **Paid to the studio** | **2,477.76** |
+| Customer pays (2,400 + 18% GST) | 2,832.00 |
+| Commission 12% | −288.00 |
+| GST on commission 18% | −51.84 |
+| GST TCS 0.5% of 2,400 | −12.00 |
+| TDS 0.1% of 2,400 | −2.40 |
+| **Payout** | **2,477.76** |
 
-The studio pays its own ₹432 GST, and gets the ₹12 TCS and ₹51.84 commission GST back as credit. For an individual owner whose bookings in the year stay at or under ₹5 lakh, no TDS is deducted, so the payout is ₹2,480.16.
+The studio pays its own ₹432 GST and gets the ₹12 TCS and the ₹51.84 back as credit. An individual or HUF owner under ₹5 lakh a year (with PAN) has no TDS deducted, so their payout is ₹2,480.16.
 
 **Non-GST studio**
 
 | | ₹ |
 |---|---:|
-| Customer pays ContCave (₹2,400 + 18% GST) | 2,832.00 |
-| Studio's share, 88% of ₹2,400 | − 2,112.00 |
-| GST ContCave owes on its sale | − 432.00 |
-| **ContCave keeps (its 12%)** | **288.00** |
+| Customer pays ContCave (2,400 + 18% GST) | 2,832.00 |
+| Studio share 88% | 2,112.00 |
+| TDS 0.1% of the studio share | −2.11 |
+| **Payout** | **2,109.89** |
+| GST ContCave owes on its sale | 432.00 |
+| ContCave keeps | 288.00 |
 
-New: ContCave also pays ₹380.16 reverse-charge GST on the ₹2,112 share (reverse charge must be paid in cash), then takes the same ₹380.16 back as input credit against the ₹432 in the same monthly return. Total GST paid stays ₹432, the same as today; only the paperwork is new. Rent TDS (10%) applies only when ContCave's payments to that studio exceed ₹50,000 in a month, so none applies here.
+ContCave also pays reverse-charge GST of ₹380.16 (18% of 2,112) in cash and claims the same amount back as input credit in the same return. The net GST cost stays ₹432.
 
-## 4. Every situation
+### 5.2 Customer cancels 24–72 hrs before
+
+Customer paid ₹2,832. The refund is ₹1,416 (₹1,200 + ₹216 GST). The kept fee is ₹1,200 + ₹216 GST.
+
+| | GST studio ₹ | Non-GST studio ₹ |
+|---|---:|---:|
+| Kept from customer (incl. GST) | 1,416.00 | 1,416.00 |
+| Commission 20% of 2,400 | −480.00 | n/a |
+| GST on commission | −86.40 | n/a |
+| TCS 0.5% of 1,200 | −6.00 | n/a |
+| TDS 0.1% | −1.20 (of 1,200) | −0.72 (of the 720 share) |
+| **Payout** | **842.40** | **719.28** |
+
+For the non-GST studio, ContCave keeps ₹480 and pays the ₹216 GST; reverse charge applies on the ₹720 share.
+
+### 5.3 Under 24 hrs / no-show
+
+| | GST studio ₹ | Non-GST studio ₹ |
+|---|---:|---:|
+| Kept (2,400 + 432 GST) | 2,832.00 | 2,832.00 |
+| Commission 20% | −480.00 | n/a |
+| GST on commission | −86.40 | n/a |
+| TCS 0.5% | −12.00 | n/a |
+| TDS 0.1% | −2.40 | −1.92 (of the 1,920 share) |
+| **Payout** | **2,251.20** | **1,918.08** |
+
+## 6. Every situation
 
 | Event | Document | Why |
 |---|---|---|
-| Base booking paid (instant or request to book) | Receipt voucher | Advance. s.31(3)(d) |
-| Host declines, request expires, or booking cancelled before the shoot with a full refund | Refund voucher for each receipt voucher; no invoice ever | No service was supplied. s.31(3)(e), Rule 51 |
-| Cancelled before the shoot, studio keeps a fee | Refund voucher for the part returned + tax invoice for the fee kept (same code, 18%, studio's state) | A kept cancellation fee is taxed like the booking. Circular 178/10/2022 paras 11.3–11.4 |
-| No-show | Tax invoice for the amount kept, issued when marked no-show | Same rule as a kept fee |
-| Extension paid during the booking | Receipt voucher; included in the final invoice | Same service, still an advance until the booking ends |
-| Overtime, cleaning or late check-out | Receipt voucher; on the final invoice at 18%; 12% commission applies like any booking amount | More of the same service, so it's taxable like the booking |
-| **Damage** charged to the customer | **Damage receipt: no GST, no commission**; all of it goes to the studio; left out of TCS and TDS | Money that only makes good an actual loss is not a sale (Circular 178 paras 7.1.4–7.1.5). A fixed fee for permitted misuse would be taxable (para 7.1.6), so damage is charged at the actual cost. No commission is ContCave's business choice. Today the code charges 18% |
-| Damage charge refunded | Simple refund note (no GST) | Nothing taxable was charged |
-| Payment stuck "under review" (extension or charge that couldn't be applied) | Receipt voucher (money was received); left off the invoice until applied. If refunded: refund voucher | Money received is an advance; it's only supplied once applied |
-| Payment received but no booking created (slot conflict) and refunded | Receipt voucher + refund voucher | Any advance received and returned needs both. s.31(3)(d),(e) |
-| Money returned after the booking ended (complaint, goodwill) | **Credit note** against the final invoice | An issued invoice can't be edited, only reduced by a credit note. s.34(1), Rule 53 |
-| Same, after 30 November following the financial year | "Financial credit note" without GST | After that date GST can no longer be reduced. s.34(2). ContCave's turnover is under ₹2 crore, so no annual return is required and 30 Nov is the deadline |
-| Business customer (with GSTIN) gets a credit note | Credit note as above; the customer must reverse the input credit they claimed | Since 1 Oct 2025, the seller's tax drops only after the buyer reverses its credit. s.34(2) proviso |
-| A charge after the booking ended | Supplementary invoice for just that charge | The final invoice is already issued |
-| Refund after the owner's monthly commission invoice | Credit note to the owner for the commission on the refunded part (depends on decision A) | A supply already invoiced can only be reduced by a credit note; the next month's invoice shows only that month's supplies. s.34(1) |
-| Refunds across several payments | Allocated to the newest payment first | Simple and consistent; the refund voucher names the receipt voucher it reverses |
-| Offline bookings created by admin | Same documents and timing as online | One flow for every booking |
-| Studio changes GST status mid-month | Each booking keeps the seller it started with; that month the owner can have both a commission invoice and a self-invoice | The seller is fixed at the booking's first payment |
+| Base booking paid (instant or request to book) | Receipt voucher | Advance, s.31(3)(d) |
+| Host declines / request expires | Refund voucher for each receipt voucher; no invoice | No supply, Rule 51 |
+| Customer or studio cancellation | As in section 4 | |
+| Extension, overtime, cleaning, late check-out | Receipt voucher; included on the final invoice at 18%; commission applies like any booking amount | Same service |
+| **Damage charge** | **Damage receipt: no GST, no commission**; 100% to the studio; excluded from TCS and TDS. Charged only at the actual cost of the loss, backed by a bill or quote the studio uploads, approved by admin | Compensation for actual loss is not a supply (Circular 178 paras 7.1.4–7.1.6). **Today the code charges 18%: remove that** |
+| Damage refunded | Simple refund note (no GST) | |
+| Payment stuck "under review" | Receipt voucher; left off the invoice until applied; refund voucher if refunded | |
+| Payment received but no booking (slot conflict), then refunded | Receipt voucher + refund voucher | s.31(3)(d),(e) |
+| Money returned after the final invoice (complaint, goodwill) | Credit note | s.34(1) |
+| Same, after 30 Nov following the financial year | "Financial credit note" without GST | s.34(2). ContCave's turnover is under ₹2 crore and it files no annual return, so 30 Nov is the deadline |
+| Business customer gets a credit note | Credit note; the customer must reverse its credit | s.34(2) proviso (from 1 Oct 2025) |
+| Refund after the owner's monthly commission invoice | Credit note to the owner for the commission on the refunded part | s.34(1) |
+| Refund across several payments | Allocated to the newest payment first; the refund voucher names the receipt voucher it reverses | |
+| Offline bookings created by admin | Same documents and timing as online | |
 
-## 5. What is printed on the documents
+## 7. What is printed on documents
 
-| Item | Today | After | Why |
-|---|---|---|---|
-| Service code on the customer invoice | 998599 "other support services" | **997212** "renting of non-residential property", 18% | The customer rents a space; the law expects the most specific code. Every ContCave booking is studio space with its equipment, so one code covers all of it. Rate unchanged by the Sept 2025 changes |
-| Service code on the commission invoice | 998599 | 998599 (unchanged) | That's ContCave's platform service to owners |
-| Customer's state | Not asked | Asked at checkout (and on the offline booking form), printed on **every** invoice | For customers without a GSTIN, services sold through an online platform must show the customer's state at any amount. Rule 46(f) proviso |
-| Customer's name and address | Name only | Name and address from ₹50,000 | Rule 46(e) |
-| Business customer | GSTIN printed | GSTIN, legal name and address printed; place of supply = studio's state | Rule 46(d); IGST s.12(3) |
-| CGST + SGST or IGST | By the studio's state vs the seller's state | Same | IGST s.12(3) |
-| "Reverse charge: No/Yes" line | Missing | On every invoice ("Yes" on self-invoices) | Rule 46(p) |
-| Receipt and refund vouchers | Always in ContCave's name, missing GSTIN, tax amount, place of supply | In the real seller's name with every required field; refund voucher names the receipt voucher it reverses | Rules 50, 51 |
-| Tax maths | Can be off by ₹0.01 | Taxable value + tax = exactly what was paid | Avoids mismatches in returns |
-| Invoice numbers | Two owners can get the same number, and the second invoice fails | A unique series per seller, 16 characters or less, restarting each financial year | Rule 46(b) |
-| "Subject to Delhi jurisdiction" footer | | Left as it is | Not a GST requirement; a contract clause |
+### 7.1 GST lines and place of supply
 
-## 6. Monthly documents for studio owners
+Every invoice shows GST as one bold line with the split underneath:
 
-| Owner | Today | After | Why |
-|---|---|---|---|
-| GST-registered | ContCave's invoice for its commission: 12% of that month's bookings + 18% GST on it (e.g. ₹50,000 of bookings → ₹6,000 + ₹1,080 GST = ₹7,080) | Stays the same document; only the fixes below apply | It's already the right document |
-| Non-GST | "Bill of supply" in the studio's name | **Self-invoice (reverse charge)** by ContCave for the month, plus a **payment voucher with each payout** | A non-GST studio can't issue a bill of supply. Since 10 Oct 2024, renting any immovable property other than a residential dwelling from an unregistered person to a registered business is under reverse charge (Notification 09/2024-CT(Rate) entry 5AB). Self-invoice within 30 days (Rule 47A); payment voucher at payment (s.31(3)(g), Rule 52). The reverse charge is due at the earlier of the payout and the self-invoice |
+```
+GST @ 18%                    ₹432.00
+(CGST 9% ₹216.00 + SGST 9% ₹216.00)
+```
 
-Fixes:
-- **Dated the last day of the month, created once.** Both monthly documents are issued on the last day of the month for that month, so every booking in them is within the 30-day limit and in the same return period. A second run can never create a second document for the same owner and month.
-- **Correct GST status on every payment.** Today, when an owner hasn't added payment details, the payment is recorded as GST-registered by default, so the booking lands on a commission invoice instead of the non-GST document and no payout amount is worked out. Every payment will record the seller from the same decision the customer's documents use, never a default.
-- **Right bookings counted.** A booking is counted in the month its final invoice (or supplementary invoice, or credit note) is issued. That includes no-shows, partially refunded bookings and bookings completed without check-in, but not payments still under review or damage charges.
-- **₹20 lakh alert.** When a non-GST studio's yearly payouts from ContCave approach ₹20 lakh, Finance is warned, because the studio may then need to register for GST (₹10 lakh for studios in Manipur, Mizoram, Nagaland or Tripura). The limit counts the studio's whole turnover, which ContCave can't see. CGST s.22.
+The split is required by Rule 46. The rule for choosing it:
 
-## 7. Studio payouts
+```
+seller_state_code = seller_gstin[0:2]          // GST studio: studio's GSTIN; non-GST: ContCave's UP GSTIN (09)
+place_of_supply   = studio.address.state_code  // ALWAYS the studio's location (IGST Act s.12(3)), never the GSTIN or the customer
+if seller_state_code == place_of_supply:
+    CGST 9% + SGST 9%   // UTGST instead of SGST for UTs without a legislature:
+                        // Chandigarh 04, Lakshadweep 31, Andaman & Nicobar 35,
+                        // Dadra & Nagar Haveli and Daman & Diu 26, Ladakh 38
+else:
+    IGST 18%
+```
 
-Today offline bookings deduct the commission GST, TCS and TDS, but online bookings deduct none of them. After: one payout calculation for both, for bookings made after go-live.
+- Print **"Place of supply: [State name] ([code])"** on every invoice, receipt voucher, refund voucher and credit note.
+- **GSTIN/location mismatch** (for example a Haryana GSTIN for a Delhi studio): issue with IGST as the rule above gives, and show the studio on the admin "GSTIN state mismatch" list so ContCave can ask the owner for a GSTIN in the studio's state.
+- **Before go-live:** check that every studio address has a valid state.
 
-| Deduction | Who | Rate | Why |
+### 7.2 Other fields
+
+| Item | Spec | Rule |
+|---|---|---|
+| SAC on customer invoices and self-invoices | **997212** "Renting of non-residential property", 18% (today: 998599, change it) | |
+| SAC on the commission invoice | 998599 (unchanged) | |
+| Customer's state | Asked at checkout and on the offline booking form; printed on every invoice | Rule 46(f) proviso |
+| Customer name + address | Required when the booking total reaches ₹50,000. Ask at checkout, and again if an extension takes the total past ₹50,000 | Rule 46(e) |
+| Business customer | GSTIN, legal name, address | Rule 46(d) |
+| "Reverse charge: No/Yes" | On every invoice ("Yes" on self-invoices) | Rule 46(p) |
+| Signature line | GST studio: "Issued by ContCave as authorised representative of [Studio legal name]" | Rule 46(q) |
+| Receipt and refund vouchers | In the real seller's name with GSTIN, tax amount and place of supply; the refund voucher names the receipt voucher it reverses | Rules 50, 51 |
+| Tax maths | Taxable value + tax = exactly the amount paid (no ₹0.01 drift) | |
+| "Subject to Delhi jurisdiction" footer | Leave as is | |
+
+### 7.3 Statement on GST-studio documents
+
+Print on every customer document issued in a GST studio's name:
+
+> This service is supplied by [Studio legal name], GSTIN [GSTIN]. ContCave is an online marketplace that facilitated this booking and issued this document on the supplier's behalf as its authorised representative. Input tax credit on this invoice is available only through the supplier's GST returns; ContCave is not the supplier.
+
+Do **not** print it on non-GST-studio documents, because there ContCave is the supplier.
+
+### 7.4 Document numbers
+
+- **Continue the existing series.** No reset each financial year.
+- Fix the duplicate-number bug by giving every seller (each GSTIN, plus ContCave) its own counter with a **short seller prefix**. Each document type gets its own series: invoice, receipt voucher, refund voucher, credit note, supplementary invoice, self-invoice, payment voucher.
+- Maximum **16 characters**, letters, digits, `-` and `/` only. A number must never repeat within a financial year (Rule 46(b)).
+
+## 8. Monthly documents for owners
+
+| Owner | Document |
+|---|---|
+| GST-registered | **Commission invoice**: commission (12%, or 20% on partial cancellations and no-shows) + 18% GST on the bookings counted that month |
+| Non-GST | **Self-invoice under reverse charge** by ContCave for the studio shares counted that month (SAC 997212, 18%, "Reverse charge: Yes"), plus a **payment voucher with each payout** (s.31(3)(g), Rule 52). Reverse charge falls due at the earlier of the payout and the self-invoice. Notification 09/2024-CT(Rate) entry 5AB; Rule 47A |
+
+Rules:
+- **Dated the last day of the month, created once per owner per month.** Running the job again must never create a second document.
+- **A booking counts in the month** its final invoice, cancellation-fee or no-show invoice, supplementary invoice or credit note is issued. Payments still under review and damage charges are never counted.
+- **₹20 lakh alert:** warn Finance when a non-GST studio's yearly payouts approach ₹20 lakh (₹10 lakh in Manipur, Mizoram, Nagaland and Tripura). The studio may need to register (CGST s.22).
+
+## 9. Payouts
+
+Online and offline bookings use **one payout calculation** (today online payouts deduct nothing). Payout is T+2 business days after the booking completes, as in host terms 12.3.
+
+| Deduction | Who | Rate | Base |
 |---|---|---:|---|
-| GST on ContCave's commission | GST-registered studios | 18% of the 12% | The commission invoice already charges it; online payouts don't collect it today, so ContCave pays it from its own 12%. It's owed in the payout month. The owner gets it back as input credit |
-| GST TCS | GST-registered studios | 0.5% of the booking value before GST | The platform must collect it from the payout; the studio gets it back as credit. CGST s.52 |
-| Income-tax TDS (e-commerce) | GST-registered studios | 0.1% of the booking value before commission and GST | Required of e-commerce operators (s.194-O; s.393 in the Income-tax Act 2025). Not deducted for individual or HUF owners whose bookings in the year stay at or under ₹5 lakh and who have given their PAN or Aadhaar. 5% if the owner has no PAN |
-| Income-tax TDS (rent) | Non-GST studios | 10% | ContCave pays them for the use of their space, which income tax treats as rent (s.194-I; s.393 in the 2025 Act). Only when payments to that studio exceed ₹50,000 in a month; 20% if the studio has no PAN. Today the code wrongly uses contract TDS (1–2%) |
+| Commission | GST studios (non-GST: built into the 88% / 30% / 80% share) | 12% / 20% | Booking value before GST |
+| GST on commission | GST studios | 18% | Commission |
+| GST TCS (CGST s.52) | GST studios | 0.5% | Taxable value of the supply (before GST) |
+| **Income-tax TDS (s.393(1) Income-tax Act 2025; old s.194-O)** | **All studios** | **0.1%** | GST studio: booking value before commission and GST. Non-GST studio: the studio's share |
+| Recovery (rebooking cost) | Studio that misrepresented | Actual, capped at booking value | |
 
-TCS is reported in the month the supply is made (the booking ends). Studios will see these lines on their payout statements.
+TDS rules:
+- **No TDS** for individual or HUF owners whose gross amount through ContCave in the financial year stays at or under ₹5 lakh **and** who have given their PAN or Aadhaar. Track the yearly total per owner (PAN).
+- **5%** if the owner has no valid PAN.
+- **Make the TDS rate and section configurable per seller type.** Section 13, question 2 may change the rate for non-GST studios.
 
-## 8. Emails and pages customers and owners see
+Other rules:
+- TCS is reported in the month the supply is made (the booking ends).
+- Payout statements show every line above.
 
-- **Customer at payment:** booking confirmation with the receipt voucher attached. Today's text, "Your tax invoice is generated only after the studio approves the booking", becomes "Your tax invoice is sent when your booking ends".
-- **Customer when the booking ends:** the final tax invoice by email.
-- **Customer on refund or credit:** refund voucher or credit note by email.
-- **Customer dashboard:** every document for their booking, downloadable.
-- **Owner:** monthly commission invoice or self-invoice by email, as today, and the payment voucher with each payout for non-GST studios.
-- **Admin Failures tab:** any document that fails to generate (for example a ₹50,000+ booking with no address) appears with a retry; receipt and refund vouchers now retry like invoices.
+## 10. Owner tax details
 
-## 9. The Finance page
+- **GST studios:** PAN = GSTIN characters 3–12. Owner type = the 4th character of the PAN (P individual, H HUF, F firm, C company, others = non-individual). Nothing new to collect.
+- **Non-GST studios:** **PAN is a required field at onboarding.** Existing non-GST owners are asked once, before go-live.
+- GSTIN validation: format and checksum, with the state code read from the first two digits.
 
+## 11. Emails, pages and the Finance page
+
+**Emails and dashboards**
+- **Customer at payment:** booking confirmation with the receipt voucher attached. Replace "Your tax invoice is generated only after the studio approves the booking" with **"Your tax invoice is sent when your booking ends."**
+- **Customer when the booking ends:** final tax invoice by email.
+- **Customer on refund, cancellation or credit:** refund voucher, cancellation invoice or credit note by email.
+- **Customer dashboard:** every document for the booking, downloadable.
+- **Owner:** monthly commission invoice or self-invoice by email; payment voucher with each non-GST payout; payout statement with all deductions.
+- **Admin Failures tab:** any document that fails to generate, with a retry. Receipt and refund vouchers retry like invoices.
+- **Admin lists:** GSTIN state mismatch, ₹20 lakh alerts, non-GST owners missing a PAN, damage claims waiting for approval.
+
+**Finance page**
 1. **Pick a month.** Defaults to the last completed month.
-2. **One row per studio owner:** GST status, studios, bookings and total, with that month's document to download (commission invoice, or self-invoice for non-GST owners). The current month shows "Issued after month end".
-3. **Open an owner to see their bookings.** Each booking's ⋯ menu lists its own documents: receipt vouchers, refund vouchers, the final invoice, credit notes, supplementary invoices and damage receipts.
-4. **Monthly register:** one CSV for the month, with every document's number, date, type, seller GSTIN, booking, customer or owner, customer GSTIN, place of supply, taxable value, CGST, SGST, IGST and total. It also lists advances received and adjusted (GSTR-1 tables 11A/11B), TCS per state (GSTR-8) and TDS per studio. Filtered by seller GSTIN, it gives each GST studio the list it needs for its own GSTR-1.
+2. **One row per owner:** GST status, studios, bookings, total, and that month's document (commission invoice or self-invoice). The current month shows "Issued after month end".
+3. **Open an owner:** each booking's ⋯ menu lists its documents (receipt vouchers, refund vouchers, final invoice, cancellation invoice, credit notes, supplementary invoices, damage receipts).
+4. **Monthly register CSV** with every document's number, date, type, seller GSTIN, booking, customer or owner, customer GSTIN, place of supply, taxable value, CGST, SGST, UTGST, IGST and total. Also:
+   - advances received and adjusted (GSTR-1 tables 11A/11B)
+   - TCS per state (GSTR-8)
+   - TDS per owner (PAN)
+   - reverse-charge liability
 
-Admin's view stays as it is.
+   Filtering by seller GSTIN gives each GST studio its own GSTR-1 list.
 
-## 10. For you
+### 11.1 Admin panel: access for the accounts team
 
-**Decision A, cancellation fees.** A customer books for ₹2,400 (amounts before GST) and cancels. Under the studio's policy they get ₹1,400 back and the studio keeps ₹1,000 as a cancellation fee. Out of that ₹1,000, does ContCave take its usual 12% (₹120)? **Yes:** the studio gets ₹880 and ContCave ₹120, like a normal booking. **No:** the studio keeps the full ₹1,000.
+Add an **"Accounts" role** that can see and download these documents, without full admin rights:
 
-**Tasks outside the code:**
-1. **TCS registration:** a separate TCS registration in every state where ContCave has GST-registered studios, **including UP** (the normal UP GSTIN doesn't cover TCS). Each one files GSTR-8 monthly by the 10th and pays TCS in cash. GST Council TCS FAQ Q8, Q10, Q19.
-2. **Income-tax TDS compliance:** a TAN for ContCave, TDS deposited by the 7th of the next month, quarterly TDS returns, and quarterly TDS certificates to studios.
-3. **One question for your CA:** "For a non-GST studio outside UP, under which tax head do we pay the reverse-charge GST, given we're registered only in UP?" The sources disagree, so it's the one point the research couldn't settle.
-4. **Host terms:** add that ContCave issues documents in the host's name as its authorised agent (recorded per host when they accept), that damage is charged at the actual cost of the loss, and your answer to decision A.
+| Document | Where it's found | Filters |
+|---|---|---|
+| **Customer documents**: tax invoices, receipt vouchers, refund vouchers, credit notes, supplementary invoices, damage receipts | Per booking, and in one searchable list | Month, document type, seller GSTIN, studio, owner, customer, booking ID, document number |
+| **Commission invoices** (GST owners) and **self-invoices** (non-GST owners) | Per owner per month, and in one list | Month, owner, GST status |
+| **Payment vouchers** (non-GST payouts) | Per payout, and in one list | Month, owner |
+| **Settlement statements** | Per payout, and a monthly statement per owner | Month, owner, studio, payout status |
+
+A **settlement statement** shows, for each payout:
+- the owner, studio, payout date and bank reference
+- every booking it covers, with booking value and GST
+- every deduction: commission, GST on commission, TCS, TDS, recovery
+- the net amount paid
+
+The monthly statement per owner adds up all payouts in the month and ties to the commission invoice or self-invoice.
+
+Every list has single-PDF download, **bulk ZIP download** of the filtered list, and **CSV export**.
+
+### 11.2 Admin panel: creating credit notes and payment vouchers by hand
+
+The Accounts role (and admins) can create these two documents from the panel, for cases the automatic flow doesn't cover:
+
+**Custom credit note**
+- Always against an **already issued tax invoice or supplementary invoice**: pick the booking, then the invoice.
+- Issued in the **same seller's name and GSTIN** as that invoice, with the same place of supply and tax split. For GST studios that means the studio's name, as authorised representative.
+- Required fields:
+  - amount: taxable value. GST is calculated automatically. The total of all credit notes can **never exceed the invoice's value**.
+  - reason, from a list (goodwill, service shortfall, pricing error, other) plus free text
+  - whether money is being refunded to the customer
+- If refunded, it creates the refund through the normal refund flow.
+- If the date is **after 30 Nov following the invoice's financial year**, the panel issues a **financial credit note without GST** and says so.
+- If the customer is a business (has a GSTIN), show a note that the customer must reverse its input credit.
+- Flows into the monthly register. For GST studios it also creates the matching commission credit note on the owner's next monthly document.
+
+**Custom payment voucher**
+- For **non-GST owners only**. Under the rules, a payment voucher is only for payments on reverse-charge supplies (Rule 52). For GST owners the panel shows the settlement statement instead.
+- Pick the owner and the payout, or record a manual or offline payment: amount, date, payment mode, bank reference.
+- Issued in ContCave's name, with the next number in ContCave's payment-voucher series.
+- The amount must match a real payout. It also feeds the reverse charge due date (the earlier of payment and self-invoice).
+
+**Rules for every manually created document**
+- **Preview before issuing.** Once issued, a document can **never be edited or deleted**. To correct a credit note, issue a new document that reverses it.
+- Uses the same number series as automatic documents, with no separate manual series.
+- **Audit log:** who created it, when, the reason, and what it's linked to. Visible to admin.
+- Emailed to the customer (credit note) or owner (payment voucher) on issue, with an option to skip the email.
+- Appears in the customer or owner dashboard and the monthly register like any other document.
+
+All other admin views stay as they are.
+
+## 12. Host terms: replace clause 12
+
+No notice email is sent to existing hosts (founder decision, 1 Dec 2026). Clause 12.6(b) waits on CA question 2 in section 15.
+
+```tsx
+<S>12. Payments and Payouts</S>
+<C>12.1 The Company collects payment from the Client through the Platform&apos;s payment gateway, in its capacity as an E-Commerce Operator: on behalf of the Host where the Host is GST-registered, and as supplier of the studio services where the Host is not GST-registered (clause 12.5(c)).</C>
+<C>12.2 The Company shall deduct the Platform Commission (12% of the Booking Value, or the share set out in the Cancellation Policy for cancelled Bookings and No-Shows), together with applicable GST on such Commission, from all Bookings processed through the Platform, including Managed Bookings where the Company provides end-to-end booking management services, prior to Payout. No Platform Commission applies to Damage Charges.</C>
+<C>12.3 Payouts shall be processed within T+2 (two) business days from the date of completion of the Booking (i.e., the shoot date), provided there is no active dispute, damage claim, No-Show report, or refund request pending in respect of that Booking. Where any such matter is pending, the Payout for that Booking shall be released within T+2 business days of its resolution.</C>
+<C>12.4 The Host must provide accurate bank account details, PAN and, where applicable, GSTIN for payout processing. Where the Host is GST-registered, the Host is responsible for ensuring its GSTIN is valid for the State or Union Territory in which the listed studio is located. Payouts cannot be processed without valid banking and tax details.</C>
+<C>12.5 Invoicing: (a) Where the Host is GST-registered, the Host appoints the Company as its authorised representative to generate, sign and issue, in the Host&apos;s legal name and under its GSTIN, all receipt vouchers, refund vouchers, tax invoices, supplementary invoices and credit notes for Bookings made through the Platform. The Client receives a receipt voucher when payment is made and a tax invoice when the Booking ends. The Host remains the supplier of the studio services and is responsible for reporting these documents in its GST returns and paying the GST on them. The Company shall make available each month a list of all documents issued in the Host&apos;s name. (b) The Company shall issue to a GST-registered Host, dated the last day of each month, a consolidated commission invoice covering the Platform Commission and applicable GST on all Bookings invoiced in that month, including cancellation fees and No-Shows, adjusted for any credit notes; no separate payment is required from the Host, as the Commission is netted from amounts already collected. (c) Where the Host is not GST-registered, the Company is the supplier of the studio services to the Client and shall issue all Client documents in its own name and GSTIN. The Company obtains the studio services from the Host for the Host&apos;s share of the Booking Value (88%, or the share set out in the Cancellation Policy), and shall issue in respect of them a monthly self-invoice under reverse charge and a payment voucher with each Payout. The Host is not required to issue any invoice or bill of supply. The Host shall inform the Company immediately on obtaining GST registration; Bookings first paid after the Company records the Host&apos;s GSTIN shall be governed by clauses 12.5(a) and 12.5(b).</C>
+<C>12.6 Taxes and Statutory Deductions: (a) Where the Host is GST-registered, the Host is the supplier of the studio services and the Company acts as E-Commerce Operator. Accordingly, the Company shall (i) collect Tax Collected at Source (TCS) at the applicable rate (presently 0.5%) under Section 52 of the CGST Act, 2017, deposited against the Host&apos;s GSTIN, and (ii) deduct Tax Deducted at Source (TDS) at the applicable rate (presently 0.1%) under Section 393(1) of the Income-tax Act, 2025 (corresponding to erstwhile Section 194-O of the Income-tax Act, 1961), deposited against the Host&apos;s PAN. No separate deduction under Section 194H shall apply to the Platform Commission. (b) Where the Host is not GST-registered, the Company shall deduct TDS at the applicable rate (presently 0.1%) under Section 393(1) of the Income-tax Act, 2025, deposited against the Host&apos;s PAN. The Company may notify the Host when its payouts through the Platform approach the GST registration threshold; the Host remains responsible for determining and obtaining its own registration. (c) TDS shall be deducted at the higher rate prescribed by law where the Host has not furnished a valid PAN. (d) The Company shall file the prescribed statutory returns (including Form GSTR-8 in respect of TCS and the applicable TDS return) and issue TDS certificates within the timelines prescribed under law. Each Party remains responsible for its own tax compliance, including GST and income-tax filings.</C>
+<C>12.7 Damage Charges: Damage Charges are levied only to make good an actual loss or damage to the Host&apos;s property, at the actual cost of repair or replacement, supported by a bill or quotation submitted by the Host and approved by the Company. Damage Charges are passed to the Host in full and are not consideration for any service.</C>
+<C>12.8 Misrepresentation: Where a studio is materially misrepresented or inaccessible, the Client receives a full refund and the Host shall bear the cost of rebooking the Client (capped at the Booking Value), which the Company may recover from the Host&apos;s future Payouts.</C>
+```
+
+## 13. Outside the code
+
+**Compliance tasks (Finance)**
+1. **TCS registration in every state** where ContCave has GST-registered studios, including UP. The normal UP GSTIN does not cover TCS. Each registration files GSTR-8 monthly by the 10th and pays TCS in cash. GST Council TCS FAQ Q8, Q10, Q19.
+2. **Income-tax TDS:** a TAN for ContCave; deposit by the 7th of the next month; quarterly returns; quarterly certificates to studios.
+
+**Questions for the CA**
+1. **Reverse charge tax head:** for a non-GST studio outside UP, which head do we pay reverse-charge GST under, given ContCave is registered only in UP?
+2. **TDS for non-GST studios:** ContCave is the seller and buys the studio's service. Is 0.1% e-commerce TDS (s.393(1) / old 194-O) right, on the studio's share as the base? Or does rent TDS (10% above ₹50,000 a month) apply? We have built 0.1% as the founder's decision, with the rate configurable.
+3. **Rebooking cost:** is GST due on the rebooking cost recovered from a studio that misrepresented itself?
+4. **₹5 lakh TDS exemption:** once an individual owner crosses ₹5 lakh in the year, is TDS due on the earlier amounts too, or only from that point?
+
+## 14. Defaults built in (founder can change)
+
+| Point | Default |
+|---|---|
+| Go-live | Deploy on the 1st of a month (date to be set) |
+| Final invoice when not marked complete | 24 hours after the session's end time |
+| Address for bookings of ₹50,000 or more | Asked at checkout, and again when an extension crosses ₹50,000 |
+| Proof of damage cost | Studio uploads a bill or quote; admin approves |
+| Rebooking cost recovery | Deducted from the studio's future payouts |
+| GSTIN state ≠ studio state | Issue with IGST and flag it to admin; don't block bookings |
+| PAN for non-GST studios | Required at onboarding |
+
+## 15. Legal check, 1 Dec 2026
+
+Every claim above was checked against the CGST, IGST and UTGST Acts and Rules, CBIC circulars and notifications, and the Income-tax Act 2025. Confirmed as written: sections 2–5 (the maths to the paisa), receipt and refund vouchers, the 30-day final invoice, cancellation charges at the principal rate (Circular 178 paras 11.3–11.4), damage without GST when it covers an actual, documented loss (paras 7.1.4–7.1.6), place of supply from the studio's address (IGST s.12(3)), UTGST states, SAC 997212 at 18%, TCS 0.5% and GSTR-8, 0.1% TDS for GST studios (s.393(1)), numbering (Rule 46(b)) and the ₹20 lakh threshold.
+
+### Corrections built into the code
+
+1. **Credit-note deadline** is 30 Nov after the financial year **or the supplier's annual-return date, whichever is earlier**. For documents in a GST studio's name, the supplier is the studio.
+2. **Business-customer credit notes** reduce the supplier's tax only once the customer has reversed its input credit (s.34(2) proviso, from 1 Oct 2025). The register keeps them pending until then.
+3. **Non-GST studios record the owner's location**, not just the studio's: the reverse-charge tax head depends on it.
+4. **Monthly list for GST studios** follows the GSTR-1 layout (B2B, B2C, advances in table 11, ECO supplies in table 14 with ContCave's TCS GSTIN for the state).
+5. **Customer state on invoices** comes from the Rule 46 proviso for ECO supplies (Circular 242/2024), not "Rule 46(f) proviso".
+6. **Damage charges** are only at the actual cost backed by a bill or quote; a flat damage fee would be consideration and taxable.
+
+### Waiting on the CA (not built until answered)
+
+1. **Reverse charge outside UP.** For a non-GST studio whose owner is in another state, the reverse charge is likely CGST + SGST of that state, which ContCave cannot pay or credit from UP without registering there. If so, about 18% of the studio share is a cost per booking.
+2. **TDS for non-GST studios.** ContCave buys the space, so 0.1% e-commerce TDS likely does not fit; 10% rent TDS above ₹50,000 a month likely applies.
+3. **GSTIN from another state than the studio.** Whether the studio must register in the studio's state, and whether the IGST default is safe.
+4. **₹5 lakh TDS limit.** Our reading: once crossed, TDS is due on the whole year's amount.
+5. **No commission TDS (194H)** rests on reading the s.393 carve-out, not on a CBDT circular.
+6. **Rebooking cost:** probably compensation and not taxable.
+7. **Composition-scheme studios** cannot sell through an e-commerce operator (s.10(2A)(c)). Whether ContCave can work with them as non-GST studios, or must refuse them.
+
+### Default (founder can change)
+
+- **Studios over ₹5 crore turnover:** their business-customer invoices would need an IRN. Not supported yet: such studios are flagged and business invoices are blocked for them.

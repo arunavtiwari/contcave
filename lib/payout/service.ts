@@ -5,7 +5,9 @@ import { formatInTimeZone } from "date-fns-tz";
 import { createOrderSplit } from "@/lib/cashfree/easySplit";
 import { sendPayoutProcessedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
+import { isV2 } from "@/lib/invoice/flow";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { payoutStatementLines, payoutSummaryText, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 import prisma from "@/lib/prismadb";
 import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
@@ -14,7 +16,6 @@ import { WhatsappService } from "@/lib/whatsapp/service";
 function toErrorMessage(error: unknown) {
     return error instanceof Error ? error.message : String(error);
 }
-
 export class PayoutService {
     /**
      * Records an owner payout made outside the automatic split (e.g. a manual Cashfree transfer).
@@ -162,6 +163,7 @@ export class PayoutService {
                     ? formatReservationDate(txn.reservation.startDate)
                     : formatInTimeZone(completedAt, "Asia/Kolkata", "dd MMM yyyy");
 
+                const breakdown = isV2(txn.reservation) ? transactionPayoutBreakdown(txn.metadata) : null;
                 const notificationTasks: Array<Promise<unknown>> = [];
 
                 if (owner?.email) {
@@ -172,6 +174,7 @@ export class PayoutService {
                         bookingId: txn.bookingId,
                         bookingDate,
                         payoutAmount,
+                        deductions: breakdown ? payoutStatementLines(breakdown) : undefined,
                     }).catch((error) => {
                         console.error("[PayoutService] Payout email notification failed", {
                             txnId: txn.id,
@@ -183,7 +186,7 @@ export class PayoutService {
                 if (owner?.phone) {
                     notificationTasks.push(WhatsappService.sendPaymentTransferredHost(owner.phone, {
                         hostName: owner.name || "Studio Owner",
-                        amount: `Rs. ${payoutAmount.toFixed(2)}`,
+                        amount: breakdown ? payoutSummaryText(breakdown) : `Rs. ${payoutAmount.toFixed(2)}`,
                         listingTitle,
                         date: bookingDate,
                         idempotencyKey: `payout_host_${txn.id}`,

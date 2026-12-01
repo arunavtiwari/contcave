@@ -1,7 +1,16 @@
 import { z } from "zod";
 
+import { requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
+import { addGst } from "@/lib/pricing";
+import { GSTIN_STATE_MISMATCH, gstStateCodeSchema } from "@/schemas/billing";
+
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+/** The agreed offline price is before GST; Rule 46(e) applies to the invoice total including it. */
+export function offlineBookingNeedsRecipientAddress(data: { price: number; customerGst?: string | null }) {
+  return Number.isFinite(data.price) && requiresRecipientAddress(addGst(data.price).total, Boolean(data.customerGst));
+}
 
 export const createAdminOfflineBookingSchema = z.object({
   // 1. Studio Details (Selected from platform)
@@ -19,12 +28,6 @@ export const createAdminOfflineBookingSchema = z.object({
       (val) => !val || GSTIN_REGEX.test(val),
       "Studio GSTIN must be a valid 15-character format"
     ),
-  propertyStateCode: z
-    .string()
-    .trim()
-    .length(2, "State code must be 2 digits (e.g. 07)")
-    .optional()
-    .nullable(),
 
   // 2. Customer Details — all optional. Without an email the invoice isn't emailed (download
   // it instead); without a phone no WhatsApp is sent.
@@ -59,6 +62,8 @@ export const createAdminOfflineBookingSchema = z.object({
       (val) => !val || GSTIN_REGEX.test(val),
       "Customer GSTIN must be a valid 15-character format"
     ),
+  customerStateCode: gstStateCodeSchema("Select the customer's state"),
+  customerAddress: z.string().trim().max(500).optional().nullable(),
   customerCompanyName: z.string().trim().optional().nullable(),
   customerBillingAddress: z.string().trim().optional().nullable(),
 
@@ -95,6 +100,13 @@ export const createAdminOfflineBookingSchema = z.object({
     .nullable()
     .refine((val) => !val || PAN_REGEX.test(val), "PAN must look like ABCDE1234F"),
   studioHasNoPan: z.boolean(),
+}).refine((data) => !data.customerGst || data.customerGst.slice(0, 2) === data.customerStateCode, {
+  path: ["customerStateCode"],
+  message: GSTIN_STATE_MISMATCH,
+}).superRefine((data, ctx) => {
+  if (!offlineBookingNeedsRecipientAddress(data)) return;
+  if ((data.customerName?.length ?? 0) < 2) ctx.addIssue({ code: "custom", path: ["customerName"], message: "Enter the customer's full name for the invoice" });
+  if ((data.customerAddress?.length ?? 0) < 10) ctx.addIssue({ code: "custom", path: ["customerAddress"], message: "Enter the customer's full address for the invoice" });
 }).refine((data) => Boolean(data.studioGst) || data.nonGstModel !== "passthrough", {
   // Pass-through (C) is a what-if in the calculator until the bill-of-supply invoice exists.
   path: ["nonGstModel"],

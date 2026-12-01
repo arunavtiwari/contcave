@@ -35,6 +35,7 @@ function buildReservationEmailHtml(input: {
     endTime: string;
     totalPrice: number;
     amountLabel?: string;
+    amountLines?: Array<{ label: string; amount: number }>;
     detailsHeading?: string;
     addons?: string | null;
     studioLocation?: string;
@@ -48,6 +49,7 @@ function buildReservationEmailHtml(input: {
         ...(input.startTime || input.endTime
             ? [["Time", `${input.startTime} - ${input.endTime}`]]
             : []),
+        ...(input.amountLines ?? []).map(({ label, amount }) => [label, amount < 0 ? `− ${formatInr(-amount)}` : formatInr(amount)]),
         [input.amountLabel || "Total", formatInr(input.totalPrice)],
         ...(hasAddons ? [["Add-ons", input.addons!]] : []),
         ...(input.studioLocation ? [["Location", input.studioLocation]] : []),
@@ -648,6 +650,7 @@ export async function sendPayoutProcessedOwner(input: {
     bookingId?: string | null;
     bookingDate: string;
     payoutAmount: number;
+    deductions?: Array<{ label: string; amount: number }>;
 }) {
     await sendEmail({
         toEmail: input.toEmail,
@@ -661,13 +664,44 @@ export async function sendPayoutProcessedOwner(input: {
             startTime: "",
             endTime: "",
             totalPrice: input.payoutAmount,
-            amountLabel: "Payout",
+            amountLines: input.deductions,
+            amountLabel: input.deductions ? "Net paid" : "Payout",
             detailsHeading: "Payout Details",
             nextSteps: [
                 input.bookingId
                     ? `Booking ID: ${input.bookingId}`
                     : "You can review this payout from your dashboard.",
                 "Settlement timing depends on your Cashfree schedule and bank processing timelines.",
+            ],
+        }),
+    });
+}
+
+export async function sendDamageClaimRejectedOwner(toEmail: string, input: {
+    ownerName: string;
+    listingTitle: string;
+    bookingId: string;
+    bookingDate: string;
+    amount: number;
+    reason: string;
+}) {
+    await sendEmail({
+        toEmail,
+        toName: input.ownerName,
+        subject: `Damage claim not approved: ${input.listingTitle}`,
+        html: buildReservationEmailHtml({
+            greetingName: input.ownerName,
+            intro: `ContCave did not approve your damage claim for booking ${input.bookingId}, so the customer was not asked to pay it.`,
+            studioName: input.listingTitle,
+            startDate: input.bookingDate,
+            startTime: "",
+            endTime: "",
+            totalPrice: input.amount,
+            amountLabel: "Claimed",
+            detailsHeading: "Claim details",
+            nextSteps: [
+                `Reason: ${input.reason}`,
+                "You can send a new claim with a bill or quote for the actual cost of the damage from your reservations dashboard.",
             ],
         }),
     });

@@ -74,6 +74,7 @@ type Props = {
   initialTimeSlot?: [TimeLabel, TimeLabel] | null;
   breadcrumbs: BreadcrumbItem[];
   path: string;
+  businessInvoicesBlocked?: boolean;
 };
 
 type AddonItem = { name?: string; price: number; qty: number };
@@ -160,6 +161,7 @@ function ListingClient({
   initialTimeSlot = null,
   breadcrumbs,
   path,
+  businessInvoicesBlocked = false,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const panelTop = useStickyTop(panelRef, PANEL_TOP_OFFSET);
@@ -530,7 +532,9 @@ function ListingClient({
                       operationalTimings={selectedOperationalTimings}
                       selectedAddons={selectedAddons}
                       currentUserPhone={currentUser?.phone ?? null}
+                      currentUserName={currentUser?.name ?? null}
                       isAuthenticated={!!currentUser}
+                      businessInvoicesBlocked={businessInvoicesBlocked}
                       minBookingHours={Number(listing.minimumBookingHours ?? 0)}
                       selectedPackage={selectedPackage}
                       hasSets={listing.hasSets && (listing.sets?.length ?? 0) >= 1}

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { BsFileEarmarkText } from "react-icons/bs";
+import { FiX } from "react-icons/fi";
 import { toast } from "sonner";
 
 import { loadHostReservationsPageAction } from "@/app/actions/dashboardListActions";
@@ -18,6 +20,7 @@ import {
   updateAdditionalChargeAction,
   updateReservationAction,
 } from "@/app/actions/reservationActions";
+import ImageUpload from "@/components/inputs/ImageUpload";
 import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
 import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
@@ -29,7 +32,10 @@ import Textarea from "@/components/ui/Textarea";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
+import { isV2 } from "@/lib/invoice/flow";
+import { DAMAGE_PROOF_MAX_BYTES, DAMAGE_PROOF_TYPES, damageClaimStatusLabel, damageProofFolder } from "@/lib/post-booking/damageClaim";
 import { extraHourRate } from "@/lib/pricing";
+import { uploadToR2 } from "@/lib/storage/upload";
 import { formatINR } from "@/lib/utils";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
@@ -86,6 +92,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
   const [chargeQty, setChargeQty] = useState(1);
   const [chargeUnitPrice, setChargeUnitPrice] = useState(0);
   const [chargeNote, setChargeNote] = useState("");
+  const [chargeProof, setChargeProof] = useState<File | null>(null);
 
   const resetModal = useCallback(() => {
     setModalOpen(false); setModalAction(""); setRejectReasonOption(""); setRejectReasonText("");
@@ -133,7 +140,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
 
   const handleAddCharge = useCallback((reservation: SafeReservation, type: "SERVICE" | "DAMAGE") => {
     setChargeReservation(reservation); setEditingChargeId(null); setChargeType(type);
-    setChargeName(type === "DAMAGE" ? "Damage charge" : ""); setChargeQty(1); setChargeUnitPrice(0); setChargeNote("");
+    setChargeName(type === "DAMAGE" ? "Damage charge" : ""); setChargeQty(1); setChargeUnitPrice(0); setChargeNote(""); setChargeProof(null);
   }, []);
   const handleEditCharge = useCallback((reservation: SafeReservation, chargeId: string) => {
     const charge = reservation.pendingCharges?.find((item) => item.id === chargeId);
@@ -160,13 +167,15 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
     setDeletingId(chargeReservation.id);
     try {
       const payload = { items: [{ name: chargeName, qty: chargeQty, unitPrice: chargeUnitPrice }], note: chargeNote };
+      const [proofDocumentRef] = chargeProof ? await uploadToR2([chargeProof], damageProofFolder(chargeReservation.id), { access: "private" }) : [];
       const res = editingChargeId
         ? await updateAdditionalChargeAction({ additionalChargeId: editingChargeId, ...payload })
-        : await createAdditionalChargeAction({ reservationId: chargeReservation.id, type: chargeType, ...payload });
-      if (res.success) { toast.success(editingChargeId ? "Charge updated" : "Charge payment link created"); setChargeReservation(null); setEditingChargeId(null); router.refresh(); }
+        : await createAdditionalChargeAction({ reservationId: chargeReservation.id, type: chargeType, ...payload, proofDocumentRef });
+      if (res.success) { toast.success(editingChargeId ? "Charge updated" : proofDocumentRef ? "Damage claim sent for approval" : "Charge payment link created"); setChargeReservation(null); setEditingChargeId(null); router.refresh(); }
       else toast.error(res.error || "Unable to create charge");
-    } finally { setDeletingId(""); }
-  }, [chargeName, chargeNote, chargeQty, chargeReservation, chargeType, chargeUnitPrice, editingChargeId, router]);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to upload the bill or quote"); }
+    finally { setDeletingId(""); }
+  }, [chargeName, chargeNote, chargeProof, chargeQty, chargeReservation, chargeType, chargeUnitPrice, editingChargeId, router]);
 
   const cancelPendingExtension = useCallback(async (extensionRequestId: string) => {
     const res = await cancelExtensionRequestAction({ extensionRequestId });
@@ -199,6 +208,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
   }, [modalAction, selectedId, rejectReasonOption, rejectReasonText, router, resetModal]);
 
   const listingAddonItems = chargeType === "SERVICE" ? getListingAddonItems(chargeReservation) : [];
+  const needsDamageProof = chargeType === "DAMAGE" && !editingChargeId && isV2(chargeReservation);
 
   return <>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
@@ -206,6 +216,11 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
         {(reservation.pendingExtensions || []).map((extension) => <div key={extension.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
           <div className="font-medium text-foreground">Extension pending payment: {formatINR(extension.extraAmount)}, until {extension.requestedEndTime}</div>
           <Button variant="link" size="sm" className="mt-2 text-xs font-semibold" onClick={() => cancelPendingExtension(extension.id)} label="Cancel request" />
+        </div>)}
+        {(reservation.damageClaims || []).map((claim) => <div key={claim.id} className={claim.status === "REJECTED" ? "rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" : "rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm"}>
+          <div className="font-medium text-foreground">Damage claim: {formatINR(claim.totalAmount)}</div>
+          <div className="mt-1 text-muted-foreground">{damageClaimStatusLabel(claim)}</div>
+          {claim.status === "AWAITING_APPROVAL" && <Button variant="link" size="sm" className="mt-2 text-xs font-semibold" onClick={() => cancelPendingCharge(claim.id)} label="Withdraw claim" />}
         </div>)}
         {(reservation.pendingCharges || []).map((charge) => <div key={charge.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
           <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: {formatINR(charge.totalAmount)}</div>
@@ -235,7 +250,10 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
       <Input id="charge-name" placeholder="e.g. Extra light stand" label="Item name" value={chargeName} onChange={(event) => setChargeName(event.target.value)} disabled={!!deletingId} />
       <div className="grid grid-cols-2 gap-3"><Input id="charge-qty" placeholder="1" label="Qty" type="number" min={1} value={chargeQty} onChange={(event) => setChargeQty(Number(event.target.value))} disabled={!!deletingId} /><Input id="charge-unit-price" placeholder="e.g. 500" label="Unit price" type="number" min={1} value={chargeUnitPrice} onChange={(event) => setChargeUnitPrice(Number(event.target.value))} disabled={!!deletingId} /></div>
       <Textarea id="charge-note" placeholder="What the charge is for" label="Note" rows={3} value={chargeNote} onChange={(event) => setChargeNote(event.target.value)} disabled={!!deletingId} />
-    </div>} actionLabel={editingChargeId ? "Update Charge" : "Send Payment Link"} actionDisabled={!chargeName.trim() || chargeQty < 1 || chargeUnitPrice < 1 || (chargeType === "DAMAGE" && !chargeNote.trim())} />}
+      {needsDamageProof && (chargeProof
+        ? <div className="flex items-center gap-3 rounded-xl border border-border p-3"><BsFileEarmarkText size={20} aria-hidden="true" className="shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-foreground">{chargeProof.name}</p><p className="text-xs text-muted-foreground">{(chargeProof.size / 1024 / 1024).toFixed(2)} MB</p></div><Button icon={FiX} isIconOnly variant="ghost" aria-label="Remove bill or quote" onClick={() => setChargeProof(null)} disabled={!!deletingId} /></div>
+        : <ImageUpload uid="charge-proof" label="Bill or quote" description="The actual cost of the repair or replacement. ContCave approves it before the customer is asked to pay." required onChange={() => undefined} values={[]} onFilesChange={(files) => setChargeProof(files[0] ?? null)} allowedTypes={[...DAMAGE_PROOF_TYPES]} maxSize={DAMAGE_PROOF_MAX_BYTES} multiple={false} uploadLabel="Upload PDF or photo" icon={BsFileEarmarkText} className="w-full min-h-32 p-4 border border-border" />)}
+    </div>} actionLabel={editingChargeId ? "Update Charge" : needsDamageProof ? "Send for approval" : "Send Payment Link"} actionDisabled={!chargeName.trim() || chargeQty < 1 || chargeUnitPrice < 1 || (chargeType === "DAMAGE" && !chargeNote.trim()) || (needsDamageProof && !chargeProof)} />}
   </>;
 }
 

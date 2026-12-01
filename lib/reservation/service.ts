@@ -20,10 +20,15 @@ import {
 } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
 import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
+import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { ownerPayoutFields, payoutGstOwner, type RecordedPayout, recordedPayoutSelect } from "@/lib/payout/ownerPayout";
+import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
+import { payoutGstOwner } from "@/lib/payout/ownerPayout";
+import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields } from "@/lib/payout/transactionPayout";
+import { gstOwnerFor } from "@/lib/payout/utils";
+import { damageClaimStatusLabel } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
@@ -61,7 +66,10 @@ const safeReservationInclude = {
         },
     },
     extensionRequests: { where: { status: "PENDING_PAYMENT" }, orderBy: { createdAt: "desc" } },
-    additionalCharges: { where: { status: "PENDING_PAYMENT" }, orderBy: { createdAt: "desc" } },
+    additionalCharges: {
+        where: { OR: [{ status: { in: ["PENDING_PAYMENT", "AWAITING_APPROVAL"] } }, { status: "REJECTED", rejectedReason: { not: null } }] },
+        orderBy: { createdAt: "desc" },
+    },
     invoices: {
         where: {
             documentType: { in: CUSTOMER_INVOICE_TYPES },
@@ -167,20 +175,23 @@ function getPayoutDueAt(startDate: Date, endTime: string) {
     return dueAt.getTime() > now.getTime() ? dueAt : now;
 }
 
-function buildPayoutTransactionData(params: {
+/** Payout fields for a payment on an existing booking; `completedAt` schedules the payout once the booking has completed or been marked a no-show. */
+async function bookingPayoutData(tx: Prisma.TransactionClient, params: {
+    reservation: FullReservationPayload;
     gstProfile: OwnerGstProfile | null;
-    recorded: RecordedPayout | null;
-    amount: number;
-    startDate: Date;
-    endTime: string;
-    schedulePayout: boolean;
-}): Prisma.TransactionUncheckedUpdateInput {
-    return {
-        ...ownerPayoutFields(payoutGstOwner(params.recorded, params.gstProfile), params.amount),
-        ...(params.schedulePayout && params.gstProfile
-            ? { payoutDueAt: getPayoutDueAt(params.startDate, params.endTime) }
-            : {}),
-    };
+    transaction: PayoutTransaction;
+    completedAt: Date | null;
+}): Promise<Prisma.TransactionUncheckedUpdateInput> {
+    const fields = await transactionPayoutFields(tx, {
+        reservation: params.reservation,
+        transaction: params.transaction,
+        legacyGstOwner: () => payoutGstOwner(params.transaction, params.gstProfile),
+    });
+    if (!params.completedAt || !params.gstProfile) return fields;
+    const payoutDueAt = isV2(params.reservation)
+        ? payoutDueAfterCompletion(params.completedAt)
+        : getPayoutDueAt(params.reservation.startDate, params.reservation.endTime);
+    return { ...fields, payoutDueAt };
 }
 
 async function runNotification(label: string, task: () => Promise<void>) {
@@ -437,6 +448,8 @@ export class ReservationService {
                 if (slotError) throw new ReservationSlotConflictError(slotError);
 
                 const bookingId = await generateBookingId();
+                const ownerGstProfile = decryptOwnerGstProfile(txn.listing.user.paymentDetails);
+                const gstOwner = gstOwnerFor(ownerGstProfile);
 
                 const reservation = await tx.reservation.create({
                     data: {
@@ -458,7 +471,13 @@ export class ReservationService {
                         billingDetailId,
                         billingSnapshot,
                         status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
+                        ...invoiceFlowStamp({ gstOwnedBy: gstOwner, profile: ownerGstProfile, ownerName: txn.listing.user.name }, new Date()),
                     }
+                });
+                const payoutData = await transactionPayoutFields(tx, {
+                    reservation: { ...reservation, listing: txn.listing },
+                    transaction: txn,
+                    legacyGstOwner: () => gstOwner,
                 });
 
                 const slotRows = reservationSlotRows({
@@ -474,15 +493,6 @@ export class ReservationService {
                 if (slotRows.length > 0) {
                     await tx.reservationSlot.createMany({ data: slotRows });
                 }
-
-                const payoutData = buildPayoutTransactionData({
-                    gstProfile: decryptOwnerGstProfile(txn.listing.user.paymentDetails),
-                    recorded: null,
-                    amount: txn.amount,
-                    startDate,
-                    endTime,
-                    schedulePayout: false,
-                });
 
                 await tx.transaction.update({
                     where: { id: txnId },
@@ -890,17 +900,10 @@ export class ReservationService {
                     purpose: "BASE_BOOKING",
                     OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
                 },
-                select: { id: true, amount: true, ...recordedPayoutSelect },
+                select: payoutTransactionSelect,
             });
             for (const transaction of baseTransactions) {
-                const payoutData = buildPayoutTransactionData({
-                    gstProfile,
-                    recorded: transaction,
-                    amount: transaction.amount,
-                    startDate: resv.startDate,
-                    endTime: resv.endTime,
-                    schedulePayout: false,
-                });
+                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: null });
                 await tx.transaction.update({ where: { id: transaction.id }, data: { ...payoutData, payoutDueAt: null } });
             }
         });
@@ -1090,24 +1093,12 @@ export class ReservationService {
                     purpose: { in: ["BASE_BOOKING", "EXTENSION"] },
                     OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
                 },
-                select: { id: true, amount: true, ...recordedPayoutSelect },
+                select: payoutTransactionSelect,
             });
 
             for (const transaction of payoutTransactions) {
-                const payoutData = buildPayoutTransactionData({
-                    gstProfile,
-                    recorded: transaction,
-                    amount: transaction.amount,
-                    startDate: resv.startDate,
-                    endTime: resv.endTime,
-                    schedulePayout: true,
-                });
-                if (Object.keys(payoutData).length > 0) {
-                    await tx.transaction.update({
-                        where: { id: transaction.id },
-                        data: payoutData,
-                    });
-                }
+                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt });
+                await tx.transaction.update({ where: { id: transaction.id }, data: payoutData });
             }
             return true;
         });
@@ -1146,12 +1137,13 @@ export class ReservationService {
         }
 
         const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
+        const noShowAt = new Date();
         await prisma.$transaction(async (tx) => {
             const update = await tx.reservation.updateMany({
                 where: { id: reservationId, status: "CONFIRMED" },
                 data: {
                     status: "NO_SHOW",
-                    noShowAt: new Date(),
+                    noShowAt,
                 },
             });
             if (update.count !== 1) {
@@ -1165,20 +1157,11 @@ export class ReservationService {
                     purpose: "BASE_BOOKING",
                     OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
                 },
-                select: { id: true, amount: true, ...recordedPayoutSelect },
+                select: payoutTransactionSelect,
             });
             for (const transaction of transactions) {
-                const payoutData = buildPayoutTransactionData({
-                    gstProfile,
-                    recorded: transaction,
-                    amount: transaction.amount,
-                    startDate: resv.startDate,
-                    endTime: resv.endTime,
-                    schedulePayout: true,
-                });
-                if (Object.keys(payoutData).length > 0) {
-                    await tx.transaction.update({ where: { id: transaction.id }, data: payoutData });
-                }
+                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: noShowAt });
+                await tx.transaction.update({ where: { id: transaction.id }, data: payoutData });
             }
             await tx.reservationSlot.deleteMany({ where: { reservationId } });
         });
@@ -1903,7 +1886,13 @@ export class ReservationService {
                 status: item.status,
                 requestedEndTime: item.requestedEndTime,
             })) || [],
-            pendingCharges: additionalCharges?.map((item) => ({
+            damageClaims: additionalCharges?.filter((item) => damageClaimStatusLabel(item)).map((item) => ({
+                id: item.id,
+                totalAmount: item.totalAmount,
+                status: item.status,
+                rejectedReason: item.rejectedReason,
+            })) || [],
+            pendingCharges: additionalCharges?.filter((item) => item.status === "PENDING_PAYMENT").map((item) => ({
                 id: item.id,
                 type: item.type,
                 items: item.items,

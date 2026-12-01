@@ -4,6 +4,9 @@ const REQUIRED_FIELDS = ["accountHolderName", "bankName", "accountNumber", "ifsc
 const isMasked = (value: string) => value.includes("*");
 
 /** Drops values the form shows masked (`****1234`): they mean "unchanged", never a new value. */
+/** Admin-only payout form field: the studio is over ₹5 crore turnover. */
+export const TURNOVER_ABOVE_5CR_FIELD = "turnoverAbove5Cr";
+
 export function withoutMaskedFields(fields: Record<string, string>): Record<string, string> {
     return Object.fromEntries(Object.entries(fields).filter(([key, value]) => !(MASKABLE_FIELDS.has(key) && isMasked(value))));
 }

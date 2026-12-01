@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import PostBookingPaymentClient from "@/components/payments/PostBookingPaymentClient";
 import EmptyState from "@/components/ui/EmptyState";
+import { needsDamageApproval } from "@/lib/post-booking/damageClaim";
 import { PostBookingService } from "@/lib/post-booking/service";
 import { formatINR } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ export default async function ChargePaymentPage({ params, searchParams }: Props)
   const items = Array.isArray(charge.items) ? charge.items as Array<{ name: string; qty: number; unitPrice: number }> : [];
   return (
     <PostBookingPaymentClient
-      title={charge.type === "DAMAGE" ? "Damage Charge" : "Additional Services"}
+      title={needsDamageApproval(charge.type, charge.reservation) ? "Damage compensation" : charge.type === "DAMAGE" ? "Damage Charge" : "Additional Services"}
       subtitle={`${charge.reservation.listing.title} - booking ${charge.reservation.bookingId}`}
       amount={charge.totalAmount}
       paymentSessionId={txn?.cfPaymentSessionId}

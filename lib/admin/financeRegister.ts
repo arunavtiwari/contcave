@@ -35,6 +35,7 @@ const DOCUMENT_TYPE_LABELS: Record<InvoiceDocumentType | PaymentVoucherType, str
   OWNER_MONTHLY_BILL_OF_SUPPLY: "Bill of supply",
   RECEIPT_VOUCHER: "Receipt voucher",
   REFUND_VOUCHER: "Refund voucher",
+  DAMAGE_RECEIPT: "Damage receipt",
 };
 
 const CONTCAVE = { name: ARKANET_VENTURES_GST.companyName, gstin: ARKANET_VENTURES_GST.gstin };

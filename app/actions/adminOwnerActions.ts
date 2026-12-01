@@ -10,7 +10,7 @@ import { containsText } from "@/lib/db/textSearch";
 import { UserFacingError } from "@/lib/errors";
 import { listingShareLink } from "@/lib/listing/preview";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
-import { withoutMaskedFields } from "@/lib/payout/paymentForm";
+import { TURNOVER_ABOVE_5CR_FIELD, withoutMaskedFields } from "@/lib/payout/paymentForm";
 import { savePaymentDetails } from "@/lib/payout/savePaymentDetails";
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
@@ -524,12 +524,20 @@ export const updateOwnerContactAction = createAction(
 );
 
 export const updateOwnerPaymentDetailsAction = createAction(
-  z.object({ ownerId: ownerIdSchema, fields: z.record(z.string().max(40), z.string().max(600)) }),
+  z.object({
+    ownerId: ownerIdSchema,
+    fields: z.record(z.string().max(40), z.string().max(600)),
+    turnoverAbove5Cr: z.boolean().optional(),
+  }),
   { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
-  async ({ ownerId, fields }, { user }) => {
+  async ({ ownerId, fields, turnoverAbove5Cr }, { user }) => {
     const owner = await findOwner(ownerId);
     const saved = await savePaymentDetails(owner, fields);
-    await auditOwnerEdit(user.id, ownerId, "OWNER_PAYOUT_DETAILS_UPDATED", Object.keys(withoutMaskedFields(fields)));
+    if (turnoverAbove5Cr !== undefined) {
+      await prisma.paymentDetails.update({ where: { userId: ownerId }, data: { turnoverAbove5Cr } });
+    }
+    const changed = Object.keys(withoutMaskedFields(fields));
+    await auditOwnerEdit(user.id, ownerId, "OWNER_PAYOUT_DETAILS_UPDATED", turnoverAbove5Cr === undefined ? changed : [...changed, TURNOVER_ABOVE_5CR_FIELD]);
     return { message: saved.message };
   }
 );
@@ -630,6 +638,7 @@ export const getAdminOwnerDetailAction = createAction(
             gstin: decryptedPayment.gstin || "",
             companyName: decryptedPayment.companyName || "",
             companyAddress: decryptedPayment.companyAddress || "",
+            turnoverAbove5Cr: Boolean(owner.paymentDetails?.turnoverAbove5Cr),
             cashfreeVendorId: decryptedPayment.cashfreeVendorId || "",
           }
         : null,

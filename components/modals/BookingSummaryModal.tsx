@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useState } from "react";
 
 import { saveBillingInfo } from "@/app/actions/billingActions";
+import GstStateSelect from "@/components/inputs/GstStateSelect";
 import Modal from "@/components/modals/Modal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
@@ -11,8 +12,10 @@ import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import { GST_PERCENT } from "@/constants/gst";
+import { isValidGstStateCode } from "@/constants/gstStateCodes";
+import { BUSINESS_INVOICES_BLOCKED_MESSAGE, gstinStateCode, requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { formatINR } from "@/lib/utils";
-import { billingSchema } from "@/schemas/billing";
+import { businessBillingSchema } from "@/schemas/billing";
 
 type GSTDetails = {
   companyName: string;
@@ -25,13 +28,22 @@ export type ShootDetails = {
   shootType?: string;
 };
 
+/** Who the invoice is for: the customer's state always, name and address from the Rule 46(e) threshold. */
+export type InvoiceRecipient = {
+  customerStateCode: string;
+  customerName?: string;
+  customerAddress?: string;
+};
+
+type BusinessBilling = GSTDetails & { stateCode: string };
+
 /** Booking without logging in: the details that identify the guest. */
 export type GuestCheckoutDetails = {
   name: string;
   phone: string;
   email: string;
   /** GST billing typed at checkout (guests have no saved billing records). */
-  billing: GSTDetails | null;
+  billing: BusinessBilling | null;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,7 +51,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type BookingSummaryModalProps = {
   isOpen: boolean;
   onCloseAction: () => void;
-  onConfirmAction: (billingDetailId: string | null, shootDetails: ShootDetails, guest?: GuestCheckoutDetails) => void;
+  onConfirmAction: (billingDetailId: string | null, shootDetails: ShootDetails, recipient: InvoiceRecipient, guest?: GuestCheckoutDetails) => void;
   /** Not logged in: collect name, phone and email instead of using an account. */
   isGuest?: boolean;
   /** Switch to logging in instead of booking as a guest. */
@@ -53,6 +65,10 @@ type BookingSummaryModalProps = {
   gstDetails: GSTDetails;
   setGstDetailsAction: (v: GSTDetails) => void;
   contcaveNote?: string | null;
+  /** Signed-in customer's account name, prefilled as the invoice name. */
+  accountName?: string | null;
+  /** The studio's owner is over ₹5 crore turnover: business (GSTIN) invoices are refused. */
+  businessInvoicesBlocked?: boolean;
 };
 
 export default function BookingSummaryModal({
@@ -70,6 +86,8 @@ export default function BookingSummaryModal({
   maximumPax,
   isGuest = false,
   onLoginAction,
+  accountName,
+  businessInvoicesBlocked = false,
 }: BookingSummaryModalProps) {
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
@@ -82,6 +100,27 @@ export default function BookingSummaryModal({
   const [agree, setAgree] = useState(false);
   const [gstError, setGstError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [stateCode, setStateCode] = useState("");
+  const [stateError, setStateError] = useState<string | null>(null);
+  const [recipientName, setRecipientName] = useState(accountName ?? "");
+  const [recipientAddress, setRecipientAddress] = useState("");
+  const [recipientErrors, setRecipientErrors] = useState<{ name?: string; address?: string }>({});
+  const needsAddress = requiresRecipientAddress(finalTotal, needGST);
+  const businessBlocked = needGST && businessInvoicesBlocked;
+
+  const validateRecipient = (name: string): InvoiceRecipient | null => {
+    const customerStateCode = stateCode;
+    setStateError(isValidGstStateCode(customerStateCode) ? null : "Select your state.");
+    if (!needsAddress) return isValidGstStateCode(customerStateCode) ? { customerStateCode } : null;
+    const customerName = name.trim();
+    const customerAddress = recipientAddress.trim();
+    const errors: typeof recipientErrors = {};
+    if (customerName.length < 2) errors.name = "Enter your full name.";
+    if (customerAddress.length < 10) errors.address = "Enter your full address.";
+    setRecipientErrors(errors);
+    if (!isValidGstStateCode(customerStateCode) || Object.keys(errors).length > 0) return null;
+    return { customerStateCode, customerName, customerAddress };
+  };
 
   const validateGuest = (): GuestCheckoutDetails | null => {
     const name = guestName.trim();
@@ -98,24 +137,26 @@ export default function BookingSummaryModal({
 
   const handleConfirm = async () => {
     const guest = isGuest ? validateGuest() : null;
-    if (isGuest && !guest) return;
-
+    const recipient = validateRecipient(isGuest ? guestName : recipientName);
     const paxCount = Number(pax);
-    if (!Number.isInteger(paxCount) || paxCount < 1) {
-      setPaxError("Enter the number of people in the shoot.");
+    const paxProblem = !Number.isInteger(paxCount) || paxCount < 1
+      ? "Enter the number of people in the shoot."
+      : maximumPax && paxCount > maximumPax
+        ? `This studio allows up to ${maximumPax} people.`
+        : null;
+    setPaxError(paxProblem);
+    if ((isGuest && !guest) || !recipient || paxProblem) return;
+    if (businessBlocked) {
+      setGstError(BUSINESS_INVOICES_BLOCKED_MESSAGE);
       return;
     }
-    if (maximumPax && paxCount > maximumPax) {
-      setPaxError(`This studio allows up to ${maximumPax} people.`);
-      return;
-    }
-    setPaxError(null);
     const shootDetails: ShootDetails = { pax: paxCount, shootType: shootType.trim() || undefined };
 
     setSaving(true);
 
     if (needGST) {
-      const check = billingSchema.pick({ companyName: true, gstin: true, billingAddress: true }).safeParse(gstDetails);
+      const billing: BusinessBilling = { ...gstDetails, stateCode: recipient.customerStateCode };
+      const check = businessBillingSchema.safeParse(billing);
 
       if (!check.success) {
         setGstError(check.error.issues[0].message);
@@ -126,7 +167,7 @@ export default function BookingSummaryModal({
       // Guests have no account session to save billing to; it's sent with the payment instead.
       if (guest) {
         setGstDetailsAction({ ...gstDetails });
-        onConfirmAction(null, shootDetails, { ...guest, billing: { ...gstDetails } });
+        onConfirmAction(null, shootDetails, recipient, { ...guest, billing });
         setSaving(false);
         return;
       }
@@ -136,6 +177,7 @@ export default function BookingSummaryModal({
           companyName: gstDetails.companyName,
           gstin: gstDetails.gstin,
           billingAddress: gstDetails.billingAddress,
+          stateCode: billing.stateCode,
           isDefault: true,
         });
 
@@ -145,7 +187,7 @@ export default function BookingSummaryModal({
 
         setGstDetailsAction({ ...gstDetails });
 
-        onConfirmAction(billingRecord.data.id || null, shootDetails);
+        onConfirmAction(billingRecord.data.id || null, shootDetails, recipient);
       } catch (err: unknown) {
         console.error(err);
         if (err instanceof Error) {
@@ -157,7 +199,7 @@ export default function BookingSummaryModal({
         setSaving(false);
       }
     } else {
-      onConfirmAction(null, shootDetails, guest ?? undefined);
+      onConfirmAction(null, shootDetails, recipient, guest ?? undefined);
       setSaving(false);
     }
   };
@@ -274,6 +316,45 @@ export default function BookingSummaryModal({
         />
       </div>
 
+      <GstStateSelect
+        id="customerState"
+        label="Your state"
+        required
+        value={stateCode}
+        error={stateError ?? undefined}
+        onChange={(code) => {
+          setStateCode(code);
+          setStateError(null);
+        }}
+      />
+
+      {needsAddress && !isGuest && (
+        <Input
+          id="recipientName"
+          label="Full name"
+          required
+          autoComplete="name"
+          maxLength={100}
+          placeholder="e.g. Priya Sharma"
+          value={recipientName}
+          error={recipientErrors.name}
+          onChange={(e) => { setRecipientName(e.target.value); setRecipientErrors((prev) => ({ ...prev, name: undefined })); }}
+        />
+      )}
+      {needsAddress && (
+        <Textarea
+          id="recipientAddress"
+          label="Full address"
+          required
+          autoComplete="street-address"
+          maxLength={500}
+          placeholder="House, street, area, city, PIN code"
+          value={recipientAddress}
+          error={recipientErrors.address}
+          onChange={(e) => { setRecipientAddress(e.target.value); setRecipientErrors((prev) => ({ ...prev, address: undefined })); }}
+        />
+      )}
+
       <div className="space-y-4">
         <Checkbox
           label="Need GST billing details?"
@@ -281,7 +362,13 @@ export default function BookingSummaryModal({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNeedGST(e.target.checked)}
         />
 
-        {needGST && (
+        {businessBlocked && (
+          <Alert variant="warning" data-testid="business-invoices-blocked">
+            <AlertDescription>{BUSINESS_INVOICES_BLOCKED_MESSAGE}</AlertDescription>
+          </Alert>
+        )}
+
+        {needGST && !businessBlocked && (
           <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <Input
               id="companyName"
@@ -297,9 +384,15 @@ export default function BookingSummaryModal({
               label="GSTIN"
               maxLength={15}
               value={gstDetails.gstin}
-              onChange={(e) =>
-                setGstDetailsAction({ ...gstDetails, gstin: e.target.value.toUpperCase() })
-              }
+              onChange={(e) => {
+                const gstin = e.target.value.toUpperCase();
+                setGstDetailsAction({ ...gstDetails, gstin });
+                const code = gstinStateCode(gstin);
+                if (isValidGstStateCode(code)) {
+                  setStateCode(code);
+                  setStateError(null);
+                }
+              }}
               placeholder="XXABCDE1234F2Z5"
             />
             <Textarea
@@ -314,7 +407,7 @@ export default function BookingSummaryModal({
           </div>
         )}
 
-        {gstError && <p className="text-sm text-danger-text">{gstError}</p>}
+        {gstError && !businessBlocked && <p className="text-sm text-danger-text">{gstError}</p>}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           You receive a payment receipt after payment. Your tax invoice is emailed when your booking ends.
@@ -353,7 +446,7 @@ export default function BookingSummaryModal({
       actionLabel={saving ? "Processing..." : "Confirm & Continue"}
       secondaryActionLabel="Cancel"
       secondaryActionAction={onCloseAction}
-      actionDisabled={!agree}
+      actionDisabled={!agree || businessBlocked}
       disabled={saving}
       isLoading={saving}
       customWidth="max-w-lg"

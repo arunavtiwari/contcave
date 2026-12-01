@@ -53,6 +53,16 @@ describe("bookingDownloads", () => {
         expect(labels(booking({ customerInvoices: [{ id: "legacy", purpose: null, createdAt: at(3) }] }))).toEqual(["Customer invoice"]);
     });
 
+    it("lists damage receipts after refunds and before invoices, without a payment suffix", () => {
+        expect(labels(booking({
+            vouchers: [
+                { id: "d", purpose: "ADDITIONAL_CHARGE", createdAt: at(12), voucherType: "DAMAGE_RECEIPT" },
+                { id: "r", purpose: "BASE_BOOKING", createdAt: at(1), voucherType: "RECEIPT_VOUCHER" },
+            ],
+            customerInvoices: [{ id: "i", purpose: "BASE_BOOKING", createdAt: at(13) }],
+        }))).toEqual(["Payment voucher", "Damage receipt", "Customer invoice"]);
+    });
+
     it("returns nothing when no document exists", () => {
         expect(labels(booking())).toEqual([]);
     });

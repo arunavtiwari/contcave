@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { getClientIp } from "@/lib/http/requestMeta";
+import { DAMAGE_PROOF_TYPES, isDamageProofFolder } from "@/lib/post-booking/damageClaim";
 import { formatRetryAfterMs, rateLimit } from "@/lib/security/rateLimit";
 import { getPrivateDocumentBucket, toPrivateDocumentRef } from "@/lib/storage/privateDocuments";
 import { r2 } from "@/lib/storage/r2";
@@ -33,6 +34,11 @@ const MAX_UPLOAD_BYTES = new Map<string, number>([
     ["video/quicktime", 250_000_000],
     ["application/pdf", 10_000_000],
 ]);
+
+function isPrivateUploadAllowed(folder: string, contentType: string) {
+    if (isDamageProofFolder(folder)) return (DAMAGE_PROOF_TYPES as readonly string[]).includes(contentType);
+    return contentType === "application/pdf" && /^listings\/[a-f\d]{24}\/compliance(?:\/|$)/i.test(folder);
+}
 
 export async function PUT(req: NextRequest) {
     // Browser E2E exercises the same presign/upload contract without writing
@@ -123,8 +129,8 @@ export async function POST(req: NextRequest) {
         const baseFolder = `users/${currentUser.id}/${folder}`;
         const key = `${baseFolder}/${uniqueName}`;
         const isPrivate = access === "private";
-        if (isPrivate && (contentType.toLowerCase() !== "application/pdf" || !/^listings\/[a-f\d]{24}\/compliance(?:\/|$)/i.test(folder))) {
-            return new NextResponse("Private uploads are limited to listing compliance PDFs", { status: 400 });
+        if (isPrivate && !isPrivateUploadAllowed(folder, contentType.toLowerCase())) {
+            return new NextResponse("Private uploads are limited to listing compliance PDFs and damage bills or quotes", { status: 400 });
         }
         const cacheControl = isPrivate ? "private, no-store" : "public, max-age=31536000, immutable";
         if (isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")) {

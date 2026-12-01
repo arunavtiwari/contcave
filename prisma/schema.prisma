@@ -56,6 +56,8 @@ enum AdditionalChargeStatus {
   CANCELLED
   REJECTED
   PAYMENT_REVIEW_REQUIRED
+  /// V2 damage claims wait for an admin to check the studio's bill or quote before the payment link is sent.
+  AWAITING_APPROVAL
 }
 
 enum ReservationChatMessageKind {
@@ -114,6 +116,8 @@ enum InvoiceStatus {
 enum PaymentVoucherType {
   RECEIPT_VOUCHER
   REFUND_VOUCHER
+  /// V2 damage compensation: no GST, not a supply (Circular 178/10/2022 paras 7.1.4–7.1.6).
+  DAMAGE_RECEIPT
 }
 
 enum PaymentVoucherStatus {
@@ -124,6 +128,28 @@ enum PaymentVoucherStatus {
   EMAIL_FAILED
   RETRYING
   DELIVERY_BLOCKED
+}
+
+/// Which document rules a booking follows, fixed at its first payment; unset means LEGACY.
+enum InvoiceFlow {
+  LEGACY
+  V2
+}
+
+/// Who sells to the customer, fixed at the booking's first payment.
+enum SellerType {
+  STUDIO
+  ARKANET
+}
+
+/// Document series that each seller numbers on its own counter (V2 bookings).
+enum DocumentSeriesKind {
+  TAX_INVOICE
+  RECEIPT_VOUCHER
+  REFUND_VOUCHER
+  CREDIT_NOTE
+  SUPPLEMENTARY_INVOICE
+  DAMAGE_RECEIPT
 }
 
 /**
@@ -427,6 +453,12 @@ model Reservation {
   refundNote              String?
   extensionNudgeSentAt    DateTime?
   rejectReason            String?
+  invoiceFlow             InvoiceFlow?
+  sellerType              SellerType?
+  sellerGstin             String?
+  sellerLegalName         String?
+  sellerStateCode         String?
+  sellerAddress           String?
   Transaction             Transaction[]
   extensionRequests       ExtensionRequest[]
   additionalCharges       AdditionalCharge[]
@@ -552,6 +584,7 @@ model PaymentDetails {
   gstinIV           String?
   vendorIdIV        String?
   encryptionVersion String?  @default("v1")
+  turnoverAbove5Cr  Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation("UserPaymentDetails", fields: [userId], references: [id])
@@ -563,6 +596,7 @@ model BillingDetails {
   companyName    String
   gstin          String // removed @db.VarChar
   billingAddress String
+  stateCode      String?
   isDefault      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -620,6 +654,7 @@ model Transaction {
   // -------- GST Handling ----------
   gstOwnedBy          String? @default("STUDIO") // "STUDIO" or "ARKANET"
   baseAmountBeforeGst Float? // Amount before GST (for calculation clarity)
+  sellerPan           String? // V2 GST-studio payments: the seller's PAN, for its financial-year TDS total
 
   // -------- Common ----------
   customerPhone String?
@@ -691,6 +726,10 @@ model AdditionalCharge {
   rejectedAt       DateTime?
   cancelledAt      DateTime?
   failureReason    String?
+  proofDocumentRef String? // V2 damage: the studio's bill or quote, an `r2-private://` ref
+  approvedAt       DateTime?
+  approvedById     String?                @db.ObjectId
+  rejectedReason   String?
   transactions     Transaction[]
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
@@ -716,43 +755,48 @@ model ReservationChatMessage {
 }
 
 model Invoice {
-  id             String              @id @default(auto()) @map("_id") @db.ObjectId
-  invoiceNumber  String              @unique
-  userId         String              @db.ObjectId
-  reservationId  String?             @db.ObjectId
-  transactionId  String?             @db.ObjectId
-  transactionIds String[]            @db.ObjectId
-  billingId      String?             @db.ObjectId
-  amount         Float
-  gstAmount      Float?
-  totalAmount    Float
-  taxableValue   Float?
-  cgstRate       Float?
-  cgstAmount     Float?
-  sgstRate       Float?
-  sgstAmount     Float?
-  igstRate       Float?
-  igstAmount     Float?
-  invoiceUrl     String
-  documentType   InvoiceDocumentType @default(CUSTOMER_ARKANET_TAX_INVOICE)
-  issuerType     InvoicePartyType    @default(ARKANET)
-  recipientType  InvoicePartyType    @default(CUSTOMER)
-  financialYear  String?
-  periodStart    DateTime?
-  periodEnd      DateTime?
-  issuedAt       DateTime?
-  generatedAt    DateTime?
-  storedAt       DateTime?
-  emailSentAt    DateTime?
-  sequence       Int?
-  idempotencyKey String?
-  status         InvoiceStatus       @default(STORED)
-  emailError     String?
-  retryCount     Int                 @default(0)
-  lineItems      Json?
-  totals         Json?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  id                     String              @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceNumber          String              @unique
+  userId                 String              @db.ObjectId
+  reservationId          String?             @db.ObjectId
+  transactionId          String?             @db.ObjectId
+  transactionIds         String[]            @db.ObjectId
+  billingId              String?             @db.ObjectId
+  amount                 Float
+  gstAmount              Float?
+  totalAmount            Float
+  taxableValue           Float?
+  cgstRate               Float?
+  cgstAmount             Float?
+  sgstRate               Float?
+  sgstAmount             Float?
+  igstRate               Float?
+  igstAmount             Float?
+  invoiceUrl             String
+  documentType           InvoiceDocumentType @default(CUSTOMER_ARKANET_TAX_INVOICE)
+  issuerType             InvoicePartyType    @default(ARKANET)
+  recipientType          InvoicePartyType    @default(CUSTOMER)
+  financialYear          String?
+  periodStart            DateTime?
+  periodEnd              DateTime?
+  issuedAt               DateTime?
+  generatedAt            DateTime?
+  storedAt               DateTime?
+  emailSentAt            DateTime?
+  sequence               Int?
+  idempotencyKey         String?
+  status                 InvoiceStatus       @default(STORED)
+  emailError             String?
+  retryCount             Int                 @default(0)
+  lineItems              Json?
+  totals                 Json?
+  sellerGstin            String?
+  sellerLegalName        String?
+  sellerStateCode        String?
+  placeOfSupplyStateCode String?
+  reverseCharge          Boolean?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
 
   user           User            @relation(fields: [userId], references: [id])
   reservation    Reservation?    @relation(fields: [reservationId], references: [id])
@@ -792,6 +836,25 @@ model InvoiceSeriesCode {
   createdAt DateTime @default(now())
 }
 
+/// Short series code per seller GSTIN for V2 documents; owner codes for legacy documents stay in InvoiceSeriesCode.
+model SellerSeriesCode {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  sellerKey String   @unique
+  code      String   @unique
+  createdAt DateTime @default(now())
+}
+
+/// One counter per seller and document series for V2 documents; it never resets.
+model DocumentSequence {
+  id         String             @id @default(auto()) @map("_id") @db.ObjectId
+  series     String             @unique
+  kind       DocumentSeriesKind
+  sellerKey  String
+  nextNumber Int                @default(1)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+}
+
 model InvoiceIdempotencyLock {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
   idempotencyKey String   @unique
@@ -799,28 +862,41 @@ model InvoiceIdempotencyLock {
 }
 
 model PaymentVoucher {
-  id              String               @id @default(auto()) @map("_id") @db.ObjectId
-  voucherNumber   String               @unique
-  userId          String               @db.ObjectId
-  reservationId   String?              @db.ObjectId
-  transactionId   String?              @db.ObjectId
-  linkedVoucherId String?              @db.ObjectId
-  amount          Float
-  voucherUrl      String
-  voucherType     PaymentVoucherType
-  financialYear   String
-  issuedAt        DateTime?
-  generatedAt     DateTime?
-  storedAt        DateTime?
-  emailSentAt     DateTime?
-  sequence        Int
-  idempotencyKey  String               @unique
-  status          PaymentVoucherStatus @default(GENERATED)
-  emailError      String?
-  retryCount      Int                  @default(0)
-  metadata        Json?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  id                     String               @id @default(auto()) @map("_id") @db.ObjectId
+  voucherNumber          String               @unique
+  userId                 String               @db.ObjectId
+  reservationId          String?              @db.ObjectId
+  transactionId          String?              @db.ObjectId
+  linkedVoucherId        String?              @db.ObjectId
+  amount                 Float
+  voucherUrl             String
+  voucherType            PaymentVoucherType
+  financialYear          String
+  issuedAt               DateTime?
+  generatedAt            DateTime?
+  storedAt               DateTime?
+  emailSentAt            DateTime?
+  sequence               Int
+  idempotencyKey         String               @unique
+  status                 PaymentVoucherStatus @default(GENERATED)
+  emailError             String?
+  retryCount             Int                  @default(0)
+  metadata               Json?
+  sellerGstin            String?
+  sellerLegalName        String?
+  sellerStateCode        String?
+  placeOfSupplyStateCode String?
+  reverseCharge          Boolean?
+  taxableValue           Float?
+  gstAmount              Float?
+  cgstRate               Float?
+  cgstAmount             Float?
+  sgstRate               Float?
+  sgstAmount             Float?
+  igstRate               Float?
+  igstAmount             Float?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
   user        User         @relation(fields: [userId], references: [id])
   reservation Reservation? @relation(fields: [reservationId], references: [id])

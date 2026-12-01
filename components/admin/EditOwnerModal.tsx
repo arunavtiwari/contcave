@@ -17,7 +17,7 @@ import { FORM_LABEL_WIDTH, FormActions, FormSection } from "@/components/ui/Form
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
-import { paymentFormFields } from "@/lib/payout/paymentForm";
+import { paymentFormFields, TURNOVER_ABOVE_5CR_FIELD } from "@/lib/payout/paymentForm";
 import type { PaymentProfile } from "@/types/payment";
 
 type OwnerDetail = NonNullable<Awaited<ReturnType<typeof getAdminOwnerDetailAction>>["data"]>;
@@ -34,6 +34,7 @@ const toPaymentProfile = (owner: OwnerDetail): PaymentProfile | null =>
         companyName: owner.paymentDetails.companyName,
         companyAddress: owner.paymentDetails.companyAddress,
         gstin: owner.paymentDetails.gstin,
+        turnoverAbove5Cr: owner.paymentDetails.turnoverAbove5Cr,
       }
     : null;
 
@@ -154,7 +155,13 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
 
   const savePayout = async (form: FormData, isUpdate: boolean) => {
     if (!owner) return;
-    const result = await updateOwnerPaymentDetailsAction({ ownerId: owner.id, fields: paymentFormFields(form, isUpdate) });
+    const turnoverAbove5Cr = form.get(TURNOVER_ABOVE_5CR_FIELD) === "true";
+    form.delete(TURNOVER_ABOVE_5CR_FIELD);
+    const result = await updateOwnerPaymentDetailsAction({
+      ownerId: owner.id,
+      fields: paymentFormFields(form, isUpdate),
+      turnoverAbove5Cr,
+    });
     if (!result.success) throw new Error(result.error || "Payout details could not be saved");
     refresh();
   };
@@ -173,7 +180,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
         <ContactForm key={owner.id} owner={owner} onSaved={refresh} />
       </TabsContent>
       <TabsContent value="payout" className="w-full">
-        <PaymentDetails paymentDetails={paymentProfile} onSave={savePayout} />
+        <PaymentDetails paymentDetails={paymentProfile} onSave={savePayout} showTurnoverSwitch />
       </TabsContent>
     </Tabs>
   );
