@@ -128,6 +128,7 @@ export const createAdditionalChargeAction = createAction(
             type: data.type,
             items: data.items,
             note: data.note,
+            proofDocumentRef: data.proofDocumentRef,
         });
         revalidatePath("/dashboard/reservations");
         revalidatePath("/dashboard/bookings");

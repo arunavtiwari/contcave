@@ -1,9 +1,27 @@
 import { PaymentVoucher, PaymentVoucherType, Prisma } from "@prisma/client";
 
+import { RENTING_SAC } from "@/constants/gst";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
+import { v2CustomerParty } from "@/lib/invoice/customerSnapshot";
+import { damageReceiptPdfData, isV2DamagePayment } from "@/lib/invoice/damageReceipt";
+import { formatDocumentNumber } from "@/lib/invoice/documentNumber";
+import { paymentLineLabel } from "@/lib/invoice/documentTypes";
+import { getFinancialYear } from "@/lib/invoice/financialYear";
+import { isV2 } from "@/lib/invoice/flow";
+import {
+  assertPropertyStateCode,
+  type DocumentSeller,
+  type GstDocumentContext,
+  gstDocumentContext,
+  inclusiveTaxFor,
+  resolveDocumentSeller,
+  supplierStatement,
+} from "@/lib/invoice/gstDocument";
+import { generateInvoicePDFBlob, type InvoicePDFData, type InvoiceTaxBreakup } from "@/lib/invoice/pdfBlob";
+import { allocateDocumentNumber } from "@/lib/invoice/sellerSeries";
 import prisma from "@/lib/prismadb";
 import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -11,7 +29,6 @@ import { getValidatedBaseUrl } from "@/lib/utils";
 
 import { generateVoucherPDFBuffer, VoucherPdfData } from "./pdfBlob";
 
-const IST_TIME_ZONE = "Asia/Kolkata";
 const MAX_RETRY_COUNT = 5;
 const DELIVERY_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
@@ -31,34 +48,139 @@ function assertObjectId(value: string, fieldName: string) {
   return normalized;
 }
 
-function getFinancialYear(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: IST_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(date);
-  const year = Number(parts.find((part) => part.type === "year")?.value);
-  const month = Number(parts.find((part) => part.type === "month")?.value);
-  const start = month >= 4 ? year : year - 1;
-  return `${start}-${String(start + 1).slice(-2)}`;
-}
-
-function financialYearShort(financialYear: string) {
-  const [start, end] = financialYear.split("-");
-  return `${start.slice(-2)}${end}`;
-}
-
 function seriesFor(type: PaymentVoucherType) {
   return type === "REFUND_VOUCHER" ? "RFV" : "RV";
 }
 
-function formatVoucherNumber(type: PaymentVoucherType, financialYear: string, sequence: number) {
-  return `${seriesFor(type)}-${financialYearShort(financialYear)}-${String(sequence).padStart(3, "0")}`;
+const voucherTransactionInclude = {
+  user: true,
+  listing: true,
+  reservation: {
+    include: {
+      billingDetail: true,
+      listing: { include: { user: { select: { phone: true, email: true } } } },
+    },
+  },
+  additionalCharge: { select: { note: true } },
+} satisfies Prisma.TransactionInclude;
+
+type VoucherTransaction = Prisma.TransactionGetPayload<{ include: typeof voucherTransactionInclude }>;
+
+type V2Voucher = { seller: DocumentSeller; gst: GstDocumentContext; tax: InvoiceTaxBreakup };
+
+async function v2VoucherContext(transaction: VoucherTransaction): Promise<V2Voucher | null> {
+  const reservation = transaction.reservation;
+  if (!reservation || !isV2(reservation)) return null;
+  const listing = reservation.listing;
+  const seller = await resolveDocumentSeller(reservation, listing.user, listing.locationValue);
+  const gst = gstDocumentContext(seller, assertPropertyStateCode(listing.propertyStateCode));
+  return { seller, gst, tax: inclusiveTaxFor(transaction.amount, gst.taxHead) };
 }
 
-type VoucherTransaction = Prisma.TransactionGetPayload<{
-  include: { user: true; listing: true; reservation: { include: { listing: true } } };
-}>;
+/** V2 vouchers print on the shared tax-document layout, in the real seller's name with the GST on the amount. */
+async function renderV2Voucher(data: VoucherPdfData, v2: V2Voucher, transaction: VoucherTransaction, receiptVoucherNumber?: string) {
+  if (!transaction.reservation) throw new Error("V2 voucher has no booking");
+  const refund = data.voucherType === "REFUND_VOUCHER";
+  const label = paymentLineLabel(transaction).toLowerCase();
+  const { tax } = v2;
+  const pdfData: InvoicePDFData = {
+    documentType: data.voucherType,
+    invoiceNumber: data.voucherNumber,
+    invoiceDate: data.issuedAt,
+    paymentMode: "Collected via ContCave",
+    bookingId: data.bookingId,
+    studioName: data.studioName,
+    bookingDate: data.bookingDate,
+    durationLabel: data.bookingTime,
+    billedBy: v2.seller.party,
+    billedTo: v2CustomerParty(transaction.reservation, transaction.user),
+    lineItems: [{
+      description: refund ? `Refund of advance for ${label}` : `Advance for ${label}`,
+      subText: data.paymentRef ? `Payment reference ${data.paymentRef}` : null,
+      sac: RENTING_SAC.code,
+      quantity: "1",
+      rate: tax.taxableValue,
+      taxableValue: tax.taxableValue,
+      cgstRate: tax.cgstRate,
+      cgstAmount: tax.cgstAmount,
+      sgstRate: tax.sgstRate,
+      sgstAmount: tax.sgstAmount,
+      igstRate: tax.igstRate,
+      igstAmount: tax.igstAmount,
+    }],
+    amount: tax.taxableValue,
+    gstAmount: tax.totalTax,
+    taxBreakup: tax,
+    totalAmount: data.amount,
+    sac: RENTING_SAC,
+    gst: v2.gst.pdf,
+    referenceLine: refund && receiptVoucherNumber ? `Against receipt voucher ${receiptVoucherNumber}` : null,
+    notes: [
+      ...(data.note ? [data.note] : []),
+      refund
+        ? "This refund voucher returns an advance received for this booking. It is not a tax invoice."
+        : "This receipt voucher records an advance received for this booking. It is not a tax invoice; your tax invoice is issued when your booking ends.",
+      ...supplierStatement(v2.seller),
+    ],
+  };
+  return Buffer.from(await (await generateInvoicePDFBlob(pdfData)).arrayBuffer());
+}
+
+function storedVoucherTax(v2: V2Voucher) {
+  const { tax } = v2;
+  return {
+    ...v2.gst.stored,
+    taxableValue: tax.taxableValue,
+    gstAmount: tax.totalTax,
+    cgstRate: tax.cgstRate,
+    cgstAmount: tax.cgstAmount,
+    sgstRate: tax.sgstRate,
+    sgstAmount: tax.sgstAmount,
+    igstRate: tax.igstRate,
+    igstAmount: tax.igstAmount,
+  };
+}
+
+/** A damage receipt is issued in the booking's recorded seller's name, on that seller's own DAMAGE_RECEIPT series. */
+async function damageReceiptSeller(transaction: VoucherTransaction): Promise<DocumentSeller> {
+  const reservation = transaction.reservation;
+  if (!reservation || !isV2DamagePayment(reservation, transaction)) {
+    throw new Error("Damage receipts are issued only for damage charges on V2 bookings");
+  }
+  return await resolveDocumentSeller(reservation, reservation.listing.user, reservation.listing.locationValue);
+}
+
+const damageReceiptSellerFields = (seller: DocumentSeller) => ({
+  sellerGstin: seller.gstin,
+  sellerLegalName: seller.legalName,
+  sellerStateCode: seller.stateCode,
+  gstAmount: 0,
+});
+
+async function renderDamageReceipt(data: VoucherPdfData, seller: DocumentSeller, transaction: VoucherTransaction) {
+  if (!transaction.reservation) throw new Error("Damage receipt has no booking");
+  const pdfData = damageReceiptPdfData({
+    receiptNumber: data.voucherNumber,
+    issuedAt: data.issuedAt,
+    amount: data.amount,
+    issuedBy: seller.party,
+    receivedFrom: v2CustomerParty(transaction.reservation, transaction.user),
+    issuedOnBehalfOf: seller.type === "STUDIO" ? seller.legalName : null,
+    bookingId: data.bookingId ?? null,
+    studioName: data.studioName,
+    bookingDate: data.bookingDate,
+    durationLabel: data.bookingTime,
+    claimDescription: transaction.additionalCharge?.note ?? null,
+    paymentRef: data.paymentRef ?? null,
+  });
+  return Buffer.from(await (await generateInvoicePDFBlob(pdfData)).arrayBuffer());
+}
+
+const VOUCHER_TITLES: Record<PaymentVoucherType, string> = {
+  RECEIPT_VOUCHER: "payment receipt",
+  REFUND_VOUCHER: "refund voucher",
+  DAMAGE_RECEIPT: "damage receipt",
+};
 
 function voucherBookingDetails(transaction: VoucherTransaction) {
   const reservation = transaction.reservation;
@@ -117,7 +239,7 @@ async function allocateVoucherNumber(tx: TxClient, params: {
 
   return {
     sequence,
-    voucherNumber: formatVoucherNumber(params.voucherType, params.financialYear, sequence),
+    documentNumber: formatDocumentNumber(series, params.financialYear, sequence),
   };
 }
 
@@ -206,8 +328,7 @@ async function auditVoucher(voucher: PaymentVoucher, action: string, metadata: P
   });
 }
 
-async function renderAndStore(voucher: PaymentVoucher, pdfData: VoucherPdfData): Promise<VoucherResult> {
-  const pdfBuffer = await generateVoucherPDFBuffer(pdfData);
+async function renderAndStore(voucher: PaymentVoucher, pdfBuffer: Buffer): Promise<VoucherResult> {
   try {
     const voucherUrl = await uploadVoucherPdf({ voucher, pdfBuffer });
     const stored = await prisma.paymentVoucher.update({
@@ -239,7 +360,7 @@ async function renderAndStore(voucher: PaymentVoucher, pdfData: VoucherPdfData):
 }
 
 function voucherEmailHtml(voucher: PaymentVoucher, recipientName?: string | null) {
-  const title = voucher.voucherType === "REFUND_VOUCHER" ? "refund voucher" : "payment receipt";
+  const title = VOUCHER_TITLES[voucher.voucherType];
   const link = voucher.voucherUrl
     ? `<p><a href="${escapeEmailHtml(`${getValidatedBaseUrl()}/api/documents/vouchers/${voucher.id}`)}" style="color:#111827;font-weight:600;">View PDF</a></p>`
     : "";
@@ -286,6 +407,12 @@ export class PaymentVoucherService {
     return await this.ensureVoucherForTransaction(transactionIdInput, "REFUND_VOUCHER", reason || undefined);
   }
 
+  /** Plan section 6: a paid V2 damage charge gets a damage receipt (no GST) instead of a receipt voucher. */
+  static async sendDamageReceiptForTransaction(transactionIdInput: string): Promise<PaymentVoucher> {
+    const { voucher } = await this.ensureVoucherForTransaction(transactionIdInput, "DAMAGE_RECEIPT");
+    return await this.retryVoucherEmail(voucher.id);
+  }
+
   private static async ensureVoucherForTransaction(
     transactionIdInput: string,
     voucherType: PaymentVoucherType,
@@ -301,12 +428,12 @@ export class PaymentVoucherService {
 
     const transaction = await prisma.transaction.findUnique({
       where: { id: transactionId },
-      include: { user: true, listing: true, reservation: { include: { listing: true } } },
+      include: voucherTransactionInclude,
     });
 
     if (!transaction) throw new Error("Transaction not found");
     const booking = voucherBookingDetails(transaction);
-    if (voucherType === "RECEIPT_VOUCHER" && transaction.status !== "SUCCESS" && transaction.status !== "REFUNDED") {
+    if (voucherType !== "REFUND_VOUCHER" && transaction.status !== "SUCCESS" && transaction.status !== "REFUNDED") {
       throw new Error("Cannot create a receipt voucher for a payment that was never received");
     }
     if (voucherType === "REFUND_VOUCHER" && transaction.status !== "REFUNDED") {
@@ -323,14 +450,21 @@ export class PaymentVoucherService {
       })
       : null;
 
+    const damageSeller = voucherType === "DAMAGE_RECEIPT" ? await damageReceiptSeller(transaction) : null;
+    const v2 = damageSeller ? null : await v2VoucherContext(transaction);
+    const seriesSeller = damageSeller ?? v2?.seller;
+
     const voucher = await createVoucherWithIdempotency({
       idempotencyKey,
       create: async (tx) => {
-        const allocated = await allocateVoucherNumber(tx, { voucherType, financialYear });
+        const allocated = seriesSeller
+          ? await allocateDocumentNumber(tx, { kind: voucherType, seller: seriesSeller, financialYear })
+          : await allocateVoucherNumber(tx, { voucherType, financialYear });
 
         return await tx.paymentVoucher.create({
           data: {
-            voucherNumber: allocated.voucherNumber,
+            ...(v2 ? storedVoucherTax(v2) : damageSeller ? damageReceiptSellerFields(damageSeller) : {}),
+            voucherNumber: allocated.documentNumber,
             userId: transaction.userId,
             reservationId: transaction.reservationId,
             transactionId: transaction.id,
@@ -355,7 +489,7 @@ export class PaymentVoucherService {
       },
     });
 
-    const pdfData: VoucherPdfData = {
+    const voucherPdf = {
       voucherNumber: voucher.voucherNumber,
       voucherType,
       issuedAt,
@@ -367,13 +501,18 @@ export class PaymentVoucherService {
       paymentRef: transaction.cfPaymentId || transaction.cfOrderId || transaction.cfTxnRef || transaction.id,
       amount: transaction.amount,
       note: reason,
-    };
+    } satisfies VoucherPdfData;
 
     await auditVoucher(voucher, "PAYMENT_VOUCHER_GENERATED", {
       voucherNumber: voucher.voucherNumber,
       voucherType,
     });
-    return await renderAndStore(voucher, pdfData);
+    const pdfBuffer = damageSeller
+      ? await renderDamageReceipt(voucherPdf, damageSeller, transaction)
+      : v2
+      ? await renderV2Voucher(voucherPdf, v2, transaction, linkedVoucher?.voucherNumber)
+      : await generateVoucherPDFBuffer(voucherPdf);
+    return await renderAndStore(voucher, pdfBuffer);
   }
 
   static async markEmailSent(voucherIdInput: string): Promise<PaymentVoucher> {
@@ -446,11 +585,7 @@ export class PaymentVoucherService {
     if (voucher.retryCount >= MAX_RETRY_COUNT) throw new Error("Receipt/refund email retry limit reached");
     if (!voucher.voucherUrl) {
       if (!voucher.transactionId) throw new Error("Receipt/refund PDF is not stored and cannot be regenerated");
-      if (voucher.voucherType === "REFUND_VOUCHER") {
-        await this.ensureRefundVoucherForTransaction(voucher.transactionId);
-      } else {
-        await this.ensureReceiptVoucherForTransaction(voucher.transactionId);
-      }
+      await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType);
       return await this.retryVoucherEmail(voucher.id);
     }
     if (!deliverableEmail(voucher.user.email)) {
@@ -494,7 +629,7 @@ export class PaymentVoucherService {
       await sendEmail({
         toEmail: voucher.user.email as string,
         toName: voucher.user.name || "",
-        subject: `Your ContCave ${voucher.voucherType === "REFUND_VOUCHER" ? "refund voucher" : "payment receipt"} ${voucher.voucherNumber}`,
+        subject: `Your ContCave ${VOUCHER_TITLES[voucher.voucherType]} ${voucher.voucherNumber}`,
         html: voucherEmailHtml(voucher, voucher.user.name),
         attachments: [attachment],
       });

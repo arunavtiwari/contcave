@@ -1,23 +1,30 @@
-import { AdditionalChargeType, type PaymentDetails, Prisma } from "@prisma/client";
+import { type AdditionalCharge, AdditionalChargeType, type Listing, type PaymentDetails, Prisma, type Reservation, type User } from "@prisma/client";
 import crypto from "crypto";
 import { addDays } from "date-fns";
 
 import { checkExtensionSlot, loadDayAvailability, parseTimeToMinutes } from "@/lib/availability";
 import { checkExtensionWindow, dateKeyOf } from "@/lib/booking/dayAvailability";
+import { requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { cfCreateOrder } from "@/lib/cashfree/cashfree";
 import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
+import { sendDamageClaimRejectedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
+import { hasInvoiceRecipient, withInvoiceRecipient } from "@/lib/invoice/customerSnapshot";
+import { isV2DamagePayment } from "@/lib/invoice/damageReceipt";
+import { isV2 } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
 import { decryptOwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { ownerPayoutFields } from "@/lib/payout/ownerPayout";
+import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
+import { type PayoutReservation, type PayoutTransaction, transactionPayoutFields } from "@/lib/payout/transactionPayout";
 import { gstOwnerFor } from "@/lib/payout/utils";
+import { chargeLinkOpenedAt, damageClaimDecisionStatus, isDamageProofRef, needsDamageApproval } from "@/lib/post-booking/damageClaim";
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
 import { canCreatePostBookingCharge, isInvoiceEligible } from "@/lib/reservation/status";
-import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
+import { formatReservationDate, parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { asEndOfDayMinutes } from "@/lib/scheduling";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
@@ -68,11 +75,24 @@ function endTimeForDate(date: Date, label: string) {
   return parsed;
 }
 
-function getOwnerPayoutData(ownerPaymentDetails: PaymentDetails | null, amount: number, payoutDueAt?: Date): Prisma.TransactionUncheckedUpdateInput {
-  return {
-    ...ownerPayoutFields(gstOwnerFor(decryptOwnerGstProfile(ownerPaymentDetails)), amount),
-    ...(payoutDueAt && ownerPaymentDetails ? { payoutDueAt } : {}),
-  };
+type PayoutBooking = PayoutReservation & { listing: { user: { paymentDetails: PaymentDetails | null } } };
+
+async function getOwnerPayoutData(reservation: PayoutBooking, txn: PayoutTransaction, payoutDueAt?: Date): Promise<Prisma.TransactionUncheckedUpdateInput> {
+  const ownerPaymentDetails = reservation.listing.user.paymentDetails;
+  const fields = await transactionPayoutFields(prisma, {
+    reservation,
+    transaction: txn,
+    legacyGstOwner: () => gstOwnerFor(decryptOwnerGstProfile(ownerPaymentDetails)),
+  });
+  return { ...fields, ...(payoutDueAt && ownerPaymentDetails ? { payoutDueAt } : {}) };
+}
+
+async function auditDamageClaim(adminId: string, chargeId: string, action: string, metadata: Prisma.InputJsonObject) {
+  await prisma.auditLog.create({
+    data: { userId: adminId, action, resource: "AdditionalCharge", resourceId: chargeId, metadata },
+  }).catch((error) => {
+    console.error("[PostBookingService] Damage claim audit log failed:", error);
+  });
 }
 
 async function writeSystemMessage(reservationId: string, text: string, tx?: Prisma.TransactionClient) {
@@ -123,21 +143,32 @@ function isUniqueConstraintError(error: unknown) {
   );
 }
 
-async function sendPaymentDocument(txnId: string) {
+async function paymentDocumentTarget(txnId: string) {
   const txn = await prisma.transaction.findUnique({
     where: { id: txnId },
-    select: { reservation: { select: { status: true } } },
+    select: { purpose: true, metadata: true, reservation: { select: { status: true, invoiceFlow: true } } },
   });
   if (!txn?.reservation) throw new Error("Payment has no reservation");
-  if (isInvoiceEligible(txn.reservation)) {
+  return { reservation: txn.reservation, isV2Damage: isV2DamagePayment(txn.reservation, txn) };
+}
+
+/** A receipt for money received; a V2 damage charge gets its damage receipt (no GST) instead of a receipt voucher. */
+async function sendReceiptDocument(txnId: string, isV2Damage: boolean) {
+  if (isV2Damage) await PaymentVoucherService.sendDamageReceiptForTransaction(txnId);
+  else await PaymentVoucherService.sendReceiptForTransaction(txnId);
+}
+
+async function sendPaymentDocument(txnId: string) {
+  const { reservation, isV2Damage } = await paymentDocumentTarget(txnId);
+  if (!isV2Damage && isInvoiceEligible(reservation)) {
     await InvoiceService.sendCustomerInvoice(txnId);
     return;
   }
-  await PaymentVoucherService.sendReceiptForTransaction(txnId);
+  await sendReceiptDocument(txnId, isV2Damage);
 }
 
 async function sendReviewReceipt(txnId: string) {
-  await PaymentVoucherService.sendReceiptForTransaction(txnId).catch((error) => {
+  await paymentDocumentTarget(txnId).then(({ isV2Damage }) => sendReceiptDocument(txnId, isV2Damage)).catch((error) => {
     console.error("[PostBookingService] Receipt for payment under review failed:", error);
   });
 }
@@ -382,6 +413,7 @@ export class PostBookingService {
     type: AdditionalChargeType;
     items: unknown;
     note?: string;
+    proofDocumentRef?: string;
   }) {
     const items = sanitizeItems(params.items);
     const totalAmount = items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
@@ -390,10 +422,7 @@ export class PostBookingService {
 
     const reservation = await prisma.reservation.findUnique({
       where: { id: params.reservationId },
-      include: {
-        user: true,
-        listing: { include: { user: { include: { paymentDetails: true } } } },
-      },
+      include: { user: true, listing: true },
     });
     if (!reservation) throw new UserFacingError("Reservation not found", 404);
     if (reservation.listing.userId !== params.ownerId && !params.allowAdmin) throw new UserFacingError("Only the host can add charges", 403);
@@ -404,117 +433,204 @@ export class PostBookingService {
     const customerPhone = normalizePhone(reservation.user.phone);
     if (!customerPhone) throw new UserFacingError("Customer must have a valid phone number before creating a payment link");
 
+    const chargeData = {
+      reservationId: reservation.id,
+      type: params.type,
+      items: items as unknown as Prisma.InputJsonValue,
+      totalAmount,
+      note,
+    };
+
+    if (needsDamageApproval(params.type, reservation)) {
+      const proofDocumentRef = params.proofDocumentRef?.trim() || "";
+      if (!isDamageProofRef(proofDocumentRef, params.ownerId, reservation.id)) {
+        throw new UserFacingError("Upload the bill or quote for the damage");
+      }
+      const claim = await prisma.additionalCharge.create({
+        data: { ...chargeData, status: "AWAITING_APPROVAL", proofDocumentRef },
+      });
+      return { id: claim.id, status: claim.status };
+    }
+
+    return await this.openChargePayment({
+      reservation,
+      customerPhone,
+      failureMessage: "The additional payment link could not be created. Please try again.",
+      onLinkFailed: { status: "CANCELLED", cancelledAt: new Date() },
+      claim: (tx, paymentTokenHash) => tx.additionalCharge.create({ data: { ...chargeData, paymentTokenHash } }),
+    });
+  }
+
+  /** Plan 12.7: an admin approves a V2 damage claim after checking the studio's bill or quote; only then is the customer sent the payment link. */
+  static async approveDamageClaim(chargeId: string, adminId: string) {
+    const charge = await prisma.additionalCharge.findUnique({
+      where: { id: chargeId },
+      include: { reservation: { include: { user: true, listing: true } } },
+    });
+    if (!charge || charge.type !== "DAMAGE") throw new UserFacingError("Damage claim not found", 404);
+    if (!damageClaimDecisionStatus(charge.status, "approve")) throw new UserFacingError("Only claims awaiting approval can be approved", 409);
+    const customerPhone = normalizePhone(charge.reservation.user.phone);
+    if (!customerPhone) throw new UserFacingError("Customer must have a valid phone number before creating a payment link");
+
+    const link = await this.openChargePayment({
+      reservation: charge.reservation,
+      customerPhone,
+      failureMessage: null,
+      onLinkFailed: { status: "AWAITING_APPROVAL", approvedAt: null, approvedById: null, paymentTokenHash: null },
+      claim: async (tx, paymentTokenHash) => {
+        const approved = await tx.additionalCharge.updateMany({
+          where: { id: charge.id, status: "AWAITING_APPROVAL" },
+          data: { status: "PENDING_PAYMENT", approvedAt: new Date(), approvedById: adminId, paymentTokenHash },
+        });
+        if (approved.count !== 1) throw new UserFacingError("This claim was already decided. Refresh and try again.", 409);
+        return await tx.additionalCharge.findUniqueOrThrow({ where: { id: charge.id } });
+      },
+    });
+    await auditDamageClaim(adminId, charge.id, "DAMAGE_CLAIM_APPROVED", { amount: charge.totalAmount });
+    return link;
+  }
+
+  static async rejectDamageClaim(chargeId: string, adminId: string, reason: string) {
+    const rejectedReason = reason.trim().slice(0, 500);
+    if (!rejectedReason) throw new UserFacingError("Give a reason for rejecting the claim");
+    const charge = await prisma.additionalCharge.findUnique({
+      where: { id: chargeId },
+      include: { reservation: { include: { listing: { include: { user: { select: { name: true, email: true } } } } } } },
+    });
+    if (!charge || charge.type !== "DAMAGE") throw new UserFacingError("Damage claim not found", 404);
+    const rejected = await prisma.additionalCharge.updateMany({
+      where: { id: charge.id, status: "AWAITING_APPROVAL" },
+      data: { status: damageClaimDecisionStatus(charge.status, "reject") ?? "REJECTED", rejectedAt: new Date(), rejectedReason },
+    });
+    if (rejected.count !== 1) throw new UserFacingError("Only claims awaiting approval can be rejected", 409);
+    await auditDamageClaim(adminId, charge.id, "DAMAGE_CLAIM_REJECTED", { reason: rejectedReason });
+
+    const host = charge.reservation.listing.user;
+    const hostEmail = deliverableEmail(host.email);
+    if (hostEmail) {
+      await sendDamageClaimRejectedOwner(hostEmail, {
+        ownerName: host.name || "there",
+        listingTitle: charge.reservation.listing.title,
+        bookingId: charge.reservation.bookingId,
+        bookingDate: formatReservationDate(charge.reservation.startDate),
+        amount: charge.totalAmount,
+        reason: rejectedReason,
+      }).catch((error) => {
+        console.error("[PostBookingService] Damage claim rejection email failed:", error);
+      });
+    }
+  }
+
+  /** Creates or claims the charge with a payment token, opens its Cashfree order and sends the customer the link. */
+  private static async openChargePayment(params: {
+    reservation: Reservation & { user: User; listing: Listing };
+    customerPhone: string;
+    failureMessage: string | null;
+    onLinkFailed: Prisma.AdditionalChargeUncheckedUpdateManyInput;
+    claim: (tx: Prisma.TransactionClient, paymentTokenHash: string) => Promise<AdditionalCharge>;
+  }) {
+    const { reservation, customerPhone } = params;
     const { token, hash } = createPaymentToken();
     const appUrl = getValidatedBaseUrl();
     const tId = `chg_${crypto.randomBytes(10).toString("hex")}`;
 
     const created = await prisma.$transaction(async (tx) => {
-      const charge = await tx.additionalCharge.create({
-        data: {
-          reservationId: reservation.id,
-          type: params.type,
-          items: items as unknown as Prisma.InputJsonValue,
-          totalAmount,
-          note,
-          paymentTokenHash: hash,
-        },
-      });
-
+      const charge = await params.claim(tx, hash);
       const txn = await tx.transaction.create({
         data: {
           userId: reservation.userId,
           reservationId: reservation.id,
           listingId: reservation.listingId,
           bookingId: reservation.bookingId,
-          amount: totalAmount,
+          amount: charge.totalAmount,
           status: "PENDING",
           purpose: "ADDITIONAL_CHARGE",
           additionalChargeId: charge.id,
-          description: params.type === "DAMAGE" ? "Damage charge" : "Additional service charge",
+          description: charge.type === "DAMAGE" ? "Damage charge" : "Additional service charge",
           paymentMethod: "Cashfree",
           cfTxnRef: tId,
           metadata: {
             reservationId: reservation.id,
             additionalChargeId: charge.id,
-            type: params.type,
-            items,
-          },
+            type: charge.type,
+            items: charge.items,
+          } as Prisma.InputJsonObject,
         },
       });
-
       return { charge, txn };
     });
+    const { charge } = created;
+    const expiresAt = new Date(chargeLinkOpenedAt(charge).getTime() + ADDITIONAL_CHARGE_EXPIRY_MS);
+    const linkFailed = async (failureReason: string) => {
+      await prisma.$transaction(async (tx) => {
+        await tx.additionalCharge.updateMany({
+          where: { id: charge.id, status: "PENDING_PAYMENT" },
+          data: { ...params.onLinkFailed, failureReason },
+        });
+        await tx.transaction.updateMany({
+          where: { id: created.txn.id, status: "PENDING" },
+          data: { status: "FAILED", description: failureReason },
+        });
+        if (params.failureMessage) await writeSystemMessage(reservation.id, params.failureMessage, tx);
+      });
+    };
 
     let order;
     try {
       order = await cfCreateOrder({
         transaction_id: tId,
-        order_amount: totalAmount,
+        order_amount: charge.totalAmount,
         customer_id: reservation.userId,
         return_url: `${appUrl}/api/payments/cashfree/return?tid={transaction_id}`,
         notify_url: `${appUrl}/api/payments/cashfree/webhook`,
         customer_name: reservation.user.name || "Customer",
         customer_email: deliverableEmail(reservation.user.email) || undefined,
         customer_phone: customerPhone,
-        expires_at: new Date(Date.now() + ADDITIONAL_CHARGE_EXPIRY_MS),
+        expires_at: expiresAt,
       });
     } catch (error) {
-      await prisma.$transaction(async (tx) => {
-        await tx.additionalCharge.update({ where: { id: created.charge.id }, data: { status: "CANCELLED", cancelledAt: new Date(), failureReason: "Payment provider order creation failed" } });
-        await tx.transaction.update({ where: { id: created.txn.id }, data: { status: "FAILED", description: "Payment provider order creation failed" } });
-        await writeSystemMessage(reservation.id, "The additional payment link could not be created. Please try again.", tx);
-      });
+      await linkFailed("Payment provider order creation failed");
       throw error;
     }
 
     try {
       await prisma.$transaction(async (tx) => {
         await tx.additionalCharge.update({
-          where: { id: created.charge.id },
+          where: { id: charge.id },
           data: { cfOrderId: order.order_id },
         });
         await tx.transaction.update({
           where: { id: created.txn.id },
           data: { cfOrderId: order.order_id, cfPaymentSessionId: order.payment_session_id },
         });
-        await writeSystemMessage(reservation.id, `Host sent a ${params.type === "DAMAGE" ? "damage" : "service"} charge for Rs. ${totalAmount}.`, tx);
+        await writeSystemMessage(reservation.id, `Host sent a ${charge.type === "DAMAGE" ? "damage" : "service"} charge for Rs. ${charge.totalAmount}.`, tx);
       });
     } catch (error) {
-      await prisma.$transaction(async (tx) => {
-        await tx.additionalCharge.updateMany({
-          where: { id: created.charge.id, status: "PENDING_PAYMENT" },
-          data: { status: "CANCELLED", cancelledAt: new Date(), failureReason: "Payment session could not be saved" },
-        });
-        await tx.transaction.updateMany({
-          where: { id: created.txn.id, status: "PENDING" },
-          data: { status: "FAILED", description: "Payment session could not be saved" },
-        });
-      }).catch((cleanupError) => {
+      await linkFailed("Payment session could not be saved").catch((cleanupError) => {
         console.error("[PostBookingService] Charge persistence cleanup failed:", cleanupError);
       });
       throw error;
     }
 
-    await scheduleQstashJob(
-      { job: "additional-charge-expiry", chargeId: created.charge.id },
-      new Date(created.charge.createdAt.getTime() + ADDITIONAL_CHARGE_EXPIRY_MS),
-    );
+    await scheduleQstashJob({ job: "additional-charge-expiry", chargeId: charge.id }, expiresAt);
 
+    const paymentUrl = `${appUrl}/pay/charge/${charge.id}?token=${encodeURIComponent(token)}`;
     await WhatsappService.sendAdditionalChargePaymentCustomer(customerPhone, {
       customerName: reservation.user.name || "Customer",
       listingTitle: reservation.listing.title,
-      chargeType: params.type === "DAMAGE" ? "damage" : "service",
-      amount: `Rs. ${totalAmount}`,
-      paymentUrl: `${appUrl}/pay/charge/${created.charge.id}?token=${encodeURIComponent(token)}`,
-      idempotencyKey: `charge_payment_${created.charge.id}`,
+      chargeType: charge.type === "DAMAGE" ? "damage" : "service",
+      amount: `Rs. ${charge.totalAmount}`,
+      paymentUrl,
+      idempotencyKey: `charge_payment_${charge.id}`,
     }).catch((error) => {
       console.error("[PostBookingService] Charge WhatsApp payment link failed:", error);
     });
 
     return {
-      id: created.charge.id,
+      id: charge.id,
+      status: charge.status,
       token,
-      paymentUrl: `${appUrl}/pay/charge/${created.charge.id}?token=${encodeURIComponent(token)}`,
+      paymentUrl,
       paymentSessionId: order.payment_session_id,
       mode: (process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox",
     };
@@ -551,10 +667,10 @@ export class PostBookingService {
     });
     if (!charge) throw new UserFacingError("Charge not found", 404);
     if (charge.reservation.listing.userId !== ownerId && !allowAdmin) throw new UserFacingError("Only the host can cancel this charge", 403);
-    if (charge.status !== "PENDING_PAYMENT") throw new UserFacingError("Only pending charges can be cancelled", 409);
+    if (charge.status !== "PENDING_PAYMENT" && charge.status !== "AWAITING_APPROVAL") throw new UserFacingError("Only pending charges can be cancelled", 409);
     const cancelled = await prisma.$transaction(async (tx) => {
       const update = await tx.additionalCharge.updateMany({
-        where: { id: chargeId, status: "PENDING_PAYMENT" },
+        where: { id: chargeId, status: charge.status },
         data: { status: "CANCELLED", cancelledAt: new Date() },
       });
       if (update.count !== 1) return false;
@@ -562,7 +678,7 @@ export class PostBookingService {
         where: { additionalChargeId: chargeId, status: "PENDING" },
         data: { status: "CANCELLED" },
       });
-      await writeSystemMessage(charge.reservationId, "Host cancelled the pending charge.", tx);
+      if (charge.status === "PENDING_PAYMENT") await writeSystemMessage(charge.reservationId, "Host cancelled the pending charge.", tx);
       return true;
     });
     if (!cancelled) throw new UserFacingError("The charge status changed while it was being cancelled. Please refresh and try again.", 409);
@@ -809,7 +925,7 @@ export class PostBookingService {
     });
     if (!rows) throw new UserFacingError("Extensions must end on the same booking date");
 
-    const payoutData = getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount);
+    const payoutData = await getOwnerPayoutData(reservation, txn);
     try {
       const applied = await prisma.$transaction(async (tx) => {
       const extensionUpdate = await tx.extensionRequest.updateMany({
@@ -917,7 +1033,7 @@ export class PostBookingService {
       return;
     }
 
-    if (charge.createdAt.getTime() + ADDITIONAL_CHARGE_EXPIRY_MS <= Date.now()) {
+    if (chargeLinkOpenedAt(charge).getTime() + ADDITIONAL_CHARGE_EXPIRY_MS <= Date.now()) {
       await this.markChargePaymentReview({
         chargeId: charge.id,
         reservationId: reservation.id,
@@ -939,7 +1055,8 @@ export class PostBookingService {
       return;
     }
 
-    const payoutData = getOwnerPayoutData(reservation.listing.user.paymentDetails, txn.amount, addDays(new Date(), 5));
+    const paidAt = new Date();
+    const payoutData = await getOwnerPayoutData(reservation, txn, isV2(reservation) ? payoutDueAfterCompletion(paidAt) : addDays(paidAt, 5));
     const applied = await prisma.$transaction(async (tx) => {
       const chargeUpdate = await tx.additionalCharge.updateMany({
         where: { id: charge.id, status: "PENDING_PAYMENT" },
@@ -1002,8 +1119,12 @@ export class PostBookingService {
     const charges = await prisma.additionalCharge.findMany({
       where: {
         ...(chargeId ? { id: chargeId } : {}),
-        createdAt: { lte: expiredBefore },
         status: "PENDING_PAYMENT",
+        OR: [
+          { approvedAt: { lte: expiredBefore, not: null } },
+          { approvedAt: { isSet: false }, createdAt: { lte: expiredBefore } },
+          { approvedAt: null, createdAt: { lte: expiredBefore } },
+        ],
       },
       select: { id: true, reservationId: true },
       take: limit,
@@ -1043,12 +1164,36 @@ export class PostBookingService {
       where: { id: extensionId, paymentTokenHash: tokenHash(token) },
       include: {
         transactions: { orderBy: { createdAt: "desc" }, take: 1 },
-        reservation: { include: { listing: true } },
+        reservation: { include: { listing: true, billingDetail: true, user: { select: { name: true } } } },
       },
     });
     if (!extension) return null;
     if (extension.status === "PENDING_PAYMENT" && extension.expiresAt.getTime() <= Date.now()) return null;
     return extension;
+  }
+
+  /** Rule 46(e): an extension that takes an unregistered customer's booking to ₹50,000 or more needs their name and address before payment. */
+  static async extensionNeedsRecipientAddress(extension: {
+    status: string;
+    extraAmount: number;
+    reservation: { id: string; billingSnapshot: Prisma.JsonValue | null; billingDetail: Parameters<typeof hasInvoiceRecipient>[0]["billingDetail"] };
+  }) {
+    if (extension.status !== "PENDING_PAYMENT" || hasInvoiceRecipient(extension.reservation)) return false;
+    const paid = await prisma.transaction.aggregate({
+      _sum: { amount: true },
+      where: { reservationId: extension.reservation.id, status: "SUCCESS" },
+    });
+    return requiresRecipientAddress((paid._sum.amount ?? 0) + extension.extraAmount, false);
+  }
+
+  static async saveExtensionRecipient(extensionId: string, token: string, recipient: { customerName: string; customerAddress: string }) {
+    const extension = await this.getExtensionPayment(extensionId, token);
+    if (!extension) throw new UserFacingError("This extension payment link is invalid or expired", 410);
+    if (extension.status !== "PENDING_PAYMENT") throw new UserFacingError("Only pending extensions can be paid", 409);
+    await prisma.reservation.update({
+      where: { id: extension.reservationId },
+      data: { billingSnapshot: withInvoiceRecipient(extension.reservation.billingSnapshot, recipient) },
+    });
   }
 
   static async createExtensionPaymentLinkForCustomer(extensionId: string, customerId: string) {
@@ -1074,10 +1219,11 @@ export class PostBookingService {
     reservationId: string;
     status: string;
     createdAt: Date;
+    approvedAt: Date | null;
   }) {
     if (
       charge.status !== "PENDING_PAYMENT" ||
-      charge.createdAt.getTime() + ADDITIONAL_CHARGE_EXPIRY_MS > Date.now()
+      chargeLinkOpenedAt(charge).getTime() + ADDITIONAL_CHARGE_EXPIRY_MS > Date.now()
     ) {
       return false;
     }

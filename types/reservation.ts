@@ -1,4 +1,4 @@
-import type { Prisma, Reservation } from "@prisma/client";
+import type { AdditionalChargeStatus, Prisma, Reservation } from "@prisma/client";
 
 import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import type { safeListing } from "@/types/listing";
@@ -90,6 +90,12 @@ export type SafeReservation = Omit<
         totalAmount: number;
         status: string;
         note?: string | null;
+    }>;
+    damageClaims?: Array<{
+        id: string;
+        totalAmount: number;
+        status: AdditionalChargeStatus;
+        rejectedReason: string | null;
     }>;
     pendingExtensions?: Array<{
         id: string;

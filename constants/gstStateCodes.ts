@@ -55,3 +55,12 @@ export function getGstStateCodeFromStateName(state: string | null | undefined) {
 export function isValidGstStateCode(code: string | null | undefined) {
   return Boolean(code && GST_STATE_NAMES_BY_CODE[code]);
 }
+
+/** Union territories without a legislature, where UTGST replaces SGST (UTGST Act s.2(8)). */
+export const UTGST_STATE_CODES: ReadonlySet<string> = new Set(["04", "26", "31", "35", "38"]);
+
+export function gstStateLabel(code: string) {
+  const name = GST_STATE_NAMES_BY_CODE[code];
+  if (!name) throw new Error(`Unknown GST state code ${code}`);
+  return `${name} (${code})`;
+}

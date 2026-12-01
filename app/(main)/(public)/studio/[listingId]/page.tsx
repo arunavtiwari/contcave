@@ -11,6 +11,7 @@ import ListingClient from "@/components/listing/ListingClient";
 import MoreStudios from "@/components/listing/MoreStudios";
 import PreviewExpiredState, { PREVIEW_EXPIRED_METADATA } from "@/components/listing/PreviewExpiredState";
 import JsonLd from "@/components/seo/JsonLd";
+import { studioBlocksBusinessInvoices } from "@/lib/booking/businessInvoices";
 import { istDateKey } from "@/lib/booking/dayAvailability";
 import { fetchListingCalendarEvents } from "@/lib/calendar/fetchEvents";
 import { parseBookingPrefill } from "@/lib/listing/bookingPrefill";
@@ -107,12 +108,13 @@ export default async function ListingPage(props: {
   const prefill = parseBookingPrefill(searchParams, listing.hasSets ? (listing.sets ?? []).map((set) => set.id) : [], istDateKey(new Date()));
 
   const availability = loadAvailability(listing);
-  const [currentUser, reviews, amenities, city, related] = await Promise.all([
+  const [currentUser, reviews, amenities, city, related, businessInvoicesBlocked] = await Promise.all([
     getCurrentUser().catch(() => null),
     getReviews(listing.id),
     getAmenities(),
     landingPlaceFor(listing.locationValue ?? "").catch(() => undefined),
     getRelatedStudios(relatedSubjectOf(listing)).catch(() => []),
+    studioBlocksBusinessInvoices(listing.userId),
   ]);
 
   const breadcrumbs: BreadcrumbItem[] = [...(city ? cityTrail(city.city) : STUDIOS_TRAIL), { name: listing.title }];
@@ -146,6 +148,7 @@ export default async function ListingPage(props: {
         }
         initialDate={prefill.date}
         initialTimeSlot={prefill.timeSlot}
+        businessInvoicesBlocked={businessInvoicesBlocked}
       />
       <MoreStudios
         heading={city ? `More studios in ${city.city}` : "More studios you may like"}

@@ -16,6 +16,7 @@ export type OwnerMonthlyInvoice = { id: string; documentType: OwnerMonthlyInvoic
 const DOCUMENT_NAMES = {
     RECEIPT_VOUCHER: "Payment voucher",
     REFUND_VOUCHER: "Refund voucher",
+    DAMAGE_RECEIPT: "Damage receipt",
     CUSTOMER_INVOICE: "Customer invoice",
     OWNER_MONTHLY_COMMISSION_INVOICE: "ContCave commission invoice",
     OWNER_MONTHLY_BILL_OF_SUPPLY: "Bill of supply",
@@ -53,7 +54,7 @@ function numberRepeats(downloads: BookingDownload[]): BookingDownload[] {
 export function bookingDownloads(booking: BookingDocuments): BookingDownload[] {
     const vouchers = (voucherType: PaymentVoucherType) =>
         byPurpose(booking.vouchers.filter((voucher) => voucher.voucherType === voucherType)).map((voucher) => ({
-            label: documentLabel(voucherType, voucher.purpose),
+            label: documentLabel(voucherType, voucherType === "DAMAGE_RECEIPT" ? null : voucher.purpose),
             href: downloadHref("vouchers", voucher.id),
         }));
 
@@ -62,7 +63,7 @@ export function bookingDownloads(booking: BookingDocuments): BookingDownload[] {
         href: downloadHref("invoices", invoice.id),
     }));
 
-    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...customerInvoices]);
+    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...vouchers("DAMAGE_RECEIPT"), ...customerInvoices]);
 }
 
 export const monthlyDocumentDownloads = (invoices: OwnerMonthlyInvoice[]): BookingDownload[] =>

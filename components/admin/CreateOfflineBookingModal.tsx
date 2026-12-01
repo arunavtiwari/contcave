@@ -9,8 +9,6 @@ import {
   FiCheckCircle,
   FiClock,
   FiCreditCard,
-  FiDownload,
-  FiEye,
   FiHome,
   FiLayers,
   FiPackage,
@@ -25,6 +23,7 @@ import {
   getAdminStudiosForOfflineBookingAction,
 } from "@/app/actions/adminBookingActions";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
+import GstStateSelect from "@/components/inputs/GstStateSelect";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
@@ -44,6 +43,7 @@ import { cn, formatINR } from "@/lib/utils";
 import {
   CreateAdminOfflineBookingInput,
   createAdminOfflineBookingSchema,
+  offlineBookingNeedsRecipientAddress,
 } from "@/schemas/offlineBooking";
 
 interface CreateOfflineBookingModalProps {
@@ -187,11 +187,12 @@ export default function CreateOfflineBookingModal({
       studioEmail: "",
       studioAddress: "",
       studioGst: "",
-      propertyStateCode: "07",
       customerName: "",
       customerPhone: "",
       customerEmail: "",
       customerGst: "",
+      customerStateCode: "",
+      customerAddress: "",
       customerCompanyName: "",
       customerBillingAddress: "",
       bookingDate: defaultDate,
@@ -218,6 +219,7 @@ export default function CreateOfflineBookingModal({
   const watchHoursBooked = watch("hoursBooked");
   const watchStartTime = watch("startTime");
   const watchPrice = watch("price");
+  const needsRecipientAddress = offlineBookingNeedsRecipientAddress({ price: watchPrice, customerGst: watch("customerGst") });
   const priceWithGst = Number.isFinite(watchPrice) && watchPrice > 0
     ? addGst(watchPrice)
     : null;
@@ -227,7 +229,6 @@ export default function CreateOfflineBookingModal({
   const watchStudioPan = watch("studioPan");
   const watchHasNoPan = watch("studioHasNoPan");
   const watchCustomStudioPrice = watch("customStudioPrice");
-  const watchStateCode = watch("propertyStateCode");
   const studioHasGstin = Boolean(selectedStudio?.gstin);
 
   // Live preview; the server recomputes the same breakdown and stores it with the booking.
@@ -236,7 +237,7 @@ export default function CreateOfflineBookingModal({
     return computePayoutBreakdown({
       baseValue: watchPrice,
       studioGstin: selectedStudio.gstin || null,
-      propertyStateCode: watchStateCode || selectedStudio.propertyStateCode,
+      propertyStateCode: selectedStudio.propertyStateCode,
       nonGstModel: watchNonGstModel,
       studioPan: watchStudioPan,
       studioHasNoPan: watchHasNoPan,
@@ -244,7 +245,7 @@ export default function CreateOfflineBookingModal({
       commissionPct: (Number.isFinite(watchCommission) ? watchCommission : 12) / 100,
       customStudioPrice: Number.isFinite(watchCustomStudioPrice) ? watchCustomStudioPrice : null,
     });
-  }, [selectedStudio, watchPrice, watchStateCode, watchNonGstModel, watchStudioPan, watchHasNoPan, watchCommission, watchCustomStudioPrice]);
+  }, [selectedStudio, watchPrice, watchNonGstModel, watchStudioPan, watchHasNoPan, watchCommission, watchCustomStudioPrice]);
   const isBlocked = Boolean(payoutBreakdown?.blockedReason);
 
   // Fetch available studios when modal opens
@@ -356,7 +357,6 @@ export default function CreateOfflineBookingModal({
       setValue("studioEmail", studio.hostEmail, { shouldValidate: true });
       setValue("studioAddress", studio.address, { shouldValidate: true });
       setValue("studioGst", studio.gstin || "", { shouldValidate: true });
-      setValue("propertyStateCode", studio.propertyStateCode || "07", { shouldValidate: true });
       setValue("nonGstModel", "principal");
       setValue("studioPan", "");
       setValue("studioHasNoPan", false);
@@ -656,7 +656,7 @@ export default function CreateOfflineBookingModal({
                   </span>
                 </span>
                 <span className="text-muted-foreground text-[11px]">
-                  Property State: <span className="font-mono text-foreground font-medium">{selectedStudio.propertyStateCode || "07"}</span>
+                  Property State: <span className="font-mono text-foreground font-medium">{selectedStudio.propertyStateCode ?? "Missing"}</span>
                 </span>
               </div>
               {selectedStudio.gstin && selectedStudio.gstOwner !== "STUDIO" && (
@@ -729,7 +729,7 @@ export default function CreateOfflineBookingModal({
           </div>
           <div>
             <h3 className="text-sm font-semibold text-foreground">
-              2. Customer Details <span className="font-normal text-muted-foreground">(optional)</span>
+              2. Customer details
             </h3>
             <p className="text-xs text-muted-foreground">
               Add an email to send the invoice and a phone for WhatsApp. Leave them blank to skip, and download the invoice after creating the booking.
@@ -766,7 +766,35 @@ export default function CreateOfflineBookingModal({
               placeholder="client@example.com"
               description="Blank = no invoice email"
             />
+            <Controller
+              name="customerStateCode"
+              control={control}
+              render={({ field }) => (
+                <GstStateSelect
+                  id="customerStateCode"
+                  label="Customer state"
+                  required
+                  value={field.value}
+                  onChange={field.onChange}
+                  error={errors.customerStateCode?.message}
+                />
+              )}
+            />
           </div>
+
+          {needsRecipientAddress && (
+            <Textarea
+              id="customerAddress"
+              label="Customer address"
+              required
+              autoComplete="street-address"
+              maxLength={500}
+              placeholder="House, street, area, city, PIN code"
+              {...register("customerAddress")}
+              error={errors.customerAddress?.message}
+              disabled={isPending}
+            />
+          )}
 
           <div>
             <Checkbox
@@ -1247,7 +1275,6 @@ export default function CreateOfflineBookingModal({
     </form>
   );
 
-  const invoiceHref = created?.invoiceId ? `/api/documents/invoices/${created.invoiceId}` : null;
   const successBody = created ? (
     <div className="space-y-5">
       <div className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-4">
@@ -1255,14 +1282,14 @@ export default function CreateOfflineBookingModal({
         <div className="text-sm">
           <div className="font-semibold text-foreground">Booking {created.bookingId} created</div>
           <div className="mt-0.5 text-muted-foreground">
-            {created.invoiceNumber ? <>Invoice <span className="font-mono text-foreground">{created.invoiceNumber}</span> generated.</> : "The invoice is still being generated. It will appear on the booking once ready."}
+            The tax invoice is issued when the booking ends.
           </div>
         </div>
       </div>
 
       <div className="grid gap-2 text-sm sm:grid-cols-2">
         <div className="rounded-lg border border-border p-3">
-          <DetailLabel>Invoice email</DetailLabel>
+          <DetailLabel>Receipt email</DetailLabel>
           <div className="mt-0.5 text-foreground">
             {!created.customerEmailProvided ? "Not sent: no customer email" : created.emailSent ? "Sent to the customer" : "Not sent yet; retry from Failures"}
           </div>
@@ -1281,13 +1308,7 @@ export default function CreateOfflineBookingModal({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-        {invoiceHref ? (
-          <>
-            <Button label="View invoice" icon={FiEye} outline fit href={invoiceHref} target="_blank" />
-            <Button label="Download invoice" icon={FiDownload} fit href={`${invoiceHref}?download=1`} />
-          </>
-        ) : null}
-        <Button label="Done" outline={Boolean(invoiceHref)} fit onClick={handleClose} />
+        <Button label="Done" fit onClick={handleClose} />
       </div>
     </div>
   ) : null;

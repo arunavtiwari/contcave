@@ -1,19 +1,23 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import React, { useEffect, useTransition } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 
 import { FORM_LABEL_WIDTH, FormActions, FormSection } from "@/components/ui/FormSection";
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
+import Switch from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
+import { TURNOVER_ABOVE_5CR_FIELD } from "@/lib/payout/paymentForm";
 import { paymentDetailsFormSchema, PaymentDetailsFormValues } from "@/schemas/payment";
 import { PaymentProfile } from "@/types/payment";
 
 interface PaymentDetailsProps {
     paymentDetails?: PaymentProfile | null;
     onSave: (data: FormData, isUpdate: boolean) => Promise<void>;
+    /** Admins only: flag studios over ₹5 crore turnover. */
+    showTurnoverSwitch?: boolean;
 }
 
 const toFormValues = (data: PaymentProfile | null | undefined): PaymentDetailsFormValues => ({
@@ -27,7 +31,7 @@ const toFormValues = (data: PaymentProfile | null | undefined): PaymentDetailsFo
     gstin: data?.gstin || "",
 });
 
-const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave }) => {
+const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave, showTurnoverSwitch = false }) => {
     const [isSaving, startSaving] = useTransition();
     const isUpdate = Boolean(paymentDetails);
 
@@ -42,8 +46,13 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave 
         defaultValues: toFormValues(paymentDetails),
     });
 
+    const savedTurnover = Boolean(paymentDetails?.turnoverAbove5Cr);
+    const [turnoverAbove5Cr, setTurnoverAbove5Cr] = useState(savedTurnover);
+    const turnoverDirty = showTurnoverSwitch && turnoverAbove5Cr !== savedTurnover;
+
     useEffect(() => {
         reset(toFormValues(paymentDetails));
+        setTurnoverAbove5Cr(Boolean(paymentDetails?.turnoverAbove5Cr));
     }, [paymentDetails, reset]);
 
     const gstinValue = watch("gstin");
@@ -68,6 +77,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave 
             form.append("companyName", (values.companyName ?? "").trim());
             form.append("companyAddress", (values.companyAddress ?? "").trim());
             form.append("gstin", (values.gstin ?? "").toUpperCase().trim());
+            if (showTurnoverSwitch) form.append(TURNOVER_ABOVE_5CR_FIELD, String(turnoverAbove5Cr));
             try {
                 await onSave(form, isUpdate);
                 reset(values);
@@ -91,9 +101,28 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave 
                 <Input {...field("companyName")} label="Company name" required={hasGst} placeholder="e.g. Acme Studios Pvt Ltd" />
                 <Input {...field("companyAddress")} label="Registered address" required={hasGst} placeholder="e.g. 123 Studio Road, Sector 5, Mumbai" />
                 <Input {...field("gstin")} label="GSTIN" placeholder="e.g. 07AAAAA0000A1Z5" maxLength={15} />
+                {showTurnoverSwitch && (
+                    <Switch
+                        id={TURNOVER_ABOVE_5CR_FIELD}
+                        label="Turnover above ₹5 crore"
+                        description="Blocks business invoices for this studio"
+                        variant="horizontal"
+                        labelWidth={FORM_LABEL_WIDTH}
+                        checked={turnoverAbove5Cr}
+                        disabled={isSaving}
+                        onChange={setTurnoverAbove5Cr}
+                    />
+                )}
             </FormSection>
 
-            <FormActions isDirty={isDirty} isSaving={isSaving} onDiscard={() => reset(toFormValues(paymentDetails))} />
+            <FormActions
+                isDirty={isDirty || turnoverDirty}
+                isSaving={isSaving}
+                onDiscard={() => {
+                    reset(toFormValues(paymentDetails));
+                    setTurnoverAbove5Cr(savedTurnover);
+                }}
+            />
         </form>
     );
 };

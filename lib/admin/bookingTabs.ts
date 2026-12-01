@@ -6,6 +6,7 @@ const BOOKING_TABS = [
     { key: "ownerInvoices", label: "Owner invoices", permission: "bookings.manage" },
     { key: "vouchers", label: "Receipts & refunds", permission: "bookings.manage" },
     { key: "payouts", label: "Payouts", permission: "bookings.manage" },
+    { key: "damageClaims", label: "Damage claims", permission: "bookings.manage" },
     { key: "failures", label: "Failures", permission: "bookings.manage" },
     { key: "audit", label: "Document audit", permission: "bookings.manage" },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; permission: Permission }>;

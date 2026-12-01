@@ -6,8 +6,10 @@ import getCurrentUser from "@/app/actions/getCurrentUser";
 import { GST_RATE } from "@/constants/gst";
 import { createErrorResponse, createSuccessResponse, handleRouteError } from "@/lib/api-utils";
 import { checkBookingSlot, parseTimeToMinutes } from "@/lib/availability";
+import { studioBlocksBusinessInvoices } from "@/lib/booking/businessInvoices";
 import { GUEST_ACCESS_PARAM, guestBookingToken } from "@/lib/booking/guestAccess";
 import { type GuestBuyer, resolveGuestBuyer } from "@/lib/booking/guestCheckout";
+import { BUSINESS_INVOICES_BLOCKED_MESSAGE, gstinStateCode, requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { cfCreateOrder } from "@/lib/cashfree/cashfree";
 import { getClientIp } from "@/lib/http/requestMeta";
 import { bookableAddons } from "@/lib/listing/equipment";
@@ -17,6 +19,7 @@ import { asEndOfDayMinutes } from "@/lib/scheduling";
 import { formatRetryAfterMs, rateLimit } from "@/lib/security/rateLimit";
 import { TransactionService } from "@/lib/transaction/service";
 import { getValidatedBaseUrl } from "@/lib/utils";
+import { GSTIN_STATE_MISMATCH } from "@/schemas/billing";
 import { processPaymentSchema } from "@/schemas/cashfree";
 import { AdditionalSetPricingType, ListingSet } from "@/types/set";
 
@@ -63,18 +66,15 @@ function sanitizeAddons(input: unknown): Array<{ qty: number; name?: string; id?
         .filter((a) => a.qty > 0 && Boolean(a.id || a.name));
 }
 
-function buildBillingSnapshot(billing: {
-    id: string;
-    companyName: string;
-    gstin: string;
-    billingAddress: string;
-} | null) {
-    if (!billing) return null;
+function buildBillingSnapshot(
+    billing: { id: string; companyName: string; gstin: string; billingAddress: string } | null,
+    customer: { customerStateCode: string; customerName?: string; customerAddress?: string },
+) {
     return {
-        id: billing.id,
-        companyName: billing.companyName,
-        gstin: billing.gstin,
-        billingAddress: billing.billingAddress,
+        ...customer,
+        ...(billing
+            ? { id: billing.id, companyName: billing.companyName, gstin: billing.gstin, billingAddress: billing.billingAddress }
+            : {}),
     };
 }
 
@@ -367,7 +367,27 @@ export async function POST(req: NextRequest) {
             return createErrorResponse("Billing details were not found for this account", 400);
         }
 
-        const billingSnapshot = buildBillingSnapshot(billingRecord);
+        if (billingRecord) {
+            if (await studioBlocksBusinessInvoices(listing.userId)) {
+                return createErrorResponse(BUSINESS_INVOICES_BLOCKED_MESSAGE, 400);
+            }
+            if (gstinStateCode(billingRecord.gstin) !== data.customerStateCode) {
+                return createErrorResponse(GSTIN_STATE_MISMATCH, 400);
+            }
+        }
+
+        let recipient: { customerName: string; customerAddress: string } | null = null;
+        if (requiresRecipientAddress(amount, Boolean(billingRecord))) {
+            const customerName = (guest ? guest.name : data.customerName)?.trim() || "";
+            if (customerName.length < 2) return createErrorResponse("Enter your full name for the invoice.", 400);
+            if (!data.customerAddress) return createErrorResponse("Enter your full address for the invoice.", 400);
+            recipient = { customerName, customerAddress: data.customerAddress };
+        }
+
+        const billingSnapshot = buildBillingSnapshot(billingRecord, {
+            customerStateCode: data.customerStateCode,
+            ...recipient,
+        });
 
         const hash = hashPaymentInput({
             userId: currentUser.id,

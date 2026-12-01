@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { TIME_SLOTS } from "@/constants/timeSlots";
-import { billingSchema } from "@/schemas/billing";
+import { businessBillingSchema, gstStateCodeSchema } from "@/schemas/billing";
 
 const toNum = (v: unknown) => (typeof v === "string" ? Number(v) : v);
 const trimStr = (v: unknown) => (typeof v === "string" ? v.trim() : v);
@@ -50,6 +50,8 @@ export const processPaymentSchema = z.object({
     customerPhone: z.preprocess(trimStr, z.string().max(20).optional()),
     customerName: z.preprocess(trimStr, z.string().max(100).optional()),
     customerEmail: z.preprocess(trimStr, z.string().email().max(255).optional()),
+    customerStateCode: gstStateCodeSchema(),
+    customerAddress: z.preprocess(trimStr, z.string().min(10, "Enter your full address").max(500).optional()),
     billingDetailId: z.preprocess(
         trimStr,
         z.string().regex(/^[a-f\d]{24}$/i, "billingDetailId must be a valid id").nullable().optional()
@@ -60,9 +62,6 @@ export const processPaymentSchema = z.object({
     pax: z.preprocess(toNum, z.number().int("Number of people must be a whole number").min(1, "At least 1 person is required").max(1000)).optional(),
     shootType: z.preprocess(trimStr, z.string().max(100, "Shoot type is too long").optional()),
     /** Guest checkout only: GST details to invoice against (no saved billing record yet). */
-    guestBilling: billingSchema
-        .pick({ companyName: true, gstin: true, billingAddress: true })
-        .nullable()
-        .optional(),
+    guestBilling: businessBillingSchema.nullable().optional(),
 });
 
