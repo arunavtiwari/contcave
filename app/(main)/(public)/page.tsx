@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
 import getRandomListings from "@/app/actions/getRandomListings";
+import BrandStrip from "@/components/landing/BrandStrip";
 import CTA from "@/components/landing/CTA";
 import FAQ from "@/components/landing/FAQ";
 import Hero from "@/components/landing/Hero";
@@ -108,10 +108,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [currentUser, listings] = await Promise.all([
-    getCurrentUser(),
-    getRandomListings(3),
-  ]);
+  const listings = await getRandomListings(3);
 
   return (
     <main>
@@ -119,6 +116,9 @@ export default async function Home() {
 
       {/* 1. Hero —  full-viewport, city search */}
       <Hero />
+
+      {/* 1b. Brands that have shot at ContCave spaces */}
+      <BrandStrip />
 
       {/* 2. Social Proof —  video + 2-row reviews, trust right after seeing the product */}
       <SocialProof />
@@ -136,7 +136,7 @@ export default async function Home() {
       <FAQ />
 
       {/* 7. For Studio Owners —  CTA */}
-      <CTA currentUser={currentUser} />
+      <CTA />
     </main>
   );
 }

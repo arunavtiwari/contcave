@@ -6,6 +6,7 @@ import Logo from "@/components/navbar/Logo";
 import EmailShield from "@/components/ui/EmailShield";
 import { getCityDirectory } from "@/lib/listing/cities";
 import { cityPath } from "@/lib/listing/cityPaths";
+import { STUDIO_OWNER_GUIDE_URL } from "@/lib/studioOwnerGuide";
 
 async function Footer() {
   const cities = await getCityDirectory().catch((error: unknown) => {
@@ -67,7 +68,8 @@ async function Footer() {
 
             <div className="flex flex-col space-y-3">
               <p className="text-lg font-bold text-foreground">Support</p>
-              <Link rel="noopener noreferrer" target="_blank" href="https://great-nova-7ea.notion.site/26d01ecdcb528023ad9fffbb25a4f65a?v=26d01ecdcb5280399b81000c9996a2e7" className="text-muted-foreground hover:text-foreground transition-all text-sm">For Studio Owners</Link>
+              <Link href="/list-your-space" className="text-muted-foreground hover:text-foreground transition-all text-sm">List Your Space</Link>
+              <Link rel="noopener noreferrer" target="_blank" href={STUDIO_OWNER_GUIDE_URL} className="text-muted-foreground hover:text-foreground transition-all text-sm">For Studio Owners</Link>
               <Link href="/cancellation" className="text-muted-foreground hover:text-foreground transition-all text-sm">Cancellation Policy</Link>
               <Link href="/verified-vs-curated" className="text-muted-foreground hover:text-foreground transition-all text-sm">Verified vs Curated</Link>
               <EmailShield email="info@contcave.com" className="text-muted-foreground hover:text-foreground transition-all text-sm">Contact Us</EmailShield>

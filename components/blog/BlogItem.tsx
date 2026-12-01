@@ -1,66 +1,88 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
+import { FiArrowRight } from "react-icons/fi";
 
-import Button from "@/components/ui/Button";
-import Heading from "@/components/ui/Heading";
-import Pill from "@/components/ui/Pill";
 import { getBlogGradient } from "@/lib/blogGradient";
-import { formatISTDate } from "@/lib/utils";
+import { cn, formatISTDate } from "@/lib/utils";
 import { BlogCard } from "@/types/blog";
 
 interface BlogItemProps {
     post: BlogCard;
+    /** Colour classes for the category tag. */
+    tagClassName?: string;
+    featured?: boolean;
+    priority?: boolean;
 }
 
-const BlogItem: React.FC<BlogItemProps> = ({ post }) => {
+const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, priority }) => {
+    const category = post.categories[0];
     return (
-        <Link
-            href={`/blog/${post.id}`}
-            className="group flex flex-col bg-background rounded-2xl shadow-sm transition-all duration-500 overflow-hidden h-full"
-        >
-            <div className="relative h-60 overflow-hidden rounded-t-2xl">
-                {post.meta.image ? (
-                    <Image
-                        src={post.meta.image.url}
-                        alt={post.title}
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700 transform-gpu group-hover:scale-105"
-                    />
-                ) : (
-                    <div
-                        className="absolute inset-0 transition-transform duration-700 transform-gpu group-hover:scale-105"
-                        style={{ backgroundImage: getBlogGradient(post.id) }}
-                    />
+        <motion.div layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} className="h-full">
+            <Link
+                href={`/blog/${post.id}`}
+                className={cn(
+                    "group flex h-full overflow-hidden rounded-3xl bg-background ring-1 ring-border transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-transparent",
+                    featured ? "flex-col md:flex-row" : "flex-col"
                 )}
-                <div className="absolute top-3 right-3 z-10">
-                    <Pill
-                        label={formatISTDate(post.publishedAt, { day: "numeric", month: "short" })}
-                        variant="glass"
-                        size="xs"
-                    />
+            >
+                <div className={cn("relative overflow-hidden", featured ? "aspect-video md:aspect-auto md:w-3/5" : "aspect-16/10")}>
+                    {post.meta.image ? (
+                        <Image
+                            src={post.meta.image.url}
+                            alt={post.title}
+                            fill
+                            priority={priority}
+                            sizes={featured ? "(max-width: 768px) 100vw, 60vw" : "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"}
+                            className="object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                    ) : (
+                        <div
+                            className="absolute inset-0 transition-transform duration-700 group-hover:scale-105"
+                            style={{ backgroundImage: getBlogGradient(post.id) }}
+                        />
+                    )}
+                    {featured && (
+                        <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-900 shadow">
+                            Latest
+                        </span>
+                    )}
                 </div>
-                <div className="absolute inset-x-0 bottom-0 bg-foreground/10 backdrop-blur-xl px-4 py-2">
-                    <Heading
-                        title={post.title}
-                        variant="h6"
-                        className="text-background! line-clamp-2 text-sm"
-                    />
-                </div>
-            </div>
 
-            <div className="p-4 flex flex-col flex-1 gap-3">
-                <p className="text-muted-foreground line-clamp-3 text-sm flex-1">
-                    {post.meta.description || "Explore insights and stories about studio booking and production workflows..."}
-                </p>
-                <div className="mt-auto">
-                    <Button label="Read Article" variant="outline" size="sm" fit rounded />
+                <div className={cn("flex flex-1 flex-col gap-3 p-5", featured && "md:justify-center md:p-10")}>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {category && (
+                            <span className={cn("rounded-full px-2.5 py-1 font-semibold", tagClassName ?? "bg-muted text-foreground")}>
+                                {category}
+                            </span>
+                        )}
+                        <span className="text-muted-foreground">
+                            {formatISTDate(post.publishedAt, { day: "numeric", month: "short", year: "numeric" })}
+                        </span>
+                    </div>
+                    <h3
+                        className={cn(
+                            "font-bold leading-snug text-foreground",
+                            featured ? "text-[clamp(1.4rem,2.6vw,2rem)] tracking-tight" : "line-clamp-2 text-lg"
+                        )}
+                    >
+                        {post.title}
+                    </h3>
+                    {post.meta.description && (
+                        <p className={cn("text-sm text-muted-foreground", featured ? "line-clamp-3" : "line-clamp-2")}>
+                            {post.meta.description}
+                        </p>
+                    )}
+                    <span className="mt-auto flex items-center gap-1.5 pt-1 text-sm font-semibold text-foreground">
+                        Read
+                        <FiArrowRight aria-hidden="true" className="transition group-hover:translate-x-1" />
+                    </span>
                 </div>
-            </div>
-        </Link>
+            </Link>
+        </motion.div>
     );
 };
 

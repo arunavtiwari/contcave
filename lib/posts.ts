@@ -32,11 +32,12 @@ export function getPostData(id: string): BlogPost {
   return post;
 }
 
-export const toBlogCard = ({ id, title, publishedAt, meta }: BlogPost): BlogCard => ({
+export const toBlogCard = ({ id, title, publishedAt, meta, categories }: BlogPost): BlogCard => ({
   id,
   title,
   publishedAt,
   meta: { description: meta.description, image: meta.image ? { url: meta.image.url } : undefined },
+  categories: (categories ?? []).map((category) => category.title),
 });
 
 export function groupPostsByCategory(posts: BlogPost[]) {

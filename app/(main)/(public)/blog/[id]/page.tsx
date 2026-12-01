@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FiArrowRight } from "react-icons/fi";
 
+import ArticleShell from "@/components/blog/ArticleShell";
+import BlogItem from "@/components/blog/BlogItem";
+import { GradientBand } from "@/components/brand/ColorHero";
 import Container from "@/components/layout/Container";
 import JsonLd from "@/components/seo/JsonLd";
-import Heading from "@/components/ui/Heading";
-import PageBanner from "@/components/ui/PageBanner";
 import { getBlogGradient } from "@/lib/blogGradient";
 import { getStudiosForPost } from "@/lib/blogStudios";
-import { getPostData, getSortedPostsData } from "@/lib/posts";
+import { getPostData, getSortedPostsData, toBlogCard } from "@/lib/posts";
 import { truncateText } from "@/lib/richText";
 import {
   absoluteUrl,
@@ -30,6 +32,7 @@ const FALLBACK_DESCRIPTION =
 
 export const revalidate = 3600;
 
+
 type RouteParams = { id: string };
 
 const TEAM_BYLINE = /editorial|team|contcave/i;
@@ -43,7 +46,7 @@ const authorsJsonLd = (post: BlogPost) => {
 };
 
 const INLINE_LINK = /\[([^\]]+)\]\(((?:\/|https?:\/\/)[^\s)]+)\)/g;
-const LINK_CLASS = "font-medium text-foreground underline underline-offset-4 hover:text-foreground/70";
+const LINK_CLASS = "font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition hover:decoration-foreground";
 
 // Renders `[text](url)` inside block content as links; internal paths stay client-side.
 const renderInline = (content?: string) => {
@@ -182,113 +185,137 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
   );
 
   const formattedDate = formatISTDate(post.publishedAt);
+  const words = post.layout
+    .map((block) => [block.content, ...(block.items ?? [])].filter(Boolean).join(" "))
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const readMinutes = Math.max(1, Math.round(words / 220));
+  const category = post.categories?.[0]?.title;
+  const related = getSortedPostsData()
+    .filter((other) => other.id !== post.id)
+    .map((other) => ({ other, shared: other.categories.filter((c) => post.categories.some((own) => own.title === c.title)).length }))
+    .sort((a, b) => b.shared - a.shared)
+    .slice(0, 3)
+    .map(({ other }) => toBlogCard(other));
 
   return (
     <main className="bg-background min-h-screen">
       <JsonLd id={`blog-article-${id}`} data={[articleJsonLd, breadcrumbs]} />
 
-      <PageBanner
+      <ArticleShell
         title={post.title}
-        subtitle={[
-          post.authors?.length ? `By ${post.authors.join(", ")}` : null,
-          `Published on: ${formattedDate}`,
-        ].filter(Boolean).join(" · ")}
-        image={post.meta?.image?.url}
+        category={category}
+        authors={post.authors ?? []}
+        date={formattedDate}
+        readMinutes={readMinutes}
+        cover={post.meta?.image?.url}
         gradient={getBlogGradient(post.id)}
-      />
-
-      {/* Article Content */}
-      <section className="py-20 -mt-10 relative z-20">
-        <Container>
-          <article className="bg-background rounded-3xl border border-border p-8 md:p-12 lg:p-16 shadow-sm max-w-5xl mx-auto space-y-8">
-            {post.layout.map((block) => {
-              switch (block.blockType) {
-                case "heading":
-                  return (
-                    <Heading
-                      key={block.id}
-                      title={block.content}
-                      as="h2"
-                      variant="h4"
-                      className="text-foreground"
-                    />
-                  );
-                case "paragraph":
-                  return (
-                    <p key={block.id} className="text-foreground/80 leading-relaxed">
-                      {renderInline(block.content)}
-                    </p>
-                  );
-                case "quote":
-                  return (
-                    <blockquote
-                      key={block.id}
-                      className="border-l-4 border-foreground pl-6 py-2 italic text-foreground bg-foreground/5 rounded-r-lg"
-                    >
-                      {renderInline(block.content)}
-                    </blockquote>
-                  );
-                case "image":
-                  return (
-                    <div key={block.id} className="relative w-full h-80 md:h-100 group overflow-hidden rounded-2xl border border-border">
+        shareUrl={postUrl}
+      >
+        <article className="flex flex-col gap-6 text-[1.05rem] leading-relaxed">
+          {post.layout.map((block) => {
+            switch (block.blockType) {
+              case "heading": {
+                return (
+                  <h2
+                    key={block.id}
+                    id={`h-${block.id}`}
+                    data-toc={block.content}
+                    className="mt-6 scroll-mt-32 text-[clamp(1.35rem,2.4vw,1.7rem)] font-bold leading-snug tracking-tight text-foreground lg:scroll-mt-28"
+                  >
+                    {block.content}
+                  </h2>
+                );
+              }
+              case "paragraph":
+                return (
+                  <p key={block.id} className="text-foreground/80">
+                    {renderInline(block.content)}
+                  </p>
+                );
+              case "quote":
+                return (
+                  <blockquote
+                    key={block.id}
+                    className="border-l-2 border-foreground py-1 pl-6 text-xl font-medium leading-snug text-foreground"
+                  >
+                    {renderInline(block.content)}
+                  </blockquote>
+                );
+              case "image":
+                return (
+                  <figure key={block.id} className="flex flex-col gap-2">
+                    <div className="group relative aspect-video w-full overflow-hidden rounded-2xl ring-1 ring-border">
                       <Image
                         src={block.src!}
                         alt={block.alt || ""}
                         fill
+                        sizes="(max-width: 768px) 100vw, 768px"
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
-                  );
-                case "list":
-                  return (
-                    <ul key={block.id} className="list-disc pl-6 space-y-2 text-foreground/80">
-                      {block.items?.map((item, i) => <li key={i}>{renderInline(item)}</li>)}
-                    </ul>
-                  );
-                default:
-                  return null;
-              }
-            })}
+                    {block.alt ? <figcaption className="text-center text-xs text-muted-foreground">{block.alt}</figcaption> : null}
+                  </figure>
+                );
+              case "list":
+                return (
+                  <ul key={block.id} className="flex flex-col gap-2.5">
+                    {block.items?.map((item, i) => (
+                      <li key={i} className="flex gap-3 text-foreground/80">
+                        <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-foreground" />
+                        <span>{renderInline(item)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              default:
+                return null;
+            }
+          })}
 
-            {post.tags?.length ? (
-              <div className="pt-8 border-t border-border">
-                <Heading title="Related Topics" variant="h6" className="text-foreground mb-4" />
-                <div className="flex flex-wrap gap-2">
-                  {post.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-3 py-1 rounded-full bg-foreground/5 border border-border text-foreground/70 text-xs"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+          {post.tags?.length ? (
+            <div className="mt-6 border-t border-border pt-8">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Related topics</p>
+              <div className="flex flex-wrap gap-2">
+                {post.tags.map((tag) => (
+                  <span key={tag} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
+                    {tag}
+                  </span>
+                ))}
               </div>
-            ) : null}
-          </article>
+            </div>
+          ) : null}
+        </article>
+      </ArticleShell>
 
+      <Container>
+        <div className="flex flex-col gap-16 pb-20">
           {studios.length ? (
-            <section aria-labelledby="blog-studios-heading" className="max-w-5xl mx-auto mt-12">
-              <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-                <Heading
-                  id="blog-studios-heading"
-                  title="Studios for this shoot"
-                  as="h2"
-                  variant="h4"
-                  className="text-foreground"
-                />
+            <section aria-labelledby="blog-studios-heading" className="flex flex-col gap-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Book a space</p>
+                  <h2 id="blog-studios-heading" className="text-[clamp(1.6rem,3vw,2.2rem)] font-bold tracking-tight">
+                    Studios for this shoot
+                  </h2>
+                </div>
                 {city ? (
-                  <Link href={city.href} className="text-sm font-medium text-foreground underline underline-offset-4">
-                    Browse all studios in {city.name}
+                  <Link
+                    href={city.href}
+                    className="group flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted"
+                  >
+                    All studios in {city.name}
+                    <FiArrowRight aria-hidden="true" className="transition group-hover:translate-x-1" />
                   </Link>
                 ) : null}
               </div>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {studios.map((studio) => (
                   <li key={studio.id}>
                     <Link
                       href={studio.href}
-                      className="group block overflow-hidden rounded-2xl border border-border bg-background"
+                      className="group block h-full overflow-hidden rounded-3xl bg-background ring-1 ring-border transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-transparent"
                     >
                       {studio.image ? (
                         <div className="relative aspect-4/3 w-full overflow-hidden">
@@ -301,9 +328,9 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
                           />
                         </div>
                       ) : null}
-                      <div className="p-4 space-y-1">
-                        <p className="font-semibold text-foreground line-clamp-2">{studio.title}</p>
-                        <p className="text-sm text-foreground/60">
+                      <div className="flex flex-col gap-1 p-5">
+                        <p className="line-clamp-2 font-semibold text-foreground">{studio.title}</p>
+                        <p className="text-sm text-muted-foreground">
                           {[studio.kind, studio.city].filter(Boolean).join(" · ")}
                         </p>
                       </div>
@@ -313,8 +340,34 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
               </ul>
             </section>
           ) : null}
-        </Container>
-      </section>
+
+          {related.length ? (
+            <section aria-labelledby="blog-related-heading" className="flex flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Keep reading</p>
+                <h2 id="blog-related-heading" className="text-[clamp(1.6rem,3vw,2.2rem)] font-bold tracking-tight">
+                  More from the journal
+                </h2>
+              </div>
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {related.map((card) => (
+                  <BlogItem key={card.id} post={card} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <GradientBand title="Planning a shoot?" subtitle="Compare verified studios, see live availability and book online.">
+            <Link
+              href="/studios"
+              className="group flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-neutral-950 transition hover:bg-white/90"
+            >
+              Find a studio
+              <FiArrowRight aria-hidden="true" className="transition group-hover:translate-x-1" />
+            </Link>
+          </GradientBand>
+        </div>
+      </Container>
     </main>
   );
 }

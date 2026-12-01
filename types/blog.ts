@@ -59,6 +59,8 @@ export type BlogContent = BlogBlock;
 
 export type BlogCard = Pick<BlogPost, "id" | "title" | "publishedAt"> & {
   meta: Pick<Meta, "description"> & { image?: Pick<MetaImage, "url"> };
+  /** Category titles, for filtering the blog index. */
+  categories: string[];
 };
 
 export interface BlogPost {

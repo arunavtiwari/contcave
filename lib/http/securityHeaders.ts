@@ -88,7 +88,7 @@ export function buildCSP(nonce?: string): string {
             'wss://vercel.live'
         ],
 
-        'frame-src': ["'self'", 'https://www.google.com', 'https://td.doubleclick.net', 'https://www.googletagmanager.com', 'https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://cashfree.com', 'https://vercel.live', 'https://www.facebook.com'],
+        'frame-src': ["'self'", 'https://www.google.com', 'https://td.doubleclick.net', 'https://www.googletagmanager.com', 'https://sdk.cashfree.com', 'https://sandbox.cashfree.com', 'https://cashfree.com', 'https://vercel.live', 'https://www.facebook.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
         'script-src': [
             "'self'",
             nonce ? `'nonce-${nonce}'` : '',

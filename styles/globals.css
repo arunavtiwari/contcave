@@ -10,6 +10,14 @@
 		to { opacity: 1; transform: translateY(0); }
 	}
 
+	/* Brand strip: the track holds the list twice, so sliding it by half loops seamlessly. */
+	--animate-marquee: marquee 40s linear infinite;
+
+	@keyframes marquee {
+		from { transform: translateX(0); }
+		to { transform: translateX(-50%); }
+	}
+
 	/* 1. Core Primitives */
 	--color-black: #000000;
 	--color-white: #FFFFFF;

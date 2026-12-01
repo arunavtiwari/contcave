@@ -1,32 +1,11 @@
 "use client";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
-import { useCallback } from "react";
 
 import Container from "@/components/layout/Container";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
-import useUIStore from "@/hooks/useUIStore";
-import { SafeUser } from "@/types/user";
 
-interface CTAProps {
-  currentUser?: SafeUser | null;
-}
-
-const CTA: React.FC<CTAProps> = ({ currentUser }) => {
-  const uiStore = useUIStore();
-  const router = useRouter();
-
-  const handleListStudio = useCallback(() => {
-    if (!currentUser) {
-      uiStore.onOpen("login");
-      return;
-    }
-
-    if (currentUser.role === "ADMIN" || currentUser.role === "OWNER") uiStore.onOpen("rent");
-    else router.push("/dashboard/profile");
-  }, [currentUser, router, uiStore]);
-
+const CTA: React.FC = () => {
   return (
     <section className="py-section">
       <Container>
@@ -61,7 +40,7 @@ const CTA: React.FC<CTAProps> = ({ currentUser }) => {
 
               <Button
                 label="List your studio"
-                onClick={handleListStudio}
+                href="/list-your-space"
                 size="lg"
                 rounded
                 fit

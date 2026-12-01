@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
-import Container from "@/components/layout/Container";
+import BlogExplorer from "@/components/blog/BlogExplorer";
 import JsonLd from "@/components/seo/JsonLd";
-import PageBanner from "@/components/ui/PageBanner";
-import { getSortedPostsData, groupPostsByCategory, toBlogCard } from "@/lib/posts";
+import { getSortedPostsData, toBlogCard } from "@/lib/posts";
 import {
   absoluteUrl,
   BRAND_NAME,
@@ -69,12 +68,8 @@ export const metadata: Metadata = {
   },
 };
 
-import BlogItem from "@/components/blog/BlogItem";
-import Heading from "@/components/ui/Heading";
-
 export default function BlogPage() {
   const posts: BlogPost[] = getSortedPostsData();
-  const grouped = groupPostsByCategory(posts);
 
   const blogJsonLd = {
     "@context": "https://schema.org",
@@ -100,33 +95,7 @@ export default function BlogPage() {
   return (
     <main className="bg-background min-h-screen">
       <JsonLd id="blog-jsonld" data={blogJsonLd} />
-      <PageBanner
-        title="Blogs"
-        subtitle="Insights, tips, and updates from the ContCave team."
-      />
-
-      {/* Blog Cards */}
-      <section className="py-20 -mt-10 relative z-20">
-        <Container>
-          <div className="space-y-24 max-w-6xl mx-auto ">
-            {Object.entries(grouped).map(([category, posts]) => (
-              <section key={category} className="flex flex-col gap-6">
-                <Heading
-                  title={category}
-                  variant="h4"
-                  className="uppercase"
-                />
-
-                <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
-                  {posts.map(post => (
-                    <BlogItem key={post.id} post={toBlogCard(post)} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        </Container>
-      </section>
+      <BlogExplorer posts={posts.map(toBlogCard)} />
     </main>
   );
 }

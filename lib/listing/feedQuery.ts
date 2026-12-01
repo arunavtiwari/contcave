@@ -422,6 +422,12 @@ export function decodeFeedCursor(value: string): FeedCursor {
     return parsed.data;
 }
 
+/**
+ * Photos a card can swipe through. Only URLs travel with the feed; the card loads the photo on
+ * screen and the next one, so a higher limit doesn't add to page load.
+ */
+const CARD_IMAGE_LIMIT = 10;
+
 type FeedItemSource = Omit<StudioFeedItem, "avgReviewRating" | "actualLocation" | "locality"> & {
     avgReviewRating?: number | null;
     actualLocation?: unknown;
@@ -438,7 +444,7 @@ export function toStudioFeedItem(listing: FeedItemSource): StudioFeedItem {
         }),
         slug: listing.slug,
         title: listing.title,
-        imageSrc: listing.imageSrc.slice(0, 5),
+        imageSrc: listing.imageSrc.slice(0, CARD_IMAGE_LIMIT),
         price: listing.price,
         locationValue: listing.locationValue,
         category: listing.category,

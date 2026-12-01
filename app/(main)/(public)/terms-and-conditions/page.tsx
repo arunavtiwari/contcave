@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import React from "react";
 
-import Container from "@/components/layout/Container";
+import LegalLayout, { LegalSection } from "@/components/legal/LegalLayout";
 import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 const DESCRIPTION =
@@ -46,12 +45,6 @@ export const metadata: Metadata = {
     },
 };
 
-const SectionTitle = ({ number, title }: { number: number; title: string }) => (
-    <h3 className="text-xl font-semibold text-foreground pt-4">
-        {number}. {title}
-    </h3>
-);
-
 const Clause = ({ id, children }: { id: string; children: React.ReactNode }) => (
     <p className="text-muted-foreground text-sm leading-relaxed">
         <span className="font-medium text-foreground">{id}</span> {children}
@@ -70,31 +63,15 @@ const SubList = ({ items }: { items: string[] }) => (
 
 const TermsAndConditions = () => {
     return (
-        <main>
-            <div className="relative h-64 w-full">
-                <Image
-                    src="/assets/banner.jpg"
-                    alt="ContCave Terms and Conditions"
-                    fill
-                    className="object-cover"
-                    priority
-                />
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                    <h1 className="text-white text-4xl font-bold">Terms &amp; Conditions</h1>
-                </div>
-            </div>
-
-            <Container>
-                <div className="max-w-3xl mx-auto py-10">
-                    <div className="bg-background rounded-2xl shadow-sm border border-border p-6 md:p-8 space-y-5">
+<LegalLayout
+  eyebrow="Legal"
+  title="Terms & Conditions"
+  summary="The rules for booking and listing studios on ContCave."
+  dates={["Effective 1 April 2026", "Last updated 21 April 2026"]}
+>
 
                         {/* Preamble */}
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span>Effective Date: 1 April 2026</span>
-                                <span>•</span>
-                                <span>Last Updated: 21 April 2026</span>
-                            </div>
+                        <div className="space-y-3 rounded-2xl bg-muted/60 p-6">
                             <p className="text-muted-foreground text-sm leading-relaxed">
                                 Welcome to ContCave, operated by <strong>Arkanet Ventures LLP</strong> (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), a limited liability partnership registered under the laws of India, with its registered office at SN/317-A, Shanti Nagar, Lucknow, Uttar Pradesh – 226008.
                             </p>
@@ -107,7 +84,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 1. Eligibility */}
-                        <SectionTitle number={1} title="Eligibility" />
+                        <LegalSection number={1} title="Eligibility" />
                         <div className="space-y-2">
                             <Clause id="1.1">You must be at least <strong>18 years of age</strong> to use the Platform. By using the Platform, you represent and warrant that you are at least 18 years old and have the legal capacity to enter into a binding agreement.</Clause>
                             <Clause id="1.2">If you are using the Platform on behalf of a company, organization, or other legal entity, you represent that you have the authority to bind that entity to these Terms.</Clause>
@@ -115,7 +92,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 2. Accounts */}
-                        <SectionTitle number={2} title="Accounts and Registration" />
+                        <LegalSection number={2} title="Accounts and Registration" />
                         <div className="space-y-2">
                             <Clause id="2.1">You must create an account to book a Studio or list a Property on the Platform. You agree to provide accurate, current, and complete information during registration.</Clause>
                             <Clause id="2.2">You are solely responsible for maintaining the confidentiality of your account credentials and for all activity that occurs under your account.</Clause>
@@ -124,7 +101,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 3. Platform Role */}
-                        <SectionTitle number={3} title="The Platform - Role and Limitations" />
+                        <LegalSection number={3} title="The Platform - Role and Limitations" />
                         <div className="space-y-2">
                             <Clause id="3.1">ContCave is a marketplace and technology platform only. We facilitate connections between Hosts and Clients. We do not own, operate, manage, or control any Studio listed on the Platform.</Clause>
                             <Clause id="3.2">The Company is not a party to the transaction between the Host and the Client. The contractual relationship for the provision of studio services is solely between the Host and the Client.</Clause>
@@ -133,7 +110,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 4. Bookings */}
-                        <SectionTitle number={4} title="Bookings" />
+                        <LegalSection number={4} title="Bookings" />
                         <div className="space-y-2">
                             <Clause id="4.1">All bookings are made through the Platform and are subject to availability and confirmation by the Host (for approval-required listings) or automatic confirmation (for instant booking listings).</Clause>
                             <Clause id="4.2">By making a booking, the Client agrees to:</Clause>
@@ -148,7 +125,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 5. Payments */}
-                        <SectionTitle number={5} title="Payments and Pricing" />
+                        <LegalSection number={5} title="Payments and Pricing" />
                         <div className="space-y-2">
                             <Clause id="5.1">All payments must be made through the Platform&apos;s secure payment gateway. Off-platform payments are not recognized and are made at the User&apos;s own risk.</Clause>
                             <Clause id="5.2">Prices displayed on the Platform are exclusive of GST unless otherwise specified. GST @ 18% will be added to the booking total at checkout.</Clause>
@@ -166,7 +143,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 6. Cancellation */}
-                        <SectionTitle number={6} title="Cancellation and Refunds" />
+                        <LegalSection number={6} title="Cancellation and Refunds" />
                         <div className="space-y-2">
                             <Clause id="6.1">Cancellation by the Client is subject to the following policy:</Clause>
                             <div className="overflow-x-auto my-3 text-foreground">
@@ -200,7 +177,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 7. No-Show */}
-                        <SectionTitle number={7} title="No-Show Policy" />
+                        <LegalSection number={7} title="No-Show Policy" />
                         <div className="space-y-2">
                             <Clause id="7.1">If the Client fails to arrive at the Studio within 30 minutes of the booked start time without prior cancellation through the Platform, it shall be treated as a <strong>No-Show</strong>.</Clause>
                             <Clause id="7.2">In case of a No-Show:</Clause>
@@ -213,7 +190,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 8. Overstay */}
-                        <SectionTitle number={8} title="Overstay and Additional Hours" />
+                        <LegalSection number={8} title="Overstay and Additional Hours" />
                         <div className="space-y-2">
                             <Clause id="8.1">The Client must vacate the Studio at the end of the booked duration. Continued use of the Studio beyond the booked time constitutes an <strong>Overstay</strong>.</Clause>
                             <Clause id="8.2">Additional hours beyond the booked duration will be charged as <strong>per studio policy</strong> the standard hourly rate, billed in minimum increments of 30 minutes.</Clause>
@@ -223,7 +200,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 9. Conduct */}
-                        <SectionTitle number={9} title="Conduct at the Studio" />
+                        <LegalSection number={9} title="Conduct at the Studio" />
                         <div className="space-y-2">
                             <Clause id="9.1">The Client and all members of the Client&apos;s party must conduct themselves in a professional, respectful, and lawful manner at all times while on the Studio premises.</Clause>
                             <Clause id="9.2"><strong>The following activities are strictly prohibited at any Studio booked through the Platform:</strong></Clause>
@@ -245,7 +222,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 10. Damage */}
-                        <SectionTitle number={10} title="Damage and Liability" />
+                        <LegalSection number={10} title="Damage and Liability" />
                         <div className="space-y-2">
                             <Clause id="10.1">The Client shall be fully responsible for any loss of, or damage to, the Studio premises, equipment, sets, props, furniture, or any other property of the Host caused during the booking by the Client or any member of the Client&apos;s party.</Clause>
                             <Clause id="10.2">&quot;Damage&quot; includes but is not limited to: breakage of equipment or props, staining or tearing of backdrops and fabrics, damage to walls, flooring, or sets, electrical damage caused by unauthorized equipment connections, and damage caused by spills, misuse, or negligence.</Clause>
@@ -262,7 +239,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 11. Right to Refuse */}
-                        <SectionTitle number={11} title="Host's Right to Refuse Service" />
+                        <LegalSection number={11} title="Host's Right to Refuse Service" />
                         <div className="space-y-2">
                             <Clause id="11.1">The Host reserves the right to refuse entry or discontinue service to any Client who:</Clause>
                             <SubList items={[
@@ -278,7 +255,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 12. Inadequate Service */}
-                        <SectionTitle number={12} title="Inadequate Service by Host" />
+                        <LegalSection number={12} title="Inadequate Service by Host" />
                         <div className="space-y-2">
                             <Clause id="12.1">If the Client arrives at the Studio and finds that the facilities, equipment, amenities, or services are materially different from what was listed on the Platform, the Client may:</Clause>
                             <SubList items={[
@@ -291,7 +268,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 13. Force Majeure */}
-                        <SectionTitle number={13} title="Force Majeure" />
+                        <LegalSection number={13} title="Force Majeure" />
                         <div className="space-y-2">
                             <Clause id="13.1">Neither party shall be liable for failure to perform obligations under these Terms due to events beyond their reasonable control, including but not limited to: natural disasters, pandemics, epidemics, government-imposed lockdowns or curfews, riots, civil unrest, wars, terrorist acts, power failures, internet outages, or acts of God.</Clause>
                             <Clause id="13.2">In the event of Force Majeure affecting a booking:</Clause>
@@ -303,7 +280,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 14. Reviews */}
-                        <SectionTitle number={14} title="Reviews and Ratings" />
+                        <LegalSection number={14} title="Reviews and Ratings" />
                         <div className="space-y-2">
                             <Clause id="14.1">Clients may leave reviews and ratings for Studios after completing a booking. Reviews must be honest, factual, and based on the Client&apos;s genuine experience.</Clause>
                             <Clause id="14.2">Reviews that contain defamatory content, personal attacks, discriminatory language, or content unrelated to the booking experience may be removed by the Company at its discretion.</Clause>
@@ -312,7 +289,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 15. IP */}
-                        <SectionTitle number={15} title="Intellectual Property" />
+                        <LegalSection number={15} title="Intellectual Property" />
                         <div className="space-y-2">
                             <Clause id="15.1">All content on the Platform, including but not limited to text, graphics, logos, icons, images, software, and compilations - is the property of Arkanet Ventures LLP or its content suppliers and is protected by Indian and international intellectual property laws.</Clause>
                             <Clause id="15.2">Users may not copy, reproduce, distribute, modify, or create derivative works from any Platform content without prior written consent from the Company.</Clause>
@@ -320,7 +297,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 16. Privacy */}
-                        <SectionTitle number={16} title="Privacy and Data" />
+                        <LegalSection number={16} title="Privacy and Data" />
                         <div className="space-y-2">
                             <Clause id="16.1">The collection, use, and protection of personal data is governed by our Privacy Policy, available at <a href="/privacy-policy" className="text-blue-600 underline">contcave.com/privacy-policy</a>.</Clause>
                             <Clause id="16.2">By using the Platform, you consent to the collection and processing of your personal data as described in our Privacy Policy.</Clause>
@@ -328,7 +305,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 17. Disclaimers */}
-                        <SectionTitle number={17} title="Disclaimers" />
+                        <LegalSection number={17} title="Disclaimers" />
                         <div className="space-y-2">
                             <Clause id="17.1">The Platform is provided on an &quot;as is&quot; and &quot;as available&quot; basis. The Company makes no warranties, express or implied, regarding the Platform&apos;s availability, accuracy, reliability, or suitability for any particular purpose.</Clause>
                             <Clause id="17.2">The Company does not warrant that the Platform will be uninterrupted or error-free, that any defects will be corrected, or that the Platform is free of viruses or other harmful components.</Clause>
@@ -336,7 +313,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 18. Limitation of Liability */}
-                        <SectionTitle number={18} title="Limitation of Liability" />
+                        <LegalSection number={18} title="Limitation of Liability" />
                         <div className="space-y-2">
                             <Clause id="18.1">To the maximum extent permitted by applicable law, the Company, its partners, directors, employees, and agents shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to: loss of revenue, loss of data, loss of business opportunity, personal injury, or property damage, arising from or related to the use of the Platform or any Studio booked through the Platform.</Clause>
                             <Clause id="18.2">The Company&apos;s total aggregate liability to any User for any claim arising under these Terms shall not exceed the total amount paid by that User to the Company in the 12 months preceding the event giving rise to the claim.</Clause>
@@ -344,7 +321,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 19. Indemnification */}
-                        <SectionTitle number={19} title="Indemnification" />
+                        <LegalSection number={19} title="Indemnification" />
                         <div className="space-y-2">
                             <Clause id="19.1">You agree to indemnify, defend, and hold harmless the Company, its partners, directors, officers, employees, and agents from and against any and all claims, damages, losses, liabilities, costs, and expenses (including reasonable legal fees) arising from:</Clause>
                             <SubList items={[
@@ -357,7 +334,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 20. Termination */}
-                        <SectionTitle number={20} title="Termination" />
+                        <LegalSection number={20} title="Termination" />
                         <div className="space-y-2">
                             <Clause id="20.1">The Company may suspend or terminate your account and access to the Platform at any time, with or without cause, with or without notice.</Clause>
                             <Clause id="20.2">Upon termination, any pending bookings may be cancelled, and refunds will be processed in accordance with the Cancellation Policy.</Clause>
@@ -365,7 +342,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 21. Dispute Resolution */}
-                        <SectionTitle number={21} title="Dispute Resolution" />
+                        <LegalSection number={21} title="Dispute Resolution" />
                         <div className="space-y-2">
                             <Clause id="21.1">In the event of any dispute arising out of or in connection with these Terms, the parties shall first attempt to resolve the dispute amicably through the Company&apos;s support channels within 30 days.</Clause>
                             <Clause id="21.2">If the dispute is not resolved amicably, it shall be referred to arbitration under the Arbitration and Conciliation Act, 1996, conducted by a sole arbitrator mutually agreed upon. The seat and venue of arbitration shall be New Delhi, India.</Clause>
@@ -374,7 +351,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 22. Modifications */}
-                        <SectionTitle number={22} title="Modifications" />
+                        <LegalSection number={22} title="Modifications" />
                         <div className="space-y-2">
                             <Clause id="22.1">The Company reserves the right to modify these Terms at any time. Updated Terms will be posted on the Platform with the revised &quot;Last Updated&quot; date.</Clause>
                             <Clause id="22.2">Your continued use of the Platform after any modification constitutes your acceptance of the updated Terms.</Clause>
@@ -382,7 +359,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 23. Grievance Officer */}
-                        <SectionTitle number={23} title="Grievance Officer" />
+                        <LegalSection number={23} title="Grievance Officer" />
                         <div className="space-y-2">
                             <p className="text-muted-foreground text-sm leading-relaxed">
                                 In accordance with the Information Technology Act, 2000, and the Consumer Protection Act, 2019, the Grievance Officer for the Platform is:
@@ -398,7 +375,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 24. ContCave Curated Listings */}
-                        <SectionTitle number={24} title="ContCave Curated Listings" />
+                        <LegalSection number={24} title="ContCave Curated Listings" />
                         <div className="space-y-2 text-muted-foreground text-sm leading-relaxed">
                             <p>ContCave may create and publish studio listings (&ldquo;Curated Listings&rdquo;) using information sourced independently by the ContCave team, including from public sources such as Google Maps, studio websites, and social media profiles.</p>
                             <p>Curated Listings are not created or verified by the studio owner. Information including pricing, availability, equipment, and amenities may be incomplete, estimated, or unverified. ContCave makes no representations as to the accuracy of information in Curated Listings.</p>
@@ -407,7 +384,7 @@ const TermsAndConditions = () => {
                         </div>
 
                         {/* 25. Contact */}
-                        <SectionTitle number={25} title="Contact" />
+                        <LegalSection number={25} title="Contact" />
                         <div className="space-y-2">
                             <p className="text-muted-foreground text-sm leading-relaxed">
                                 For any questions regarding these Terms, please contact us at:
@@ -424,11 +401,7 @@ const TermsAndConditions = () => {
                                 These Terms &amp; Conditions are governed by the laws of India. Subject to Delhi jurisdiction.
                             </p>
                         </div>
-
-                    </div>
-                </div>
-            </Container>
-        </main>
+</LegalLayout>
     );
 };
 
