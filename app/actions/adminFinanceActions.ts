@@ -18,15 +18,16 @@ import { creditNoteTargets, issueManualCreditNote, previewManualCreditNote } fro
 import { issueManualCreditNoteSchema, manualCreditNoteSchema } from "@/lib/admin/manualCreditNoteForm";
 import { findGstinMismatches, findOwnersMissingPan, findThresholdAlerts, ownerSellerGstins } from "@/lib/admin/ownerTaxChecks";
 import { pageSkip } from "@/lib/admin/pagination";
-import { recordRecipientReversal } from "@/lib/admin/recipientReversal";
 import { allSettlements, findSettlements, monthlyStatements } from "@/lib/admin/settlementsQuery";
 import { tcsGstinErrors } from "@/lib/admin/tcsGstins";
 import { saveTcsGstins, tcsGstinStates } from "@/lib/admin/tcsGstinSettings";
 import { UserFacingError } from "@/lib/errors";
 import { getFinancialYear, IST_TIME_ZONE } from "@/lib/invoice/financialYear";
+import { InvoiceService } from "@/lib/invoice/service";
 import { roundMoney } from "@/lib/money";
 import { auditService } from "@/lib/security/audit";
 import { can, rolesWith } from "@/lib/user/permissions";
+import { objectIdSchema } from "@/schemas/common";
 
 const EXPORT_LIMIT = 5_000;
 
@@ -210,11 +211,11 @@ export const issueManualCreditNoteAction = createAction(issueManualCreditNoteSch
 
 /** Records that a business customer reversed its input credit on a credit note; its tax reduction counts in the month it is recorded (plan 15, correction 2). */
 export const recordRecipientReversalAction = createAction(
-    z.object({ invoiceId: z.string().regex(/^[a-f\d]{24}$/i), reversedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date the customer reversed its credit") }),
+    z.object({ invoiceId: objectIdSchema, reversedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date the customer reversed its credit") }),
     creditNoteRoles,
     async ({ invoiceId, reversedOn }, { user }) => {
         const reversedAt = fromZonedTime(`${reversedOn}T00:00:00`, IST_TIME_ZONE);
-        const note = await recordRecipientReversal(invoiceId, reversedAt);
+        const note = await InvoiceService.recordRecipientReversal(invoiceId, reversedAt);
         await auditService.log({
             userId: user.id,
             action: "CREDIT_NOTE_REVERSAL_RECORDED",
