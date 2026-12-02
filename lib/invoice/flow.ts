@@ -1,5 +1,6 @@
 import type { InvoiceFlow, SellerType } from "@prisma/client";
 
+import { type GstinProblem, gstinProblem } from "./gstin";
 import { type SellerSnapshot, sellerSnapshot } from "./sellerSnapshot";
 
 /** Parses `GST_V2_GO_LIVE_AT`; unset or not an ISO date-time means the V2 flow never starts. */
@@ -21,14 +22,30 @@ type FirstPaymentSeller = {
   ownerName: string | null | undefined;
 };
 
-/** Stamped on a reservation once, when its first payment succeeds; V2 bookings also record their seller. A payment with no recorded seller stays LEGACY. */
+const followsV2 = (paidAt: Date, goLiveAt: Date | null) => Boolean(goLiveAt) && paidAt.getTime() >= goLiveAt!.getTime();
+
+/**
+ * Why a first payment after go-live can't be stamped V2 with its GST studio as the seller: the studio's GSTIN fails
+ * the format, state code or checksum check. Null when nothing blocks the stamp.
+ */
+export function v2SellerGstinProblem(seller: FirstPaymentSeller, paidAt: Date, goLiveAt: Date | null = GST_V2_GO_LIVE_AT): GstinProblem | null {
+  if (!followsV2(paidAt, goLiveAt) || sellerTypeFor(seller.gstOwnedBy) !== "STUDIO") return null;
+  return gstinProblem(seller.profile?.gstin);
+}
+
+/**
+ * Stamped on a reservation once, when its first payment succeeds; V2 bookings also record their seller. A payment with
+ * no recorded seller stays LEGACY. So does a GST studio whose GSTIN is invalid (`v2SellerGstinProblem`): its documents
+ * are never moved to ContCave's name; the legacy flow keeps its pre-V2 check (format and state code), so a bad format
+ * fails into the invoice failure list until the GSTIN is fixed while a checksum-only miss issues as legacy bookings always did.
+ */
 export function invoiceFlowStamp(
   seller: FirstPaymentSeller,
   paidAt: Date,
   goLiveAt: Date | null = GST_V2_GO_LIVE_AT,
 ): { invoiceFlow: InvoiceFlow; sellerType: SellerType | null } & Partial<SellerSnapshot> {
   const sellerType = sellerTypeFor(seller.gstOwnedBy);
-  if (!goLiveAt || !sellerType || paidAt.getTime() < goLiveAt.getTime()) return { invoiceFlow: "LEGACY", sellerType };
+  if (!sellerType || !followsV2(paidAt, goLiveAt) || v2SellerGstinProblem(seller, paidAt, goLiveAt)) return { invoiceFlow: "LEGACY", sellerType };
   return { invoiceFlow: "V2", sellerType, ...sellerSnapshot(sellerType, seller.profile, seller.ownerName) };
 }
 

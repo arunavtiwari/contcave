@@ -29,9 +29,9 @@ describe("bookingDownloads", () => {
         }));
 
         expect(downloads).toEqual([
-            { label: "Payment voucher", href: "/api/documents/vouchers/v-base?download=1" },
-            { label: "Payment voucher – extension", href: "/api/documents/vouchers/v-ext?download=1" },
-            { label: "Payment voucher – additional charge", href: "/api/documents/vouchers/v-charge?download=1" },
+            { label: "Receipt voucher", href: "/api/documents/vouchers/v-base?download=1" },
+            { label: "Receipt voucher – extension", href: "/api/documents/vouchers/v-ext?download=1" },
+            { label: "Receipt voucher – additional charge", href: "/api/documents/vouchers/v-charge?download=1" },
             { label: "Refund voucher", href: "/api/documents/vouchers/v-refund?download=1" },
             { label: "Customer invoice", href: "/api/documents/invoices/i-base?download=1" },
             { label: "Customer invoice – extension", href: "/api/documents/invoices/i-ext?download=1" },
@@ -60,7 +60,7 @@ describe("bookingDownloads", () => {
                 { id: "r", purpose: "BASE_BOOKING", createdAt: at(1), voucherType: "RECEIPT_VOUCHER" },
             ],
             customerInvoices: [{ id: "i", purpose: "BASE_BOOKING", createdAt: at(13), documentType: "CUSTOMER_STUDIO_TAX_INVOICE" }],
-        }))).toEqual(["Payment voucher", "Damage receipt", "Customer invoice"]);
+        }))).toEqual(["Receipt voucher", "Damage receipt", "Customer invoice"]);
     });
 
     it("names supplementary invoices and credit notes by their type", () => {
@@ -85,7 +85,7 @@ describe("monthlyDocumentDownloads", () => {
             { id: "commission-new", documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" },
             { id: "commission-old", documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" },
         ])).toEqual([
-            { label: "ContCave commission invoice", href: "/api/documents/invoices/commission-new?download=1" },
+            { label: "Commission invoice", href: "/api/documents/invoices/commission-new?download=1" },
             { label: "Bill of supply", href: "/api/documents/invoices/bill-1?download=1" },
         ]);
     });

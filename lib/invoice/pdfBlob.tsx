@@ -28,7 +28,8 @@ type InvoiceDocumentType =
   | "CREDIT_NOTE"
   | "RECEIPT_VOUCHER"
   | "REFUND_VOUCHER"
-  | "DAMAGE_RECEIPT";
+  | "DAMAGE_RECEIPT"
+  | "SETTLEMENT_STATEMENT";
 
 /** Printed only on V2 customer documents. */
 export type GstDocumentFields = {
@@ -101,6 +102,12 @@ export type InvoicePDFData = {
   /** Seller on whose behalf ContCave issues a document that carries no GST fields. */
   issuedOnBehalfOf?: string | null;
   referenceLine?: string | null;
+  /** Replaces the payment mode, SAC and booking cells under the header (settlement statements). */
+  metaCells?: Array<{ label: string; value: string }>;
+  /** Replaces the "Rate" and "Taxable Value"/"Amount" column headings. */
+  columns?: { rate: string; amount: string };
+  /** Shows only the grand total row, under this label, instead of the amount and GST rows. */
+  totalLabel?: string;
 };
 
 const styles = StyleSheet.create({
@@ -282,7 +289,7 @@ const styles = StyleSheet.create({
   },
 });
 
-function money(value: number | null | undefined) {
+export function pdfMoney(value: number | null | undefined) {
   return `Rs. ${(Number(value || 0)).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -347,6 +354,7 @@ function documentTitle(documentType: InvoiceDocumentType) {
   if (documentType === "DAMAGE_RECEIPT") return "DAMAGE RECEIPT";
   if (documentType === "SUPPLEMENTARY_INVOICE") return "SUPPLEMENTARY INVOICE";
   if (documentType === "CREDIT_NOTE") return "CREDIT NOTE";
+  if (documentType === "SETTLEMENT_STATEMENT") return "SETTLEMENT STATEMENT";
   return "TAX INVOICE";
 }
 
@@ -354,6 +362,7 @@ function partyTitles(documentType: InvoiceDocumentType): [string, string] {
   if (documentType === "RECEIPT_VOUCHER" || documentType === "DAMAGE_RECEIPT") return ["Issued By", "Received From"];
   if (documentType === "REFUND_VOUCHER") return ["Issued By", "Refunded To"];
   if (documentType === "CREDIT_NOTE") return ["Issued By", "Issued To"];
+  if (documentType === "SETTLEMENT_STATEMENT") return ["Paid By", "Paid To"];
   return ["Billed By", "Billed To"];
 }
 
@@ -369,12 +378,12 @@ function headerMeta(data: InvoicePDFData) {
 }
 
 function gstTotals(tax: InvoiceTaxBreakup, gst: GstDocumentFields) {
-  const split = taxSplit(tax, gst.taxHead).map((part) => `${part.label} ${part.percent}% ${money(part.amount)}`).join(" + ");
+  const split = taxSplit(tax, gst.taxHead).map((part) => `${part.label} ${part.percent}% ${pdfMoney(part.amount)}`).join(" + ");
   return (
     <>
       <View style={styles.totalRow}>
         <Text style={styles.valueBold}>GST @ {GST_PERCENT}%</Text>
-        <Text style={styles.valueBold}>{money(tax.totalTax)}</Text>
+        <Text style={styles.valueBold}>{pdfMoney(tax.totalTax)}</Text>
       </View>
       <Text style={styles.muted}>({split})</Text>
     </>
@@ -436,6 +445,16 @@ const InvoiceDocument = (data: InvoicePDFData) => {
         </View>
 
         <View style={styles.section}>
+          {data.metaCells ? (
+            <View style={styles.thirds}>
+              {data.metaCells.map((cell) => (
+                <View key={cell.label} style={styles.metaItem}>
+                  <Text style={styles.label}>{cell.label}</Text>
+                  <Text style={styles.valueBold}>{cell.value}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
           <View style={styles.thirds}>
             <View style={styles.metaItem}>
               <Text style={styles.label}>{data.billingPeriod ? "Billing Period" : "Payment Mode"}</Text>
@@ -451,6 +470,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
               <Text style={styles.valueBold}>{data.bookingId || documentTypeMeta(data.documentType)}</Text>
             </View>
           </View>
+          )}
         </View>
 
         <View style={[styles.section, styles.row]}>
@@ -483,8 +503,8 @@ const InvoiceDocument = (data: InvoicePDFData) => {
             <Text style={[styles.th, styles.colDesc]}>Description</Text>
             <Text style={[styles.th, styles.colSac]}>SAC</Text>
             <Text style={[styles.th, styles.colQty]}>Qty</Text>
-            <Text style={[styles.th, styles.colRate]}>Rate</Text>
-            <Text style={[styles.th, styles.colAmount]}>{isSupply ? "Taxable Value" : "Amount"}</Text>
+            <Text style={[styles.th, styles.colRate]}>{data.columns?.rate ?? "Rate"}</Text>
+            <Text style={[styles.th, styles.colAmount]}>{data.columns?.amount ?? (isSupply ? "Taxable Value" : "Amount")}</Text>
           </View>
           {data.lineItems.map((item, index) => (
             <View key={`${item.description}-${index}`} style={styles.tableRow}>
@@ -494,36 +514,38 @@ const InvoiceDocument = (data: InvoicePDFData) => {
               </View>
               <Text style={[styles.td, styles.colSac]}>{item.sac || data.sac?.code || "-"}</Text>
               <Text style={[styles.td, styles.colQty]}>{item.quantity ?? "-"}</Text>
-              <Text style={[styles.td, styles.colRate]}>{item.rate != null ? money(item.rate) : "-"}</Text>
-              <Text style={[styles.td, styles.colAmount]}>{money(item.taxableValue)}</Text>
+              <Text style={[styles.td, styles.colRate]}>{item.rate != null ? pdfMoney(item.rate) : "-"}</Text>
+              <Text style={[styles.td, styles.colAmount]}>{pdfMoney(item.taxableValue)}</Text>
             </View>
           ))}
         </View>
 
         <View style={styles.totalsWrap} wrap={false}>
           <View style={styles.totals}>
+            {data.totalLabel ? null : (
+            <>
             <View style={styles.totalRow}>
               <Text style={styles.value}>{isSupply ? "Taxable Amount" : "Amount"}</Text>
-              <Text style={styles.value}>{money(data.amount)}</Text>
+              <Text style={styles.value}>{pdfMoney(data.amount)}</Text>
             </View>
             {showTax && data.gst ? gstTotals(tax, data.gst) : showTax ? (
               <>
                 {tax.igstAmount > 0 ? (
                   <View style={styles.totalRow}>
                     <Text style={styles.muted}>IGST @ {(tax.igstRate * 100).toFixed(0)}%</Text>
-                    <Text style={styles.muted}>{money(tax.igstAmount)}</Text>
+                    <Text style={styles.muted}>{pdfMoney(tax.igstAmount)}</Text>
                   </View>
                 ) : null}
                 {tax.cgstAmount > 0 ? (
                   <View style={styles.totalRow}>
                     <Text style={styles.muted}>CGST @ {(tax.cgstRate * 100).toFixed(0)}%</Text>
-                    <Text style={styles.muted}>{money(tax.cgstAmount)}</Text>
+                    <Text style={styles.muted}>{pdfMoney(tax.cgstAmount)}</Text>
                   </View>
                 ) : null}
                 {tax.sgstAmount > 0 ? (
                   <View style={styles.totalRow}>
                     <Text style={styles.muted}>SGST @ {(tax.sgstRate * 100).toFixed(0)}%</Text>
-                    <Text style={styles.muted}>{money(tax.sgstAmount)}</Text>
+                    <Text style={styles.muted}>{pdfMoney(tax.sgstAmount)}</Text>
                   </View>
                 ) : null}
               </>
@@ -533,9 +555,11 @@ const InvoiceDocument = (data: InvoicePDFData) => {
                 <Text style={styles.muted}>Not applicable</Text>
               </View>
             )}
+            </>
+            )}
             <View style={[styles.totalRow, styles.grand]}>
-              <Text style={styles.grandText}>Total</Text>
-              <Text style={styles.grandText}>{money(data.totalAmount)}</Text>
+              <Text style={styles.grandText}>{data.totalLabel ?? "Total"}</Text>
+              <Text style={styles.grandText}>{pdfMoney(data.totalAmount)}</Text>
             </View>
           </View>
         </View>
@@ -567,13 +591,21 @@ const InvoiceDocument = (data: InvoicePDFData) => {
   );
 };
 
+async function renderPdf(data: InvoicePDFData): Promise<Blob> {
+  const buffer = await renderToBuffer(<InvoiceDocument {...data} />);
+  return new Blob([new Uint8Array(buffer)], { type: "application/pdf" });
+}
+
 export async function generateInvoicePDFBlob(data: InvoicePDFData): Promise<Blob> {
   const forbidden = /\b(TDS|194C|194H|Form 16A)\b/i;
   const searchableText = JSON.stringify(data);
   if (forbidden.test(searchableText)) {
     throw new Error("Invoice templates must not contain TDS references");
   }
+  return await renderPdf(data);
+}
 
-  const buffer = await renderToBuffer(<InvoiceDocument {...data} />);
-  return new Blob([new Uint8Array(buffer)], { type: "application/pdf" });
+/** Settlement statements list every payout deduction, TDS included, so they skip the customer-document text guard. */
+export async function generateStatementPDFBlob(data: InvoicePDFData & { documentType: "SETTLEMENT_STATEMENT" }): Promise<Blob> {
+  return await renderPdf(data);
 }

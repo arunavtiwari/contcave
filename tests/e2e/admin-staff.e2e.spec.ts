@@ -19,7 +19,7 @@ async function expectBookingControlsMatchPermission(page: Page, role: StaffRole)
 
 const roleOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } })).role;
 
-test("finance staff reach only bookings and documents, and lose access when demoted", async ({ page }, testInfo) => {
+test("finance staff reach only bookings, documents and the finance page, and lose access when demoted", async ({ page }, testInfo) => {
   const suffix = `finance-r${testInfo.retry}`;
   const { user: guest } = await createUserFixture({ role: "CUSTOMER", suffix: `guest-${suffix}` });
   const { invoice, voucher } = await createGuestDocumentsFixture(guest.id, suffix);
@@ -34,6 +34,10 @@ test("finance staff reach only bookings and documents, and lose access when demo
   for (const path of [`/api/documents/invoices/${invoice.id}?download=1`, `/api/documents/vouchers/${voucher.id}?download=1`]) {
     expect(await documentResponseType(page, path), path).toBe("opaqueredirect");
   }
+  await gotoApp(page, `${adminBaseUrl()}/admin/dashboard/finance`);
+  await expect(page).toHaveURL(/\/admin\/dashboard\/finance/);
+  await expect(page.getByRole("link", { name: /customer documents/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /new credit note/i })).toBeVisible();
 
   await prisma.user.update({ where: { id: user.id }, data: { role: "CUSTOMER" } });
   await page.goto(`${adminBaseUrl()}/admin/dashboard/bookings`);

@@ -62,6 +62,14 @@ export function hasSessionEnded(session: SessionTimes): boolean {
   return Boolean(endAt && (session.now ?? new Date()).getTime() >= endAt.getTime());
 }
 
+/**
+ * Why a checked-in session can't be extended now, or null. V2 sessions stay checked in for 24 hours after the slot (until
+ * the final invoice), but only a slot still running can be extended; legacy sessions keep their window until auto-complete.
+ */
+export function extensionClosedReason(session: SessionTimes & { v2: boolean }): string | null {
+  return session.v2 && hasSessionEnded(session) ? "This session has ended, so it can no longer be extended" : null;
+}
+
 /** Check-in is open from 30 minutes before the start until the booked slot ends. */
 export function canCheckInNow(session: SessionTimes): boolean {
   const { startAt, endAt } = sessionWindow(session);

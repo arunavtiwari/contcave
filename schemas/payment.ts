@@ -1,5 +1,18 @@
 import { z } from 'zod';
 
+import { addGstinIssue } from '@/schemas/billing';
+
+const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+/** Studio GSTIN: format, state code and check digit (plan section 10); a masked value means unchanged. */
+const gstinField = z.string().superRefine((value, ctx) => {
+    if (!value || value.includes('*')) return;
+    addGstinIssue(value, ctx);
+});
+
+const panField = z.string()
+    .refine((v) => !v || v.includes('*') || PAN_PATTERN.test(v.trim().toUpperCase()), 'Invalid PAN format (e.g. ABCDE1234F)');
+
 export const paymentDetailsSchema = z.object({
     accountHolderName: z.string()
         .min(2, 'Account holder name must be at least 2 characters')
@@ -22,10 +35,8 @@ export const paymentDetailsSchema = z.object({
         .max(500, 'Address is too long')
         .optional()
         .nullable(),
-    gstin: z.string()
-        .refine((v) => !v || v.includes('*') || /^[0-9A-Za-z]{15}$/.test(v.trim()), 'Invalid GSTIN format')
-        .optional()
-        .nullable()
+    gstin: gstinField.optional().nullable(),
+    pan: panField.optional().nullable(),
 });
 
 export const paymentDetailsFormSchema = z.object({
@@ -53,11 +64,17 @@ export const paymentDetailsFormSchema = z.object({
         .max(500, 'Company address is too long')
         .optional()
         .or(z.literal('')),
-    gstin: z.string()
-        .refine((v) => !v || v.includes('*') || /^[0-9A-Za-z]{15}$/.test(v.trim()), 'Invalid GSTIN format (15 characters)')
-        .optional()
-        .or(z.literal('')),
+    gstin: gstinField.optional().or(z.literal('')),
+    pan: panField.optional().or(z.literal('')),
 }).superRefine((data, ctx) => {
+    if (!data.gstin?.trim() && !data.pan?.trim()) {
+        ctx.addIssue({
+            code: "custom",
+            path: ['pan'],
+            message: 'PAN is required when there is no GSTIN',
+        });
+    }
+
     const isMasked = data.accountNumber.includes('*');
     if (!isMasked) {
         if (!/^\d+$/.test(data.accountNumber)) {

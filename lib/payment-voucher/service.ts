@@ -1,6 +1,7 @@
 import { PaymentVoucher, PaymentVoucherType, Prisma } from "@prisma/client";
 
 import { RENTING_SAC } from "@/constants/gst";
+import { metadataObject } from "@/lib/db/json";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
@@ -10,7 +11,7 @@ import { damageReceiptPdfData, isV2DamagePayment } from "@/lib/invoice/damageRec
 import { formatDocumentNumber } from "@/lib/invoice/documentNumber";
 import { paymentLineLabel } from "@/lib/invoice/documentTypes";
 import { getFinancialYear } from "@/lib/invoice/financialYear";
-import { isV2 } from "@/lib/invoice/flow";
+import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
 import {
   assertPropertyStateCode,
   type DocumentSeller,
@@ -22,6 +23,8 @@ import {
 } from "@/lib/invoice/gstDocument";
 import { generateInvoicePDFBlob, type InvoicePDFData, type InvoiceTaxBreakup } from "@/lib/invoice/pdfBlob";
 import { allocateDocumentNumber } from "@/lib/invoice/sellerSeries";
+import { decryptOwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
+import { gstOwnerFor } from "@/lib/payout/utils";
 import prisma from "@/lib/prismadb";
 import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -54,7 +57,7 @@ function seriesFor(type: PaymentVoucherType) {
 
 const voucherTransactionInclude = {
   user: true,
-  listing: true,
+  listing: { include: { user: { select: { name: true, phone: true, email: true, paymentDetails: { select: ownerGstSelect } } } } },
   reservation: {
     include: {
       billingDetail: true,
@@ -68,18 +71,44 @@ type VoucherTransaction = Prisma.TransactionGetPayload<{ include: typeof voucher
 
 type V2Voucher = { seller: DocumentSeller; gst: GstDocumentContext; tax: InvoiceTaxBreakup };
 
+/**
+ * A payment that never became a booking (slot conflict) has no stamped seller, so it is stamped here the way its
+ * booking would have been at payment: the studio when the owner is GST-registered with a valid GSTIN, else ContCave.
+ */
+function unbookedPaymentStamp(transaction: VoucherTransaction) {
+  const owner = transaction.listing?.user;
+  if (!owner) return null;
+  const profile = decryptOwnerGstProfile(owner.paymentDetails);
+  return invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(profile), profile, ownerName: owner.name }, transaction.createdAt);
+}
+
 async function v2VoucherContext(transaction: VoucherTransaction, amount: number): Promise<V2Voucher | null> {
   const reservation = transaction.reservation;
-  if (!reservation || !isV2(reservation)) return null;
-  const listing = reservation.listing;
-  const seller = await resolveDocumentSeller(reservation, listing.user, listing.locationValue);
+  const stamp = reservation ?? unbookedPaymentStamp(transaction);
+  const listing = reservation?.listing ?? transaction.listing;
+  if (!stamp || !listing?.user || !isV2(stamp)) return null;
+  const seller = await resolveDocumentSeller(stamp, listing.user, listing.locationValue);
   const gst = gstDocumentContext(seller, assertPropertyStateCode(listing.propertyStateCode));
   return { seller, gst, tax: inclusiveTaxFor(amount, gst.taxHead) };
 }
 
+/** Who the voucher is billed to: the booking's recorded buyer, or for an unbooked payment the details given at checkout. */
+function voucherBuyer(transaction: VoucherTransaction) {
+  if (transaction.reservation) return transaction.reservation;
+  const billingSnapshot = metadataObject(transaction.metadata).billingSnapshot;
+  return { billingSnapshot: typeof billingSnapshot === "string" ? parseJson(billingSnapshot) : billingSnapshot ?? null, billingDetail: null };
+}
+
+function parseJson(value: string): Prisma.JsonValue | null {
+  try {
+    return JSON.parse(value) as Prisma.JsonValue;
+  } catch {
+    return null;
+  }
+}
+
 /** V2 vouchers print on the shared tax-document layout, in the real seller's name with the GST on the amount. */
 async function renderV2Voucher(data: VoucherPdfData, v2: V2Voucher, transaction: VoucherTransaction, receiptVoucherNumber?: string) {
-  if (!transaction.reservation) throw new Error("V2 voucher has no booking");
   const refund = data.voucherType === "REFUND_VOUCHER";
   const label = paymentLineLabel(transaction).toLowerCase();
   const { tax } = v2;
@@ -93,7 +122,7 @@ async function renderV2Voucher(data: VoucherPdfData, v2: V2Voucher, transaction:
     bookingDate: data.bookingDate,
     durationLabel: data.bookingTime,
     billedBy: v2.seller.party,
-    billedTo: v2CustomerParty(transaction.reservation, transaction.user),
+    billedTo: v2CustomerParty(voucherBuyer(transaction), transaction.user),
     lineItems: [{
       description: refund ? `Refund of advance for ${label}` : `Advance for ${label}`,
       subText: data.paymentRef ? `Payment reference ${data.paymentRef}` : null,
@@ -194,7 +223,8 @@ async function issuedRefundOf(transactionId: string): Promise<VoucherRefund | nu
   return voucher ? storedRefund(voucher.metadata, voucher.amount) : null;
 }
 
-function voucherKey(voucherType: PaymentVoucherType, transactionId: string, refund: VoucherRefund | null) {
+/** A voucher's idempotency key: one per payment and type, and per refund for refund vouchers. */
+export function voucherKey(voucherType: PaymentVoucherType, transactionId: string, refund: VoucherRefund | null = null) {
   return refund ? `${voucherType}:${transactionId}:${refund.refundId}` : `${voucherType}:${transactionId}`;
 }
 

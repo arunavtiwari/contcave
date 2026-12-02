@@ -29,8 +29,26 @@ export function downloadCustomCsv(
   saveCsv(filename, toCsv(headers, rows));
 }
 
-export function downloadCsv(filename: string, rows: Array<Record<string, unknown>>): void {
-  if (rows.length === 0) return;
-  const headers = Object.keys(rows[0]);
-  downloadCustomCsv(filename, headers, rows.map((row) => headers.map((header) => row[header])));
+export type CsvSection = { title: string; headers: string[]; rows: Array<Array<unknown>> };
+
+/** Several tables in one CSV, each under its title row and separated by a blank line. */
+function toCsvSections(sections: CsvSection[]): string {
+    return sections.map((section) => [csvCell(section.title), toCsv(section.headers, section.rows)].join("\n")).join("\n\n");
+}
+
+export function downloadCsvSections(filename: string, sections: CsvSection[]): void {
+    if (typeof window === "undefined") return;
+    saveCsv(filename, toCsvSections(sections));
+}
+
+/** A list as CSV, with an optional notice line above the table (separated by a blank line). */
+export function recordsToCsv(rows: Array<Record<string, unknown>>, notice?: string | null): string {
+  const headers = rows.length ? Object.keys(rows[0]) : [];
+  const table = rows.length ? toCsv(headers, rows.map((row) => headers.map((header) => row[header]))) : "";
+  return notice ? [csvCell(notice), table].filter(Boolean).join("\n\n") : table;
+}
+
+export function downloadCsv(filename: string, rows: Array<Record<string, unknown>>, notice?: string | null): void {
+  if ((rows.length === 0 && !notice) || typeof window === "undefined") return;
+  saveCsv(filename, recordsToCsv(rows, notice));
 }

@@ -4,14 +4,16 @@ import { damageProofContentType } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
 import { createPrivateDocumentDownloadUrl } from "@/lib/storage/privateDocuments";
 import { can } from "@/lib/user/permissions";
+import { objectIdSchema } from "@/schemas/common";
 
 /** The studio's bill or quote behind a damage claim, for the studio owner and staff who review claims. */
 export async function GET(_request: Request, props: { params: Promise<{ chargeId?: string }> }) {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser?.id) return createErrorResponse("Authentication required", 401);
-    const { chargeId } = await props.params;
-    if (!chargeId || !/^[a-f\d]{24}$/i.test(chargeId)) return createErrorResponse("Invalid claim ID", 400);
+    const parsedId = objectIdSchema.safeParse((await props.params).chargeId);
+    if (!parsedId.success) return createErrorResponse("Invalid claim ID", 400);
+    const chargeId = parsedId.data;
 
     const charge = await prisma.additionalCharge.findUnique({
       where: { id: chargeId },

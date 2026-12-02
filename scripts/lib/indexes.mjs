@@ -44,7 +44,7 @@ const COLLECTIONS = {
   Amenities: [unique("name")],
   CustomAmenities: [index("userId")],
   Review: [unique("reservationId", "userId"), index("userId"), index("listingId"), index("reservationId")],
-  PaymentDetails: [unique("userId")],
+  PaymentDetails: [unique("userId"), index("panHash")],
   BillingDetails: [unique("userId", "gstin"), index("userId")],
   Transaction: [
     index("userId"),
@@ -80,6 +80,9 @@ const COLLECTIONS = {
   SellerSeriesCode: [unique("sellerKey"), unique("code")],
   DocumentSequence: [unique("series")],
   StudioRecovery: [unique("reservationId"), index("ownerId")],
+  RecoveryDeduction: [unique("recoveryId", "transactionId"), index("transactionId")],
+  PayoutCommissionCredit: [unique("invoiceId", "transactionId"), index("transactionId")],
+  PaymentRefund: [unique("refundId"), index("transactionId"), index("reservationId"), index("status", "documentedAt")],
   InvoiceIdempotencyLock: [unique("idempotencyKey")],
   PaymentVoucher: [
     unique("voucherNumber"),

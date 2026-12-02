@@ -24,8 +24,7 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
     return <EmptyState title="Payment link unavailable" subtitle="This extension payment link is invalid or expired." />;
   }
 
-  const txn = extension.transactions[0];
-  const needsRecipient = await PostBookingService.extensionNeedsRecipientAddress(extension);
+  const { needsRecipient, paymentSessionId } = await PostBookingService.extensionPaymentSession(extension);
   return (
     <PostBookingPaymentClient
       title="Session extension"
@@ -36,7 +35,7 @@ export default async function ExtensionPaymentPage({ params, searchParams }: Pro
         detail: `${extension.durationMinutes} min, ${extension.oldEndTime} to ${extension.requestedEndTime}`,
         amount: extension.extraAmount,
       }]}
-      paymentSessionId={txn?.cfPaymentSessionId}
+      paymentSessionId={paymentSessionId}
       mode={(process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox"}
       status={extension.status}
       recipient={needsRecipient

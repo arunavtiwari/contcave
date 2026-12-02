@@ -1,5 +1,6 @@
 import type { TransactionPurpose } from "@prisma/client";
 
+import { roundMoney as round2 } from "@/lib/money";
 import { amountBeforeGst } from "@/lib/pricing";
 
 export type FyGrossTransaction = {
@@ -10,8 +11,6 @@ export type FyGrossTransaction = {
   purpose: TransactionPurpose;
   metadata: unknown;
 };
-
-const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /** Damage charges make good a loss; they are not a supply, so they never count as booking value. */
 export function isDamageCharge(txn: Pick<FyGrossTransaction, "purpose" | "metadata">) {

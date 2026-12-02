@@ -1,5 +1,5 @@
-import { addHours } from "date-fns";
-
+import { isV2 } from "@/lib/invoice/flow";
+import { isAutoCompleteDue } from "@/lib/maintenance/autoCompleteDue";
 import { PostBookingService } from "@/lib/post-booking/service";
 import prisma from "@/lib/prismadb";
 import { ReservationService } from "@/lib/reservation/service";
@@ -15,15 +15,10 @@ export async function expireAdditionalCharges(limit = 200, chargeId?: string) {
 }
 
 /**
- * Completes bookings once they're over, which is what schedules the owner payout:
- * - checked-in sessions 2 hours after the end (room for extensions), and
- * - confirmed bookings nobody checked in (hosts who run everything on WhatsApp) right after the end.
- *
- * Un-checked-in bookings are only auto-completed if they ended in the last 48 hours, so switching this
- * on never sweeps up old bookings that may already have been settled by hand; those stay for admin.
+ * Completes bookings once they're over, which is what schedules the owner payout, including confirmed bookings nobody
+ * checked in (hosts who run everything on WhatsApp). When each is due is `isAutoCompleteDue`. Most recent first, so
+ * old legacy bookings left for admin never crowd out ones that are due.
  */
-const UNCHECKED_AUTO_COMPLETE_WINDOW_HOURS = 48;
-
 export async function autoCompleteEndedReservations(limit = 200, reservationId?: string) {
   const now = new Date();
   const reservations = await prisma.reservation.findMany({
@@ -36,17 +31,19 @@ export async function autoCompleteEndedReservations(limit = 200, reservationId?:
         { status: "CONFIRMED", OR: [{ checkedInAt: null }, { checkedInAt: { isSet: false } }] },
       ],
     },
-    select: { id: true, status: true, startDate: true, endTime: true },
+    select: { id: true, status: true, startDate: true, endTime: true, invoiceFlow: true },
+    orderBy: { startDate: "desc" },
     take: limit,
   });
 
   const results: Array<{ id: string; status: "completed" | "skipped" | "failed"; error?: string }> = [];
   for (const reservation of reservations) {
-    const endAt = parseReservationEndTimeForDate(reservation.startDate, reservation.endTime);
-    const checkedIn = reservation.status === "CHECKED_IN";
-    const dueAt = endAt && (checkedIn ? addHours(endAt, 2) : endAt);
-    const tooOld = !checkedIn && endAt && addHours(endAt, UNCHECKED_AUTO_COMPLETE_WINDOW_HOURS).getTime() < now.getTime();
-    if (!dueAt || dueAt.getTime() > now.getTime() || tooOld) {
+    const due = isAutoCompleteDue({
+      endAt: parseReservationEndTimeForDate(reservation.startDate, reservation.endTime),
+      checkedIn: reservation.status === "CHECKED_IN",
+      v2: isV2(reservation),
+    }, now);
+    if (!due) {
       results.push({ id: reservation.id, status: "skipped" });
       continue;
     }

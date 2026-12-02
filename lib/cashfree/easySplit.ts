@@ -18,10 +18,21 @@ export type CreateOrderSplitInput = {
 };
 
 class CashfreeEasySplitAPIError extends Error {
-    constructor(message: string, public status: number, public responseContext?: Record<string, unknown>) {
+    constructor(message: string, public status: number, public responseContext?: Record<string, unknown>, public rejected = false) {
         super(`Cashfree Easy Split API Error: ${message}`);
         this.name = "CashfreeEasySplitAPIError";
     }
+}
+
+/** Cashfree answered and refused the split (a 4xx response), so no money moved; timeouts, network errors and 5xx leave the outcome unknown. */
+export const isSplitRejected = (error: unknown) => typeof error === "object" && error !== null && (error as Partial<CashfreeEasySplitAPIError>).rejected === true;
+
+/** Cashfree refused the split because the order is already split: an earlier send of the same payout went through. */
+export function isSplitAlreadyDone(error: unknown) {
+    if (!isSplitRejected(error)) return false;
+    const context = (error as Partial<CashfreeEasySplitAPIError>).responseContext ?? {};
+    const detail = [context.code, context.type, context.message].filter((part) => typeof part === "string").join(" ");
+    return /already/i.test(detail) && /split/i.test(detail);
 }
 
 export async function createOrderSplit(input: CreateOrderSplitInput): Promise<void> {
@@ -82,7 +93,7 @@ export async function createOrderSplit(input: CreateOrderSplitInput): Promise<vo
                 if (message) errorMessage = String(message);
             }
 
-            throw new CashfreeEasySplitAPIError(errorMessage, status, responseContext);
+            throw new CashfreeEasySplitAPIError(errorMessage, status, responseContext, Boolean(error.response) && status >= 400 && status < 500);
         }
 
         throw error;

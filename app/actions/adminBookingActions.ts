@@ -19,7 +19,7 @@ import {
   ownerGstStatus,
   pageOwnerGroups,
 } from "@/lib/admin/financeOwnerGroups";
-import { financeDocumentRegister } from "@/lib/admin/financeRegister";
+import { countGenerationFailures, findGenerationFailures, type GenerationFailure } from "@/lib/admin/generationFailures";
 import { requirePermission } from "@/lib/admin/guard";
 import {
   createOfflineBooking,
@@ -35,16 +35,18 @@ import { OWNER_MONTHLY_INVOICE_TYPES } from "@/lib/invoice/monthlyOwnerScope";
 import { getCurrentMonthToDatePeriod, getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { type PayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
+import { isDamageCharge } from "@/lib/payout/fyGross";
 import { PayoutService } from "@/lib/payout/service";
 import { hasValidGST } from "@/lib/payout/utils";
 import { PostBookingService } from "@/lib/post-booking/service";
 import prisma from "@/lib/prismadb";
+import { RefundService } from "@/lib/refund/service";
 import { CancellationService } from "@/lib/reservation/cancellation";
 import { canCancel, type CancellationKind } from "@/lib/reservation/cancellationPolicy";
 import { rolesWith } from "@/lib/user/permissions";
 import { objectIdSchema } from "@/schemas/common";
 import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
-import { adminCancelBookingSchema, adminRefundBookingSchema } from "@/schemas/reservation";
+import { adminCancelBookingSchema, adminRefundBookingSchema, manualRefundFrom } from "@/schemas/reservation";
 
 type AdminGstModel = "GST_STUDIO_AGENT" | "NON_GST_PRINCIPAL" | "UNKNOWN";
 
@@ -85,6 +87,8 @@ export type AdminBookingDetail = {
   /** V2 bookings: the cancellations ContCave can make now, and whether money can still be refunded. */
   cancellationKinds: CancellationKind[];
   canRefund: boolean;
+  /** On the new invoicing flow: the legacy payout model and PAN entity don't apply. */
+  v2: boolean;
   refundAmount: number | null;
   recovery: { amount: number; recoveredAmount: number } | null;
 };
@@ -127,7 +131,9 @@ export type AdminBookingRow = {
 
 export type AdminDocumentRow = {
   id: string;
-  kind: "invoice" | "voucher";
+  kind: GenerationFailure["kind"];
+  /** Failures tab: the email failed, or the document was never generated. */
+  problem?: "delivery" | "generation";
   number: string;
   documentType: InvoiceDocumentType | PaymentVoucherType;
   status: InvoiceStatus | PaymentVoucherStatus;
@@ -169,6 +175,7 @@ export type AdminPayoutRow = {
   payoutDoneAt?: string | null;
   status: TransactionStatus;
   breakdown: PayoutBreakdown | null;
+  v2: boolean;
 };
 
 export type AdminAuditRow = {
@@ -244,8 +251,9 @@ const LIVE_RESERVATION = { is: { markedForDeletion: { not: true } } } satisfies 
 const visibleVoucherWhere: Prisma.PaymentVoucherWhereInput = {
   OR: [{ reservationId: null }, { reservation: LIVE_RESERVATION }],
 };
+/** Delivery failures with a stored PDF; a document without one is listed once, as a generation failure. */
 const failedVoucherWhere: Prisma.PaymentVoucherWhereInput = {
-  AND: [visibleVoucherWhere, { status: { in: [...FAILED_DELIVERY_STATUSES] } }],
+  AND: [visibleVoucherWhere, { status: { in: [...FAILED_DELIVERY_STATUSES] } }, { voucherUrl: { not: "" } }],
 };
 
 const ownerInvoiceWhere: Prisma.InvoiceWhereInput = {
@@ -255,6 +263,7 @@ const failedInvoiceWhere: Prisma.InvoiceWhereInput = {
   AND: [
     { OR: [{ status: { in: [...FAILED_DELIVERY_STATUSES] } }, { emailError: { not: null } }] },
     { OR: [ownerInvoiceWhere, { reservation: LIVE_RESERVATION }] },
+    { invoiceUrl: { not: "" } },
   ],
 };
 
@@ -325,6 +334,10 @@ function voucherDocument(voucher: Prisma.PaymentVoucherGetPayload<{ select: type
   };
 }
 
+function generationFailureRow(failure: GenerationFailure): AdminDocumentRow {
+  return { ...failure, status: "GENERATED", issuedAt: null, emailSentAt: null, emailError: null, url: "", problem: "generation" };
+}
+
 const newestFirst = (a: AdminDocumentRow, b: AdminDocumentRow) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 
 async function findDocuments(tab: AdminBookingTab, skip: number, take: number): Promise<AdminDocumentRow[]> {
@@ -338,11 +351,13 @@ async function findDocuments(tab: AdminBookingTab, skip: number, take: number): 
   }
   if (tab !== "failures") return [];
   const window = skip + take;
-  const [invoices, vouchers] = await Promise.all([
+  const [invoices, vouchers, notGenerated] = await Promise.all([
     prisma.invoice.findMany({ where: failedInvoiceWhere, select: invoiceDocumentSelect, orderBy: documentOrder, take: window }),
     prisma.paymentVoucher.findMany({ where: failedVoucherWhere, select: voucherDocumentSelect, orderBy: documentOrder, take: window }),
+    findGenerationFailures(window),
   ]);
-  return [...invoices.map(invoiceDocument), ...vouchers.map(voucherDocument)].sort(newestFirst).slice(skip, window);
+  const delivery = [...invoices.map(invoiceDocument), ...vouchers.map(voucherDocument)].map((row) => ({ ...row, problem: "delivery" as const }));
+  return [...delivery, ...notGenerated.map(generationFailureRow)].sort(newestFirst).slice(skip, window);
 }
 
 const payoutWhere: Prisma.TransactionWhereInput = {
@@ -412,6 +427,7 @@ export async function getAdminBookingOperations(
     voucherTotal,
     failedInvoiceTotal,
     failedVoucherTotal,
+    notGeneratedTotal,
     payoutTotal,
     auditTotal,
     damageClaims,
@@ -456,6 +472,7 @@ export async function getAdminBookingOperations(
         reservation: {
           select: {
             bookingId: true,
+            invoiceFlow: true,
             listing: {
               select: {
                 title: true,
@@ -492,6 +509,7 @@ export async function getAdminBookingOperations(
     allows("vouchers") ? prisma.paymentVoucher.count({ where: visibleVoucherWhere }) : Promise.resolve(0),
     allows("failures") ? prisma.invoice.count({ where: failedInvoiceWhere }) : Promise.resolve(0),
     allows("failures") ? prisma.paymentVoucher.count({ where: failedVoucherWhere }) : Promise.resolve(0),
+    allows("failures") ? countGenerationFailures() : Promise.resolve(0),
     allows("payouts") ? prisma.transaction.count({ where: payoutWhere }) : Promise.resolve(0),
     allows("audit") ? prisma.auditLog.count({ where: auditWhere }) : Promise.resolve(0),
     tab === "damageClaims" ? findDamageClaims(skip, pageSize) : Promise.resolve([]),
@@ -526,6 +544,7 @@ export async function getAdminBookingOperations(
     payoutDoneAt: iso(txn.payoutDoneAt),
     status: txn.status,
     breakdown: transactionPayoutBreakdown(txn.metadata),
+    v2: Boolean(txn.reservation && isV2(txn.reservation)),
   }));
 
   const auditRows: AdminAuditRow[] = audits.map((audit) => ({
@@ -541,7 +560,7 @@ export async function getAdminBookingOperations(
     ownerInvoices: invoiceCounts.ownerInvoices,
     vouchers: voucherTotal,
     payouts: payoutTotal,
-    failures: failedInvoiceTotal + failedVoucherTotal,
+    failures: failedInvoiceTotal + failedVoucherTotal + notGeneratedTotal,
     audit: auditTotal,
     damageClaims: damageClaimTotal,
   };
@@ -675,13 +694,6 @@ export async function getFinanceBookingsCsv(params: { month?: unknown }) {
       paymentStatus: booking.paymentStatus,
     }))),
   };
-}
-
-export async function getFinanceRegisterCsv(params: { month?: unknown }) {
-  await requireFinanceView();
-  const month = resolveFinanceMonth(params.month, getCurrentMonthToDatePeriod().key);
-  const period = getPreviousMonthPeriod(referenceInFollowingMonth(month));
-  return { month, rows: await financeDocumentRegister(period) };
 }
 
 export const getAdminBookingDetailAction = createAction(
@@ -825,6 +837,7 @@ export const getAdminBookingDetailAction = createAction(
       totalCollected: payments.reduce((sum, payment) => sum + payment.amount, 0),
       cancellationKinds: (["CUSTOMER", "STUDIO", "MISREPRESENTATION"] as const).filter((kind) => reservation.status !== "PENDING_APPROVAL" && canCancel(reservation, kind)),
       canRefund: isV2(reservation) && payments.length > 0,
+      v2: isV2(reservation),
       refundAmount: reservation.refundAmount,
       recovery,
       vouchers: reservation.paymentVouchers.map((voucher) => ({
@@ -865,6 +878,29 @@ export const retryAdminInvoiceEmailAction = createAction(
   async ({ invoiceId }) => {
     const invoice = await InvoiceService.retryFailedInvoiceEmail(invoiceId);
     return { invoiceId: invoice.id, status: invoice.status };
+  }
+);
+
+/** Generates a document that failed to generate (Failures tab), then emails it like the automatic flow would. */
+export const retryDocumentGenerationAction = createAction(
+  z.object({ kind: z.enum(["invoice", "voucher", "booking", "payment", "refund"]), id: objectIdSchema }),
+  { requireAuth: true, allowedRoles: rolesWith("bookings.manage") },
+  async ({ kind, id }) => {
+    if (kind === "invoice") await InvoiceService.retryFailedInvoiceEmail(id);
+    else if (kind === "voucher") await PaymentVoucherService.retryVoucherEmail(id);
+    else if (kind === "refund") {
+      if (!(await RefundService.retryRefundDocuments(id))) throw new UserFacingError("The refund's document couldn't be generated yet");
+    } else if (kind === "booking") {
+      const results = await InvoiceService.issueBookingEndInvoices(id);
+      const failed = results.find((result) => !result.ok);
+      if (results.length === 0 || failed) throw new UserFacingError(failed?.error || "No invoice could be issued for this booking");
+    } else {
+      const payment = await prisma.transaction.findUnique({ where: { id }, select: { purpose: true, metadata: true } });
+      if (!payment) throw new UserFacingError("Payment not found", 404);
+      await (isDamageCharge(payment) ? PaymentVoucherService.sendDamageReceiptForTransaction(id) : PaymentVoucherService.sendReceiptForTransaction(id));
+    }
+    revalidatePath("/admin/dashboard/bookings");
+    return { kind, id };
   }
 );
 
@@ -939,12 +975,13 @@ export const getAdminCancellationQuoteAction = createAction(
 export const adminCancelBookingAction = createAction(
   adminCancelBookingSchema,
   bookingManagers,
-  async ({ reservationId, kind, recoveryAmount, recoveryReason }, { user }) => {
+  async ({ reservationId, kind, recoveryAmount, recoveryReason, ...manual }, { user }) => {
     const result = await CancellationService.cancel({
       reservationId,
       kind,
       actor: { id: user.id, staff: true },
       recovery: recoveryAmount ? { amount: recoveryAmount, reason: recoveryReason ?? "" } : undefined,
+      manualRefund: manualRefundFrom(manual),
     });
     revalidatePath("/admin/dashboard/bookings");
     return result;
@@ -960,8 +997,8 @@ export const getAdminRefundQuoteAction = createAction(
 export const adminRefundBookingAction = createAction(
   adminRefundBookingSchema,
   bookingManagers,
-  async ({ reservationId, amount, reason }, { user }) => {
-    const result = await CancellationService.refund({ reservationId, amount, reason, actorId: user.id });
+  async ({ reservationId, amount, reason, idempotencyKey, ...manual }, { user }) => {
+    const result = await CancellationService.refund({ reservationId, amount, reason, actorId: user.id, idempotencyKey, manualRefund: manualRefundFrom(manual) });
     revalidatePath("/admin/dashboard/bookings");
     return result;
   }

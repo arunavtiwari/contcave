@@ -2,11 +2,13 @@ import 'server-only';
 
 import { PrismaClient } from '@prisma/client';
 
+import { TRANSACTION_OPTIONS } from '@/lib/db/transactionOptions';
 import { invalidateAfterCommit, recordStudioWrite, shouldInvalidateStudios } from '@/lib/listing/studioCacheInvalidation';
 
 function createClient(): PrismaClient {
     const base = new PrismaClient({
         log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+        transactionOptions: TRANSACTION_OPTIONS,
     });
 
     const withInvalidation = base.$extends({

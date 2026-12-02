@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PaymentDetails, Prisma } from '@prisma/client';
 
+import { ownerGstinStateCode } from "@/lib/payout/paymentForm";
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
 
@@ -14,9 +15,12 @@ interface PaymentDetailsData {
     companyName?: string | null;
     companyAddress?: string | null;
     gstin?: string | null;
+    pan?: string | null;
+    panIV?: string | null;
     cashfreeVendorId?: string;
     accountNumberIV?: string;
-    gstinIV?: string;
+    gstinIV?: string | null;
+    gstinStateCode?: string | null;
     ifscCodeIV?: string;
     vendorIdIV?: string;
     encryptionVersion?: string;
@@ -31,6 +35,7 @@ export interface UpsertPaymentDetailsInput {
     companyName?: string | null;
     companyAddress?: string | null;
     gstin?: string | null;
+    pan?: string | null;
     cashfreeVendorId?: string;
 }
 
@@ -45,6 +50,7 @@ export interface SanitizedPaymentDetails {
     companyName?: string | null;
     companyAddress?: string | null;
     gstin?: string | null;
+    pan?: string | null;
     cashfreeVendorId?: string | null;
     createdAt: string;
     updatedAt: string;
@@ -58,10 +64,11 @@ export interface PaymentDetailsResponse {
 
 const maskGstin = (value: string) => encryptionService.mask(value, 4);
 
-export interface DecryptedPaymentDetails extends Omit<PaymentDetails, 'accountNumber' | 'ifscCode' | 'gstin' | 'cashfreeVendorId'> {
+export interface DecryptedPaymentDetails extends Omit<PaymentDetails, 'accountNumber' | 'ifscCode' | 'gstin' | 'pan' | 'cashfreeVendorId'> {
     accountNumber: string;
     ifscCode: string;
     gstin: string | null;
+    pan: string | null;
     cashfreeVendorId: string | null;
 }
 
@@ -91,6 +98,18 @@ export function decryptOwnerGstProfile(details: OwnerGstFields | null | undefine
         }
     }
     return { companyName: details.companyName, companyAddress: details.companyAddress, gstin };
+}
+
+/** A non-GST owner's PAN alone, so lists that need only the PAN pay for one decryption. */
+function decryptOwnerPan(details: Pick<PaymentDetails, 'pan' | 'panIV'> | null | undefined): string | null {
+    if (!details?.pan) return null;
+    if (!details.panIV) return details.pan;
+    try {
+        return encryptionService.decrypt({ encrypted: details.pan, iv: details.panIV });
+    } catch (error) {
+        console.error('Failed to decrypt PAN:', error);
+        return null;
+    }
 }
 
 export function decryptOwnerPaymentDetails(paymentDetails: PaymentDetails | null | undefined): DecryptedPaymentDetails | null {
@@ -130,6 +149,8 @@ export function decryptPaymentDetailsInternal(paymentDetails: PaymentDetails): D
         }
     }
 
+    const pan = decryptOwnerPan(paymentDetails);
+
     let ifscCode = paymentDetails.ifscCode;
     if (paymentDetails.ifscCode && paymentDetails.ifscCodeIV) {
         try {
@@ -161,6 +182,7 @@ export function decryptPaymentDetailsInternal(paymentDetails: PaymentDetails): D
         accountNumber,
         ifscCode,
         gstin,
+        pan,
         cashfreeVendorId,
     };
 }
@@ -181,6 +203,7 @@ export function decryptAndSanitizePaymentDetails(paymentDetails: PaymentDetails)
         companyName: decrypted.companyName,
         companyAddress: decrypted.companyAddress,
         gstin: decrypted.gstin ? maskGstin(decrypted.gstin) : null,
+        pan: decrypted.pan ? maskGstin(decrypted.pan) : null,
         cashfreeVendorId: decrypted.cashfreeVendorId ? encryptionService.mask(decrypted.cashfreeVendorId) : null,
         createdAt: decrypted.createdAt.toISOString(),
         updatedAt: decrypted.updatedAt.toISOString(),
@@ -220,6 +243,12 @@ async function upsertPaymentDetails(data: PaymentDetailsData): Promise<PaymentDe
         if (data.gstin !== undefined) {
             commonData.gstin = data.gstin;
             commonData.gstinIV = data.gstinIV ?? null;
+            commonData.gstinStateCode = data.gstinStateCode ?? null;
+        }
+
+        if (data.pan !== undefined) {
+            commonData.pan = data.pan;
+            commonData.panIV = data.panIV ?? null;
         }
 
         if (data.cashfreeVendorId !== undefined) {
@@ -260,6 +289,9 @@ async function upsertPaymentDetails(data: PaymentDetailsData): Promise<PaymentDe
                 companyAddress: data.companyAddress ?? null,
                 gstin: data.gstin ?? null,
                 gstinIV: data.gstinIV ?? null,
+                gstinStateCode: data.gstinStateCode ?? null,
+                pan: data.pan ?? null,
+                panIV: data.panIV ?? null,
                 cashfreeVendorId: data.cashfreeVendorId ?? null,
                 vendorIdIV: data.vendorIdIV ?? null,
                 encryptionVersion: data.encryptionVersion ?? 'v1',
@@ -289,9 +321,18 @@ export async function getPaymentDetailsSafe(userId: string): Promise<PaymentDeta
     }
 }
 
+/** Encrypts an optional tax identifier (GSTIN, PAN): undefined or a masked value keeps what is stored, empty clears it. */
+function encryptOptionalId(value: string | null | undefined): { value: string | null; iv: string | null } | undefined {
+    if (value === undefined || (value !== null && value.includes('*'))) return undefined;
+    const normalized = value?.trim().toUpperCase();
+    if (!normalized) return { value: null, iv: null };
+    const result = encryptionService.encrypt(normalized);
+    return { value: result.encrypted, iv: result.iv };
+}
+
 export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput): Promise<PaymentDetailsResponse> {
     try {
-        const { accountNumber, ifscCode, gstin, cashfreeVendorId, ...rest } = input;
+        const { accountNumber, ifscCode, gstin, pan, cashfreeVendorId, ...rest } = input;
 
         let encryptedAccountNumber = undefined;
         let accountNumberIV = undefined;
@@ -309,22 +350,8 @@ export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput)
             ifscCodeIV = result.iv;
         }
 
-        let encryptedGstin: string | null | undefined = undefined;
-        let gstinIV: string | null | undefined = undefined;
-        if (gstin !== undefined && gstin !== null && !String(gstin).includes('*')) {
-            const normalizedGstin = String(gstin).trim().toUpperCase();
-            if (normalizedGstin) {
-                const result = encryptionService.encrypt(normalizedGstin);
-                encryptedGstin = result.encrypted;
-                gstinIV = result.iv;
-            } else {
-                encryptedGstin = null;
-                gstinIV = null;
-            }
-        } else if (gstin === null) {
-            encryptedGstin = null;
-            gstinIV = null;
-        }
+        const encryptedGstin = encryptOptionalId(gstin);
+        const encryptedPan = encryptOptionalId(pan);
 
         let encryptedVendorId = undefined;
         let vendorIdIV = undefined;
@@ -345,10 +372,8 @@ export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput)
                 accountNumber: encryptedAccountNumber,
                 accountNumberIV: accountNumberIV
             } : {}),
-            ...(gstin !== undefined ? {
-                gstin: encryptedGstin,
-                gstinIV: gstinIV
-            } : {}),
+            ...(encryptedGstin ? { gstin: encryptedGstin.value, gstinIV: encryptedGstin.iv, gstinStateCode: ownerGstinStateCode(gstin) } : {}),
+            ...(encryptedPan ? { pan: encryptedPan.value, panIV: encryptedPan.iv } : {}),
             ...(encryptedVendorId ? {
                 cashfreeVendorId: encryptedVendorId,
                 vendorIdIV: vendorIdIV

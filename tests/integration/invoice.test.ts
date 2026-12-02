@@ -7,6 +7,7 @@ import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
+import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
 const createdChargeIds: string[] = [];
@@ -119,7 +120,7 @@ async function createInvoiceFixture(params: {
     data: {
       userId: customer.id,
       companyName: `QA Customer Pvt Ltd ${params.suffix}`,
-      gstin: "29ABCDE1234F1Z5",
+      gstin: validGstin("29", "ABCDE1234F"),
       billingAddress: "QA Billing Address, Bengaluru, Karnataka",
       isDefault: true,
     },
@@ -135,7 +136,7 @@ async function createInvoiceFixture(params: {
         accountNumber: "1234567890",
         ifscCode: "HDFC0001234",
         companyName: `QA GST Studio LLP ${params.suffix}`,
-        gstin: "29ABCDE1234F1Z5",
+        gstin: validGstin("29", "ABCDE1234F"),
         cashfreeVendorId: `qa_invoice_vendor_${params.suffix}`,
       },
     });

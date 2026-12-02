@@ -85,7 +85,7 @@ function PayoutRow({ payout, canManage, onMarkPaid }: { payout: AdminPayoutRow; 
         <TableRow id={detailsId} className="hover:bg-transparent">
           <TableCell colSpan={COLUMN_COUNT} className="bg-neutral-50 p-3">
             <div className="sticky left-3 w-[calc(100vw-3.5rem)] md:w-[calc(100vw-19rem)]">
-              <PayoutBreakdownTable breakdown={breakdown} />
+              <PayoutBreakdownTable breakdown={breakdown} v2={payout.v2} />
             </div>
           </TableCell>
         </TableRow>

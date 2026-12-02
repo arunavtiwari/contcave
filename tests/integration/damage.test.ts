@@ -1,24 +1,17 @@
 import crypto from "node:crypto";
 
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-import { InvoiceService } from "@/lib/invoice/service";
+import { getCurrentMonthToDatePeriod, InvoiceService } from "@/lib/invoice/service";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { damageProofFolder } from "@/lib/post-booking/damageClaim";
 import { PostBookingService } from "@/lib/post-booking/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
+import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
-vi.mock("@/lib/cashfree/cashfree", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/cashfree/cashfree")>()),
-  cfCreateOrder: vi.fn(async (input: { transaction_id: string }) => ({
-    order_id: `qa_damage_order_${input.transaction_id}`,
-    payment_session_id: `qa_damage_session_${input.transaction_id}`,
-  })),
-}));
-
-const SELLER_GSTIN = "29ABCDE1234F1Z5";
+const SELLER_GSTIN = validGstin("29", "ABCDE1234F");
 const createdChargeIds: string[] = [];
 
 afterAll(async () => {
@@ -179,16 +172,13 @@ describe("V2 damage claims", () => {
     expect(invoices[0].transactionIds).toEqual([base.id]);
     expect(invoices[0].totalAmount).toBe(1180);
 
-    const monthly = await InvoiceService.ensureMonthlyOwnerInvoice({
-      ownerId: owner.id,
-      periodStart: new Date("2026-06-30T18:30:00.000Z"),
-      periodEnd: new Date("2026-07-31T18:20:00.000Z"),
-      documentType: "OWNER_MONTHLY_COMMISSION_INVOICE",
-    });
-    expect(monthly).not.toBeNull();
-    trackCreated("invoice", monthly!.invoice.id);
-    expect(monthly!.invoice.amount).toBe(120);
-    expect(monthly!.invoice.igstAmount).toBe(21.6);
+    const month = getCurrentMonthToDatePeriod();
+    await InvoiceService.processMonthlyOwnerInvoices({ periodStart: month.start, periodEnd: month.end, sendEmails: false, ownerIds: [owner.id] });
+    const monthly = await prisma.invoice.findMany({ where: { userId: owner.id, invoiceFlow: "V2", recipientType: "OWNER" } });
+    monthly.forEach((document) => trackCreated("invoice", document.id));
+    expect(monthly).toHaveLength(1);
+    expect(monthly[0]).toMatchObject({ documentType: "OWNER_MONTHLY_COMMISSION_INVOICE", amount: 120, igstAmount: 21.6 });
+    expect(monthly[0].commissionLines.map((line) => line.transactionId)).toEqual([base.id]);
   });
 
   it("an admin rejection closes the claim with its reason and no payment link", async () => {

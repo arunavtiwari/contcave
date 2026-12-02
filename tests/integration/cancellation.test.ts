@@ -2,23 +2,20 @@ import crypto from "node:crypto";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ARKANET_VENTURES_GST } from "@/constants/gst";
 import { cfCreateRefund } from "@/lib/cashfree/cashfree";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { reserveRecoveries } from "@/lib/payout/recovery";
+import { deductRecoveries, releaseRecoveries } from "@/lib/payout/recovery";
 import { CancellationService } from "@/lib/reservation/cancellation";
 import { ReservationService } from "@/lib/reservation/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
+import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
-vi.mock("@/lib/cashfree/cashfree", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/cashfree/cashfree")>()),
-  cfCreateRefund: vi.fn(async (input: { refund_id: string; refund_amount: number }) => ({ ...input, status: "SUCCESS" })),
-}));
-
 const refundCalls = vi.mocked(cfCreateRefund);
-const STUDIO_GSTIN = "29ABCCA1234F1Z5";
+const STUDIO_GSTIN = validGstin("29", "ABCCA1234F");
 const HOUR = 60 * 60 * 1000;
 const reservationIds: string[] = [];
 const ownerIds: string[] = [];
@@ -26,6 +23,9 @@ const ownerIds: string[] = [];
 beforeEach(() => refundCalls.mockClear());
 
 afterAll(async () => {
+  const recoveries = await prisma.studioRecovery.findMany({ where: { reservationId: { in: reservationIds } }, select: { id: true } });
+  await prisma.recoveryDeduction.deleteMany({ where: { recoveryId: { in: recoveries.map((recovery) => recovery.id) } } });
+  await prisma.paymentRefund.deleteMany({ where: { reservationId: { in: reservationIds } } });
   await prisma.studioRecovery.deleteMany({ where: { reservationId: { in: reservationIds } } });
   await prisma.auditLog.deleteMany({ where: { resource: "Reservation", resourceId: { in: reservationIds } } });
   await prisma.reservationChatMessage.deleteMany({ where: { reservationId: { in: reservationIds } } });
@@ -110,7 +110,7 @@ async function booking(name: string, fixture: Fixture) {
       sellerType,
       ...(sellerType === "STUDIO"
         ? { sellerGstin: STUDIO_GSTIN, sellerLegalName: paymentDetails.companyName, sellerStateCode: "29" }
-        : { sellerGstin: "09ACGFA5238G1ZE", sellerLegalName: "Arkanet Ventures LLP", sellerStateCode: "09" }),
+        : { sellerGstin: ARKANET_VENTURES_GST.gstin, sellerLegalName: ARKANET_VENTURES_GST.companyName, sellerStateCode: ARKANET_VENTURES_GST.stateCode }),
     },
   });
   trackCreated("reservation", reservation.id);
@@ -159,7 +159,8 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(after.invoices).toHaveLength(0);
     expect(after.refunds).toHaveLength(1);
     expect(after.refunds[0]).toMatchObject({ amount: 2832, linkedVoucherId: receipt.id, gstAmount: 432, sellerGstin: STUDIO_GSTIN, status: "EMAIL_SENT" });
-    expect(refundCalls).toHaveBeenCalledWith(expect.objectContaining({ refund_amount: 2832, refund_id: `rf_cxl_${base.id}` }));
+    expect(refundCalls).toHaveBeenCalledWith(expect.objectContaining({ refund_amount: 2832, refund_id: expect.stringMatching(new RegExp(`^rf_cx[0-9a-f]{10}_${base.id}$`)) }));
+    expect(after.reservation.cancellationRefundDue).toBeNull();
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832, payoutDueAt: null });
   });
 
@@ -231,7 +232,7 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
   });
 
   it("misrepresentation after the invoice: credit note against it (pending reversal for a business), recovery deducted from the next payout", async () => {
-    const { owner, reservation, base } = await booking("misrep", { status: "COMPLETED", startsInHours: -5, businessGstin: "27AAACB1234C1Z5" });
+    const { owner, reservation, base } = await booking("misrep", { status: "COMPLETED", startsInHours: -5, businessGstin: validGstin("27", "AAACB1234C") });
     await InvoiceService.issueBookingEndInvoices(reservation.id);
     const [invoice] = (await documents(reservation.id)).invoices;
     expect(invoice).toMatchObject({ documentType: "CUSTOMER_STUDIO_TAX_INVOICE", totalAmount: 2832 });
@@ -260,11 +261,13 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(creditNote?.invoiceNumber).toMatch(/^CN[0-9A-Z]{4}-\d{4}-\d{3,}$/);
     expect(await prisma.studioRecovery.findUnique({ where: { reservationId: reservation.id } })).toMatchObject({ amount: 1000, recoveredAmount: 0 });
 
-    const first = await reserveRecoveries(owner.id, 600);
-    expect(first).toMatchObject({ total: 600 });
-    const second = await reserveRecoveries(owner.id, 2000);
-    expect(second.total).toBe(400);
-    await second.release();
+    const otherPayment = crypto.randomBytes(12).toString("hex");
+    const first = await prisma.$transaction((tx) => deductRecoveries(tx, { ownerId: owner.id, transactionId: base.id, payout: 600 }));
+    expect(first).toMatchObject({ total: 600, net: 0 });
+    expect(await prisma.$transaction((tx) => deductRecoveries(tx, { ownerId: owner.id, transactionId: base.id, payout: 600 }))).toMatchObject({ total: 600 });
+    const second = await prisma.$transaction((tx) => deductRecoveries(tx, { ownerId: owner.id, transactionId: otherPayment, payout: 2000 }));
+    expect(second).toMatchObject({ total: 400, net: 1600 });
+    await prisma.$transaction((tx) => releaseRecoveries(tx, otherPayment));
     expect(await prisma.studioRecovery.findUnique({ where: { reservationId: reservation.id } })).toMatchObject({ recoveredAmount: 600 });
   });
 
@@ -274,6 +277,62 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect((await CancellationService.quote(reservation.id, "CUSTOMER", { id: customer.id, staff: false })).blockedReason).toMatch(/already been paid/);
     await expect(CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).rejects.toThrow(/already been paid/);
     expect((await documents(reservation.id)).reservation.status).toBe("CONFIRMED");
+  });
+
+  it("a refund Cashfree refuses after another payment was refunded keeps the cancellation, and the sweep refunds the rest under the same key", async () => {
+    const { customer, reservation, base } = await booking("partly-refunded", { startsInHours: 100 });
+    const extension = await prisma.transaction.create({
+      data: {
+        userId: customer.id, listingId: reservation.listingId, reservationId: reservation.id, bookingId: reservation.bookingId,
+        amount: 708, status: "SUCCESS", purpose: "EXTENSION", cfOrderId: `qa_cancel_order_ext_${reservation.id}`, gstOwnedBy: "STUDIO", metadata: {},
+      },
+    });
+    trackCreated("transaction", extension.id);
+    refundCalls.mockImplementation(async (input) => {
+      if (input.refund_id.endsWith(base.id)) throw Object.assign(new Error("Cashfree Refund API Error: insufficient balance"), { rejected: true });
+      return { ...input, status: "SUCCESS" };
+    });
+    try {
+      expect(await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).toMatchObject({ status: "REFUNDED", refund: 708 });
+    } finally {
+      refundCalls.mockImplementation(async (input) => ({ ...input, status: "SUCCESS" }));
+    }
+    const [extensionRefundId, baseRefundId] = refundCalls.mock.calls.map(([input]) => input.refund_id);
+    expect(extensionRefundId).toMatch(new RegExp(`^rf_cx[0-9a-f]{10}_${extension.id}$`));
+    expect(baseRefundId.slice(0, 15)).toBe(extensionRefundId.slice(0, 15));
+    expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toMatchObject({ status: "REFUNDED", cancellationRefundDue: 3540, refundAmount: 708 });
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: null });
+
+    expect(await CancellationService.finishCancellationRefunds()).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
+    const later = new Date(Date.now() + 6 * 60 * 1000);
+    expect(await CancellationService.finishCancellationRefunds(50, later)).toContainEqual({ id: reservation.id, ok: true });
+    expect(refundCalls.mock.calls.at(-1)?.[0]).toMatchObject({ refund_amount: 2832, refund_id: `${baseRefundId.slice(0, 13)}r1_${base.id}` });
+    expect(await prisma.paymentRefund.findMany({ where: { transactionId: base.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
+      { refundId: baseRefundId, status: "FAILED" },
+      { refundId: `${baseRefundId.slice(0, 13)}r1_${base.id}`, status: "SUCCEEDED", attempt: 1 },
+    ]);
+    expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toMatchObject({ cancellationRefundDue: null, refundAmount: 3540 });
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832 });
+    expect(await CancellationService.finishCancellationRefunds(50, later)).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
+  });
+
+  it("a refused refund with nothing returned yet undoes the cancellation, and the next attempt uses a new refund key", async () => {
+    const { customer, reservation, base } = await booking("refused-cancel", { startsInHours: 100 });
+    refundCalls.mockRejectedValueOnce(Object.assign(new Error("Cashfree Refund API Error: insufficient balance"), { rejected: true }));
+    await expect(CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).rejects.toThrow(/insufficient balance/);
+    expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toMatchObject({ status: "CONFIRMED", cancelledAt: null, cancellationRefundDue: null });
+
+    await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } });
+    const [first, second] = refundCalls.mock.calls.map(([input]) => input.refund_id);
+    expect(second).not.toBe(first);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832 });
+  });
+
+  it("a goodwill refund after a no-show that leaves less than the 20% commission pays the studio nothing and never fails the payout run", async () => {
+    const { owner, customer, reservation, base } = await booking("noshow-goodwill", { startsInHours: -1 });
+    await ReservationService.markNoShow(reservation.id, owner.id);
+    await CancellationService.refund({ reservationId: reservation.id, amount: 2532, reason: "Studio was locked", actorId: customer.id, idempotencyKey: crypto.randomUUID() });
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ refundedAmount: 2532, payoutAmountToOwner: 0, payoutDueAt: null });
   });
 
   it("customer withdraws an unapproved request: one full refund voucher, booking cancelled", async () => {
@@ -303,7 +362,7 @@ describe("supplementary invoices and goodwill refunds", () => {
     expect(supplementary).toMatchObject({ documentType: "SUPPLEMENTARY_INVOICE", totalAmount: 708 });
     expect(supplementary.invoiceNumber).toMatch(/^SI[0-9A-Z]{4}-\d{4}-\d{3,}$/);
 
-    await CancellationService.refund({ reservationId: reservation.id, amount: 900, reason: "Air conditioning failed", actorId: customer.id });
+    await CancellationService.refund({ reservationId: reservation.id, amount: 900, reason: "Air conditioning failed", actorId: customer.id, idempotencyKey: crypto.randomUUID() });
     expect(refundCalls.mock.calls.map(([input]) => input.refund_amount)).toEqual([708, 192]);
     const creditNotes = await prisma.invoice.findMany({ where: { reservationId: reservation.id, documentType: "CREDIT_NOTE" }, orderBy: { totalAmount: "asc" } });
     expect(creditNotes.map((note) => [note.linkedInvoiceId, note.totalAmount, note.pendingRecipientReversal])).toEqual([
@@ -313,14 +372,14 @@ describe("supplementary invoices and goodwill refunds", () => {
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: 192 });
     expect((await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).refundAmount).toBe(900);
 
-    await expect(CancellationService.refund({ reservationId: reservation.id, amount: 2700, reason: "Too much", actorId: customer.id })).rejects.toThrow(/left to refund/);
+    await expect(CancellationService.refund({ reservationId: reservation.id, amount: 2700, reason: "Too much", actorId: customer.id, idempotencyKey: crypto.randomUUID() })).rejects.toThrow(/left to refund/);
     await prisma.additionalCharge.deleteMany({ where: { reservationId: reservation.id } });
   });
 
   it("a partial refund before the invoice is a refund voucher, and the final invoice bills only what is kept", async () => {
     const { customer, reservation, receipt } = await booking("partial-before", { status: "COMPLETED", startsInHours: -5 });
-    await CancellationService.refund({ reservationId: reservation.id, amount: 1180, reason: "Started an hour late", actorId: customer.id });
-    await CancellationService.refund({ reservationId: reservation.id, amount: 118, reason: "Props missing", actorId: customer.id });
+    await CancellationService.refund({ reservationId: reservation.id, amount: 1180, reason: "Started an hour late", actorId: customer.id, idempotencyKey: crypto.randomUUID() });
+    await CancellationService.refund({ reservationId: reservation.id, amount: 118, reason: "Props missing", actorId: customer.id, idempotencyKey: crypto.randomUUID() });
     const refunds = await prisma.paymentVoucher.findMany({ where: { reservationId: reservation.id, voucherType: "REFUND_VOUCHER" }, orderBy: { createdAt: "asc" } });
     expect(refunds.map((voucher) => [voucher.amount, voucher.linkedVoucherId])).toEqual([[1180, receipt.id], [118, receipt.id]]);
 

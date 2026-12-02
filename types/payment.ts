@@ -8,6 +8,7 @@ export interface PaymentProfile {
     companyName?: string;
     companyAddress?: string;
     gstin?: string;
+    pan?: string;
     turnoverAbove5Cr?: boolean;
     [key: string]: unknown;
 }

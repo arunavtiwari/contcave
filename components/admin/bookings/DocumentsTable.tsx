@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FiDownload, FiEye, FiRefreshCw } from "react-icons/fi";
 
 import type { AdminDocumentRow } from "@/app/actions/adminBookingActions";
-import { CompactPill, documentDelivery, documentTypeLabel, MutedDash } from "@/components/admin/bookings/shared";
+import { CompactPill, documentDelivery, MutedDash } from "@/components/admin/bookings/shared";
 import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import {
   EmptyTable,
@@ -15,6 +15,7 @@ import {
   TableSkeletonRows,
 } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
+import { documentTypeLabel } from "@/lib/admin/documentLabels";
 import { formatINR, formatISTDateTime } from "@/lib/utils";
 
 const COLUMNS = ["Document", "Type", "Recipient", "Issued", "Amount", "Delivery", "Actions"] as const;
@@ -38,7 +39,8 @@ function documentActions(document: AdminDocumentRow, canManage: boolean, onRetry
           { label: "Download PDF", icon: FiDownload, href: `${document.url}?download=1` },
         ]
       : []),
-    ...(canManage && !document.emailSentAt ? [{ label: "Retry email", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
+    ...(canManage && document.problem === "generation" && document.kind !== "refundPending" ? [{ label: "Generate again", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
+    ...(canManage && document.problem !== "generation" && !document.emailSentAt ? [{ label: "Retry email", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
   ];
 }
 

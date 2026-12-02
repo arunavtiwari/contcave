@@ -1,4 +1,10 @@
+import { vi } from "vitest";
+
+import { blockCashfreeHttp } from "../support/cashfree";
 import { getE2EConnectionEnv } from "../support/env";
+
+vi.mock("@/lib/cashfree/cashfree", async (importOriginal) => (await import("../support/cashfree")).mockCashfree(await importOriginal()));
+vi.mock("@/lib/cashfree/easySplit", async (importOriginal) => (await import("../support/cashfree")).mockEasySplit(await importOriginal()));
 
 const DISABLED_EFFECTS = [
   "E2E_DISABLE_EMAIL_SEND",
@@ -12,3 +18,4 @@ getE2EConnectionEnv();
 for (const flag of DISABLED_EFFECTS) process.env[flag] = "true";
 process.env.QSTASH_DEV = "false";
 delete process.env.QSTASH_TOKEN;
+blockCashfreeHttp();

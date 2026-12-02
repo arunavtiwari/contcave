@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { monthlyBillableReservationWhere, monthlyInvoiceTypeFor } from "@/lib/invoice/monthlyOwnerScope";
+import { commissionEventWhere, legacyMonthlyDocumentFor, monthlyBillableReservationWhere, monthlyInvoiceTypeFor } from "@/lib/invoice/monthlyOwnerScope";
 
 describe("monthly owner scope", () => {
     it("bills GST studios on the commission invoice and everyone else on a bill of supply", () => {
@@ -21,5 +21,22 @@ describe("monthly owner scope", () => {
             }],
             startDate: { gte: period.periodStart, lte: period.periodEnd },
         });
+    });
+});
+
+describe("V2 commission month (plan 8)", () => {
+    it("counts a booking in the month a customer tax invoice, supplementary invoice or credit note is issued, whatever its start date", () => {
+        const october = { periodStart: new Date("2026-09-30T18:30:00.000Z"), periodEnd: new Date("2026-10-31T18:29:59.999Z") };
+        expect(commissionEventWhere(october)).toEqual({
+            documentType: { in: ["CUSTOMER_STUDIO_TAX_INVOICE", "SUPPLEMENTARY_INVOICE", "CREDIT_NOTE"] },
+            recipientType: "CUSTOMER",
+            issuedAt: { gte: october.periodStart, lte: october.periodEnd },
+        });
+    });
+
+    it("keeps V2 GST-studio bookings off the legacy monthly documents and V2 non-GST bookings on the bill of supply", () => {
+        expect(legacyMonthlyDocumentFor({ gstOwnedBy: "STUDIO", reservation: { invoiceFlow: "V2", sellerType: "STUDIO" } })).toBeNull();
+        expect(legacyMonthlyDocumentFor({ gstOwnedBy: "ARKANET", reservation: { invoiceFlow: "V2", sellerType: "ARKANET" } })).toBe("OWNER_MONTHLY_BILL_OF_SUPPLY");
+        expect(legacyMonthlyDocumentFor({ gstOwnedBy: "STUDIO", reservation: { invoiceFlow: null, sellerType: null } })).toBe("OWNER_MONTHLY_COMMISSION_INVOICE");
     });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { computePayoutBreakdown } from "@/lib/payout/breakdown";
 import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner } from "@/lib/payout/ownerPayout";
 
-const registered = { companyName: "Studio LLP", gstin: "07ABCDE1234F1Z5", companyAddress: null };
+const registered = { companyName: "Studio LLP", gstin: "07ABCDE1234F1Z2", companyAddress: null };
 
 describe("payoutGstOwner", () => {
     it("keeps the GST status recorded when the payment was received, even if the owner registered later", () => {
@@ -30,7 +30,7 @@ describe("legacyPayoutFields", () => {
 
 describe("gstStudioPayoutFields", () => {
     it("records the net payout and its share of what the customer paid", () => {
-        const breakdown = computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin: "29ABCFA1234F1Z5", propertyStateCode: "29" });
+        const breakdown = computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin: "29ABCFA1234F1ZW", propertyStateCode: "29" });
         expect(gstStudioPayoutFields(breakdown, 2832)).toEqual({
             payoutAmountToOwner: 2477.76,
             payoutPercentToOwner: 87.49,

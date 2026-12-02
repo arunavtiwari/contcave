@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { FiCreditCard, FiUser } from "react-icons/fi";
+import { FiCalendar, FiCreditCard, FiUser } from "react-icons/fi";
 import { toast } from "sonner";
 
 import {
@@ -10,6 +10,7 @@ import {
   updateOwnerContactAction,
   updateOwnerPaymentDetailsAction,
 } from "@/app/actions/adminOwnerActions";
+import AnnualReturnsForm from "@/components/admin/AnnualReturnsForm";
 import CitySelect from "@/components/inputs/CitySelect";
 import Modal from "@/components/modals/Modal";
 import PaymentDetails from "@/components/profile/ManagePayments/PaymentDetails";
@@ -34,6 +35,7 @@ const toPaymentProfile = (owner: OwnerDetail): PaymentProfile | null =>
         companyName: owner.paymentDetails.companyName,
         companyAddress: owner.paymentDetails.companyAddress,
         gstin: owner.paymentDetails.gstin,
+        pan: owner.paymentDetails.pan,
         turnoverAbove5Cr: owner.paymentDetails.turnoverAbove5Cr,
       }
     : null;
@@ -175,6 +177,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
       <TabsList>
         <TabsTrigger value="contact" icon={FiUser}>Contact</TabsTrigger>
         <TabsTrigger value="payout" icon={FiCreditCard}>Payout</TabsTrigger>
+        {owner.paymentDetails?.gstin ? <TabsTrigger value="annualReturns" icon={FiCalendar}>Annual returns</TabsTrigger> : null}
       </TabsList>
       <TabsContent value="contact" className="w-full">
         <ContactForm key={owner.id} owner={owner} onSaved={refresh} />
@@ -182,6 +185,11 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
       <TabsContent value="payout" className="w-full">
         <PaymentDetails paymentDetails={paymentProfile} onSave={savePayout} showTurnoverSwitch />
       </TabsContent>
+      {owner.paymentDetails?.gstin ? (
+        <TabsContent value="annualReturns" className="w-full">
+          <AnnualReturnsForm ownerId={owner.id} />
+        </TabsContent>
+      ) : null}
     </Tabs>
   );
 

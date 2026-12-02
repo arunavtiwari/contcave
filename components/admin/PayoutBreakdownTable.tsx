@@ -49,24 +49,28 @@ function Row({
   );
 }
 
-/** What the customer pays, what is deducted, and what the studio receives, for one booking. */
-export default function PayoutBreakdownTable({ breakdown }: { breakdown: PayoutBreakdown }) {
+/** What the customer pays, what is deducted, and what the studio receives, for one booking. V2 bookings hide the legacy payout model and PAN entity. */
+export default function PayoutBreakdownTable({ breakdown, v2 = false }: { breakdown: PayoutBreakdown; v2?: boolean }) {
   const b = breakdown;
   const isB = b.model === "B_PRINCIPAL";
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-        <span>
-          Model: <span className="font-medium text-foreground">{PAYOUT_MODEL_LABELS[b.model]}</span>
-        </span>
+        {v2 ? null : (
+          <span>
+            Model: <span className="font-medium text-foreground">{PAYOUT_MODEL_LABELS[b.model]}</span>
+          </span>
+        )}
         <span>
           GST: <span className="font-medium text-foreground">{TAX_KIND_LABELS[b.taxKind]}</span>
           {b.taxKind !== "NONE" && b.supplierStateCode ? ` · supplier ${b.supplierStateCode} → property ${b.placeOfSupplyStateCode ?? "?"}` : ""}
         </span>
-        <span>
-          Entity: <span className="font-medium text-foreground">{panEntityLabel(b.panEntityType)}</span>
-        </span>
+        {v2 ? null : (
+          <span>
+            Entity: <span className="font-medium text-foreground">{panEntityLabel(b.panEntityType)}</span>
+          </span>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

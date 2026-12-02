@@ -9,12 +9,13 @@ export type Permission =
     | "bookings.view"
     | "bookings.manage"
     | "documents.view"
+    | "creditNotes.create"
     | "owners.manage"
     | "logs.view"
     | "users.manage"
     | "spot.manage";
 
-const FINANCE_PERMISSIONS: ReadonlySet<Permission> = new Set(["bookings.view", "documents.view"]);
+const FINANCE_PERMISSIONS: ReadonlySet<Permission> = new Set(["bookings.view", "documents.view", "creditNotes.create"]);
 
 export function can(role: UserRole | null | undefined, permission: Permission): boolean {
     if (role === UserRole.ADMIN) return true;

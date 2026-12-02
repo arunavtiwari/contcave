@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
+import { TRANSACTION_OPTIONS } from "../../lib/db/transactionOptions";
 import type { LatLng } from "../../lib/geo";
 import { toGeoPoint } from "../../lib/listing/location";
 import { getE2EConnectionEnv } from "./env";
@@ -10,7 +11,7 @@ import { readRunState, trackCreated } from "./run-state";
 
 const env = getE2EConnectionEnv();
 
-export const prisma = new PrismaClient();
+export const prisma = new PrismaClient({ transactionOptions: TRANSACTION_OPTIONS });
 
 const CONNAUGHT_PLACE: LatLng = [28.62868, 77.21905];
 

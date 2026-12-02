@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { REFUND_IDEMPOTENCY_KEY_PATTERN } from "@/lib/refund/records";
 import { objectIdSchema } from "@/schemas/common";
 
 export const updateReservationSchema = z.object({
@@ -69,12 +70,19 @@ export const cancelBookingSchema = z.object({
     kind: z.enum(["CUSTOMER", "STUDIO"]),
 });
 
+/** Offline payments are refunded outside Cashfree: staff record how the money went back and its reference. */
+export const manualRefundFields = {
+    manualRefundMode: z.string().trim().min(2, "Say how the money was returned").max(60).optional(),
+    manualRefundReference: z.string().trim().max(120).optional(),
+};
+
 /** Admin cancellation: any party's cancellation, or a misrepresented studio with the rebooking cost to recover. */
 export const adminCancelBookingSchema = z.object({
     reservationId: objectIdSchema,
     kind: z.enum(["CUSTOMER", "STUDIO", "MISREPRESENTATION"]),
     recoveryAmount: z.coerce.number().min(0).max(10_000_000).optional(),
     recoveryReason: z.string().trim().max(500).optional(),
+    ...manualRefundFields,
 }).refine((value) => !value.recoveryAmount || (value.kind === "MISREPRESENTATION" && (value.recoveryReason?.length ?? 0) >= 5), {
     message: "Describe the rebooking cost in a few words",
     path: ["recoveryReason"],
@@ -84,4 +92,11 @@ export const adminRefundBookingSchema = z.object({
     reservationId: objectIdSchema,
     amount: z.coerce.number().positive("Enter an amount").max(10_000_000),
     reason: z.string().trim().min(5, "Give a short reason").max(500),
+    /** Generated once when the refund dialog opens, so a double submit refunds once. */
+    idempotencyKey: z.string().regex(REFUND_IDEMPOTENCY_KEY_PATTERN, "Reopen the refund dialog and try again"),
+    ...manualRefundFields,
 });
+
+/** The manual refund details from an admin form, when given. */
+export const manualRefundFrom = (value: { manualRefundMode?: string; manualRefundReference?: string }) =>
+    value.manualRefundMode ? { mode: value.manualRefundMode, reference: value.manualRefundReference || null } : undefined;

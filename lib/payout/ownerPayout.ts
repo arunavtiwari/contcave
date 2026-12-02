@@ -19,7 +19,7 @@ export function payoutGstOwner(recorded: RecordedPayout | null, gstProfile: Owne
 
 const percentOf = (part: number, total: number) => Number(((part / total) * 100).toFixed(2));
 
-/** Legacy bookings and non-GST studios: 88% of the base value, plus the GST for a GST studio; nothing else is deducted. */
+/** Legacy (pre-V2) bookings only: 88% of the base value, plus the GST when the studio owned it; nothing else is deducted. V2 bookings use `principalPayoutFields` or `gstStudioPayoutFields`. */
 export function legacyPayoutFields(gstOwner: GstOwner, amount: number) {
     const baseAmount = amountBeforeGst(amount);
     const studioShareOfBase = baseAmount - baseAmount * (PLATFORM_COMMISSION_PERCENT / 100);

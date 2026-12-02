@@ -211,6 +211,9 @@ model User {
   verified_at        DateTime?
   aadhaar_last4      String?
 
+  /// GST studio owners: when they filed their annual return for a financial year; it can end the s.34(2) credit-note window before 30 November.
+  gstAnnualReturns GstAnnualReturn[]
+
   @@index([role, markedForDeletion])
   @@index([markedForDeletion, createdAt])
   @@index([is_verified, verification_stage])
@@ -281,6 +284,23 @@ type ListingDetailsStatus {
   confirmedAt DateTime?
   /// owner | ops
   confirmedBy String?
+}
+
+type GstAnnualReturn {
+  /// The registration (seller GSTIN) the return was filed for.
+  gstin         String
+  /// "2026-27"
+  financialYear String
+  /// End of the filing day in IST: credit notes issued up to this instant still carry GST.
+  filedAt       DateTime
+}
+
+/// V2 owner commission documents: commission billed (invoice) or credited (credit note) for one customer payment.
+type CommissionLine {
+  transactionId String @db.ObjectId
+  reservationId String @db.ObjectId
+  bookingId     String
+  commission    Float
 }
 
 /// A location the user chose for browsing studios (GPS or an entered place). Never set from IP.
@@ -459,6 +479,8 @@ model Reservation {
   rejectReason            String?
   /// V2 cancellations of confirmed bookings (customer, studio or misrepresentation).
   cancelledAt             DateTime?
+  /// The refund a V2 cancellation still owes after part of it went through; the invoice-retry sweep finishes it, and payouts wait for it.
+  cancellationRefundDue   Float?
   invoiceFlow             InvoiceFlow?
   sellerType              SellerType?
   sellerGstin             String?
@@ -588,12 +610,21 @@ model PaymentDetails {
   accountNumberIV   String?
   ifscCodeIV        String?
   gstinIV           String?
+  /// The GSTIN's 2-digit state code (public, not encrypted), written with the GSTIN, so state checks read no ciphertext.
+  gstinStateCode    String?
   vendorIdIV        String?
+  /// Non-GST owners: PAN collected at onboarding (plan 10), encrypted like the GSTIN. GST owners' PAN is read from the GSTIN.
+  pan               String?
+  panIV             String?
+  /// Keyed blind index of the PAN (HMAC-SHA256), so owners sharing a PAN can be grouped without decrypting.
+  panHash           String?
   encryptionVersion String?  @default("v1")
   turnoverAbove5Cr  Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation("UserPaymentDetails", fields: [userId], references: [id])
+
+  @@index([panHash])
 }
 
 model BillingDetails {
@@ -639,23 +670,27 @@ model Transaction {
   cfPaymentSessionId            String?
   cfWebhookPayload              Json?
   cfSignature                   String?
-  emailSentCustomer             Boolean   @default(false)
-  emailSentOwner                Boolean   @default(false)
-  emailSentFailed               Boolean   @default(false)
-  whatsappSentCustomer          Boolean   @default(false)
-  whatsappSentHost              Boolean   @default(false)
-  emailSentApprovalCustomer     Boolean   @default(false)
-  emailSentRejectionCustomer    Boolean   @default(false)
-  emailSentCancellationHost     Boolean   @default(false)
-  whatsappSentApprovalCustomer  Boolean   @default(false)
-  whatsappSentRejectionCustomer Boolean   @default(false)
-  whatsappSentCancellationHost  Boolean   @default(false)
+  emailSentCustomer             Boolean            @default(false)
+  emailSentOwner                Boolean            @default(false)
+  emailSentFailed               Boolean            @default(false)
+  whatsappSentCustomer          Boolean            @default(false)
+  whatsappSentHost              Boolean            @default(false)
+  emailSentApprovalCustomer     Boolean            @default(false)
+  emailSentRejectionCustomer    Boolean            @default(false)
+  emailSentCancellationHost     Boolean            @default(false)
+  whatsappSentApprovalCustomer  Boolean            @default(false)
+  whatsappSentRejectionCustomer Boolean            @default(false)
+  whatsappSentCancellationHost  Boolean            @default(false)
   vendorId                      String?
   payoutAmountToOwner           Float?
-  payoutPercentToOwner          Float?    @default(88)
+  payoutPercentToOwner          Float?             @default(88)
   payoutDueAt                   DateTime?
   payoutSplitAt                 DateTime?
   payoutDoneAt                  DateTime?
+  /// Set before the payout is sent (automatic split or manual), with its net amount fixed; refunds can't claim the payment while it is set.
+  payoutClaimedAt               DateTime?
+  payoutClaimNet                Float?
+  payoutClaimMethod             PayoutClaimMethod?
 
   // -------- GST Handling ----------
   gstOwnedBy          String? @default("STUDIO") // "STUDIO" or "ARKANET"
@@ -806,8 +841,21 @@ model Invoice {
   linkedInvoiceId          String?             @db.ObjectId
   /// Credit notes to a business customer: the tax reduction waits until the customer reverses its input credit (s.34(2) proviso).
   pendingRecipientReversal Boolean?
+  /// When Finance recorded that the business customer reversed its input credit; the credit note's tax reduction counts in this month.
+  reversalRecordedAt       DateTime?
+  /// The date the business customer says it reversed its input credit (start of that IST day); shown only, never used to pick the GSTR-1 month.
+  recipientReversedAt      DateTime?
   /// Credit notes issued after the s.34(2) time limit carry no GST.
   financialCreditNote      Boolean?
+  /// Owner monthly documents: V2 for commission invoices and commission credit notes on V2 bookings; unset for legacy ones.
+  invoiceFlow              InvoiceFlow?
+  /// V2 owner commission documents: the owner's GSTIN they are billed to (B2B).
+  recipientGstin           String?
+  commissionLines          CommissionLine[]
+  /// Commission credit notes: the commission and its GST the studio is still owed through its next payout (the payout already deducted it).
+  payoutCreditDue          Float?
+  /// What later payouts have added of `payoutCreditDue`.
+  payoutCreditPaid         Float?
   createdAt                DateTime            @default(now())
   updatedAt                DateTime            @updatedAt
 
@@ -869,6 +917,76 @@ model DocumentSequence {
 }
 
 /// Plan 12.8: the rebooking cost a studio bears for a misrepresented or inaccessible booking, deducted from its later payouts.
+/// What one payout added of one owner commission credit note; the credit note's payoutCreditPaid is the sum of these.
+model PayoutCommissionCredit {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId     String   @db.ObjectId
+  transactionId String   @db.ObjectId
+  amount        Float
+  createdAt     DateTime @default(now())
+
+  @@unique([invoiceId, transactionId])
+  @@index([transactionId])
+}
+
+/// What one payout repaid of one recovery; a recovery's recoveredAmount is the sum of its deductions.
+model RecoveryDeduction {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  recoveryId    String   @db.ObjectId
+  transactionId String   @db.ObjectId
+  amount        Float
+  createdAt     DateTime @default(now())
+
+  @@unique([recoveryId, transactionId])
+  @@index([transactionId])
+}
+
+/// One refund of one payment, recorded before Cashfree is asked (or recorded by hand for offline payments), so an unknown outcome is reconciled rather than retried blind and its refund voucher or credit note can be regenerated.
+model PaymentRefund {
+  id              String              @id @default(auto()) @map("_id") @db.ObjectId
+  refundId        String              @unique
+  /// Groups the payments refunded together: one credit note per invoice per refund key.
+  refundKey       String
+  transactionId   String              @db.ObjectId
+  reservationId   String              @db.ObjectId
+  amount          Float
+  note            String
+  method          RefundMethod
+  status          PaymentRefundStatus @default(PENDING)
+  manualMode      String?
+  manualReference String?
+  recordedById    String?             @db.ObjectId
+  /// Which try of this refund key on this payment: 0 first, then one more for each earlier try that failed, so a retry gets a fresh Cashfree refund id.
+  attempt         Int?
+  /// Set once its refund voucher or credit note exists.
+  documentedAt    DateTime?
+  documentError   String?
+  /// The credit note's idempotency key, fixed from the refunds first documented together, so a retry finds the same credit note.
+  creditNoteKey   String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([transactionId])
+  @@index([reservationId])
+  @@index([status, documentedAt])
+}
+
+enum RefundMethod {
+  CASHFREE
+  MANUAL
+}
+
+enum PaymentRefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum PayoutClaimMethod {
+  SPLIT
+  MANUAL
+}
+
 model StudioRecovery {
   id              String   @id @default(auto()) @map("_id") @db.ObjectId
   ownerId         String   @db.ObjectId

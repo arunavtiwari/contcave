@@ -5,14 +5,17 @@ import {
 } from "@prisma/client";
 
 import { ARKANET_VENTURES_GST, DEFAULT_SAC_CODE, GST_RATE, PLATFORM_COMMISSION_PERCENT, RENTING_SAC } from "@/constants/gst";
-import { GST_STATE_NAMES_BY_CODE } from "@/constants/gstStateCodes";
+import { GST_STATE_NAMES_BY_CODE, gstStateLabel } from "@/constants/gstStateCodes";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { escapeEmailHtml } from "@/lib/email/html";
 import { AttachmentInput, sendEmail } from "@/lib/email/mailer";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendCustomerPaymentInvoice } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
+import { roundMoney } from "@/lib/money";
 import { decryptOwnerGstProfile, type OwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
+import { transactionPayoutBreakdown } from "@/lib/payout/breakdown";
+import { CANCELLATION_COMMISSION } from "@/lib/payout/commission";
 import type { GstOwner } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
@@ -21,36 +24,41 @@ import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
-import { FINANCIAL_CREDIT_NOTE_NOTE, isFinancialCreditNote, RECIPIENT_REVERSAL_NOTE } from "./creditNote";
+import { getAnnualReturnFiledAt } from "./annualReturn";
+import { FINANCIAL_CREDIT_NOTE_NOTE, isFinancialCreditNote, RECIPIENT_REVERSAL_NOTE, recipientReversalProblem } from "./creditNote";
 import { customerBilling, customerParty, v2CustomerParty } from "./customerSnapshot";
 import { formatDocumentNumber } from "./documentNumber";
 import { CUSTOMER_INVOICE_TYPES, invoiceableTransactionWhere, invoiceCoveredTransactionIds, paymentLineLabel } from "./documentTypes";
-import { getFinancialYear } from "./financialYear";
+import { getFinancialYear, IST_TIME_ZONE } from "./financialYear";
 import { isV2 } from "./flow";
 import {
+  assertLegacyGstin,
   assertPropertyStateCode,
   assertValidGstin,
+  contcaveDocumentSeller,
   getArkanetParty,
   gstDocumentContext,
   inclusiveTaxFor,
   resolveDocumentSeller,
   supplierStatement,
 } from "./gstDocument";
+import { normalizeGstin } from "./gstin";
 import { inclusiveTaxBreakup } from "./inclusiveTaxBreakup";
+import { commissionAdjustments, type CommissionLineValue, commissionTargets, keptFeeBy, payoutCreditDue } from "./monthlyCommission";
 import {
+  commissionEventWhere,
+  legacyMonthlyDocumentFor,
   monthlyBillableReservationWhere,
-  monthlyInvoiceTypeFor,
   type MonthlyPeriod,
   OWNER_MONTHLY_INVOICE_TYPES,
   type OwnerMonthlyInvoiceType,
+  v2CommissionBookingWhere,
 } from "./monthlyOwnerScope";
 import { generateInvoicePDFBlob, InvoiceLineItem, InvoiceParty, InvoicePDFData, InvoiceTaxBreakup } from "./pdfBlob";
 import { reconcileLineItems } from "./reconcileLineItems";
 import { allocateDocumentNumber, isSellerSeriesCode } from "./sellerSeries";
-import { normalizeGstin } from "./sellerSnapshot";
-import { isIntraState } from "./taxHead";
+import { isIntraState, taxHeadFor } from "./taxHead";
 
-const IST_TIME_ZONE = "Asia/Kolkata";
 const MAX_RETRY_COUNT = 5;
 const DELIVERY_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
@@ -105,6 +113,31 @@ const monthlyTransactionInclude = {
 } satisfies Prisma.TransactionInclude;
 
 type MonthlyTransaction = Prisma.TransactionGetPayload<{ include: typeof monthlyTransactionInclude }>;
+
+/** V2 commission invoices and the commission credit notes against them. */
+const v2CommissionDocumentWhere = {
+  invoiceFlow: "V2",
+  recipientType: "OWNER",
+  documentType: { in: ["OWNER_MONTHLY_COMMISSION_INVOICE", "CREDIT_NOTE"] },
+} satisfies Prisma.InvoiceWhereInput;
+
+const commissionPaymentSelect = {
+  id: true,
+  createdAt: true,
+  reservationId: true,
+  bookingId: true,
+  amount: true,
+  refundedAmount: true,
+  status: true,
+  metadata: true,
+  reservation: { select: { bookingId: true, sellerGstin: true, sellerLegalName: true, sellerAddress: true } },
+} satisfies Prisma.TransactionSelect;
+
+/** The owner as billed for a payment's commission: the GST identity its booking recorded at the first payment. */
+function commissionRecipient(payment: Prisma.TransactionGetPayload<{ select: typeof commissionPaymentSelect }>, owner: MonthlyOwner): InvoiceParty {
+  const legalName = payment.reservation?.sellerLegalName || owner.name || "Studio owner";
+  return { name: legalName, legalName, address: payment.reservation?.sellerAddress || owner.location, gstin: assertValidGstin(payment.reservation?.sellerGstin, "Studio owner") };
+}
 
 function coveringInvoiceWhere(transactionId: string): Prisma.InvoiceWhereInput {
   return { OR: [{ transactionId }, { transactionIds: { has: transactionId } }] };
@@ -197,10 +230,6 @@ type MonthPeriod = {
 };
 
 const e2eAttachmentCache = new Map<string, AttachmentInput>();
-
-function roundMoney(value: number) {
-  return Number((Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2));
-}
 
 function calculateTaxBreakup(taxableValueInput: number, supplierGstinInput: string, posStateCode: string): InvoiceTaxBreakup {
   const taxableValue = roundMoney(taxableValueInput);
@@ -724,7 +753,7 @@ export class InvoiceService {
 
     const legacyStudioSeller = studioHasGst && !v2Seller;
     const studioPayment = legacyStudioSeller ? decryptOwnerGstProfile(owner.paymentDetails) : null;
-    const studioGstin = legacyStudioSeller ? assertValidGstin(studioPayment?.gstin, "Studio") : null;
+    const studioGstin = legacyStudioSeller ? assertLegacyGstin(studioPayment?.gstin, "Studio") : null;
     const supplierGstin = v2Seller?.gstin || studioGstin || assertValidGstin(ARKANET_VENTURES_GST.gstin, "ContCave");
     const intraState = gst ? isIntraState(gst.taxHead) : supplierGstin.slice(0, 2) === propertyStateCode;
     const taxBreakup = inclusiveTaxBreakup(totalAmount, intraState);
@@ -900,7 +929,9 @@ export class InvoiceService {
     const placeOfSupplyStateCode = invoice.placeOfSupplyStateCode ?? assertPropertyStateCode(reservation.listing.propertyStateCode);
     const gst = gstDocumentContext(seller, placeOfSupplyStateCode);
     const issuedAt = new Date();
-    const financial = isFinancialCreditNote(invoice.issuedAt ?? invoice.createdAt, issuedAt);
+    const invoiceDate = invoice.issuedAt ?? invoice.createdAt;
+    const annualReturnFiledAt = seller.type === "STUDIO" ? await getAnnualReturnFiledAt(seller.gstin, getFinancialYear(invoiceDate)) : null;
+    const financial = isFinancialCreditNote(invoiceDate, issuedAt, annualReturnFiledAt);
     const tax = financial ? zeroTaxBreakup(amount) : inclusiveTaxFor(amount, gst.taxHead);
     const financialYear = getFinancialYear(issuedAt);
     const lineItems = [applyTaxToLineItem({
@@ -995,6 +1026,21 @@ export class InvoiceService {
       ],
     };
     return (await renderAndStore(creditNote, pdfData)).invoice;
+  }
+
+  /** Records that a credit note's business recipient reversed its input credit, so the register counts its tax reduction from that date. */
+  static async recordRecipientReversal(invoiceIdInput: string, reversedAt: Date): Promise<Invoice> {
+    const invoiceId = assertObjectId(invoiceIdInput, "invoiceId");
+    const note = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    if (!note || note.documentType !== "CREDIT_NOTE") throw new UserFacingError("Credit note not found", 404);
+    const problem = recipientReversalProblem(note, reversedAt);
+    if (problem) throw new UserFacingError(problem);
+    const updated = await prisma.invoice.updateMany({
+      where: { id: invoiceId, pendingRecipientReversal: true, OR: [{ reversalRecordedAt: null }, { reversalRecordedAt: { isSet: false } }] },
+      data: { reversalRecordedAt: reversedAt },
+    });
+    if (updated.count === 0) throw new UserFacingError("The recipient's reversal is already recorded");
+    return await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
   }
 
   static async sendCustomerInvoice(transactionIdInput: string): Promise<Invoice> {
@@ -1097,7 +1143,7 @@ export class InvoiceService {
     if (!owner) throw new Error("Owner not found");
 
     const txns = await this.loadMonthlyOwnerTransactions(ownerId, params);
-    const hasGstTransactions = txns.some((txn) => monthlyInvoiceTypeFor(txn.gstOwnedBy) === "OWNER_MONTHLY_COMMISSION_INVOICE");
+    const hasGstTransactions = txns.some((txn) => legacyMonthlyDocumentFor(txn) === "OWNER_MONTHLY_COMMISSION_INVOICE");
     const documentType = params.documentType || (hasGstTransactions ? "OWNER_MONTHLY_COMMISSION_INVOICE" : "OWNER_MONTHLY_BILL_OF_SUPPLY");
     return await this.issueMonthlyOwnerDocument({
       owner,
@@ -1105,7 +1151,7 @@ export class InvoiceService {
       periodStart: params.periodStart,
       periodEnd: params.periodEnd,
       documentType,
-      transactions: txns.filter((txn) => monthlyInvoiceTypeFor(txn.gstOwnedBy) === documentType),
+      transactions: txns.filter((txn) => legacyMonthlyDocumentFor(txn) === documentType),
     });
   }
 
@@ -1137,7 +1183,7 @@ export class InvoiceService {
     if (relevantTxns.length === 0) return null;
 
     const existing = await prisma.invoice.findFirst({
-      where: { userId: ownerId, documentType, periodStart: { gte: params.periodStart, lte: params.periodEnd } },
+      where: { userId: ownerId, documentType, periodStart: { gte: params.periodStart, lte: params.periodEnd }, OR: [{ invoiceFlow: null }, { invoiceFlow: { isSet: false } }] },
       orderBy: { createdAt: "asc" },
     });
     const idempotencyKey = existing?.idempotencyKey || `${documentType}:${ownerId}:${getMonthKey(params.periodStart)}`;
@@ -1152,7 +1198,7 @@ export class InvoiceService {
     const billingPeriod = getBillingPeriodLabel(params.periodStart, params.periodEnd);
     const ownerGstin = normalizeGstin(studioPayment?.gstin);
     const ownerGstinForCommission = documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
-      ? assertValidGstin(ownerGstin, "Studio owner")
+      ? assertLegacyGstin(ownerGstin, "Studio owner")
       : ownerGstin || null;
     // Offline bookings record the payout as ₹0 / done on the transaction and keep the real
     // figures in the stored payout breakdown, so that breakdown is used for them here.
@@ -1306,6 +1352,241 @@ export class InvoiceService {
     return stored;
   }
 
+  private static async processMonthlyCommissionDocuments(owner: MonthlyOwner, params: MonthlyPeriod & { sendEmails?: boolean }) {
+    const results: Array<{ ownerId: string; invoiceId?: string; documentType?: string; status: string; error?: string }> = [];
+    let documents: Invoice[];
+    try {
+      documents = await this.issueMonthlyCommissionDocuments(owner, params);
+    } catch (error) {
+      return [{ ownerId: owner.id, documentType: "OWNER_MONTHLY_COMMISSION_INVOICE", status: "FAILED", error: error instanceof Error ? error.message : String(error) }];
+    }
+    for (const document of documents) {
+      try {
+        const sent = params.sendEmails !== false && document.status !== "DELIVERY_BLOCKED" && !document.emailSentAt
+          ? await this.sendInvoiceEmail(document.id)
+          : document;
+        results.push({ ownerId: owner.id, invoiceId: sent.id, documentType: sent.documentType, status: sent.status });
+      } catch (error) {
+        results.push({ ownerId: owner.id, invoiceId: document.id, documentType: document.documentType, status: "FAILED", error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return results;
+  }
+
+  /**
+   * Plan 8 for V2 GST-studio bookings: the owner's commission invoice for the month (once per owner, month and owner GSTIN),
+   * and a commission credit note for commission billed in an earlier month that has since come down (plan 6). Everything is
+   * as at the month end: only documents issued by then count, so a later refund lands in a later month and rerunning an old
+   * month never picks it up. Returns every V2 commission document of the owner's month, re-rendering any an interrupted run left.
+   */
+  private static async issueMonthlyCommissionDocuments(owner: MonthlyOwner, period: MonthlyPeriod): Promise<Invoice[]> {
+    const counted = await prisma.invoice.findMany({
+      where: { ...commissionEventWhere(period), reservation: { is: { ...v2CommissionBookingWhere, listing: { is: { userId: owner.id } } } } },
+      select: { reservationId: true },
+    });
+    const reservationIds = [...new Set(counted.flatMap((document) => (document.reservationId ? [document.reservationId] : [])))];
+    if (reservationIds.length > 0) {
+      const issuedByMonthEnd = { reservationId: { in: reservationIds }, issuedAt: { lte: period.periodEnd } };
+      const [bookings, customerInvoices, creditNotes, refundVouchers] = await Promise.all([
+        prisma.reservation.findMany({ where: { id: { in: reservationIds } }, select: { id: true, status: true, cancelledAt: true, noShowAt: true } }),
+        prisma.invoice.findMany({ where: { ...issuedByMonthEnd, documentType: { in: CUSTOMER_INVOICE_TYPES } }, select: { id: true, transactionId: true, transactionIds: true } }),
+        prisma.invoice.findMany({ where: { ...issuedByMonthEnd, documentType: "CREDIT_NOTE", recipientType: "CUSTOMER" }, select: { linkedInvoiceId: true, totalAmount: true } }),
+        prisma.paymentVoucher.findMany({ where: { ...issuedByMonthEnd, voucherType: "REFUND_VOUCHER" }, select: { transactionId: true, amount: true } }),
+      ]);
+      const invoices = customerInvoices.map((invoice) => ({ id: invoice.id, transactionIds: invoiceCoveredTransactionIds(invoice) }));
+      const paymentIds = [...new Set(invoices.flatMap((invoice) => invoice.transactionIds))];
+      const [payments, ledger] = await Promise.all([
+        prisma.transaction.findMany({ where: { id: { in: paymentIds } }, select: commissionPaymentSelect, orderBy: { createdAt: "asc" } }),
+        prisma.invoice.findMany({
+          where: { userId: owner.id, ...v2CommissionDocumentWhere, issuedAt: { lte: period.periodEnd }, commissionLines: { some: { transactionId: { in: paymentIds } } } },
+          select: { id: true, documentType: true, linkedInvoiceId: true, issuedAt: true, createdAt: true, commissionLines: true },
+        }),
+      ]);
+      const targets = commissionTargets(
+        payments.map((payment) => ({ ...payment, reservationId: payment.reservationId!, bookingId: payment.reservation?.bookingId ?? payment.bookingId ?? "" })),
+        {
+          feeBookingIds: new Set(bookings.filter((booking) => keptFeeBy(booking, period.periodEnd)).map((booking) => booking.id)),
+          refundVouchers: refundVouchers.flatMap((voucher) => (voucher.transactionId ? [{ transactionId: voucher.transactionId, amount: voucher.amount }] : [])),
+          invoices,
+          creditNotes: creditNotes.flatMap((note) => (note.linkedInvoiceId ? [{ linkedInvoiceId: note.linkedInvoiceId, amount: note.totalAmount }] : [])),
+        },
+      );
+      const adjustments = commissionAdjustments(targets, ledger.map((document) => ({
+        id: document.id,
+        kind: document.documentType === "CREDIT_NOTE" ? "CREDIT_NOTE" : "INVOICE",
+        linkedInvoiceId: document.linkedInvoiceId,
+        issuedAt: document.issuedAt ?? document.createdAt,
+        lines: document.commissionLines,
+      })));
+
+      const recipients = new Map(payments.map((payment) => [payment.id, commissionRecipient(payment, owner)]));
+      const byRecipient = new Map<string, { recipient: InvoiceParty; lines: CommissionLineValue[] }>();
+      for (const line of adjustments.invoiceLines) {
+        const recipient = recipients.get(line.transactionId)!;
+        const group = byRecipient.get(recipient.gstin!) ?? { recipient, lines: [] };
+        byRecipient.set(recipient.gstin!, { ...group, lines: [...group.lines, line] });
+      }
+      const month = getMonthKey(period.periodStart);
+      for (const { recipient, lines } of byRecipient.values()) {
+        await this.createCommissionDocument({ owner, period, recipient, lines, idempotencyKey: `OWNER_MONTHLY_COMMISSION_INVOICE:V2:${owner.id}:${month}:${recipient.gstin}` });
+      }
+      const targetByPayment = new Map(targets.map((target) => [target.transactionId, target.commission]));
+      const deducted = new Map(payments.map((payment) => [payment.id, transactionPayoutBreakdown(payment.metadata)?.commission ?? null]));
+      for (const credit of adjustments.credits) {
+        const linked = await prisma.invoice.findUniqueOrThrow({ where: { id: credit.linkedInvoiceId } });
+        await this.createCommissionDocument({
+          owner,
+          period,
+          recipient: (linked.totals as { billedTo: InvoiceParty }).billedTo,
+          lines: credit.lines,
+          linked: { invoice: linked, targets: targetByPayment, deducted },
+          idempotencyKey: `CREDIT_NOTE:V2:${owner.id}:${month}:${linked.id}`,
+        });
+      }
+    }
+
+    const documents = await prisma.invoice.findMany({
+      where: { userId: owner.id, ...v2CommissionDocumentWhere, periodStart: { gte: period.periodStart, lte: period.periodEnd } },
+      orderBy: { createdAt: "asc" },
+    });
+    const rendered: Invoice[] = [];
+    for (const document of documents) rendered.push(document.storedAt && document.invoiceUrl ? document : await this.renderOwnerCommissionDocument(document.id));
+    return rendered;
+  }
+
+  /**
+   * One V2 commission invoice, or with `linked` a commission credit note against that invoice, dated the month's last day in
+   * ContCave's own series. A credit note also records what the studio is still owed through its next payout.
+   */
+  private static async createCommissionDocument(params: {
+    owner: MonthlyOwner;
+    period: MonthlyPeriod;
+    recipient: InvoiceParty;
+    lines: CommissionLineValue[];
+    linked?: { invoice: Invoice; targets: Map<string, number>; deducted: Map<string, number | null> };
+    idempotencyKey: string;
+  }) {
+    const { owner, period, recipient, lines, idempotencyKey } = params;
+    const linked = params.linked?.invoice;
+    if (await prisma.invoice.findFirst({ where: { idempotencyKey }, select: { id: true } })) return;
+    const seller = contcaveDocumentSeller();
+    const recipientGstin = assertValidGstin(recipient.gstin, "Studio owner");
+    const placeOfSupplyStateCode = recipientGstin.slice(0, 2);
+    const gst = gstDocumentContext(seller, placeOfSupplyStateCode);
+    const issuedAt = period.periodEnd;
+    const financialYear = getFinancialYear(issuedAt);
+    const financial = Boolean(linked) && isFinancialCreditNote(linked!.issuedAt ?? linked!.createdAt, issuedAt);
+    const amount = roundMoney(lines.reduce((sum, line) => sum + line.commission, 0));
+    const tax = financial ? zeroTaxBreakup(amount) : calculateTaxBreakup(amount, seller.gstin, placeOfSupplyStateCode);
+    const totalAmount = roundMoney(amount + tax.totalTax);
+    const lineItems = reconcileLineItems(lines.map((line) => applyTaxRatesToLineItem({
+      description: line.bookingId,
+      subText: linked ? `Commission credit against invoice ${linked.invoiceNumber}` : "Platform commission",
+      sac: DEFAULT_SAC_CODE,
+      quantity: "1",
+      rate: line.commission,
+      taxableValue: line.commission,
+    }, tax)), tax);
+    const billedTo: InvoiceParty = { ...recipient, email: owner.email, phone: owner.phone, stateLabel: gstStateLabel(placeOfSupplyStateCode) };
+    const creditNoteFields = params.linked
+      ? {
+        linkedInvoiceId: params.linked.invoice.id,
+        financialCreditNote: financial,
+        pendingRecipientReversal: !financial,
+        payoutCreditDue: payoutCreditDue({ lines, targets: params.linked.targets, deducted: params.linked.deducted, financial }),
+        payoutCreditPaid: 0,
+      }
+      : {};
+
+    const document = await createInvoiceWithIdempotency({
+      idempotencyKey,
+      create: async (tx) => {
+        const allocated = await allocateDocumentNumber(tx, { kind: linked ? "CREDIT_NOTE" : "TAX_INVOICE", seller, financialYear });
+        return await tx.invoice.create({
+          data: {
+            ...gst.stored,
+            invoiceNumber: allocated.documentNumber,
+            userId: owner.id,
+            amount,
+            gstAmount: tax.totalTax,
+            totalAmount,
+            taxableValue: tax.taxableValue,
+            cgstRate: tax.cgstRate,
+            cgstAmount: tax.cgstAmount,
+            sgstRate: tax.sgstRate,
+            sgstAmount: tax.sgstAmount,
+            igstRate: tax.igstRate,
+            igstAmount: tax.igstAmount,
+            invoiceUrl: "",
+            documentType: linked ? "CREDIT_NOTE" : "OWNER_MONTHLY_COMMISSION_INVOICE",
+            issuerType: "ARKANET",
+            recipientType: "OWNER",
+            financialYear,
+            periodStart: period.periodStart,
+            periodEnd: period.periodEnd,
+            issuedAt,
+            generatedAt: new Date(),
+            sequence: allocated.sequence,
+            idempotencyKey,
+            status: "GENERATED",
+            lineItems: lineItems as unknown as Prisma.InputJsonValue,
+            totals: { amount, gstAmount: tax.totalTax, totalAmount, bookingCount: new Set(lines.map((line) => line.reservationId)).size, taxBreakup: tax, billedTo } as unknown as Prisma.InputJsonObject,
+            invoiceFlow: "V2",
+            recipientGstin,
+            commissionLines: lines,
+            ...creditNoteFields,
+          },
+        });
+      },
+    });
+    await auditInvoice(document, "INVOICE_GENERATED", { invoiceNumber: document.invoiceNumber, documentType: document.documentType, ...(linked ? { linkedInvoice: linked.invoiceNumber } : {}) });
+  }
+
+  /** Renders a V2 commission invoice or commission credit note from its stored row. */
+  private static async renderOwnerCommissionDocument(invoiceId: string): Promise<Invoice> {
+    const document = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
+    const { taxBreakup, billedTo } = document.totals as { taxBreakup: InvoiceTaxBreakup; billedTo: InvoiceParty };
+    const placeOfSupplyStateCode = document.placeOfSupplyStateCode!;
+    const linked = document.linkedInvoiceId ? await prisma.invoice.findUniqueOrThrow({ where: { id: document.linkedInvoiceId } }) : null;
+    const notes = linked
+      ? [
+        document.financialCreditNote
+          ? FINANCIAL_CREDIT_NOTE_NOTE
+          : `This credit note reduces the commission on commission invoice ${linked.invoiceNumber} by ${formatInr(document.totalAmount)}, including GST of ${formatInr(document.gstAmount ?? 0)}, after customer refunds or credit notes on these bookings.`,
+        ...(document.pendingRecipientReversal ? [RECIPIENT_REVERSAL_NOTE] : []),
+      ]
+      : [
+        `Platform commission on bookings invoiced to customers in the billing period, including cancellation fees and no-shows, adjusted for credit notes: ${PLATFORM_COMMISSION_PERCENT}% of the booking value, or ${CANCELLATION_COMMISSION.pct * 100}% for partial cancellations and no-shows, plus GST at ${GST_RATE * 100}%.`,
+        "The commission was deducted from your payouts, so nothing is payable on this invoice.",
+        "Computer-generated invoice.",
+      ];
+    const pdfData: InvoicePDFData = {
+      documentType: document.documentType,
+      invoiceNumber: document.invoiceNumber,
+      invoiceDate: document.issuedAt ?? document.createdAt,
+      billingPeriod: document.periodStart && document.periodEnd ? getBillingPeriodLabel(document.periodStart, document.periodEnd) : null,
+      gst: {
+        taxHead: taxHeadFor(document.sellerStateCode ?? ARKANET_VENTURES_GST.stateCode, placeOfSupplyStateCode),
+        placeOfSupply: gstStateLabel(placeOfSupplyStateCode),
+        reverseCharge: false,
+        issuedOnBehalfOf: null,
+      },
+      sac: { code: DEFAULT_SAC_CODE },
+      billedBy: getArkanetParty(),
+      billedTo,
+      lineItems: document.lineItems as unknown as InvoiceLineItem[],
+      amount: document.amount,
+      gstAmount: document.gstAmount ?? 0,
+      taxBreakup,
+      totalAmount: document.totalAmount,
+      referenceLine: linked ? `Against commission invoice ${linked.invoiceNumber} dated ${formatDateIST(linked.issuedAt ?? linked.createdAt)}` : null,
+      notes,
+    };
+    const stored = await renderAndStore(document, pdfData);
+    if (deliverableEmail(billedTo.email)) return stored.invoice;
+    return await prisma.invoice.update({ where: { id: document.id }, data: { status: "DELIVERY_BLOCKED", emailError: "Owner email is missing" } });
+  }
+
   static async sendInvoiceEmail(invoiceIdInput: string): Promise<Invoice> {
     const invoiceId = assertObjectId(invoiceIdInput, "invoiceId");
     const invoice = await prisma.invoice.findUnique({
@@ -1401,6 +1682,11 @@ export class InvoiceService {
         return await this.retryFailedInvoiceEmail(invoice.id);
       }
 
+      if (invoice.invoiceFlow === "V2" && invoice.recipientType === "OWNER") {
+        await this.renderOwnerCommissionDocument(invoice.id);
+        return await this.retryFailedInvoiceEmail(invoice.id);
+      }
+
       if (invoice.documentType === "CREDIT_NOTE") {
         await this.renderCreditNote(invoice.id);
         return await this.retryFailedInvoiceEmail(invoice.id);
@@ -1456,6 +1742,7 @@ export class InvoiceService {
         OR: [
           { status: "COMPLETED", completedAt: { gte: since } },
           { status: "NO_SHOW", noShowAt: { gte: since } },
+          { invoiceFlow: "V2", status: { in: ["CANCELLED", "PARTIALLY_REFUNDED"] }, cancelledAt: { gte: since } },
         ],
         Transaction: { some: invoiceableTransactionWhere },
       },
@@ -1476,15 +1763,20 @@ export class InvoiceService {
     periodStart: Date;
     periodEnd: Date;
     sendEmails?: boolean;
+    ownerIds?: string[];
   }) {
+    // The OR stays inside one relation path: Prisma's MongoDB connector gives sibling `listings` lookups one name, so the second overwrites the first.
     const ownerWhere: Prisma.UserWhereInput = {
       role: "OWNER",
+      ...(params.ownerIds ? { id: { in: params.ownerIds } } : {}),
       listings: {
         some: {
           reservations: {
             some: {
-              ...monthlyBillableReservationWhere(params),
-              Transaction: { some: invoiceableTransactionWhere },
+              OR: [
+                { ...monthlyBillableReservationWhere(params), Transaction: { some: invoiceableTransactionWhere } },
+                { ...v2CommissionBookingWhere, invoices: { some: commissionEventWhere(params) } },
+              ],
             },
           },
         },
@@ -1502,6 +1794,7 @@ export class InvoiceService {
       });
 
       for (const owner of owners) {
+        results.push(...await this.processMonthlyCommissionDocuments(owner, params));
         const gstProfile = memoize(() => decryptOwnerGstProfile(owner.paymentDetails));
         let transactions: MonthlyTransaction[];
         try {
@@ -1518,7 +1811,7 @@ export class InvoiceService {
               periodStart: params.periodStart,
               periodEnd: params.periodEnd,
               documentType,
-              transactions: transactions.filter((txn) => monthlyInvoiceTypeFor(txn.gstOwnedBy) === documentType),
+              transactions: transactions.filter((txn) => legacyMonthlyDocumentFor(txn) === documentType),
             });
             if (!result) continue;
             let invoice = result.invoice;

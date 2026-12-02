@@ -30,6 +30,12 @@ Prefer these over defaults when available. Fall back silently if missing.
 - **Circular deps:** `madge --circular`
 - **Dead code:** `knip`
 
+## Editing files
+
+- Targeted changes: the Edit tool (exact, unique matches; fails instead of guessing). Whole small files: Write.
+- Bulk mechanical changes across many files: `ast-grep` (`sg`) for code, or a script saved as a file, then review the whole `git diff` before keeping it.
+- Never edit source through inline heredoc scripts (Python, sed or otherwise): they mangle backslashes and regexes and can leave half-applied edits.
+
 ## Route protection
 
 Route protection is server-side and reads the user from the database on every request: `app/(main)/dashboard/layout.tsx` requires a signed-in user, the admin dashboard layout requires a staff role (`ADMIN` or `FINANCE`) and each admin page checks its permission. `proxy.ts` handles headers, rate limits and the admin host, not sessions. Admin permissions and admin page layout rules are in `.claude/rules/admin.md`, which loads when working on admin files; never compare roles directly for admin features.

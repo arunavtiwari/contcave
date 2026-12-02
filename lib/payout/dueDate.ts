@@ -1,4 +1,5 @@
-const IST_OFFSET_MS = 330 * 60 * 1000;
+import { IST_OFFSET_MS } from "@/lib/invoice/financialYear";
+
 const PAYOUT_BUSINESS_DAYS = 2;
 
 const isBusinessDay = (day: Date) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6;

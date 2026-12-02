@@ -15,6 +15,7 @@ import {
   rejectDamageClaimAction,
   retryAdminInvoiceEmailAction,
   retryAdminVoucherEmailAction,
+  retryDocumentGenerationAction,
 } from "@/app/actions/adminBookingActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
@@ -99,15 +100,18 @@ export default function AdminBookingsClient({
   const retryDocument = (document: AdminDocumentRow) => {
     setPendingDocumentId(document.id);
     startTransition(async () => {
-      const res = document.kind === "invoice"
-        ? await retryAdminInvoiceEmailAction({ invoiceId: document.id })
-        : await retryAdminVoucherEmailAction({ voucherId: document.id });
+      const generate = document.problem === "generation";
+      const res = generate
+        ? await retryDocumentGenerationAction({ kind: document.kind === "refundPending" ? "refund" : document.kind, id: document.id })
+        : document.kind === "invoice"
+          ? await retryAdminInvoiceEmailAction({ invoiceId: document.id })
+          : await retryAdminVoucherEmailAction({ voucherId: document.id });
       setPendingDocumentId(null);
       if (!res.success) {
-        toast.error(res.error || "Email retry failed");
+        toast.error(res.error || (generate ? "The document couldn't be generated" : "Email retry failed"));
         return;
       }
-      toast.success("Email retry queued");
+      toast.success(generate ? "Document generated" : "Email retry queued");
       router.refresh();
     });
   };

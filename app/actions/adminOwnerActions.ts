@@ -8,6 +8,8 @@ import { requirePermission } from "@/lib/admin/guard";
 import { parseAdminPage } from "@/lib/admin/pagination";
 import { containsText } from "@/lib/db/textSearch";
 import { UserFacingError } from "@/lib/errors";
+import { annualReturnFiledAtFromDate, annualReturnFiledDate, isFinancialYear, setAnnualReturnFiledAt } from "@/lib/invoice/annualReturn";
+import { isValidGstin, normalizeGstin } from "@/lib/invoice/gstin";
 import { listingShareLink } from "@/lib/listing/preview";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
 import { TURNOVER_ABOVE_5CR_FIELD, withoutMaskedFields } from "@/lib/payout/paymentForm";
@@ -636,6 +638,7 @@ export const getAdminOwnerDetailAction = createAction(
             accountNumberMasked: maskAccountNumber(decryptedPayment.accountNumber),
             ifscCode: decryptedPayment.ifscCode || "",
             gstin: decryptedPayment.gstin || "",
+            pan: decryptedPayment.pan || "",
             companyName: decryptedPayment.companyName || "",
             companyAddress: decryptedPayment.companyAddress || "",
             turnoverAbove5Cr: Boolean(owner.paymentDetails?.turnoverAbove5Cr),
@@ -665,5 +668,47 @@ export const getAdminOwnerDetailAction = createAction(
         })),
       })),
     };
+  }
+);
+
+type AnnualReturnRow = { gstin: string; financialYear: string; filedAt: string | null };
+
+const annualReturnDates = (filings: Array<{ gstin: string; financialYear: string; filedAt: Date }>): AnnualReturnRow[] =>
+  filings.map((filed) => ({ gstin: filed.gstin, financialYear: filed.financialYear, filedAt: annualReturnFiledDate(filed.filedAt) }));
+
+export const getOwnerAnnualReturnDatesAction = createAction(
+  z.object({ ownerId: ownerIdSchema }),
+  { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
+  async ({ ownerId }): Promise<AnnualReturnRow[]> => {
+    const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { gstAnnualReturns: true } });
+    if (!owner) throw new UserFacingError("Space owner not found", 404);
+    return annualReturnDates(owner.gstAnnualReturns);
+  }
+);
+
+export const setOwnerAnnualReturnDateAction = createAction(
+  z.object({
+    ownerId: ownerIdSchema,
+    gstin: z.string().transform(normalizeGstin).refine(isValidGstin, "Enter a valid GSTIN"),
+    financialYear: z.string().refine(isFinancialYear, "Financial year must look like 2026-27"),
+    filedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Filing date must be YYYY-MM-DD").nullable(),
+  }),
+  { requireAuth: true, allowedRoles: rolesWith("owners.manage") },
+  async ({ ownerId, gstin, financialYear, filedAt }, { user }): Promise<AnnualReturnRow[]> => {
+    await findOwner(ownerId);
+    const filedInstant = filedAt ? annualReturnFiledAtFromDate(filedAt) : null;
+    if (filedInstant && filedInstant.getTime() > annualReturnFiledAtFromDate(annualReturnFiledDate(new Date())).getTime()) {
+      throw new UserFacingError("The filing date can't be in the future");
+    }
+    let filings: Awaited<ReturnType<typeof setAnnualReturnFiledAt>>;
+    try {
+      filings = await setAnnualReturnFiledAt(ownerId, gstin, financialYear, filedInstant);
+    } catch (error) {
+      throw new UserFacingError(error instanceof Error ? error.message : "The filing date couldn't be saved");
+    }
+    await prisma.auditLog.create({
+      data: { userId: user.id, action: "OWNER_ANNUAL_RETURN_DATE_SET", resource: "User", resourceId: ownerId, metadata: { gstin, financialYear, filedAt } },
+    });
+    return annualReturnDates(filings);
   }
 );

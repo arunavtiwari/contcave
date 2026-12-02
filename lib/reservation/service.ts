@@ -20,14 +20,15 @@ import {
 } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
 import { CUSTOMER_DOCUMENT_TYPES } from "@/lib/invoice/documentTypes";
-import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
+import { invoiceFlowStamp, isV2, v2SellerGstinProblem } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
+import { autoCompleteDueAt } from "@/lib/maintenance/autoCompleteDue";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { CANCELLATION_COMMISSION, type CommissionRule } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { payoutGstOwner } from "@/lib/payout/ownerPayout";
-import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields } from "@/lib/payout/transactionPayout";
+import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
 import { gstOwnerFor } from "@/lib/payout/utils";
 import { damageClaimStatusLabel } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
@@ -193,7 +194,7 @@ async function bookingPayoutData(tx: Prisma.TransactionClient, params: {
     });
     if (!params.completedAt || !params.gstProfile) return fields;
     const payoutDueAt = isV2(params.reservation)
-        ? payoutDueAfterCompletion(params.completedAt)
+        ? v2PayoutDueAt(fields, payoutDueAfterCompletion(params.completedAt))
         : getPayoutDueAt(params.reservation.startDate, params.reservation.endTime);
     return { ...fields, payoutDueAt };
 }
@@ -287,8 +288,8 @@ async function guestEmailAccessFor(
 const GUEST_SET_PASSWORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class ReservationService {
-    private static async refundSuccessfulReservationTransactions(reservationId: string, note: string, refundIdPrefix: string) {
-        await RefundService.refund({ reservationId, amount: "ALL", note, refundIdPrefix });
+    private static async refundSuccessfulReservationTransactions(reservationId: string, note: string, refundKey: string) {
+        await RefundService.refund({ reservationId, amount: "ALL", note, refundKey });
     }
     private static async assertNoConfiguredPayoutSplit(reservationId: string) {
         const txn = await prisma.transaction.findFirst({
@@ -404,6 +405,12 @@ export class ReservationService {
                 const bookingId = await generateBookingId();
                 const ownerGstProfile = decryptOwnerGstProfile(txn.listing.user.paymentDetails);
                 const gstOwner = gstOwnerFor(ownerGstProfile);
+                const firstPaymentSeller = { gstOwnedBy: gstOwner, profile: ownerGstProfile, ownerName: txn.listing.user.name };
+                const paidAt = new Date();
+                const gstinProblem = v2SellerGstinProblem(firstPaymentSeller, paidAt);
+                if (gstinProblem) {
+                    console.error("[ReservationService] Studio GSTIN failed validation; booking stamped LEGACY", { txnId, ownerId: txn.listing.user.id, gstinProblem });
+                }
 
                 const reservation = await tx.reservation.create({
                     data: {
@@ -425,7 +432,7 @@ export class ReservationService {
                         billingDetailId,
                         billingSnapshot,
                         status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
-                        ...invoiceFlowStamp({ gstOwnedBy: gstOwner, profile: ownerGstProfile, ownerName: txn.listing.user.name }, new Date()),
+                        ...invoiceFlowStamp(firstPaymentSeller, paidAt),
                     }
                 });
                 const payoutData = await transactionPayoutFields(tx, {
@@ -1002,10 +1009,7 @@ export class ReservationService {
         }
 
         await this.writeSystemMessage(reservationId, "Host checked in the customer for this session.");
-        const completionEndAt = parseReservationEndTimeForDate(resv.startDate, resv.endTime);
-        if (completionEndAt) {
-            await scheduleQstashJob({ job: "auto-complete", reservationId }, new Date(completionEndAt.getTime() + 2 * 60 * 60 * 1000));
-        }
+        await scheduleQstashJob({ job: "auto-complete", reservationId }, autoCompleteDueAt({ endAt, checkedIn: true, v2: isV2(resv) }));
     }
 
     static async complete(reservationId: string, userId: string, options: { system?: boolean; allowAdmin?: boolean } = {}): Promise<void> {

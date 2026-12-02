@@ -2,12 +2,19 @@ import { z } from "zod";
 
 import { isValidGstStateCode } from "@/constants/gstStateCodes";
 import { gstinStateCode } from "@/lib/booking/invoiceRecipient";
+import { GSTIN_PROBLEM_MESSAGES, gstinProblem } from "@/lib/invoice/gstin";
 
 export const gstStateCodeSchema = (message = "Select your state") => z.string().trim().refine(isValidGstStateCode, message);
 
+/** Adds why a GSTIN fails the format, state code or check digit test (plan section 10), prefixed with whose GSTIN it is. */
+export function addGstinIssue(value: string | null | undefined, ctx: z.RefinementCtx, label?: string) {
+  const problem = gstinProblem(value);
+  if (problem) ctx.addIssue({ code: "custom", message: label ? `${label} ${GSTIN_PROBLEM_MESSAGES[problem]}` : GSTIN_PROBLEM_MESSAGES[problem] });
+}
+
 export const billingSchema = z.object({
   companyName: z.string().min(2, "Company name is required").max(200),
-  gstin: z.string().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, "Invalid GSTIN format"),
+  gstin: z.string().trim().toUpperCase().superRefine((value, ctx) => addGstinIssue(value, ctx)),
   billingAddress: z.string().min(10, "Address too short (min 10 chars)").max(500),
   stateCode: gstStateCodeSchema(),
   isDefault: z.boolean().default(false),

@@ -2,9 +2,7 @@ import type { SellerType } from "@prisma/client";
 
 import { ARKANET_VENTURES_GST } from "@/constants/gst";
 
-export function normalizeGstin(value: string | null | undefined) {
-  return value?.trim().toUpperCase().replace(/\s+/g, "") || "";
-}
+import { normalizeGstin } from "./gstin";
 
 export type SellerSnapshot = {
   sellerGstin: string;

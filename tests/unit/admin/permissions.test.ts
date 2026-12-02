@@ -11,6 +11,7 @@ const ALL: Permission[] = [
     "bookings.view",
     "bookings.manage",
     "documents.view",
+    "creditNotes.create",
     "owners.manage",
     "logs.view",
     "users.manage",
@@ -22,8 +23,8 @@ describe("can", () => {
         for (const permission of ALL) expect(can(UserRole.ADMIN, permission), permission).toBe(true);
     });
 
-    it("gives finance read access to bookings and documents only", () => {
-        expect(ALL.filter((permission) => can(UserRole.FINANCE, permission))).toEqual(["bookings.view", "documents.view"]);
+    it("gives finance bookings and documents, plus manual credit notes", () => {
+        expect(ALL.filter((permission) => can(UserRole.FINANCE, permission))).toEqual(["bookings.view", "documents.view", "creditNotes.create"]);
     });
 
     it("gives customers, owners and signed-out visitors nothing", () => {
@@ -36,6 +37,7 @@ describe("can", () => {
         expect(rolesWith("bookings.view")).toEqual([UserRole.ADMIN, UserRole.FINANCE]);
         expect(rolesWith("bookings.manage")).toEqual([UserRole.ADMIN]);
         expect(rolesWith("users.manage")).toEqual([UserRole.ADMIN]);
+        expect(rolesWith("creditNotes.create")).toEqual([UserRole.ADMIN, UserRole.FINANCE]);
     });
 
     it("treats only admins and finance as staff", () => {
@@ -44,13 +46,13 @@ describe("can", () => {
 });
 
 describe("admin navigation", () => {
-    it("shows finance only the bookings page and lands them there", () => {
-        expect(navItemsFor(UserRole.FINANCE).map((item) => item.name)).toEqual(["Bookings"]);
+    it("shows finance the bookings and finance pages and lands them on bookings", () => {
+        expect(navItemsFor(UserRole.FINANCE).map((item) => item.name)).toEqual(["Bookings", "Finance"]);
         expect(adminHomeFor(UserRole.FINANCE)).toBe("/admin/dashboard/bookings");
     });
 
     it("shows admins every page, including users", () => {
-        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Owners", "Users", "Spot", "Job logs"]);
+        expect(navItemsFor(UserRole.ADMIN).map((item) => item.name)).toEqual(["Listings", "Bookings", "Finance", "Owners", "Users", "Spot", "Job logs"]);
         expect(adminHomeFor(UserRole.ADMIN)).toBe("/admin/dashboard/listings");
     });
 

@@ -1,12 +1,19 @@
-const MASKABLE_FIELDS = new Set(["accountNumber", "gstin"]);
+import { normalizeGstin } from "@/lib/invoice/gstin";
+
+/** The public 2-digit state code stored beside an owner's encrypted GSTIN (`PaymentDetails.gstinStateCode`), or null when there is no GSTIN. */
+export function ownerGstinStateCode(gstin: string | null | undefined): string | null {
+    return normalizeGstin(gstin).slice(0, 2) || null;
+}
+
+const MASKABLE_FIELDS = new Set(["accountNumber", "gstin", "pan"]);
 const REQUIRED_FIELDS = ["accountHolderName", "bankName", "accountNumber", "ifscCode"];
 
 const isMasked = (value: string) => value.includes("*");
 
-/** Drops values the form shows masked (`****1234`): they mean "unchanged", never a new value. */
 /** Admin-only payout form field: the studio is over ₹5 crore turnover. */
 export const TURNOVER_ABOVE_5CR_FIELD = "turnoverAbove5Cr";
 
+/** Drops values the form shows masked (`****1234`): they mean "unchanged", never a new value. */
 export function withoutMaskedFields(fields: Record<string, string>): Record<string, string> {
     return Object.fromEntries(Object.entries(fields).filter(([key, value]) => !(MASKABLE_FIELDS.has(key) && isMasked(value))));
 }

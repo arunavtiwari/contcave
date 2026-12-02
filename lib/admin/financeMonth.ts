@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { IST_OFFSET_MS } from "@/lib/invoice/financialYear";
+
 export const FINANCE_MONTH_COUNT = 24;
 
 const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -25,6 +27,18 @@ export const isMonthClosed = (key: string, currentKey: string) => key < currentK
 export function referenceInFollowingMonth(key: string): Date {
     const [year, month] = parts(key);
     return new Date(Date.UTC(year, month, 1, 12));
+}
+
+/** "YYYY-MM" of the IST month containing `now`. */
+export const currentMonthKey = (now = new Date()) => new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 7);
+
+/** First and last instant of an IST calendar month. */
+export function monthPeriod(key: string): { start: Date; end: Date } {
+    const [year, month] = parts(key);
+    return {
+        start: new Date(Date.UTC(year, month - 1, 1) - IST_OFFSET_MS),
+        end: new Date(Date.UTC(year, month, 1) - IST_OFFSET_MS - 1),
+    };
 }
 
 export function monthLabel(key: string): string {

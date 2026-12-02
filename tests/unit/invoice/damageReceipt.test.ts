@@ -10,7 +10,7 @@ const receipt = () => damageReceiptPdfData({
   receiptNumber: "DRAB12-2627-001",
   issuedAt: new Date("2026-12-01T10:00:00Z"),
   amount: 4500,
-  issuedBy: { name: "QA Studio LLP", gstin: "07AAACB1234C1Z5" },
+  issuedBy: { name: "QA Studio LLP", gstin: "07AAACB1234C1ZH" },
   receivedFrom: { name: "QA Customer" },
   issuedOnBehalfOf: "QA Studio LLP",
   bookingId: "BKG-QA",

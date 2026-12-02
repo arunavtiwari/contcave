@@ -29,6 +29,7 @@ const toFormValues = (data: PaymentProfile | null | undefined): PaymentDetailsFo
     companyName: data?.companyName || "",
     companyAddress: data?.companyAddress || "",
     gstin: data?.gstin || "",
+    pan: data?.pan || "",
 });
 
 const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave, showTurnoverSwitch = false }) => {
@@ -77,6 +78,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
             form.append("companyName", (values.companyName ?? "").trim());
             form.append("companyAddress", (values.companyAddress ?? "").trim());
             form.append("gstin", (values.gstin ?? "").toUpperCase().trim());
+            if (!values.gstin?.trim()) form.append("pan", (values.pan ?? "").toUpperCase().trim());
             if (showTurnoverSwitch) form.append(TURNOVER_ABOVE_5CR_FIELD, String(turnoverAbove5Cr));
             try {
                 await onSave(form, isUpdate);
@@ -101,6 +103,9 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
                 <Input {...field("companyName")} label="Company name" required={hasGst} placeholder="e.g. Acme Studios Pvt Ltd" />
                 <Input {...field("companyAddress")} label="Registered address" required={hasGst} placeholder="e.g. 123 Studio Road, Sector 5, Mumbai" />
                 <Input {...field("gstin")} label="GSTIN" placeholder="e.g. 07AAAAA0000A1Z5" maxLength={15} />
+                {!gstinValue?.trim() && (
+                    <Input {...field("pan")} label="PAN" required placeholder="e.g. ABCDE1234F" maxLength={10} autoCapitalize="characters" />
+                )}
                 {showTurnoverSwitch && (
                     <Switch
                         id={TURNOVER_ABOVE_5CR_FIELD}

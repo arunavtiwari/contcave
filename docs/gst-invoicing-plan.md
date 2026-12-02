@@ -200,6 +200,7 @@ Do **not** print it on non-GST-studio documents, because there ContCave is the s
 - **Continue the existing series.** No reset each financial year.
 - Fix the duplicate-number bug by giving every seller (each GSTIN, plus ContCave) its own counter with a **short seller prefix**. Each document type gets its own series: invoice, receipt voucher, refund voucher, credit note, supplementary invoice, self-invoice, payment voucher.
 - Maximum **16 characters**, letters, digits, `-` and `/` only. A number must never repeat within a financial year (Rule 46(b)).
+- A counter that outgrows 16 characters drops the dashes one at a time (`STAB12-2627-9999`, then `STAB122627-10000`, then `STAB122627100000`), so a studio series lasts to 999,999 documents and earlier numbers keep their form.
 
 ## 8. Monthly documents for owners
 
@@ -362,11 +363,12 @@ Every claim above was checked against the CGST, IGST and UTGST Acts and Rules, C
 ### Corrections built into the code
 
 1. **Credit-note deadline** is 30 Nov after the financial year **or the supplier's annual-return date, whichever is earlier**. For documents in a GST studio's name, the supplier is the studio.
-2. **Business-customer credit notes** reduce the supplier's tax only once the customer has reversed its input credit (s.34(2) proviso, from 1 Oct 2025). The register keeps them pending until then.
+2. **Business-customer credit notes** reduce the supplier's tax only once the customer has reversed its input credit (s.34(2) proviso, from 1 Oct 2025). The register keeps them pending until Finance records the reversal date on the credit note (`reversalRecordedAt`), and the tax reduction counts in that month.
 3. **Non-GST studios record the owner's location**, not just the studio's: the reverse-charge tax head depends on it.
 4. **Monthly list for GST studios** follows the GSTR-1 layout (B2B, B2C, advances in table 11, ECO supplies in table 14 with ContCave's TCS GSTIN for the state).
 5. **Customer state on invoices** comes from the Rule 46 proviso for ECO supplies (Circular 242/2024), not "Rule 46(f) proviso".
 6. **Damage charges** are only at the actual cost backed by a bill or quote; a flat damage fee would be consideration and taxable.
+7. **Numbers past 16 characters** (Rule 46(b)) used to fail; they now drop their dashes (`STAB122627-10000`, then `STAB122627100000`), so every number that was valid before keeps its exact form.
 
 ### Waiting on the CA (not built until answered)
 
@@ -378,6 +380,9 @@ Every claim above was checked against the CGST, IGST and UTGST Acts and Rules, C
 6. **Rebooking cost:** probably compensation and not taxable.
 7. **Composition-scheme studios** cannot sell through an e-commerce operator (s.10(2A)(c)). Whether ContCave can work with them as non-GST studios, or must refuse them.
 
+Until the CA answers on the self-invoice (section 8), V2 bookings of non-GST studios stay in the legacy monthly bill of supply on purpose, so their studio shares keep a monthly document.
+
 ### Default (founder can change)
 
 - **Studios over ₹5 crore turnover:** their business-customer invoices would need an IRN. Not supported yet: such studios are flagged and business invoices are blocked for them.
+- **Switch-over month (one-time exception to "once per owner per month"):** in the go-live month a GST owner can get two commission invoices: the legacy one for pre-go-live bookings (by booking date, `CCM` series) and the V2 one for bookings invoiced to customers that month (`CC` series). They never cover the same booking.
