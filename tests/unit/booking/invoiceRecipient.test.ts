@@ -7,7 +7,7 @@ import { createAdminOfflineBookingSchema } from "@/schemas/offlineBooking";
 
 const business = {
   companyName: "Acme Studios Pvt Ltd",
-  gstin: "27AAAAA0000A1Z5",
+  gstin: "27AAAAA0000A1Z2",
   billingAddress: "12 Linking Road, Bandra West, Mumbai",
   stateCode: "27",
 };
@@ -33,11 +33,12 @@ describe("state codes", () => {
   });
 
   it("reads the state from a GSTIN", () => {
-    expect(gstinStateCode(" 07AAAAA0000A1Z5")).toBe("07");
+    expect(gstinStateCode(" 07AAAAA0000A1Z4")).toBe("07");
   });
 
   it("requires a business profile's state to match its GSTIN", () => {
     expect(businessBillingSchema.safeParse(business).success).toBe(true);
+    expect(businessBillingSchema.safeParse({ ...business, gstin: "27AAAAA0000A1Z3" }).error?.issues[0]?.message).toBe("GSTIN check digit doesn't match; check it for a typo");
     const mismatch = businessBillingSchema.safeParse({ ...business, stateCode: "07" });
     expect(mismatch.error?.issues[0]?.message).toBe(GSTIN_STATE_MISMATCH);
     expect(billingProfileSchema.safeParse({ ...business, stateCode: undefined }).success).toBe(false);
@@ -91,7 +92,15 @@ describe("createAdminOfflineBookingSchema customer state", () => {
   });
 
   it("requires the state to match a customer GSTIN", () => {
-    const result = createAdminOfflineBookingSchema.safeParse({ ...offline, customerGst: "27AAAAA0000A1Z5" });
+    const result = createAdminOfflineBookingSchema.safeParse({ ...offline, customerGst: "27AAAAA0000A1Z2" });
     expect(result.error?.issues[0]?.message).toBe(GSTIN_STATE_MISMATCH);
+  });
+
+  it("checks customer and studio GSTINs with the shared GSTIN rules, check digit included", () => {
+    const customer = createAdminOfflineBookingSchema.safeParse({ ...offline, customerGst: "07aaaaa0000a1z5" });
+    expect(customer.error?.issues[0]?.message).toBe("Customer GSTIN check digit doesn't match; check it for a typo");
+    const studio = createAdminOfflineBookingSchema.safeParse({ ...offline, studioGst: "99AAAAA0000A1Z4" });
+    expect(studio.error?.issues[0]?.message).toBe("Studio GSTIN has an invalid state code");
+    expect(createAdminOfflineBookingSchema.parse({ ...offline, customerGst: "07aaaaa0000a1z4" }).customerGst).toBe("07AAAAA0000A1Z4");
   });
 });

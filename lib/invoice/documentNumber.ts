@@ -21,10 +21,17 @@ export function documentSeries(kind: DocumentSeriesKind, sellerCode: string) {
   return `${SERIES_PREFIX[kind]}${sellerCode}`;
 }
 
-/** `{series}-{YYNN}-{sequence, at least 3 digits}`; Rule 46(b) allows at most 16 letters, digits and dashes. */
+/**
+ * `{series}-{YYNN}-{sequence, at least 3 digits}`; Rule 46(b) allows at most 16 letters, digits and dashes.
+ * A never-resetting counter that outgrows 16 characters drops the dashes one at a time (`STAB122627-10000`, then
+ * `STAB122627100000`), so a six-character series reaches 999,999 documents while every shorter number keeps its form.
+ */
 export function formatDocumentNumber(series: string, financialYear: string, sequence: number) {
   if (!Number.isInteger(sequence) || sequence < 1) throw new Error(`Document sequence ${sequence} is invalid`);
-  const documentNumber = `${series}-${financialYearShort(financialYear)}-${String(sequence).padStart(3, "0")}`;
+  const year = financialYearShort(financialYear);
+  const digits = String(sequence).padStart(3, "0");
+  const documentNumber = [`${series}-${year}-${digits}`, `${series}${year}-${digits}`, `${series}${year}${digits}`]
+    .find((candidate) => candidate.length <= MAX_DOCUMENT_NUMBER_LENGTH) ?? `${series}${year}${digits}`;
   if (documentNumber.length > MAX_DOCUMENT_NUMBER_LENGTH) {
     throw new Error(`Document number ${documentNumber} exceeds ${MAX_DOCUMENT_NUMBER_LENGTH} characters`);
   }

@@ -54,15 +54,16 @@ export default function PostBookingPaymentClient({
   const [customerName, setCustomerName] = useState(recipient?.defaultName ?? "");
   const [customerAddress, setCustomerAddress] = useState("");
   const [recipientErrors, setRecipientErrors] = useState<RecipientErrors>({});
-  const canPay = status === "PENDING_PAYMENT" && Boolean(paymentSessionId);
+  const canPay = status === "PENDING_PAYMENT" && Boolean(paymentSessionId || recipient);
 
-  async function saveRecipient() {
-    if (!recipient) return true;
+  /** The payment session to open: the server only issues it once the invoice recipient is saved (Rule 46(e)). Null when the details are invalid. */
+  async function sessionToPay(): Promise<string | null> {
+    if (!recipient) return paymentSessionId ?? null;
     const parsed = invoiceRecipientSchema.safeParse({ customerName, customerAddress });
     if (!parsed.success) {
       const fields = z.flattenError(parsed.error).fieldErrors;
       setRecipientErrors({ customerName: fields.customerName?.[0], customerAddress: fields.customerAddress?.[0] });
-      return false;
+      return null;
     }
     const response = await fetch(recipient.saveUrl, {
       method: "POST",
@@ -70,21 +71,21 @@ export default function PostBookingPaymentClient({
       body: JSON.stringify(parsed.data),
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok || !body?.success) throw new Error(body?.error || "Your details could not be saved");
-    return true;
+    if (!response.ok || !body?.success || !body.data?.paymentSessionId) throw new Error(body?.error || "Your details could not be saved");
+    return body.data.paymentSessionId as string;
   }
 
   async function pay() {
-    if (!paymentSessionId) return;
     setLoading(true);
     try {
-      if (!(await saveRecipient())) {
+      const sessionId = await sessionToPay();
+      if (!sessionId) {
         setLoading(false);
         return;
       }
       const cf = await getCashfree(mode);
       if (!cf) throw new Error("Unable to initialize payment gateway");
-      await cf.checkout({ paymentSessionId, redirectTarget: "_self" });
+      await cf.checkout({ paymentSessionId: sessionId, redirectTarget: "_self" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be started");
       setLoading(false);
@@ -159,7 +160,7 @@ export default function PostBookingPaymentClient({
         ) : null}
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button label={canPay ? "Pay Now" : "Payment Unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className="sm:flex-1" />
+          <Button label={canPay ? "Pay now" : "Payment unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className="sm:flex-1" />
           {rejectUrl && status === "PENDING_PAYMENT" ? (
             <Button label="Reject" variant="outline" onClick={reject} loading={rejecting} disabled={loading} className="sm:flex-1" />
           ) : null}

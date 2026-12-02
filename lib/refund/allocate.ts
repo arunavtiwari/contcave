@@ -1,6 +1,6 @@
-export type RefundablePayment = { id: string; createdAt: Date; refundable: number };
+import { toPaise } from "@/lib/money";
 
-const toPaise = (value: number) => Math.round((value + Number.EPSILON) * 100);
+export type RefundablePayment = { id: string; createdAt: Date; refundable: number };
 
 /** Plan section 6: a refund across several payments comes from the newest payment first. */
 export function allocateRefund(amount: number, payments: RefundablePayment[]): Array<{ id: string; amount: number }> {

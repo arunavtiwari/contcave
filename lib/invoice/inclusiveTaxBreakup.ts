@@ -1,8 +1,7 @@
 import { GST_RATE } from "@/constants/gst";
+import { toPaise } from "@/lib/money";
 
 import type { InvoiceTaxBreakup } from "./pdfBlob";
-
-const toPaise = (value: number) => Math.round((value + Number.EPSILON) * 100);
 
 export function inclusiveTaxBreakup(totalInclGst: number, intraState: boolean): InvoiceTaxBreakup {
   const totalPaise = toPaise(totalInclGst);

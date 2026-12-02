@@ -1,8 +1,8 @@
+import { toPaise } from "@/lib/money";
+
 import type { InvoiceLineItem, InvoiceTaxBreakup } from "./pdfBlob";
 
 const AMOUNT_FIELDS = ["taxableValue", "cgstAmount", "sgstAmount", "igstAmount"] as const;
-
-const toPaise = (value: number | null | undefined) => Math.round((value ?? 0) * 100);
 
 export function reconcileLineItems(items: InvoiceLineItem[], totals: InvoiceTaxBreakup): InvoiceLineItem[] {
   if (items.length === 0) return items;

@@ -3,6 +3,7 @@ import "server-only";
 import { CashfreeVendorNotFoundError, cfEnsureVendor, cfUpdateVendor } from "@/lib/cashfree/cashfree";
 import { UserFacingError } from "@/lib/errors";
 import { decryptPaymentDetailsInternal, type PaymentDetailsResponse, upsertPaymentDetailsSafe } from "@/lib/payment-details";
+import { panBlindIndex } from "@/lib/payout/panIndex";
 import { withoutMaskedFields } from "@/lib/payout/paymentForm";
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
@@ -34,8 +35,11 @@ async function saveVendorId(ownerId: string, vendorId: string) {
  * Used by the owner's own form and by admins editing an owner, so both follow the same rules.
  */
 export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string, string>): Promise<SavedPaymentDetails> {
-    const existing = await prisma.paymentDetails.findUnique({ where: { userId: owner.id }, select: { id: true } });
+    const existing = await prisma.paymentDetails.findUnique({ where: { userId: owner.id }, select: { id: true, gstin: true, pan: true } });
     const validated = (existing ? paymentDetailsUpdateSchema : paymentDetailsSchema).parse(withoutMaskedFields(raw));
+    const hasGstin = validated.gstin === undefined ? Boolean(existing?.gstin) : Boolean(validated.gstin?.trim());
+    const hasPan = validated.pan === undefined ? Boolean(existing?.pan) : Boolean(validated.pan?.trim());
+    if (!hasGstin && !hasPan) throw new UserFacingError("PAN is required when there is no GSTIN");
 
     const result = await upsertPaymentDetailsSafe({
         userId: owner.id,
@@ -46,8 +50,13 @@ export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string,
         companyName: validated.companyName === "" ? null : validated.companyName || undefined,
         companyAddress: validated.companyAddress === "" ? null : validated.companyAddress || undefined,
         gstin: validated.gstin === "" ? null : validated.gstin || undefined,
+        pan: validated.pan === "" ? null : validated.pan || undefined,
     });
     if (!result.success) throw new Error(result.error || "Failed to save payment details");
+    if (validated.pan !== undefined) {
+        const pan = validated.pan?.trim();
+        await prisma.paymentDetails.update({ where: { userId: owner.id }, data: { panHash: pan ? panBlindIndex(pan) : null } });
+    }
 
     const payoutVerificationComplete = Boolean(
         owner.email_verified && owner.phone_verified && owner.aadhaar_verified && owner.bank_verified && owner.email && owner.phone

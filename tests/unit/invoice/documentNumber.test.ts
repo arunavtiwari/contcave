@@ -33,9 +33,28 @@ describe("formatDocumentNumber", () => {
     expect(formatDocumentNumber("STAB12", april, 42)).toBe("STAB12-2728-042");
   });
 
-  it("refuses numbers longer than 16 characters", () => {
-    expect(formatDocumentNumber("STAB12", "2026-27", 9999)).toHaveLength(16);
-    expect(() => formatDocumentNumber("STAB12", "2026-27", 10000)).toThrow(/exceeds 16/);
+  it("drops the dashes one at a time once a counter outgrows 16 characters", () => {
+    expect(formatDocumentNumber("STAB12", "2026-27", 9999)).toBe("STAB12-2627-9999");
+    expect(formatDocumentNumber("STAB12", "2026-27", 10000)).toBe("STAB122627-10000");
+    expect(formatDocumentNumber("STAB12", "2026-27", 99999)).toBe("STAB122627-99999");
+    expect(formatDocumentNumber("STAB12", "2026-27", 100000)).toBe("STAB122627100000");
+    expect(formatDocumentNumber("STAB12", "2026-27", 999999)).toBe("STAB122627999999");
+    expect(formatDocumentNumber("RVCC", "2026-27", 100000)).toBe("RVCC-2627-100000");
+  });
+
+  it("leaves every number the dashed format could already print exactly as it was", () => {
+    const legacy = (series: string, sequence: number) => `${series}-2627-${String(sequence).padStart(3, "0")}`;
+    const sequences = Array.from({ length: 10_000 }, (_, index) => index + 1).concat([99_999, 100_000, 999_999]);
+    for (const series of ["CC", "CCM", "RVCC", "STAB12", "RVAB12", "CNSTUDIO12"]) {
+      for (const sequence of sequences) {
+        const before = legacy(series, sequence);
+        if (before.length <= 16) expect(formatDocumentNumber(series, "2026-27", sequence)).toBe(before);
+      }
+    }
+  });
+
+  it("refuses numbers longer than 16 characters even without dashes", () => {
+    expect(() => formatDocumentNumber("STAB12", "2026-27", 1000000)).toThrow(/exceeds 16/);
   });
 
   it("refuses characters GST numbering does not allow and invalid sequences", () => {

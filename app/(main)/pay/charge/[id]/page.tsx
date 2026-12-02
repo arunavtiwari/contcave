@@ -30,7 +30,7 @@ export default async function ChargePaymentPage({ params, searchParams }: Props)
   const items = Array.isArray(charge.items) ? charge.items as Array<{ name: string; qty: number; unitPrice: number }> : [];
   return (
     <PostBookingPaymentClient
-      title={needsDamageApproval(charge.type, charge.reservation) ? "Damage compensation" : charge.type === "DAMAGE" ? "Damage Charge" : "Additional Services"}
+      title={needsDamageApproval(charge.type, charge.reservation) ? "Damage compensation" : charge.type === "DAMAGE" ? "Damage charge" : "Additional services"}
       subtitle={`${charge.reservation.listing.title} - booking ${charge.reservation.bookingId}`}
       amount={charge.totalAmount}
       paymentSessionId={txn?.cfPaymentSessionId}

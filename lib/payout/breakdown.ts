@@ -4,13 +4,17 @@
  * can show it live and the server can store the same result with the booking.
  *
  * Models:
- * - A_AGENT        studio has a GSTIN and supplies the customer; we are the agent.
- * - B_PRINCIPAL    non-GST studio; we buy at (1 - commission) and resell with GST.
- * - C_PASSTHROUGH  non-GST studio supplies the customer directly on a bill of supply.
- *                  What-if only until the bill-of-supply invoice is built.
+ * - A_AGENT        GST studio, the seller to the customer (plan section 2): commission, GST on it, TCS and
+ *                  TDS are deducted (plan section 9). Every V2 GST-studio payment, online or offline.
+ * - B_PRINCIPAL    non-GST studio; ContCave is the seller and buys the studio's share. V2 bookings use
+ *                  `principalBreakdown` (88%, 30% or 80% share, no TDS until the CA answers, plan section 15);
+ *                  the admin commission, 194C contract TDS and custom studio price here are legacy offline bookings only.
+ * - C_PASSTHROUGH  legacy offline what-if only: the studio would bill the customer on a bill of supply, which
+ *                  isn't built, so it is never recorded.
  */
 
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
+import { roundMoney as round2, toPaise } from "@/lib/money";
 
 const CONTCAVE_STATE_CODE = "09"; // UP
 const DEFAULT_COMMISSION_PCT = PLATFORM_COMMISSION_PERCENT / 100;
@@ -45,6 +49,12 @@ export type PayoutBreakdownInput = {
     collected?: number;
     /** Model B only: overrides the base value used for the studio's cut. */
     customStudioPrice?: number | null;
+    /**
+     * V2 payments: the GST-studio deductions never exceed what was collected. When they would, commission (and its GST) is
+     * reduced first, so the lines add up exactly to the collected amount and the payout is 0. Legacy offline bookings leave
+     * it unset and keep their original, unfloored result.
+     */
+    capAtCollected?: boolean;
 };
 
 export type PayoutBreakdown = {
@@ -74,8 +84,6 @@ export type PayoutBreakdown = {
     /** Set when this model can't be used for a live booking yet. */
     blockedReason: string | null;
 };
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
@@ -141,6 +149,23 @@ function customerAmounts(baseValue: number, paid: number | undefined) {
     return { collected: round2(baseValue + customerGst), customerGst };
 }
 
+type AgentDeductions = { commission: number; commissionGst: number; tcs: number; tds: number };
+
+/**
+ * Fits a GST studio's deductions into what was collected: TDS and TCS stay (each capped at what is left), and the rest
+ * is split into commission and 18% GST on it, to the paisa, so the deductions add up exactly to `collected`.
+ */
+function capAgentDeductions(collected: number, deductions: AgentDeductions): AgentDeductions {
+    const collectedPaise = toPaise(collected);
+    const totalPaise = toPaise(deductions.commission) + toPaise(deductions.commissionGst) + toPaise(deductions.tcs) + toPaise(deductions.tds);
+    if (totalPaise <= collectedPaise) return deductions;
+    const tdsPaise = Math.min(toPaise(deductions.tds), collectedPaise);
+    const tcsPaise = Math.min(toPaise(deductions.tcs), collectedPaise - tdsPaise);
+    const forCommission = collectedPaise - tdsPaise - tcsPaise;
+    const gstPaise = Math.round((forCommission * GST) / (1 + GST));
+    return { commission: (forCommission - gstPaise) / 100, commissionGst: gstPaise / 100, tcs: tcsPaise / 100, tds: tdsPaise / 100 };
+}
+
 export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreakdown {
     const notes: string[] = [];
     const BV = round2(Math.max(0, input.baseValue || 0));
@@ -157,9 +182,9 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         : supplierState === placeOfSupply ? "CGST_SGST" : "IGST";
     if (!placeOfSupply) notes.push("Property state code is missing, so the GST type assumes inter-state (IGST).");
 
-    const commissionBase = round2(input.commissionBase ?? BV);
-    const commission = round2(commissionBase * commissionPct);
-    const commissionGst = round2(commission * GST);
+    let commissionBase = round2(input.commissionBase ?? BV);
+    let commission = round2(commissionBase * commissionPct);
+    let commissionGst = round2(commission * GST);
 
     const pan = model === "A_AGENT" ? panFromGstin(gstin) : normalizePan(input.studioPan);
     const entityType = panEntityType(pan);
@@ -190,6 +215,11 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         if (!entityType) notes.push("Couldn't read the PAN from the GSTIN; TDS applied at 0.1% without the individual threshold.");
 
         ({ collected, customerGst } = customerAmounts(BV, input.collected));
+        if (input.capAtCollected) {
+            const uncapped = commission;
+            ({ commission, commissionGst, tcs, tds } = capAgentDeductions(collected, { commission, commissionGst, tcs, tds }));
+            if (commission !== uncapped && commissionPct > 0) commissionBase = round2(commission / commissionPct);
+        }
         payout = round2(collected - commission - commissionGst - tcs - tds);
         contcaveKeeps = commission;
         gstWeRemit = commissionGst;
@@ -260,11 +290,47 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
     };
 }
 
-/** Start of the Indian financial year (1 April, IST) containing `date`. */
-export function financialYearStart(date = new Date()): Date {
-    const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
-    const year = ist.getUTCMonth() >= 3 ? ist.getUTCFullYear() : ist.getUTCFullYear() - 1;
-    return new Date(Date.UTC(year, 3, 1) - 5.5 * 60 * 60 * 1000);
+/**
+ * V2 non-GST studio (plan sections 2 and 9): ContCave is the seller and buys the studio's share of the kept value
+ * (`principalPayout`: the kept value less commission on `commissionBase`). No TDS until the CA answers question 2
+ * (plan section 15).
+ */
+export function principalBreakdown(input: {
+    baseValue: number;
+    collected: number;
+    commissionBase: number;
+    commissionPct: number;
+    propertyStateCode: string | null;
+}): PayoutBreakdown {
+    const baseValue = round2(input.baseValue);
+    const commissionBase = round2(input.commissionBase);
+    const placeOfSupply = input.propertyStateCode?.trim() || null;
+    const { collected, customerGst } = customerAmounts(baseValue, input.collected);
+    const studioAmount = Math.max(0, round2(baseValue - commissionBase * input.commissionPct));
+    return {
+        model: "B_PRINCIPAL",
+        taxKind: CONTCAVE_STATE_CODE === placeOfSupply ? "CGST_SGST" : "IGST",
+        supplierStateCode: CONTCAVE_STATE_CODE,
+        placeOfSupplyStateCode: placeOfSupply,
+        baseValue,
+        commissionPct: input.commissionPct,
+        commissionBase,
+        collected,
+        customerGst,
+        commission: round2(baseValue - studioAmount),
+        commissionGst: 0,
+        tcs: 0,
+        tds: 0,
+        tdsRate: 0,
+        tdsSection: "Pending CA confirmation",
+        studioAmount,
+        payout: studioAmount,
+        contcaveKeeps: round2(baseValue - studioAmount),
+        gstWeRemit: customerGst,
+        panEntityType: null,
+        notes: ["ContCave supplies the customer and remits the 18% GST; the studio's share is its purchase cost. No TDS until the CA confirms the section."],
+        blockedReason: null,
+    };
 }
 
 const PAYOUT_MODELS = new Set<string>(Object.keys(PAYOUT_MODEL_LABELS));

@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { adminRefundBookingAction, getAdminRefundQuoteAction } from "@/app/actions/adminBookingActions";
+import ManualRefundFields, { EMPTY_MANUAL_REFUND, manualRefundInput, manualRefundInvalid } from "@/components/admin/bookings/ManualRefundFields";
 import Modal from "@/components/modals/Modal";
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
@@ -14,10 +15,12 @@ type Props = { reservationId: string; onClose: () => void; onRefunded: () => voi
 
 /** A goodwill refund from a booking: a refund voucher before the booking is invoiced, a credit note after. */
 export default function RefundBookingModal({ reservationId, onClose, onRefunded }: Props) {
-  const [quote, setQuote] = useState<{ refundable: number; blockedReason: string | null } | null>(null);
+  const [quote, setQuote] = useState<{ refundable: number; manualRefund: boolean; blockedReason: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [manualRefund, setManualRefund] = useState(EMPTY_MANUAL_REFUND);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -32,10 +35,17 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
 
   const value = Number(amount || 0);
   const blocked = error || quote?.blockedReason;
-  const invalid = !quote || value <= 0 || value > quote.refundable || reason.trim().length < 5;
+  const needsManualRefund = Boolean(quote?.manualRefund);
+  const invalid = !quote || value <= 0 || value > quote.refundable || reason.trim().length < 5 || (needsManualRefund && manualRefundInvalid(manualRefund));
 
   const submit = () => startTransition(async () => {
-    const res = await adminRefundBookingAction({ reservationId, amount: value, reason: reason.trim() });
+    const res = await adminRefundBookingAction({
+      reservationId,
+      amount: value,
+      reason: reason.trim(),
+      idempotencyKey,
+      ...(needsManualRefund ? manualRefundInput(manualRefund) : {}),
+    });
     if (!res.success || !res.data) {
       toast.error(res.error || "Couldn't issue the refund");
       return;
@@ -79,6 +89,7 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
               description={`Up to ${formatINR(quote.refundable)}`}
               type="number"
               inputMode="decimal"
+              placeholder="e.g. 500.00"
               min={0}
               max={quote.refundable}
               value={amount}
@@ -95,6 +106,7 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
               onChange={(event) => setReason(event.target.value)}
               disabled={isPending}
             />
+            {needsManualRefund && <ManualRefundFields idPrefix="refund" value={manualRefund} onChange={setManualRefund} disabled={isPending} />}
           </div>
         )
       }

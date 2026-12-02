@@ -1,5 +1,5 @@
 import type { IconType } from "react-icons";
-import { LuCalendarCheck, LuLayers, LuScrollText, LuSparkles, LuUserCog, LuUsers } from "react-icons/lu";
+import { LuCalendarCheck, LuLayers, LuReceipt, LuScrollText, LuSparkles, LuUserCog, LuUsers } from "react-icons/lu";
 
 import { can, type Permission } from "@/lib/user/permissions";
 import type { UserRole } from "@/types/user";
@@ -16,6 +16,12 @@ const NAV_ITEMS = [
         href: "/admin/dashboard/bookings",
         icon: LuCalendarCheck,
         permission: "bookings.view",
+    },
+    {
+        name: "Finance",
+        href: "/admin/dashboard/finance",
+        icon: LuReceipt,
+        permission: "documents.view",
     },
     {
         name: "Owners",

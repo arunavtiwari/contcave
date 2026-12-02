@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { inclusiveTaxBreakup } from "@/lib/invoice/inclusiveTaxBreakup";
-import { generateInvoicePDFBlob } from "@/lib/invoice/pdfBlob";
+import { generateInvoicePDFBlob, pdfMoney } from "@/lib/invoice/pdfBlob";
 
 describe("generateInvoicePDFBlob", () => {
     it("rejects forbidden TDS wording", async () => {
@@ -26,18 +26,30 @@ describe("generateInvoicePDFBlob", () => {
             documentType: "RECEIPT_VOUCHER",
             invoiceNumber: "RVAB12-2627-001",
             invoiceDate: new Date(),
-            billedBy: { name: "QA Studio LLP", gstin: "07AAACB1234C1Z5" },
+            billedBy: { name: "QA Studio LLP", gstin: "07AAACB1234C1ZH" },
             billedTo: { name: "QA Customer" },
             lineItems: [{ description: "Advance for studio booking", sac: "997212", taxableValue: tax.taxableValue }],
             amount: tax.taxableValue,
             gstAmount: tax.totalTax,
             taxBreakup: tax,
             totalAmount: 1180,
-            notes: ["This service is supplied by QA Studio LLP, GSTIN 07AAACB1234C1Z5. Input tax credit on this invoice is available only through the supplier's GST returns; ContCave is not the supplier."],
+            notes: ["This service is supplied by QA Studio LLP, GSTIN 07AAACB1234C1ZH. Input tax credit on this invoice is available only through the supplier's GST returns; ContCave is not the supplier."],
             sac: { code: "997212", description: "Renting of non-residential property" },
             gst: { taxHead: "CGST_SGST", placeOfSupply: "Delhi (07)", reverseCharge: false, issuedOnBehalfOf: "QA Studio LLP" },
             referenceLine: null,
         });
         expect(blob.size).toBeGreaterThan(0);
+    });
+});
+
+describe("pdfMoney", () => {
+    it("prints rupees with Indian grouping and two decimals", () => {
+        expect(pdfMoney(1234567.5)).toBe("Rs. 12,34,567.50");
+        expect(pdfMoney(0.005)).toBe("Rs. 0.01");
+    });
+
+    it("prints missing amounts as zero", () => {
+        expect(pdfMoney(null)).toBe("Rs. 0.00");
+        expect(pdfMoney(undefined)).toBe("Rs. 0.00");
     });
 });

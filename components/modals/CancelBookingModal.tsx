@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import ManualRefundFields, { EMPTY_MANUAL_REFUND, manualRefundInput, manualRefundInvalid } from "@/components/admin/bookings/ManualRefundFields";
 import Modal from "@/components/modals/Modal";
 import { DetailItem } from "@/components/ui/DetailList";
 import Input from "@/components/ui/Input";
@@ -12,13 +13,14 @@ import type { ActionResponse } from "@/lib/actions-utils";
 import type { CancellationQuote } from "@/lib/reservation/cancellation";
 import { formatINR } from "@/lib/utils";
 
-type Recovery = { recoveryAmount?: number; recoveryReason?: string };
+/** What staff add to a cancellation: a misrepresentation's rebooking cost, and for an offline payment how the refund was returned. */
+type CancelDetails = { recoveryAmount?: number; recoveryReason?: string; manualRefundMode?: string; manualRefundReference?: string };
 
 type Props = {
   onClose: () => void;
   onCancelled: () => void;
   loadQuote: () => Promise<ActionResponse<CancellationQuote>>;
-  confirm: (recovery: Recovery) => Promise<ActionResponse<unknown>>;
+  confirm: (details: CancelDetails) => Promise<ActionResponse<unknown>>;
   nested?: boolean;
 };
 
@@ -37,6 +39,7 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
   const [error, setError] = useState<string | null>(null);
   const [recoveryAmount, setRecoveryAmount] = useState("");
   const [recoveryReason, setRecoveryReason] = useState("");
+  const [manualRefund, setManualRefund] = useState(EMPTY_MANUAL_REFUND);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -52,10 +55,15 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
   const recovery = Number(recoveryAmount || 0);
   const isMisrepresentation = quote?.kind === "MISREPRESENTATION";
   const recoveryInvalid = isMisrepresentation && (recovery < 0 || recovery > quote.bookingValue || (recovery > 0 && recoveryReason.trim().length < 5));
+  const needsManualRefund = Boolean(quote?.manualRefund && quote.refund > 0);
+  const refundDetailsInvalid = needsManualRefund && manualRefundInvalid(manualRefund);
   const blocked = error || quote?.blockedReason;
 
   const submit = () => startTransition(async () => {
-    const res = await confirm(isMisrepresentation && recovery > 0 ? { recoveryAmount: recovery, recoveryReason: recoveryReason.trim() } : {});
+    const res = await confirm({
+      ...(isMisrepresentation && recovery > 0 ? { recoveryAmount: recovery, recoveryReason: recoveryReason.trim() } : {}),
+      ...(needsManualRefund ? manualRefundInput(manualRefund) : {}),
+    });
     if (!res.success) {
       toast.error(res.error || "Couldn't cancel the booking");
       return;
@@ -77,7 +85,7 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
       secondaryActionAction={onClose}
       disabled={isPending}
       isLoading={isPending}
-      actionDisabled={!quote || Boolean(blocked) || recoveryInvalid}
+      actionDisabled={!quote || Boolean(blocked) || recoveryInvalid || refundDetailsInvalid}
       customWidth="md:w-[480px]"
       customHeight="h-fit max-h-[90vh]"
       testId="cancel-booking"
@@ -109,6 +117,7 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
                   inputMode="decimal"
                   min={0}
                   max={quote.bookingValue}
+                  placeholder="e.g. 1500"
                   value={recoveryAmount}
                   onChange={(event) => setRecoveryAmount(event.target.value)}
                   disabled={isPending}
@@ -119,12 +128,16 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
                     label="What the rebooking cost covers"
                     rows={3}
                     maxLength={500}
+                    placeholder="e.g. Rebooked the customer at a nearby studio for the same slot"
                     value={recoveryReason}
                     onChange={(event) => setRecoveryReason(event.target.value)}
                     disabled={isPending}
                   />
                 )}
               </>
+            )}
+            {needsManualRefund && (
+              <ManualRefundFields idPrefix="cancel" value={manualRefund} onChange={setManualRefund} disabled={isPending} />
             )}
           </div>
         )

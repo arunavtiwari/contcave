@@ -1,6 +1,6 @@
 import { FiDownload, FiEye } from "react-icons/fi";
 
-import type { AdminBookingRow, AdminDocumentRow } from "@/app/actions/adminBookingActions";
+import type { AdminBookingRow } from "@/app/actions/adminBookingActions";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import Tooltip from "@/components/ui/Tooltip";
@@ -73,26 +73,14 @@ export function bookingStatus(booking: AdminBookingRow) {
   return { label: "Payment pending", variant: "warning" as const };
 }
 
-export function documentDelivery(document: { emailSentAt?: string | null; status: string }) {
+export function documentDelivery(document: { emailSentAt?: string | null; status: string; problem?: "delivery" | "generation"; kind?: string }) {
+  if (document.kind === "refundPending") return { label: "Awaiting confirmation", variant: "warning" as const };
+  if (document.problem === "generation") return { label: "Not generated", variant: "destructive" as const };
   if (document.emailSentAt) return { label: "Sent", variant: "success" as const };
   if (document.status === "EMAIL_FAILED" || document.status === "DELIVERY_BLOCKED") return { label: "Failed", variant: "destructive" as const };
   if (document.status === "RETRYING") return { label: "Retrying", variant: "warning" as const };
   return { label: "Queued", variant: "warning" as const };
 }
-
-const DOCUMENT_TYPE_LABELS: Record<AdminDocumentRow["documentType"], string> = {
-  CUSTOMER_STUDIO_TAX_INVOICE: "Customer studio tax invoice",
-  CUSTOMER_ARKANET_TAX_INVOICE: "Customer Arkanet tax invoice",
-  OWNER_MONTHLY_COMMISSION_INVOICE: "Owner commission invoice",
-  OWNER_MONTHLY_BILL_OF_SUPPLY: "Owner bill of supply",
-  SUPPLEMENTARY_INVOICE: "Supplementary invoice",
-  CREDIT_NOTE: "Credit note",
-  RECEIPT_VOUCHER: "Receipt voucher",
-  REFUND_VOUCHER: "Refund voucher",
-  DAMAGE_RECEIPT: "Damage receipt",
-};
-
-export const documentTypeLabel = (value: AdminDocumentRow["documentType"]) => DOCUMENT_TYPE_LABELS[value];
 
 export function MutedDash({ title = "Unavailable" }: { title?: string }) {
   return (
