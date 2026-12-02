@@ -1029,15 +1029,20 @@ export class InvoiceService {
   }
 
   /** Records that a credit note's business recipient reversed its input credit, so the register counts its tax reduction from that date. */
-  static async recordRecipientReversal(invoiceIdInput: string, reversedAt: Date): Promise<Invoice> {
+  /**
+   * Records a business customer's input-credit reversal on a credit note in one guarded write. It counts in GSTR-1 for the
+   * month it is recorded (`reversalRecordedAt`), so a backdated customer date never changes a month already filed; the
+   * customer's own date is kept beside it (`recipientReversedAt`).
+   */
+  static async recordRecipientReversal(invoiceIdInput: string, reversedAt: Date, recordedAt = new Date()): Promise<Invoice> {
     const invoiceId = assertObjectId(invoiceIdInput, "invoiceId");
     const note = await prisma.invoice.findUnique({ where: { id: invoiceId } });
     if (!note || note.documentType !== "CREDIT_NOTE") throw new UserFacingError("Credit note not found", 404);
-    const problem = recipientReversalProblem(note, reversedAt);
+    const problem = recipientReversalProblem(note, reversedAt, recordedAt);
     if (problem) throw new UserFacingError(problem);
     const updated = await prisma.invoice.updateMany({
       where: { id: invoiceId, pendingRecipientReversal: true, OR: [{ reversalRecordedAt: null }, { reversalRecordedAt: { isSet: false } }] },
-      data: { reversalRecordedAt: reversedAt },
+      data: { reversalRecordedAt: recordedAt, recipientReversedAt: reversedAt },
     });
     if (updated.count === 0) throw new UserFacingError("The recipient's reversal is already recorded");
     return await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });

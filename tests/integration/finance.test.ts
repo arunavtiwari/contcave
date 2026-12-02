@@ -4,7 +4,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creditNoteTargets, issueManualCreditNote, previewManualCreditNote } from "@/lib/admin/manualCreditNote";
 import type { ManualCreditNoteInput } from "@/lib/admin/manualCreditNoteForm";
-import { recordRecipientReversal } from "@/lib/admin/recipientReversal";
 import { cfCreateRefund } from "@/lib/cashfree/cashfree";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -183,16 +182,14 @@ describe("manual credit notes (plan 11.2)", () => {
 
     const recordedAt = new Date();
     const reversedAt = new Date(recordedAt.getTime() - 60_000);
-    await expect(recordRecipientReversal(note.id, new Date(recordedAt.getTime() + 86_400_000), recordedAt)).rejects.toThrow(/future/);
-    expect(await recordRecipientReversal(note.id, reversedAt, recordedAt)).toMatchObject({
+    await expect(InvoiceService.recordRecipientReversal(note.id, new Date(recordedAt.getTime() + 86_400_000), recordedAt)).rejects.toThrow(/future/);
+    expect(await InvoiceService.recordRecipientReversal(note.id, reversedAt, recordedAt)).toMatchObject({
       pendingRecipientReversal: true,
       recipientReversedAt: reversedAt,
-      reversalRecordedAt: expect.any(Date),
+      reversalRecordedAt: recordedAt,
     });
-    const stored = await prisma.invoice.findUniqueOrThrow({ where: { id: note.id } });
-    expect(stored.reversalRecordedAt!.getTime()).toBeGreaterThanOrEqual(recordedAt.getTime());
-    await expect(recordRecipientReversal(note.id, reversedAt)).rejects.toThrow(/already recorded/);
-    await expect(recordRecipientReversal(invoice.id, reversedAt)).rejects.toThrow(/Credit note not found/);
+    await expect(InvoiceService.recordRecipientReversal(note.id, reversedAt)).rejects.toThrow(/already recorded/);
+    await expect(InvoiceService.recordRecipientReversal(invoice.id, reversedAt)).rejects.toThrow(/Credit note not found/);
   });
 
   it("refunds through the refund flow when asked, with the credit note against the chosen invoice", async () => {
