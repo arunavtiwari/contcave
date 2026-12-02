@@ -16,11 +16,6 @@ import { prisma, qaEmail, qaPhone } from "../support/db";
 import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
-// Offline bookings are stamped V2 from their first payment; vi.hoisted runs before the imports above.
-vi.hoisted(() => {
-  process.env.GST_V2_GO_LIVE_AT = "2020-01-01T00:00:00.000Z";
-});
-
 const refundCalls = vi.mocked(cfCreateRefund);
 const refundStatus = vi.mocked(cfFetchRefund);
 const splitCalls = vi.mocked(createOrderSplit);

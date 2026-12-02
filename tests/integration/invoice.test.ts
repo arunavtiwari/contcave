@@ -346,8 +346,40 @@ describe("enterprise invoice service", () => {
 
     expect(receipt.voucher.voucherType).toBe("RECEIPT_VOUCHER");
     expect(receipt.voucher.reservationId).toBeNull();
+    expect(receipt.voucher.sellerGstin).toBe(validGstin("29", "ABCDE1234F"));
     expect(refund.voucher.linkedVoucherId).toBe(receipt.voucher.id);
     expect(refund.voucher.amount).toBe(1180);
+    expect(refund.voucher.sellerGstin).toBe(receipt.voucher.sellerGstin);
+  });
+
+  it("a refund voucher for an unbooked payment whose receipt was issued on the legacy flow stays legacy", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `slot-conflict-legacy-${Date.now()}`, ownerHasGst: true });
+    const conflicted = await prisma.transaction.create({
+      data: {
+        userId: fixture.customer.id,
+        listingId: fixture.listing.id,
+        amount: 1180,
+        status: "REFUNDED",
+        description: "Refunded: slot was reserved by another booking",
+        paymentMethod: "Cashfree",
+        cfTxnRef: `qa_conflict_legacy_${Date.now()}`,
+        cfOrderId: `qa_conflict_legacy_order_${Date.now()}`,
+        metadata: { startDate: "2026-12-20", startTime: "11:00 AM", endTime: "1:00 PM" },
+      },
+    });
+    trackCreated("transaction", conflicted.id);
+
+    const receipt = await PaymentVoucherService.ensureReceiptVoucherForTransaction(conflicted.id);
+    const v2Fields = ["sellerGstin", "sellerLegalName", "sellerStateCode", "placeOfSupplyStateCode", "reverseCharge", "taxableValue", "gstAmount", "cgstRate", "cgstAmount", "sgstRate", "sgstAmount", "igstRate", "igstAmount"] as const;
+    await prisma.paymentVoucher.update({
+      where: { id: receipt.voucher.id },
+      data: Object.fromEntries(v2Fields.map((field) => [field, { unset: true }])),
+    });
+    const refund = await PaymentVoucherService.ensureRefundVoucherForTransaction(conflicted.id, "Refunded: slot was reserved by another booking");
+
+    expect(refund.voucher.linkedVoucherId).toBe(receipt.voucher.id);
+    expect(refund.voucher.amount).toBe(1180);
+    expect(refund.voucher.sellerGstin ?? null).toBeNull();
   });
 
   it("non-GST customer invoice is issued by ContCave in CC series", async () => {

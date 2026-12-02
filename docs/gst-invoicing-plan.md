@@ -21,9 +21,9 @@ Research, not a professional tax opinion. The open points for the CA are listed 
 
 ## 1. Scope
 
-- The new flow applies only to **bookings whose first payment is made after go-live**.
-- Bookings made before go-live keep working exactly as today, with their documents untouched.
-- Each booking is stamped with its flow (`legacy` / `v2`) and its seller type when it is created. No runtime switch is needed.
+- The new flow goes live the moment the code is deployed: **bookings first paid after deploy follow v2**.
+- Bookings paid before deploy keep their documents and keep working exactly as today (no stamped flow = legacy).
+- Each booking is stamped with its flow (`legacy` / `v2`) and its seller type when it is created. There is no go-live date or runtime switch.
 
 ## 2. Who sells to the customer
 
@@ -170,7 +170,7 @@ else:
 
 - Print **"Place of supply: [State name] ([code])"** on every invoice, receipt voucher, refund voucher and credit note.
 - **GSTIN/location mismatch** (for example a Haryana GSTIN for a Delhi studio): issue with IGST as the rule above gives, and show the studio on the admin "GSTIN state mismatch" list so ContCave can ask the owner for a GSTIN in the studio's state.
-- **Before go-live:** check that every studio address has a valid state.
+- **Before deploy:** check that every studio address has a valid state.
 
 ### 7.2 Other fields
 
@@ -238,7 +238,7 @@ Other rules:
 ## 10. Owner tax details
 
 - **GST studios:** PAN = GSTIN characters 3–12. Owner type = the 4th character of the PAN (P individual, H HUF, F firm, C company, others = non-individual). Nothing new to collect.
-- **Non-GST studios:** **PAN is a required field at onboarding.** Existing non-GST owners are asked once, before go-live.
+- **Non-GST studios:** **PAN is a required field at onboarding.** Existing non-GST owners are asked once, before deploy.
 - GSTIN validation: format and checksum, with the state code read from the first two digits.
 
 ## 11. Emails, pages and the Finance page
@@ -348,7 +348,6 @@ No notice email is sent to existing hosts (founder decision, 1 Dec 2026). Clause
 
 | Point | Default |
 |---|---|
-| Go-live | Deploy on the 1st of a month (date to be set) |
 | Final invoice when not marked complete | 24 hours after the session's end time |
 | Address for bookings of ₹50,000 or more | Asked at checkout, and again when an extension crosses ₹50,000 |
 | Proof of damage cost | Studio uploads a bill or quote; admin approves |
@@ -385,4 +384,4 @@ Until the CA answers on the self-invoice (section 8), V2 bookings of non-GST stu
 ### Default (founder can change)
 
 - **Studios over ₹5 crore turnover:** their business-customer invoices would need an IRN. Not supported yet: such studios are flagged and business invoices are blocked for them.
-- **Switch-over month (one-time exception to "once per owner per month"):** in the go-live month a GST owner can get two commission invoices: the legacy one for pre-go-live bookings (by booking date, `CCM` series) and the V2 one for bookings invoiced to customers that month (`CC` series). They never cover the same booking.
+- **Switch-over month (one-time exception to "once per owner per month"):** in the month the code is deployed a GST owner can get two commission invoices: the legacy one for bookings paid before deploy (by booking date, `CCM` series) and the V2 one for bookings invoiced to customers that month (`CC` series). They never cover the same booking.

@@ -74,17 +74,18 @@ type V2Voucher = { seller: DocumentSeller; gst: GstDocumentContext; tax: Invoice
 /**
  * A payment that never became a booking (slot conflict) has no stamped seller, so it is stamped here the way its
  * booking would have been at payment: the studio when the owner is GST-registered with a valid GSTIN, else ContCave.
+ * A refund voucher whose receipt was issued on the legacy flow (no seller recorded) stays legacy with it.
  */
-function unbookedPaymentStamp(transaction: VoucherTransaction) {
+function unbookedPaymentStamp(transaction: VoucherTransaction, linkedReceipt: Pick<PaymentVoucher, "sellerGstin"> | null) {
   const owner = transaction.listing?.user;
-  if (!owner) return null;
+  if (!owner || (linkedReceipt && !linkedReceipt.sellerGstin)) return null;
   const profile = decryptOwnerGstProfile(owner.paymentDetails);
-  return invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(profile), profile, ownerName: owner.name }, transaction.createdAt);
+  return invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(profile), profile, ownerName: owner.name });
 }
 
-async function v2VoucherContext(transaction: VoucherTransaction, amount: number): Promise<V2Voucher | null> {
+async function v2VoucherContext(transaction: VoucherTransaction, amount: number, linkedReceipt: Pick<PaymentVoucher, "sellerGstin"> | null): Promise<V2Voucher | null> {
   const reservation = transaction.reservation;
-  const stamp = reservation ?? unbookedPaymentStamp(transaction);
+  const stamp = reservation ?? unbookedPaymentStamp(transaction, linkedReceipt);
   const listing = reservation?.listing ?? transaction.listing;
   if (!stamp || !listing?.user || !isV2(stamp)) return null;
   const seller = await resolveDocumentSeller(stamp, listing.user, listing.locationValue);
@@ -506,7 +507,7 @@ export class PaymentVoucherService {
       : null;
 
     const damageSeller = voucherType === "DAMAGE_RECEIPT" ? await damageReceiptSeller(transaction) : null;
-    const v2 = damageSeller ? null : await v2VoucherContext(transaction, amount);
+    const v2 = damageSeller ? null : await v2VoucherContext(transaction, amount, linkedVoucher);
     const seriesSeller = damageSeller ?? v2?.seller;
 
     const voucher = await createVoucherWithIdempotency({
