@@ -10,6 +10,8 @@ import { runDueSplits } from "@/lib/maintenance/payoutSplits";
 import { autoCompleteEndedReservations, expireAdditionalCharges, expireExtensionRequests, sendExtensionNudges } from "@/lib/maintenance/postBooking";
 import { assertNoFailedMaintenanceResults } from "@/lib/maintenance/results";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { RefundService } from "@/lib/refund/service";
+import { CancellationService } from "@/lib/reservation/cancellation";
 import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
 import { refreshSearchDocs } from "@/lib/search/searchDoc";
@@ -135,10 +137,12 @@ async function handleQstashJob(body: {
         }
         case "invoice-retry": {
           const issued = await InvoiceService.issueMissingBookingEndInvoices(100);
+          const refunds = await RefundService.documentPendingRefunds(100);
+          const cancellationRefunds = await CancellationService.finishCancellationRefunds(50);
           const retried = await InvoiceService.retryPendingInvoiceEmails(100);
           const vouchers = await PaymentVoucherService.retryPendingVoucherEmails(100);
-          assertNoFailedMaintenanceResults([...issued, ...retried, ...vouchers]);
-          rawResult = { issued, retried, vouchers };
+          assertNoFailedMaintenanceResults([...issued, ...refunds, ...cancellationRefunds, ...retried, ...vouchers]);
+          rawResult = { issued, refunds, cancellationRefunds, retried, vouchers };
           break;
         }
         case "delete-media": {

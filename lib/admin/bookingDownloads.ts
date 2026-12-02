@@ -1,5 +1,6 @@
 import type { InvoiceDocumentType, PaymentVoucherType, TransactionPurpose } from "@prisma/client";
 
+import { DOCUMENT_TYPE_LABELS } from "@/lib/admin/documentLabels";
 import { OWNER_MONTHLY_INVOICE_TYPES, type OwnerMonthlyInvoiceType } from "@/lib/invoice/monthlyOwnerScope";
 
 export type BookingDownload = { label: string; href: string };
@@ -13,16 +14,7 @@ export type BookingDocuments = {
 
 export type OwnerMonthlyInvoice = { id: string; documentType: OwnerMonthlyInvoiceType };
 
-const DOCUMENT_NAMES = {
-    RECEIPT_VOUCHER: "Payment voucher",
-    REFUND_VOUCHER: "Refund voucher",
-    DAMAGE_RECEIPT: "Damage receipt",
-    CUSTOMER_INVOICE: "Customer invoice",
-    SUPPLEMENTARY_INVOICE: "Supplementary invoice",
-    CREDIT_NOTE: "Credit note",
-    OWNER_MONTHLY_COMMISSION_INVOICE: "ContCave commission invoice",
-    OWNER_MONTHLY_BILL_OF_SUPPLY: "Bill of supply",
-} as const;
+const DOCUMENT_NAMES = { ...DOCUMENT_TYPE_LABELS, CUSTOMER_INVOICE: "Customer invoice" };
 
 const PURPOSE_ORDER: Array<TransactionPurpose | null> = ["BASE_BOOKING", null, "EXTENSION", "ADDITIONAL_CHARGE"];
 

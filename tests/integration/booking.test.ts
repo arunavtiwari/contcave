@@ -6,6 +6,7 @@ import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
+import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
 const PRIVATE_DOCUMENT = /^r2-private:\/\/users\//;
@@ -66,7 +67,7 @@ async function createServiceFlowFixture(params: { instantBooking: boolean; suffi
       accountNumber: "1234567890",
       ifscCode: "HDFC0001234",
       companyName: "QA Studio LLP",
-      gstin: "29ABCDE1234F1Z5",
+      gstin: validGstin("29", "ABCDE1234F"),
       cashfreeVendorId: `qa_vendor_${params.suffix}`,
     },
   });

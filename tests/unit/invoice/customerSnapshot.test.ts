@@ -4,7 +4,7 @@ import { customerBilling, hasInvoiceRecipient, v2CustomerParty, withInvoiceRecip
 import { offlineBookingNeedsRecipientAddress } from "@/schemas/offlineBooking";
 
 const user = { name: "Account Name", email: "guest@example.com" };
-const business = { id: "b1", companyName: "Acme Pvt Ltd", gstin: "27AAACA1234A1Z5", billingAddress: "Andheri, Mumbai 400053" };
+const business = { id: "b1", companyName: "Acme Pvt Ltd", gstin: "27AAACA1234A1ZK", billingAddress: "Andheri, Mumbai 400053" };
 
 describe("v2CustomerParty", () => {
   it("prints the individual's state from the checkout snapshot", () => {

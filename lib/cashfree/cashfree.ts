@@ -454,14 +454,43 @@ export async function cfCreateRefund(params: {
         let status = 500;
         let responseData: unknown = null;
 
+        let rejected = false;
+
         if (axios.isAxiosError(error)) {
             status = error.response?.status || 500;
             responseData = error.response?.data;
             errorMessage = error.response?.data?.message || error.message;
+            rejected = Boolean(error.response) && status >= 400 && status < 500;
             console.error(`[Cashfree Refund] Error (${status}):`, JSON.stringify(responseData));
         } else if (error instanceof Error) {
             errorMessage = error.message;
         }
-        throw new Error(`Cashfree Refund API Error: ${errorMessage}`);
+        throw new CashfreeRefundError(`Cashfree Refund API Error: ${errorMessage}`, rejected);
+    }
+}
+
+/** A failed refund call. `rejected`: Cashfree answered with a 4xx, so the refund was not created; otherwise (timeout, network, 5xx) its outcome is unknown. */
+class CashfreeRefundError extends Error {
+    constructor(message: string, readonly rejected: boolean) {
+        super(message);
+        this.name = "CashfreeRefundError";
+    }
+}
+
+export type CashfreeRefundState = "SUCCESS" | "PENDING" | "FAILED" | "MISSING";
+
+/** Where one refund of an order stands at Cashfree; MISSING when Cashfree has no refund with that id. Throws when Cashfree can't be asked. */
+export async function cfFetchRefund(orderId: string, refundId: string): Promise<CashfreeRefundState> {
+    if (isE2eEffectDisabled("E2E_DISABLE_CASHFREE_REFUND")) return "SUCCESS";
+    const url = `${cfBaseURL()}/orders/${encodeURIComponent(orderId.trim())}/refunds/${encodeURIComponent(refundId.trim())}`;
+    try {
+        const res = await axios.get(url, { headers: cfPgHeaders(), httpsAgent: getFixieProxyAgent(), timeout: 10000 });
+        const status = String(res.data?.refund_status || "").toUpperCase();
+        if (status === "SUCCESS") return "SUCCESS";
+        if (status === "CANCELLED" || status === "FAILED") return "FAILED";
+        return "PENDING";
+    } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.status === 404) return "MISSING";
+        throw new Error(`Cashfree refund status unavailable: ${error instanceof Error ? error.message : String(error)}`);
     }
 }

@@ -2,9 +2,8 @@ import { z } from "zod";
 
 import { requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { addGst } from "@/lib/pricing";
-import { GSTIN_STATE_MISMATCH, gstStateCodeSchema } from "@/schemas/billing";
+import { addGstinIssue, GSTIN_STATE_MISMATCH, gstStateCodeSchema } from "@/schemas/billing";
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
 /** The agreed offline price is before GST; Rule 46(e) applies to the invoice total including it. */
@@ -24,13 +23,12 @@ export const createAdminOfflineBookingSchema = z.object({
     .toUpperCase()
     .optional()
     .nullable()
-    .refine(
-      (val) => !val || GSTIN_REGEX.test(val),
-      "Studio GSTIN must be a valid 15-character format"
-    ),
+    .superRefine((val, ctx) => {
+      if (val) addGstinIssue(val, ctx, "Studio");
+    }),
 
-  // 2. Customer Details — all optional. Without an email the invoice isn't emailed (download
-  // it instead); without a phone no WhatsApp is sent.
+  // 2. Customer details, all optional. Without an email the receipt voucher is downloaded or shared
+  // (the invoice comes when the booking ends); without a phone no WhatsApp is sent.
   customerName: z
     .string()
     .trim()
@@ -58,10 +56,9 @@ export const createAdminOfflineBookingSchema = z.object({
     .toUpperCase()
     .optional()
     .nullable()
-    .refine(
-      (val) => !val || GSTIN_REGEX.test(val),
-      "Customer GSTIN must be a valid 15-character format"
-    ),
+    .superRefine((val, ctx) => {
+      if (val) addGstinIssue(val, ctx, "Customer");
+    }),
   customerStateCode: gstStateCodeSchema("Select the customer's state"),
   customerAddress: z.string().trim().max(500).optional().nullable(),
   customerCompanyName: z.string().trim().optional().nullable(),

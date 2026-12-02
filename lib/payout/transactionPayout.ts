@@ -2,11 +2,13 @@ import "server-only";
 
 import type { InvoiceFlow, Prisma, SellerType } from "@prisma/client";
 
+import { metadataObject } from "@/lib/db/json";
+import { financialYearStart } from "@/lib/invoice/financialYear";
 import { isV2 } from "@/lib/invoice/flow";
-import { computePayoutBreakdown, financialYearStart, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
-import { type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
+import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
+import { commissionForStatus, type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
 import { fyGrossBefore, type FyGrossTransaction, isDamageCharge } from "@/lib/payout/fyGross";
-import { gstStudioPayoutFields, legacyPayoutFields, principalPayoutFields, type RecordedPayout } from "@/lib/payout/ownerPayout";
+import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner, principalPayoutFields, type RecordedPayout } from "@/lib/payout/ownerPayout";
 import type { GstOwner } from "@/lib/payout/utils";
 
 type Db = Prisma.TransactionClient;
@@ -62,9 +64,6 @@ export async function panFyGrossBefore(db: Db, pan: string, ownerId: string, cur
   return fyGrossBefore(rows, current);
 }
 
-const metadataObject = (value: unknown): Prisma.JsonObject =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Prisma.JsonObject) : {};
-
 /**
  * The one payout calculation for an online payment. V2 bookings sold by a GST studio pay the
  * net of commission, GST on commission, TCS and TDS (plan section 9, the same breakdown as offline
@@ -74,12 +73,21 @@ const metadataObject = (value: unknown): Prisma.JsonObject =>
  * customer kept, or 20% of the whole booking for partial cancellations and no-shows). V2 bookings use the seller stamped at the first payment, never the
  * owner's current GST profile.
  */
+export type TransactionPayoutFields = {
+  payoutAmountToOwner: number;
+  payoutPercentToOwner: number;
+  gstOwnedBy: string;
+  baseAmountBeforeGst: number;
+  sellerPan?: string | null;
+  metadata?: Prisma.InputJsonValue;
+};
+
 export async function transactionPayoutFields(db: Db, params: {
   reservation: PayoutReservation;
   transaction: PayoutTransaction;
   legacyGstOwner: () => GstOwner;
   commission?: CommissionRule;
-}): Promise<Prisma.TransactionUncheckedUpdateInput> {
+}): Promise<TransactionPayoutFields> {
   const { reservation, transaction } = params;
   if (!isV2(reservation)) return legacyPayoutFields(params.legacyGstOwner(), transaction.amount);
   const sellerType = reservation.sellerType ?? params.legacyGstOwner();
@@ -100,10 +108,43 @@ export async function transactionPayoutFields(db: Db, params: {
     propertyStateCode: reservation.listing.propertyStateCode,
     fyGrossSoFar: sellerPan ? await panFyGrossBefore(db, sellerPan, reservation.listing.userId, transaction) : 0,
     commissionPct: commission.pct,
+    capAtCollected: true,
   });
   return {
     ...gstStudioPayoutFields(breakdown, transaction.amount),
     sellerPan,
-    metadata: { ...metadataObject(transaction.metadata), payoutBreakdown: breakdown },
+    metadata: { ...metadataObject(transaction.metadata), payoutBreakdown: breakdown } as Prisma.InputJsonObject,
   };
+}
+
+/** A V2 payout's due date, or none when refunds left the studio nothing to receive (a zero payout is never sent). */
+export const v2PayoutDueAt = (fields: Pick<TransactionPayoutFields, "payoutAmountToOwner">, dueAt: Date | null) =>
+  fields.payoutAmountToOwner > 0 ? dueAt : null;
+
+/**
+ * Recomputes a partly refunded V2 payment's payout from what the customer kept (plan section 6), inside the caller's DB
+ * transaction: settling a refund and claiming a payout both call it, so a payout is never sent on refunded money.
+ * Commission follows the booking's status. Legacy bookings, paid-out, fully refunded and unrefunded payments are left
+ * as they are. True when the payout was recomputed.
+ */
+export async function refreshPayoutAfterRefund(db: Db, transactionId: string): Promise<boolean> {
+  const transaction = await db.transaction.findUnique({
+    where: { id: transactionId },
+    select: {
+      ...payoutTransactionSelect,
+      status: true,
+      payoutDoneAt: true,
+      payoutDueAt: true,
+      reservation: { select: { status: true, invoiceFlow: true, sellerType: true, sellerGstin: true, listing: { select: { userId: true, propertyStateCode: true } } } },
+    },
+  });
+  if (!transaction?.reservation || !isV2(transaction.reservation) || transaction.status !== "SUCCESS" || transaction.payoutDoneAt || !transaction.refundedAmount) return false;
+  const fields = await transactionPayoutFields(db, {
+    reservation: transaction.reservation,
+    transaction,
+    legacyGstOwner: () => payoutGstOwner(transaction, null),
+    commission: commissionForStatus(transaction.reservation.status),
+  });
+  await db.transaction.update({ where: { id: transactionId }, data: { ...fields, payoutDueAt: v2PayoutDueAt(fields, transaction.payoutDueAt) } });
+  return true;
 }

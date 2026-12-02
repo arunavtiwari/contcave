@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { FiChevronRight, FiDownload } from "react-icons/fi";
 import { toast } from "sonner";
 
-import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv, getFinanceRegisterCsv } from "@/app/actions/adminBookingActions";
+import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv } from "@/app/actions/adminBookingActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
 import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
@@ -14,6 +14,7 @@ import { FINANCE_MONTH_FILTER_CLASS, FINANCE_OWNER_COLUMNS } from "@/components/
 import FinanceOwnerHeader from "@/components/admin/bookings/FinanceOwnerHeader";
 import { CompactPill } from "@/components/admin/bookings/shared";
 import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
+import { downloadRegister } from "@/components/admin/finance/downloadRegister";
 import Button from "@/components/ui/Button";
 import RowActions from "@/components/ui/RowActions";
 import Select, { type SelectOption } from "@/components/ui/Select";
@@ -143,18 +144,7 @@ export default function FinanceBookingsClient({
     }
   });
 
-  const exportRegister = () => startRegisterExport(async () => {
-    try {
-      const { month: exportedMonth, rows } = await getFinanceRegisterCsv({ month });
-      if (rows.length === 0) {
-        toast.info(`No documents were issued in ${selectedMonth?.label ?? exportedMonth}`);
-        return;
-      }
-      downloadCsv(`contcave-document-register-${exportedMonth}.csv`, rows);
-    } catch {
-      toast.error("Couldn't export the document register");
-    }
-  });
+  const exportRegister = () => startRegisterExport(() => downloadRegister(month));
 
   return (
     <AdminPage

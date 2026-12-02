@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 import { type AdminBookingDetail, type AdminBookingPayment, type AdminBookingRow, adminCancelBookingAction, getAdminCancellationQuoteAction } from "@/app/actions/adminBookingActions";
 import RefundBookingModal from "@/components/admin/bookings/RefundBookingModal";
-import { bookingStatus, CompactPill, documentTypeLabel, MutedDash, PdfActions } from "@/components/admin/bookings/shared";
+import { bookingStatus, CompactPill, MutedDash, PdfActions } from "@/components/admin/bookings/shared";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import CancelBookingModal from "@/components/modals/CancelBookingModal";
 import Modal from "@/components/modals/Modal";
@@ -13,6 +13,7 @@ import { DetailItem, DetailLabel, DetailSection } from "@/components/ui/DetailLi
 import Skeleton from "@/components/ui/Skeleton";
 import Tooltip from "@/components/ui/Tooltip";
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
+import { documentTypeLabel } from "@/lib/admin/documentLabels";
 import { readPayoutBreakdown } from "@/lib/payout/breakdown";
 import type { CancellationKind } from "@/lib/reservation/cancellationPolicy";
 import { cn, formatINR, formatISTDate, formatISTDateTime, formatStatus } from "@/lib/utils";
@@ -373,7 +374,7 @@ export default function BookingDetailModal({
                 </table>
               </div>
             ) : (
-              <div className="py-2 text-sm text-muted-foreground">No payment vouchers or refunds issued for this booking.</div>
+              <div className="py-2 text-sm text-muted-foreground">No receipt vouchers or refunds issued for this booking.</div>
             )}
           </DetailSection>
 
@@ -381,7 +382,7 @@ export default function BookingDetailModal({
 
           {payoutBreakdown ? (
             <DetailSection title="Payout breakdown">
-              <PayoutBreakdownTable breakdown={payoutBreakdown} />
+              <PayoutBreakdownTable breakdown={payoutBreakdown} v2={detail.v2} />
             </DetailSection>
           ) : null}
 

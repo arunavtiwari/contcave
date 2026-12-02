@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { computePayoutBreakdown, individualTdsBase, payoutStatementLines, payoutSummaryText, readPayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 
-const FIRM_GSTIN = "29ABCFA1234F1Z5";
-const INDIVIDUAL_GSTIN = "29ABCPA1234F1Z5";
-const HUF_GSTIN = "29ABCHA1234F1Z5";
+const FIRM_GSTIN = "29ABCFA1234F1ZW";
+const INDIVIDUAL_GSTIN = "29ABCPA1234F1ZB";
+const HUF_GSTIN = "29ABCHA1234F1ZS";
 
 const gstStudio = (studioGstin: string, extra: Partial<Parameters<typeof computePayoutBreakdown>[0]> = {}) =>
     computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin, propertyStateCode: "29", ...extra });
@@ -50,6 +50,31 @@ describe("computePayoutBreakdown for a GST studio (plan section 5.1)", () => {
 
     it("keeps the offline result when no paid amount is given", () => {
         expect(computePayoutBreakdown({ baseValue: 2400, studioGstin: FIRM_GSTIN, propertyStateCode: "29" })).toMatchObject({ collected: 2832, customerGst: 432, payout: 2477.76 });
+    });
+});
+
+describe("computePayoutBreakdown for legacy offline bookings (as at ac0fe50)", () => {
+    const legacy = (commissionPct: number) => computePayoutBreakdown({ baseValue: 2400, studioGstin: FIRM_GSTIN, propertyStateCode: "29", commissionPct });
+
+    it("is never floored or capped, even when the admin's commission is over 98%", () => {
+        expect(legacy(0.99)).toMatchObject({ commission: 2376, commissionGst: 427.68, tcs: 12, tds: 2.4, payout: 13.92, contcaveKeeps: 2376, gstWeRemit: 427.68 });
+        expect(legacy(1)).toMatchObject({ commission: 2400, commissionGst: 432, tcs: 12, tds: 2.4, payout: -14.4, contcaveKeeps: 2400, commissionBase: 2400 });
+        expect(legacy(1.5)).toMatchObject({ commission: 3600, commissionGst: 648, payout: -1430.4 });
+    });
+
+    it("matches the pre-V2 formula for every commission percent", () => {
+        for (const pct of [0, 0.12, 0.5, 0.98, 0.985, 0.99, 1]) {
+            const b = legacy(pct);
+            const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+            const commission = round2(2400 * pct);
+            const commissionGst = round2(commission * 0.18);
+            expect(b.payout, String(pct)).toBe(round2(2832 - commission - commissionGst - 12 - 2.4));
+        }
+    });
+
+    it("leaves a non-GST legacy booking's result unchanged", () => {
+        expect(computePayoutBreakdown({ baseValue: 2400, studioGstin: null, propertyStateCode: "29", commissionPct: 0.99, studioPan: "ABCPA1234F" }))
+            .toMatchObject({ model: "B_PRINCIPAL", studioAmount: 24, tds: 0, payout: 24, contcaveKeeps: 2376 });
     });
 });
 

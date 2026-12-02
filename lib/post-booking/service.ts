@@ -14,6 +14,7 @@ import { hasInvoiceRecipient, withInvoiceRecipient } from "@/lib/invoice/custome
 import { isV2DamagePayment } from "@/lib/invoice/damageReceipt";
 import { isV2 } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
+import { autoCompleteDueAt } from "@/lib/maintenance/autoCompleteDue";
 import { decryptOwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
@@ -23,7 +24,7 @@ import { chargeLinkOpenedAt, damageClaimDecisionStatus, isDamageProofRef, needsD
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
-import { canCreatePostBookingCharge, isInvoiceEligible } from "@/lib/reservation/status";
+import { canCreatePostBookingCharge, extensionClosedReason, isInvoiceEligible } from "@/lib/reservation/status";
 import { formatReservationDate, parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { asEndOfDayMinutes } from "@/lib/scheduling";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -184,6 +185,8 @@ export class PostBookingService {
     if (reservation.status !== "CHECKED_IN") {
       return { maxDurationMinutes: 0, maxEndTime: reservation.endTime, reason: "Session is not checked in" };
     }
+    const closedReason = extensionClosedReason({ ...reservation, v2: isV2(reservation) });
+    if (closedReason) return { maxDurationMinutes: 0, maxEndTime: reservation.endTime, reason: closedReason };
 
     let maxDurationMinutes = 0;
     let maxEndTime = reservation.endTime;
@@ -243,6 +246,8 @@ export class PostBookingService {
     if (!reservation) throw new UserFacingError("Reservation not found", 404);
     if (reservation.listing.userId !== params.ownerId && !params.allowAdmin) throw new UserFacingError("Only the host can extend this session", 403);
     if (reservation.status !== "CHECKED_IN") throw new UserFacingError("Only checked-in sessions can be extended");
+    const closedReason = extensionClosedReason({ ...reservation, v2: isV2(reservation) });
+    if (closedReason) throw new UserFacingError(closedReason, 409);
     const pendingExtension = await prisma.extensionRequest.findFirst({
       where: { reservationId: reservation.id, status: "PENDING_PAYMENT", expiresAt: { gt: new Date() } },
       select: { id: true },
@@ -401,8 +406,6 @@ export class PostBookingService {
       id: created.extension.id,
       token,
       paymentUrl: `${appUrl}/pay/ext/${created.extension.id}?token=${encodeURIComponent(token)}`,
-      paymentSessionId: order.payment_session_id,
-      mode: (process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox",
     };
   }
 
@@ -986,7 +989,7 @@ export class PostBookingService {
 
     await scheduleQstashJob(
       { job: "auto-complete", reservationId: reservation.id },
-      new Date(endTimeForDate(reservation.startDate, extension.requestedEndTime).getTime() + 2 * 60 * 60 * 1000),
+      autoCompleteDueAt({ endAt: endTimeForDate(reservation.startDate, extension.requestedEndTime), checkedIn: true, v2: isV2(reservation) }),
     );
 
     await sendPaymentDocument(txn.id).catch((error) => {
@@ -1172,13 +1175,13 @@ export class PostBookingService {
     return extension;
   }
 
-  /** Rule 46(e): an extension that takes an unregistered customer's booking to ₹50,000 or more needs their name and address before payment. */
+  /** Rule 46(e), V2 bookings only: an extension that takes an unregistered customer's booking to ₹50,000 or more needs their name and address before payment. */
   static async extensionNeedsRecipientAddress(extension: {
     status: string;
     extraAmount: number;
-    reservation: { id: string; billingSnapshot: Prisma.JsonValue | null; billingDetail: Parameters<typeof hasInvoiceRecipient>[0]["billingDetail"] };
+    reservation: { id: string; invoiceFlow: Reservation["invoiceFlow"]; billingSnapshot: Prisma.JsonValue | null; billingDetail: Parameters<typeof hasInvoiceRecipient>[0]["billingDetail"] };
   }) {
-    if (extension.status !== "PENDING_PAYMENT" || hasInvoiceRecipient(extension.reservation)) return false;
+    if (!isV2(extension.reservation) || extension.status !== "PENDING_PAYMENT" || hasInvoiceRecipient(extension.reservation)) return false;
     const paid = await prisma.transaction.aggregate({
       _sum: { amount: true },
       where: { reservationId: extension.reservation.id, status: "SUCCESS" },
@@ -1186,14 +1189,24 @@ export class PostBookingService {
     return requiresRecipientAddress((paid._sum.amount ?? 0) + extension.extraAmount, false);
   }
 
+  /** The extension's Cashfree session, withheld while Rule 46(e) still needs the customer's name and address. */
+  static async extensionPaymentSession(extension: Parameters<typeof PostBookingService.extensionNeedsRecipientAddress>[0] & {
+    transactions: Array<{ cfPaymentSessionId: string | null }>;
+  }) {
+    const needsRecipient = await this.extensionNeedsRecipientAddress(extension);
+    return { needsRecipient, paymentSessionId: needsRecipient ? null : extension.transactions[0]?.cfPaymentSessionId ?? null };
+  }
+
+  /** Saves the invoice recipient and returns the payment session it unlocks. */
   static async saveExtensionRecipient(extensionId: string, token: string, recipient: { customerName: string; customerAddress: string }) {
     const extension = await this.getExtensionPayment(extensionId, token);
     if (!extension) throw new UserFacingError("This extension payment link is invalid or expired", 410);
     if (extension.status !== "PENDING_PAYMENT") throw new UserFacingError("Only pending extensions can be paid", 409);
-    await prisma.reservation.update({
-      where: { id: extension.reservationId },
-      data: { billingSnapshot: withInvoiceRecipient(extension.reservation.billingSnapshot, recipient) },
-    });
+    const billingSnapshot = withInvoiceRecipient(extension.reservation.billingSnapshot, recipient);
+    await prisma.reservation.update({ where: { id: extension.reservationId }, data: { billingSnapshot } });
+    const session = await this.extensionPaymentSession({ ...extension, reservation: { ...extension.reservation, billingSnapshot: billingSnapshot as Prisma.JsonObject } });
+    if (!session.paymentSessionId) throw new UserFacingError("This extension can't be paid yet. Refresh the page and try again.", 409);
+    return session.paymentSessionId;
   }
 
   static async createExtensionPaymentLinkForCustomer(extensionId: string, customerId: string) {
