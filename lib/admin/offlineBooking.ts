@@ -204,7 +204,7 @@ export async function getAdminStudioForOfflineBooking(
   if (!l) return null;
 
   const payment = decryptOwnerPaymentDetails(l.user?.paymentDetails as PaymentDetails | null);
-  const flowStamp = invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(payment), profile: payment, ownerName: l.user?.name }, new Date());
+  const flowStamp = invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(payment), profile: payment, ownerName: l.user?.name });
   const ownerFyGrossSoFar = await offlineFyGrossSoFar(l.user?.id || "", flowStamp).catch(() => 0);
   const decryptedGstin = payment?.gstin || "";
   const bankIfsc = payment?.ifscCode || "";
@@ -499,10 +499,10 @@ export async function createOfflineBooking(
 
   const paidAt = new Date();
   const firstPaymentSeller = { gstOwnedBy, profile: ownerPayment, ownerName: listing.user?.name };
-  if (v2SellerGstinProblem(firstPaymentSeller, paidAt)) {
+  if (v2SellerGstinProblem(firstPaymentSeller)) {
     throw new UserFacingError("The studio owner's GSTIN isn't valid. Correct it in their payment details before booking this studio.");
   }
-  const flowStamp = invoiceFlowStamp(firstPaymentSeller, paidAt);
+  const flowStamp = invoiceFlowStamp(firstPaymentSeller);
   const payout = isV2(flowStamp)
     ? await v2OfflinePayout({ flowStamp, ownerId: listing.userId, propertyStateCode: effectiveStateCode, amount: totalWithGst, gstOwnedBy, paidAt })
     : await legacyOfflinePayout(data, { ownerPayment, propertyStateCode: effectiveStateCode, flowStamp, ownerId: listing.user?.id || listing.userId });

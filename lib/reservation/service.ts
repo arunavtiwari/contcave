@@ -406,8 +406,7 @@ export class ReservationService {
                 const ownerGstProfile = decryptOwnerGstProfile(txn.listing.user.paymentDetails);
                 const gstOwner = gstOwnerFor(ownerGstProfile);
                 const firstPaymentSeller = { gstOwnedBy: gstOwner, profile: ownerGstProfile, ownerName: txn.listing.user.name };
-                const paidAt = new Date();
-                const gstinProblem = v2SellerGstinProblem(firstPaymentSeller, paidAt);
+                const gstinProblem = v2SellerGstinProblem(firstPaymentSeller);
                 if (gstinProblem) {
                     console.error("[ReservationService] Studio GSTIN failed validation; booking stamped LEGACY", { txnId, ownerId: txn.listing.user.id, gstinProblem });
                 }
@@ -432,7 +431,7 @@ export class ReservationService {
                         billingDetailId,
                         billingSnapshot,
                         status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
-                        ...invoiceFlowStamp(firstPaymentSeller, paidAt),
+                        ...invoiceFlowStamp(firstPaymentSeller),
                     }
                 });
                 const payoutData = await transactionPayoutFields(tx, {

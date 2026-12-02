@@ -7,6 +7,7 @@ import { ReviewReminderService } from "@/lib/review/reminders";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { validGstin } from "../support/gstin";
+import { asLegacyBooking } from "../support/legacy";
 import { trackCreated } from "../support/run-state";
 
 const PRIVATE_DOCUMENT = /^r2-private:\/\/users\//;
@@ -137,7 +138,7 @@ function countCustomerInvoices(reservationId: string) {
 }
 
 describe("booking service payment and payout state", () => {
-  it("instant booking creates a confirmed reservation without scheduling payout before completion", async () => {
+  it("instant booking creates a confirmed V2 reservation without scheduling payout before completion", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: true,
       suffix: `instant-${Date.now()}`,
@@ -155,10 +156,12 @@ describe("booking service payment and payout state", () => {
 
     const txn = reservation.Transaction[0];
     expect(reservation.status).toBe("CONFIRMED");
+    expect(reservation).toMatchObject({ invoiceFlow: "V2", sellerType: "STUDIO", sellerGstin: validGstin("29", "ABCDE1234F"), sellerStateCode: "29" });
     expect(txn.status).toBe("SUCCESS");
     expect(txn.vendorId).toBeNull();
-    expect(txn.payoutAmountToOwner).toBe(1060);
-    expect(txn.payoutPercentToOwner).toBeCloseTo(89.83, 2);
+    expect(txn.sellerPan).toBe("ABCDE1234F");
+    expect(txn.payoutAmountToOwner).toBe(1032.4);
+    expect(txn.payoutPercentToOwner).toBeCloseTo(87.49, 2);
     expect(txn.payoutDueAt).toBeNull();
     expect(txn.payoutDoneAt).toBeNull();
 
@@ -183,7 +186,7 @@ describe("booking service payment and payout state", () => {
     expect(receipt?.status).toBe("EMAIL_SENT");
   });
 
-  it("approval booking waits for check-in and completion before scheduling owner payout", async () => {
+  it("legacy approval booking waits for check-in and completion before scheduling owner payout", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `approval-${Date.now()}`,
@@ -192,6 +195,7 @@ describe("booking service payment and payout state", () => {
     const result = await ReservationService.createFromTransaction(fixture.transaction.id);
     expect(result?.created).toBe(true);
     expect(result?.isInstant).toBe(false);
+    await asLegacyBooking(result!.reservationId);
 
     const pendingReservation = await prisma.reservation.findUniqueOrThrow({
       where: { id: result!.reservationId },
@@ -431,7 +435,7 @@ describe("booking service payment and payout state", () => {
     expect(remindedReservation.reviewReminderSentAt).toBeInstanceOf(Date);
   }, APPROVAL_FLOW_TIMEOUT_MS);
 
-  it("approval booking rejection refunds against receipt without creating a tax invoice", async () => {
+  it("legacy approval booking rejection refunds against receipt without creating a tax invoice", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `reject-${Date.now()}`,
@@ -439,6 +443,7 @@ describe("booking service payment and payout state", () => {
 
     const result = await ReservationService.createFromTransaction(fixture.transaction.id);
     expect(result?.created).toBe(true);
+    await asLegacyBooking(result!.reservationId);
 
     const pendingReservation = await prisma.reservation.findUniqueOrThrow({
       where: { id: result!.reservationId },
@@ -486,7 +491,7 @@ describe("booking service payment and payout state", () => {
     expect(rejectionRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  it("customer cancellation while approval is pending refunds and closes the receipt", async () => {
+  it("legacy customer cancellation while approval is pending refunds and closes the receipt", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `cancel-${Date.now()}`,
@@ -495,6 +500,7 @@ describe("booking service payment and payout state", () => {
     const result = await ReservationService.createFromTransaction(fixture.transaction.id);
     const reservationId = result!.reservationId;
     trackCreated("reservation", reservationId);
+    await asLegacyBooking(reservationId);
 
     await ReservationService.updateStatus(reservationId, fixture.customer.id, "CANCELLED");
 
@@ -517,7 +523,7 @@ describe("booking service payment and payout state", () => {
     expect(cancellationRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  it("24-hour pending approval expiry refunds, releases slots, and never creates an invoice", async () => {
+  it("legacy 24-hour pending approval expiry refunds, releases slots, and never creates an invoice", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `timeout-${Date.now()}`,
@@ -526,6 +532,7 @@ describe("booking service payment and payout state", () => {
     const result = await ReservationService.createFromTransaction(fixture.transaction.id);
     const reservationId = result!.reservationId;
     trackCreated("reservation", reservationId);
+    await asLegacyBooking(reservationId);
 
     const expiryResults = await ReservationService.expirePendingApprovalReservations(
       new Date(Date.now() + 25 * 60 * 60 * 1000),
@@ -553,7 +560,7 @@ describe("booking service payment and payout state", () => {
     expect(expiryRefundVoucher?.status).toBe("EMAIL_SENT");
   });
 
-  it("historical terminal status makes an otherwise-due booking a no-op", async () => {
+  it("historical terminal status makes an otherwise-due legacy booking a no-op", async () => {
     const fixture = await createServiceFlowFixture({
       instantBooking: false,
       suffix: `terminal-${Date.now()}`,
@@ -562,6 +569,7 @@ describe("booking service payment and payout state", () => {
     const result = await ReservationService.createFromTransaction(fixture.transaction.id);
     const reservationId = result!.reservationId;
     trackCreated("reservation", reservationId);
+    await asLegacyBooking(reservationId);
     await prisma.reservation.update({
       where: { id: reservationId },
       data: { status: "CANCELLED", rejectReason: "Historical job cleanup" },
