@@ -46,6 +46,7 @@ import { normalizeGstin } from "./gstin";
 import { inclusiveTaxBreakup } from "./inclusiveTaxBreakup";
 import { commissionAdjustments, type CommissionLineValue, commissionTargets, keptFeeBy, payoutCreditDue } from "./monthlyCommission";
 import {
+  billOfSupplyPlaceOfSupply,
   commissionEventWhere,
   legacyMonthlyDocumentFor,
   monthlyBillableReservationWhere,
@@ -1244,7 +1245,7 @@ export class InvoiceService {
       email: owner.email,
       phone: owner.phone,
       gstin: ownerGstinForCommission,
-      label: documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY" ? "Non-GST Studio Partner" : undefined,
+      label: documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY" ? "Non-GST studio partner" : undefined,
     };
 
     const lineItems = reconcileLineItems(documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
@@ -1262,6 +1263,7 @@ export class InvoiceService {
       : relevantTxns.map((txn) => applyTaxRatesToLineItem({
         description: txn.bookingId || txn.reservation?.bookingId || "Studio service",
         subText: `${txn.user.name || "Customer"} - ${txn.reservation?.listing.title || "Studio"}`,
+        sac: RENTING_SAC.code,
         quantity: "1",
         rate: studioSupplyFor(txn),
         taxableValue: studioSupplyFor(txn),
@@ -1273,9 +1275,9 @@ export class InvoiceService {
       invoiceDate: issuedAt,
       placeOfSupply: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
         ? `${GST_STATE_NAMES_BY_CODE[ownerGstinForCommission!.slice(0, 2)]} (${ownerGstinForCommission!.slice(0, 2)})`
-        : owner.location || "India",
+        : billOfSupplyPlaceOfSupply(relevantTxns.map((txn) => txn.reservation?.listing.propertyStateCode), owner.location || "India"),
       billingPeriod,
-      sac: { code: DEFAULT_SAC_CODE },
+      sac: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? { code: DEFAULT_SAC_CODE } : RENTING_SAC,
       billedBy: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? getArkanetParty() : ownerParty,
       billedTo: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE" ? ownerParty : getArkanetParty(),
       lineItems,

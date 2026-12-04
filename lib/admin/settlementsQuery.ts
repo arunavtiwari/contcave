@@ -8,6 +8,7 @@ import { pageSkip } from "@/lib/admin/pagination";
 import { type CommissionInvoiceRef, type MonthlyStatement, monthlyStatement, type PayoutSource, type PayoutStatement, payoutStatement, SETTLED_OUTSIDE_LABEL } from "@/lib/admin/settlements";
 import { getArkanetParty } from "@/lib/invoice/gstDocument";
 import { type InvoicePDFData, pdfMoney } from "@/lib/invoice/pdfBlob";
+import { roundMoney } from "@/lib/money";
 import prisma from "@/lib/prismadb";
 import { formatShortDate } from "@/lib/utils";
 
@@ -164,7 +165,7 @@ export function payoutStatementPdf(statement: PayoutStatement): InvoicePDFData &
         billedBy: getArkanetParty(),
         billedTo: ownerParty(statement.ownerName),
         lineItems: statement.lines.map((line) => ({ description: line.label, taxableValue: line.amount })),
-        columns: { rate: "", amount: "Amount" },
+        columns: ["Amount"],
         amount: statement.netPaid,
         totalAmount: statement.netPaid,
         totalLabel: statement.settledOutside ? "Owed to the studio" : "Net paid",
@@ -192,10 +193,10 @@ export function monthlyStatementPdf(statement: MonthlyStatement, month: string):
         lineItems: statement.payouts.map((payout) => ({
             description: `${payout.bookingId} · ${payout.studioName}`,
             subText: `Paid ${istDate(payout.paidAt)}${payout.reference ? ` · ${payout.reference}` : ""}`,
-            rate: payout.bookingValue,
             taxableValue: payout.netPaid,
+            amounts: [payout.bookingValue, payout.gst, roundMoney(payout.netPaid - payout.bookingValue - payout.gst), payout.netPaid],
         })),
-        columns: { rate: "Booking value", amount: "Net paid" },
+        columns: ["Booking value", "GST", "Deductions", "Net paid"],
         amount: statement.netPaid,
         totalAmount: statement.netPaid,
         totalLabel: "Net paid",

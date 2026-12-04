@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { inclusiveTaxBreakup } from "@/lib/invoice/inclusiveTaxBreakup";
-import { generateInvoicePDFBlob, pdfMoney } from "@/lib/invoice/pdfBlob";
+import { generateInvoicePDFBlob, partyLabel, pdfMoney } from "@/lib/invoice/pdfBlob";
 
 describe("generateInvoicePDFBlob", () => {
     it("rejects forbidden TDS wording", async () => {
@@ -39,6 +39,17 @@ describe("generateInvoicePDFBlob", () => {
             referenceLine: null,
         });
         expect(blob.size).toBeGreaterThan(0);
+    });
+});
+
+describe("partyLabel", () => {
+    it("drops a label that only repeats the printed name", () => {
+        expect(partyLabel({ name: "ContCave", label: "By Arkanet Ventures LLP" }, "Arkanet Ventures LLP")).toBeNull();
+    });
+
+    it("keeps a label that adds something", () => {
+        expect(partyLabel({ name: "QA Studio", label: "Non-GST studio partner" }, "QA Studio")).toBe("Non-GST studio partner");
+        expect(partyLabel({ name: "ContCave", label: "By Arkanet Ventures LLP" }, "ContCave")).toBe("By Arkanet Ventures LLP");
     });
 });
 
