@@ -1,5 +1,6 @@
 import type { InvoiceDocumentType, InvoiceFlow, Prisma, SellerType } from "@prisma/client";
 
+import { gstStateLabel, isValidGstStateCode } from "@/constants/gstStateCodes";
 import { settledReservationWhere } from "@/lib/reservation/status";
 
 export const OWNER_MONTHLY_INVOICE_TYPES = ["OWNER_MONTHLY_COMMISSION_INVOICE", "OWNER_MONTHLY_BILL_OF_SUPPLY"] as const;
@@ -22,6 +23,12 @@ type LegacyMonthlyPayment = { gstOwnedBy: string | null; reservation: { invoiceF
 export function legacyMonthlyDocumentFor(txn: LegacyMonthlyPayment): OwnerMonthlyInvoiceType | null {
     if (txn.reservation?.invoiceFlow === "V2" && txn.reservation.sellerType === "STUDIO") return null;
     return monthlyInvoiceTypeFor(txn.gstOwnedBy);
+}
+
+/** IGST s.12(3): renting a studio is supplied where the property is, so a bill of supply names each studio's state, falling back to the owner's location when none is recorded. */
+export function billOfSupplyPlaceOfSupply(propertyStateCodes: Array<string | null | undefined>, fallback: string) {
+    const codes = [...new Set(propertyStateCodes.filter((code): code is string => isValidGstStateCode(code)))].sort();
+    return codes.length ? codes.map(gstStateLabel).join(", ") : fallback;
 }
 
 /** Customer documents that make a V2 GST-studio booking count on its owner's commission invoice for the month they are issued in (plan 8). */
