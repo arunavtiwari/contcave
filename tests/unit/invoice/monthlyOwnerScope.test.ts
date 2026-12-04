@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { commissionEventWhere, legacyMonthlyDocumentFor, monthlyBillableReservationWhere, monthlyInvoiceTypeFor } from "@/lib/invoice/monthlyOwnerScope";
+import { billOfSupplyPlaceOfSupply, commissionEventWhere, legacyMonthlyDocumentFor, monthlyBillableReservationWhere, monthlyInvoiceTypeFor } from "@/lib/invoice/monthlyOwnerScope";
+
+describe("bill of supply place of supply (IGST s.12(3))", () => {
+    it("names the studio's state, once per state", () => {
+        expect(billOfSupplyPlaceOfSupply(["07", "07"], "India")).toBe("Delhi (07)");
+        expect(billOfSupplyPlaceOfSupply(["09", null, "07"], "India")).toBe("Delhi (07), Uttar Pradesh (09)");
+    });
+
+    it("falls back to the owner's location when no studio state is recorded", () => {
+        expect(billOfSupplyPlaceOfSupply([null, undefined, "99"], "India")).toBe("India");
+    });
+});
 
 describe("monthly owner scope", () => {
     it("bills GST studios on the commission invoice and everyone else on a bill of supply", () => {

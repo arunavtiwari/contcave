@@ -40,12 +40,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
     color: "#c8a96e",
     fontSize: 9,
-    letterSpacing: 2,
   },
   label: {
     color: "#c8a96e",
     fontSize: 9,
-    letterSpacing: 2,
     textAlign: "right",
   },
   docType: {
@@ -69,8 +67,6 @@ const styles = StyleSheet.create({
   smallTitle: {
     color: "#888888",
     fontSize: 10,
-    letterSpacing: 1,
-    textTransform: "uppercase",
   },
   customer: {
     marginTop: 6,
@@ -105,8 +101,6 @@ const styles = StyleSheet.create({
   amountLabel: {
     color: "#777777",
     fontSize: 10,
-    letterSpacing: 2,
-    textTransform: "uppercase",
   },
   amountValue: {
     color: "#0f0e0c",
@@ -151,11 +145,11 @@ function formatInr(value: number) {
 }
 
 function titleFor(type: VoucherPdfData["voucherType"]) {
-  return type === "REFUND_VOUCHER" ? "REFUND VOUCHER" : "PAYMENT RECEIPT";
+  return type === "REFUND_VOUCHER" ? "Refund voucher" : "Payment receipt";
 }
 
 function amountLabelFor(type: VoucherPdfData["voucherType"]) {
-  return type === "REFUND_VOUCHER" ? "Amount Refunded" : "Amount Received";
+  return type === "REFUND_VOUCHER" ? "Amount refunded" : "Amount received";
 }
 
 function defaultNote(type: VoucherPdfData["voucherType"]) {
@@ -173,10 +167,10 @@ function VoucherDocument(data: VoucherPdfData) {
           <View style={styles.header}>
             <View>
               <Text style={styles.brand}>ContCave</Text>
-              <Text style={styles.sub}>BY ARKANET VENTURES LLP</Text>
+              <Text style={styles.sub}>By Arkanet Ventures LLP</Text>
             </View>
             <View>
-              <Text style={styles.label}>DOCUMENT</Text>
+              <Text style={styles.label}>Document</Text>
               <Text style={styles.docType}>{titleFor(data.voucherType)}</Text>
               <Text style={styles.docMeta}>
                 No: {data.voucherNumber}
@@ -187,7 +181,7 @@ function VoucherDocument(data: VoucherPdfData) {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.smallTitle}>{data.voucherType === "REFUND_VOUCHER" ? "Refunded To" : "Received From"}</Text>
+            <Text style={styles.smallTitle}>{data.voucherType === "REFUND_VOUCHER" ? "Refunded to" : "Received from"}</Text>
             <Text style={styles.customer}>{data.customerName}</Text>
           </View>
 
@@ -202,7 +196,7 @@ function VoucherDocument(data: VoucherPdfData) {
                 <Text style={styles.detailValue}>{formatDate(data.bookingDate)}, {data.bookingTime}</Text>
               </View>
               <View style={styles.detailItem}>
-                <Text style={styles.detailLabel}>Payment Ref</Text>
+                <Text style={styles.detailLabel}>Payment ref</Text>
                 <Text style={styles.detailValue}>{data.paymentRef || "N/A"}</Text>
               </View>
             </View>
