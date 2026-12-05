@@ -77,7 +77,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
     ratingValue,
     reviewCount,
     linkTarget,
-    imageSizes ="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+    imageSizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
     swipePhotos = true,
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);

@@ -74,12 +74,13 @@ function Modal({
       )}
       className={cn(
         "flex flex-col overflow-hidden bg-background",
-        "inset-x-0 bottom-(--vv-bottom,0px) top-auto w-full max-h-[calc(92dvh-var(--vv-top,0px)-var(--vv-bottom,0px))] translate-x-0 translate-y-0 rounded-t-2xl border-t border-border/80 pb-[env(safe-area-inset-bottom)]",
+        "inset-x-0 bottom-(--vv-bottom,0px) top-auto w-full max-h-[90dvh] translate-x-0 translate-y-0 rounded-t-2xl border-t border-border/80 pb-[env(safe-area-inset-bottom)]",
         SHEET_MOTION,
-        "md:right-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[calc(100%-2rem)] md:max-h-[90dvh] md:rounded-2xl md:border md:pb-0",
+        "md:right-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[calc(100%-2rem)] md:rounded-2xl md:border md:pb-0",
         "md:data-[state=open]:animate-menu-in md:data-[state=closed]:animate-menu-out",
         customWidth || "md:w-4/6 md:max-w-2xl lg:w-3/6 xl:w-2/5",
-        customHeight
+        customHeight,
+        "max-md:max-h-[calc(92dvh-var(--vv-top,0px)-var(--vv-bottom,0px))]"
       )}
     >
             <div className="relative flex shrink-0 items-center justify-between bg-background p-5">

@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { FiChevronLeft } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineVideoCamera } from "react-icons/hi";
@@ -13,6 +12,7 @@ import Button from "@/components/ui/Button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel } from "@/components/ui/Carousel";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import MediaButton from "@/components/ui/MediaButton";
+import { useInAppBack } from "@/hooks/useInAppBack";
 import type { BreadcrumbItem } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +40,7 @@ function SlideCounter() {
 }
 
 function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrumbs, mobileActions }: Props) {
-  const router = useRouter();
-  const goBack = () => (window.history.length > 1 ? router.back() : router.push("/studios"));
+  const goBack = useInAppBack("/studios");
   const altPrefix = `${title} – ${kind || "Studio"}${locationValue ? ` in ${locationValue}` : ""}`;
   const photoAlt = (index: number) => `${altPrefix}, photo ${index + 1}`;
   const [showVideoModal, setShowVideoModal] = useState(false);

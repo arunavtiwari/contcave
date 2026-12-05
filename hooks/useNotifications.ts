@@ -17,6 +17,10 @@ export interface ChatNotification {
 
 const REFETCH_DEBOUNCE_MS = 300;
 
+const NETWORK_DROP_MESSAGES = new Set(["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]);
+
+const isNetworkDrop = (error: unknown) => error instanceof TypeError && NETWORK_DROP_MESSAGES.has(error.message);
+
 export const useNotifications = (userId: string | undefined) => {
     const [notifications, setNotifications] = useState<ChatNotification[]>([]);
     const [loading, setLoading] = useState(true);
@@ -38,7 +42,7 @@ export const useNotifications = (userId: string | undefined) => {
                 const data = await getUnreadNotifications();
                 if (active && request === latestRequest) setNotifications(data);
             } catch (error) {
-                if (error instanceof TypeError) return;
+                if (isNetworkDrop(error)) return;
                 console.error("Failed to fetch notifications:", error);
             } finally {
                 if (active && request === latestRequest) setLoading(false);
