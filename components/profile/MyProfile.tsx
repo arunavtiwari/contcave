@@ -455,7 +455,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                         >
                                             <CitySelect
                                                 size="sm"
-                                                value={userData.location ? { label: userData.location, value: userData.location, state: "", latlng: [0, 0] } : undefined}
+                                                locationValue={userData.location}
                                                 onChange={(city) => setValue("location", city.label, { shouldDirty: true, shouldValidate: true })}
                                             />
                                         </motion.div>

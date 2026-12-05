@@ -1,16 +1,11 @@
 "use client";
 
-import "swiper/css";
-import "swiper/css/navigation";
-
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { IoCheckmark, IoCheckmarkCircle, IoChevronBack, IoChevronForward, IoClose } from "react-icons/io5";
-import type { Swiper as SwiperClass } from "swiper";
-import { Navigation } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 
 import Button from "@/components/ui/Button";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/Carousel";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
@@ -42,7 +37,6 @@ export default function SetDetailModal({
 }: SetDetailModalProps) {
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [justActed, setJustActed] = useState<"added" | "removed" | null>(null);
-    const swiperRef = useRef<SwiperClass>(null);
 
     useEffect(() => {
         if (!isOpen) setJustActed(null);
@@ -70,21 +64,10 @@ export default function SetDetailModal({
 
                 <div className="w-full md:w-3/5 bg-neutral-100 relative min-h-75 md:min-h-full group">
                     {set.images.length > 0 ? (
-                        <>
-                            <Swiper
-                                modules={[Navigation]}
-                                loop={set.images.length > 1}
-                                speed={400}
-                                navigation={{
-                                    nextEl: ".set-modal-next",
-                                    prevEl: ".set-modal-prev",
-                                }}
-                                onSlideChange={(swiper) => setCurrentImageIndex(swiper.realIndex)}
-                                onSwiper={(swiper: SwiperClass) => { swiperRef.current = swiper; }}
-                                className="h-full w-full"
-                            >
+                        <Carousel opts={{ loop: set.images.length > 1 }} onSelect={setCurrentImageIndex} className="h-full w-full">
+                            <CarouselContent viewportClassName="h-full w-full" className="h-full">
                                 {set.images.map((img, idx) => (
-                                    <SwiperSlide key={idx}>
+                                    <CarouselItem key={idx} className="h-full">
                                         <div className="relative w-full h-full">
                                             <Image
                                                 src={img}
@@ -95,18 +78,18 @@ export default function SetDetailModal({
                                                 priority={idx === 0}
                                             />
                                         </div>
-                                    </SwiperSlide>
+                                    </CarouselItem>
                                 ))}
-                            </Swiper>
+                            </CarouselContent>
 
                             {set.images.length > 1 && (
                                 <>
-                                    <MediaButton icon={IoChevronBack} tone="light" size="md"
+                                    <CarouselPrevious icon={IoChevronBack} tone="light" size="md"
                                         aria-label="Previous set photo"
-                                        className="set-modal-prev absolute left-4 top-1/2 -translate-y-1/2 z-10 transition duration-300 md:opacity-0 md:group-hover:opacity-100 md:-translate-x-2.5 md:group-hover:translate-x-0" />
-                                    <MediaButton icon={IoChevronForward} tone="light" size="md"
+                                        className="absolute left-4 top-1/2 -translate-y-1/2 z-10 transition duration-300 md:opacity-0 md:group-hover:opacity-100 md:-translate-x-2.5 md:group-hover:translate-x-0" />
+                                    <CarouselNext icon={IoChevronForward} tone="light" size="md"
                                         aria-label="Next set photo"
-                                        className="set-modal-next absolute right-4 top-1/2 -translate-y-1/2 z-10 transition duration-300 md:opacity-0 md:group-hover:opacity-100 md:translate-x-2.5 md:group-hover:translate-x-0" />
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 transition duration-300 md:opacity-0 md:group-hover:opacity-100 md:translate-x-2.5 md:group-hover:translate-x-0" />
 
                                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 bg-foreground/20 px-3 py-1.5 rounded-full backdrop-blur-sm z-10">
                                         {set.images.map((_, idx) => (
@@ -119,7 +102,7 @@ export default function SetDetailModal({
                                     </div>
                                 </>
                             )}
-                        </>
+                        </Carousel>
                     ) : (
                         <div className="flex items-center justify-center h-full text-muted-foreground bg-muted">
                             <span className="text-lg font-medium">No images available</span>

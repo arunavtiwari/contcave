@@ -181,15 +181,14 @@ export default function CreditNoteModal({ onClose }: { onClose: () => void }) {
                             onChange={(event) => setTaxable(event.target.value)}
                             disabled={isPending || !invoice}
                         />
-                        <Select<SelectOption>
-                            inputId="credit-note-reason"
+                        <Select
+                            id="credit-note-reason"
                             label="Reason"
                             placeholder="Choose a reason"
-                            isSearchable={false}
                             options={REASON_OPTIONS}
-                            value={REASON_OPTIONS.find((option) => option.value === reason) ?? null}
-                            onChange={(option) => setReason((option?.value as CreditNoteReason | undefined) ?? null)}
-                            isDisabled={isPending || !invoice}
+                            value={reason}
+                            onChange={(next) => setReason(next as CreditNoteReason)}
+                            disabled={isPending || !invoice}
                         />
                         <Textarea
                             id="credit-note-details"
@@ -223,7 +222,7 @@ export default function CreditNoteModal({ onClose }: { onClose: () => void }) {
             onCloseAction={onClose}
             title={preview ? "Check the credit note" : "New credit note"}
             customWidth="md:w-[560px]"
-            customHeight="h-fit max-h-[90vh]"
+            customHeight="h-fit"
             body={preview ? <PreviewDetails preview={preview} manualRefund={input?.manualRefundMode ? [input.manualRefundMode, input.manualRefundReference].filter(Boolean).join(", ") : null} /> : form}
             actionLabel={preview ? "Issue credit note" : "Preview"}
             onSubmitAction={preview ? issue : showPreview}

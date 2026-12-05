@@ -144,8 +144,7 @@
 
 select,
 [role="combobox"],
-[role="listbox"],
-[class*="react-select"] {
+[role="listbox"] {
 	--tw-ring-color: transparent !important;
 }
 

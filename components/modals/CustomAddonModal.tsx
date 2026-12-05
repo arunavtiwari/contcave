@@ -56,7 +56,7 @@ function CustomAddonModal({ save }: Props) {
   return (
     <Modal
       customWidth="max-w-md"
-      customHeight="h-auto max-h-[600px]"
+      customHeight="h-auto max-h-[min(600px,90dvh)]"
       nestedModal={true}
       isOpen={uiStore.modals.addon}
       title="Create add-on"

@@ -71,9 +71,9 @@ function Modal({
       )}
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-background",
-        "w-[calc(100%-2rem)]",
+        "w-[calc(100%-2rem)] max-h-[90dvh]",
         customWidth || "md:w-4/6 md:max-w-2xl lg:w-3/6 xl:w-2/5",
-        customHeight || "h-auto max-h-[90vh]"
+        customHeight
       )}
     >
             <div className="relative flex shrink-0 items-center justify-between bg-background p-5">

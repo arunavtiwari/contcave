@@ -11,6 +11,7 @@ import { CompactPill } from "@/components/admin/bookings/shared";
 import JobLogsTableHeader, { JOB_LOG_COLUMNS, JOB_LOG_TABLE_CLASS } from "@/components/admin/JobLogsTableHeader";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import Combobox from "@/components/ui/Combobox";
 import Pill from "@/components/ui/Pill";
 import RowActions from "@/components/ui/RowActions";
 import Select, { type SelectOption } from "@/components/ui/Select";
@@ -130,8 +131,8 @@ export default function AdminJobLogsClient({
     ...KNOWN_JOBS,
     ...availableJobs.filter((job) => !KNOWN_JOBS.some((item) => item.value === job)).map((job) => ({ value: job, label: job })),
   ];
-  const currentJobOption = allJobOptions.find((opt) => opt.value === filters.job) || allJobOptions[0];
-  const currentStatusOption = STATUS_OPTIONS.find((opt) => opt.value === filters.status) || STATUS_OPTIONS[0];
+  const currentJob = allJobOptions.some((opt) => opt.value === filters.job) ? filters.job : ALL;
+  const currentStatus = STATUS_OPTIONS.some((opt) => opt.value === filters.status) ? filters.status : ALL;
 
   return (
     <AdminPage
@@ -172,12 +173,11 @@ export default function AdminJobLogsClient({
         tabs={(
         <div className={toolbarGroupClass}>
           <div className="w-64">
-            <Select
+            <Combobox
               options={allJobOptions}
-              value={currentJobOption}
-              onChange={(opt) => navigate({ ...filters, job: opt ? (opt as SelectOption).value : ALL }, 1)}
-              size="sm"
-              isSearchable
+              value={currentJob}
+              onChange={(job) => navigate({ ...filters, job }, 1)}
+              searchPlaceholder="Search schedules and jobs"
               aria-label="Filter by schedule or job"
             />
           </div>
@@ -185,10 +185,8 @@ export default function AdminJobLogsClient({
           <div className="w-44">
             <Select
               options={STATUS_OPTIONS}
-              value={currentStatusOption}
-              onChange={(opt) => navigate({ ...filters, status: opt ? (opt as SelectOption).value : ALL }, 1)}
-              size="sm"
-              isSearchable={false}
+              value={currentStatus}
+              onChange={(status) => navigate({ ...filters, status }, 1)}
               aria-label="Filter by execution status"
             />
           </div>

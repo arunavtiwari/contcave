@@ -148,13 +148,11 @@ export default function EquipmentEditor({
                                 onChange={(event) => updateItem(item.id, { name: event.target.value })}
                             />
                             <Select
+                                id={`equipment-category-${item.id}`}
                                 label="Category"
-                                aria-label="Category"
                                 options={CATEGORY_OPTIONS}
-                                value={CATEGORY_OPTIONS.find((option) => option.value === item.category) ?? null}
-                                onChange={(option) => {
-                                    if (option) updateItem(item.id, { category: option.value });
-                                }}
+                                value={item.category}
+                                onChange={(category) => updateItem(item.id, { category: category as EquipmentCategory })}
                             />
                             <Input
                                 id={`equipment-qty-${item.id}`}

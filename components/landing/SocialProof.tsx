@@ -1,18 +1,12 @@
 "use client";
 
-import "swiper/css";
-import "swiper/css/navigation";
-
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { BsPatchCheckFill } from "react-icons/bs";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import { Navigation } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 
 import Container from "@/components/layout/Container";
 import Button from "@/components/ui/Button";
-import MediaButton from "@/components/ui/MediaButton";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/Carousel";
 import SectionHeader from "@/components/ui/SectionHeader";
 import StarRating from "@/components/ui/StarRating";
 import { reviews } from "@/constants/testimonials";
@@ -125,32 +119,26 @@ const SocialProof = () => {
             viewport={{ once: true }}
             className="@container min-w-0 flex-1"
           >
-            <Swiper
-              modules={[Navigation]}
-              navigation={{ nextEl: ".reviews-next", prevEl: ".reviews-prev" }}
-              slidesPerView={1}
-            >
-              {chunk(reviews, REVIEWS_PER_PAGE).map((page, i) => (
-                <SwiperSlide key={i}>
-                  <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-                    {page.map((review, j) => (
-                      <ReviewCard key={j} review={review} />
-                    ))}
-                  </div>
-                </SwiperSlide>
-              ))}
-            </Swiper>
+            <Carousel>
+              <CarouselContent>
+                {chunk(reviews, REVIEWS_PER_PAGE).map((page, i) => (
+                  <CarouselItem key={i}>
+                    <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+                      {page.map((review, j) => (
+                        <ReviewCard key={j} review={review} />
+                      ))}
+                    </div>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
 
-            {reviews.length > REVIEWS_PER_PAGE && (
-              <div className="mt-5 flex items-center justify-center gap-3">
-                <MediaButton icon={FiChevronLeft} tone="light" size="sm"
-                  aria-label="Previous reviews"
-                  className="reviews-prev [&.swiper-button-disabled]:pointer-events-none [&.swiper-button-disabled]:opacity-30" />
-                <MediaButton icon={FiChevronRight} tone="light" size="sm"
-                  aria-label="Next reviews"
-                  className="reviews-next [&.swiper-button-disabled]:pointer-events-none [&.swiper-button-disabled]:opacity-30" />
-              </div>
-            )}
+              {reviews.length > REVIEWS_PER_PAGE && (
+                <div className="mt-5 flex items-center justify-center gap-3">
+                  <CarouselPrevious tone="light" size="sm" aria-label="Previous reviews" className="disabled:opacity-30" />
+                  <CarouselNext tone="light" size="sm" aria-label="Next reviews" className="disabled:opacity-30" />
+                </div>
+              )}
+            </Carousel>
           </motion.div>
         </div>
       </Container>

@@ -5,7 +5,7 @@ import * as React from "react";
 import { FiChevronLeft, FiChevronRight, FiInbox } from "react-icons/fi";
 import { LuArrowDown, LuArrowUp, LuArrowUpDown } from "react-icons/lu";
 
-import Select, { type SelectOption } from "@/components/ui/Select";
+import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import { cn, isPlainClick } from "@/lib/utils";
 
@@ -367,21 +367,12 @@ function TablePagination({
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted-foreground whitespace-nowrap">Rows:</span>
             <div className="w-17">
-              <Select<SelectOption>
+              <Select
                 size="xs"
-                isSearchable={false}
-                value={{ value: String(pageSize), label: String(pageSize) }}
-                options={pageSizeOptions.map((opt) => ({
-                  value: String(opt),
-                  label: String(opt),
-                }))}
-                onChange={(option) => {
-                  const selected = option as SelectOption | null;
-                  if (selected) {
-                    onPageSizeChange(Number(selected.value));
-                  }
-                }}
-                menuPlacement="auto"
+                aria-label="Rows per page"
+                value={String(pageSize)}
+                options={pageSizeOptions.map((opt) => ({ value: String(opt), label: String(opt) }))}
+                onChange={(next) => onPageSizeChange(Number(next))}
               />
             </div>
           </div>

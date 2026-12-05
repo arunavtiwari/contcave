@@ -27,11 +27,12 @@ import GstStateSelect from "@/components/inputs/GstStateSelect";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
+import Combobox from "@/components/ui/Combobox";
 import DatePicker from "@/components/ui/DatePicker";
 import { DetailLabel } from "@/components/ui/DetailList";
 import Input from "@/components/ui/Input";
 import Pill from "@/components/ui/Pill";
-import Select, { SelectOption } from "@/components/ui/Select";
+import Select, { type SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
 import ToggleChip from "@/components/ui/ToggleChip";
@@ -59,6 +60,16 @@ const PAYMENT_METHOD_OPTIONS: SelectOption[] = [
   { value: "Credit/Debit Card (POS)", label: "Credit / debit card (card machine / POS)" },
   { value: "Cheque", label: "Cheque / demand draft" },
   { value: "Other Offline Method", label: "Other offline method" },
+];
+
+const BOOKING_MODE_OPTIONS: SelectOption[] = [
+  { value: "HOURLY", label: "Hourly booking" },
+  { value: "PACKAGE", label: "Package booking" },
+];
+
+const NON_GST_MODEL_OPTIONS: SelectOption[] = [
+  { value: "principal", label: "B · principal (we resell at 88%)" },
+  { value: "passthrough", label: "C · pass-through (what-if only)" },
 ];
 
 const PAYMENT_TERMS_PRESETS = [
@@ -575,19 +586,17 @@ export default function CreateOfflineBookingModal({
 
         <div className="mt-4 space-y-3">
           <div>
-            <Select
+            <Combobox
               id="studioSelect"
               label="Select studio from platform"
               required
-              isSearchable
-              placeholder={isLoadingStudios ? "Loading ContCave studios…" : "Search by studio name, host or location…"}
+              placeholder={isLoadingStudios ? "Loading ContCave studios…" : "Select a studio"}
+              searchPlaceholder="Search by studio name, host or location"
+              emptyText="No studio found"
               options={studioOptions}
-              value={selectedStudioId ? studioOptions.find((o) => o.value === selectedStudioId) || null : null}
-              onChange={(opt) => {
-                const selected = opt as SelectOption | null;
-                if (selected?.value) void handleStudioSelect(selected.value);
-              }}
-              isDisabled={isLoadingStudios || isLoadingStudio || isPending}
+              value={selectedStudioId}
+              onChange={(studioId) => void handleStudioSelect(studioId)}
+              disabled={isLoadingStudios || isLoadingStudio || isPending}
               error={errors.listingId?.message}
             />
           </div>
@@ -889,18 +898,10 @@ export default function CreateOfflineBookingModal({
                   id="bookingType"
                   label="Booking mode"
                   required
-                  options={[
-                    { value: "HOURLY", label: "Hourly booking" },
-                    { value: "PACKAGE", label: "Package booking" },
-                  ]}
-                  value={
-                    field.value === "PACKAGE"
-                      ? { value: "PACKAGE", label: "Package booking" }
-                      : { value: "HOURLY", label: "Hourly booking" }
-                  }
-                  onChange={(opt) => {
-                    const selected = opt as SelectOption | null;
-                    const nextVal = (selected?.value as "HOURLY" | "PACKAGE") || "HOURLY";
+                  options={BOOKING_MODE_OPTIONS}
+                  value={field.value === "PACKAGE" ? "PACKAGE" : "HOURLY"}
+                  onChange={(mode) => {
+                    const nextVal = mode === "PACKAGE" ? "PACKAGE" : "HOURLY";
                     field.onChange(nextVal);
                     if (nextVal === "PACKAGE" && selectedStudio && selectedStudio.packages.length > 0) {
                       handlePackageSelect(selectedStudio.packages[0].id);
@@ -915,7 +916,7 @@ export default function CreateOfflineBookingModal({
                       setValue("price", suggested, { shouldValidate: true });
                     }
                   }}
-                  isDisabled={isPending}
+                  disabled={isPending}
                 />
               )}
             />
@@ -931,12 +932,9 @@ export default function CreateOfflineBookingModal({
                       label="Select package"
                       required
                       options={packageOptions}
-                      value={packageOptions.find((p) => p.value === field.value) || null}
-                      onChange={(opt) => {
-                        const selected = opt as SelectOption | null;
-                        if (selected?.value) handlePackageSelect(selected.value);
-                      }}
-                      isDisabled={isPending}
+                      value={field.value}
+                      onChange={handlePackageSelect}
+                      disabled={isPending}
                       error={errors.packageId?.message}
                     />
                   )}
@@ -1037,12 +1035,9 @@ export default function CreateOfflineBookingModal({
                   label="Start time"
                   required
                   options={TIME_OPTIONS}
-                  value={TIME_OPTIONS.find((t) => t.value === field.value) || null}
-                  onChange={(opt) => {
-                    const selected = opt as SelectOption | null;
-                    if (selected?.value) handleStartTimeChange(selected.value);
-                  }}
-                  isDisabled={isPending}
+                  value={field.value}
+                  onChange={handleStartTimeChange}
+                  disabled={isPending}
                 />
               )}
             />
@@ -1056,12 +1051,9 @@ export default function CreateOfflineBookingModal({
                   label="End time (auto-calculated)"
                   required
                   options={TIME_OPTIONS}
-                  value={TIME_OPTIONS.find((t) => t.value === field.value) || null}
-                  onChange={(opt) => {
-                    const selected = opt as SelectOption | null;
-                    field.onChange(selected?.value || "");
-                  }}
-                  isDisabled={isPending}
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={isPending}
                 />
               )}
             />
@@ -1106,12 +1098,9 @@ export default function CreateOfflineBookingModal({
                   label="Payment made via"
                   required
                   options={PAYMENT_METHOD_OPTIONS}
-                  value={PAYMENT_METHOD_OPTIONS.find((o) => o.value === field.value) || null}
-                  onChange={(opt) => {
-                    const selected = opt as SelectOption | null;
-                    field.onChange(selected?.value || "");
-                  }}
-                  isDisabled={isPending}
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={isPending}
                 />
               )}
             />
@@ -1179,24 +1168,18 @@ export default function CreateOfflineBookingModal({
                 <Controller
                   name="nonGstModel"
                   control={control}
-                  render={({ field }) => {
-                    const options: SelectOption[] = [
-                      { value: "principal", label: "B · principal (we resell at 88%)" },
-                      { value: "passthrough", label: "C · pass-through (what-if only)" },
-                    ];
-                    return (
-                      <Select
-                        id="nonGstModel"
-                        label="Non-GST studio model"
-                        required
-                        options={options}
-                        value={options.find((o) => o.value === field.value) || null}
-                        onChange={(opt) => field.onChange((opt as SelectOption | null)?.value || "principal")}
-                        isDisabled={isPending}
-                        error={errors.nonGstModel?.message}
-                      />
-                    );
-                  }}
+                  render={({ field }) => (
+                    <Select
+                      id="nonGstModel"
+                      label="Non-GST studio model"
+                      required
+                      options={NON_GST_MODEL_OPTIONS}
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={isPending}
+                      error={errors.nonGstModel?.message}
+                    />
+                  )}
                 />
                 <Input
                   id="studioPan"

@@ -1,5 +1,6 @@
 "use client";
 
+import { CommandItem } from "cmdk";
 import { FiAlertCircle, FiClock, FiMapPin, FiNavigation } from "react-icons/fi";
 
 import Tooltip from "@/components/ui/Tooltip";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The contents of the location picker, shared by the desktop dropdown and the mobile sheet so
- * the two can never drift apart. Keyboard state is owned by the caller: these rows only render.
+ * the two can never drift apart. cmdk owns the active row and the keyboard: these rows only render.
  */
 
 /** Rows the arrow keys move through. Popular areas are chips and are reached with Tab instead. */
@@ -47,56 +48,32 @@ function MatchedText({ text, query }: { text: string; query: string }) {
     );
 }
 
-type RowProps = {
-    id: string;
-    active: boolean;
-    onSelect: () => void;
-    onHover: () => void;
-};
+type RowProps = { value: string; onSelect: () => void };
 
-/** Rows live inside a listbox, so they are options and the input keeps the focus. */
-function OptionRow({
-    id,
-    active,
-    onSelect,
-    onHover,
-    icon,
-    title,
-    subtitle,
-}: RowProps & { icon: React.ReactNode; title: React.ReactNode; subtitle?: string }) {
+/** One option. The input keeps the focus; cmdk marks the active row with data-selected. */
+function OptionRow({ value, onSelect, icon, title, subtitle }: RowProps & { icon: React.ReactNode; title: React.ReactNode; subtitle?: string }) {
     return (
-        <li
-            id={id}
-            role="option"
-            aria-selected={active}
-            onMouseDown={(event) => {
-                // Keeps the input focused, so the dropdown doesn't close before the click lands.
-                event.preventDefault();
-                onSelect();
-            }}
-            onMouseEnter={onHover}
-            className={cn(
-                "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors sm:min-h-10",
-                active && "bg-muted"
-            )}
+        <CommandItem
+            value={value}
+            onSelect={onSelect}
+            onMouseDown={(event) => event.preventDefault()}
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors data-[selected=true]:bg-muted sm:min-h-10"
         >
             {icon}
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-foreground">{title}</span>
                 {subtitle && <span className="block text-xs leading-snug text-muted-foreground">{subtitle}</span>}
             </span>
-        </li>
+        </CommandItem>
     );
 }
 
-export function DetectRow({ id, active, onSelect, onHover, locating, problem }: RowProps & { locating: boolean; problem?: string }) {
+export function DetectRow({ value, onSelect, locating, problem }: RowProps & { locating: boolean; problem?: string }) {
     const Icon = problem ? FiAlertCircle : FiNavigation;
     return (
         <OptionRow
-            id={id}
-            active={active}
+            value={value}
             onSelect={onSelect}
-            onHover={onHover}
             icon={
                 <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", problem ? "bg-warning/15 text-foreground" : "bg-muted text-foreground")}>
                     <Icon size={15} aria-hidden="true" />
@@ -108,33 +85,22 @@ export function DetectRow({ id, active, onSelect, onHover, locating, problem }: 
     );
 }
 
-export function RecentRow({ id, active, onSelect, onHover, location }: RowProps & { location: BrowseLocation }) {
+export function RecentRow({ value, onSelect, location }: RowProps & { location: BrowseLocation }) {
     return (
         <OptionRow
-            id={id}
-            active={active}
+            value={value}
             onSelect={onSelect}
-            onHover={onHover}
             icon={<FiClock size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
             title={location.label}
         />
     );
 }
 
-export function SuggestionRow({
-    id,
-    active,
-    onSelect,
-    onHover,
-    suggestion,
-    query,
-}: RowProps & { suggestion: AreaSuggestion; query: string }) {
+export function SuggestionRow({ value, onSelect, suggestion, query }: RowProps & { suggestion: AreaSuggestion; query: string }) {
     return (
         <OptionRow
-            id={id}
-            active={active}
+            value={value}
             onSelect={onSelect}
-            onHover={onHover}
             icon={<FiMapPin size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
             title={<MatchedText text={suggestion.main} query={query} />}
             subtitle={suggestion.secondary}
