@@ -1,5 +1,7 @@
 import { expect, Page } from "@playwright/test";
 
+import { addDaysToDateKey, istDateKey } from "@/lib/booking/dayAvailability";
+
 import type { QAAccount } from "../../support/db";
 import { getE2EConnectionEnv, getE2EEnv } from "../../support/env";
 import { sampleImage, samplePdf, sampleSignature } from "./files";
@@ -115,38 +117,14 @@ export async function loginViaUi(page: Page, account: Pick<QAAccount, "email" | 
   await waitForAppToSettle(page);
 }
 
-async function selectReactOption(page: Page, inputSelector: string, search: string, optionName = search) {
-  const input = page.locator(inputSelector).first();
-  const dialog = page.getByRole("dialog").filter({ has: input }).first();
-  const scope = (await dialog.isVisible({ timeout: 1_000 }).catch(() => false)) ? dialog : page;
-  const isReadonly = (await input.getAttribute("aria-readonly")) === "true";
-  const combobox = isReadonly ? input.locator("xpath=..") : scope.getByRole("combobox").first();
+/** Opens a Select or Combobox by its trigger, types into the Combobox search when given, and picks the option. */
+export async function pickOption(page: Page, triggerSelector: string, optionName: RegExp | string, search?: string) {
+  await page.locator(triggerSelector).first().click();
+  if (search) await page.locator("[cmdk-input]").fill(search);
 
-  await combobox.click();
-  if (!isReadonly) {
-    await input.fill(search);
-  }
-
-  const option = page.getByRole("option", { name: new RegExp(optionName, "i") }).first();
+  const option = page.getByRole("option", { name: optionName instanceof RegExp ? optionName : new RegExp(optionName, "i") }).first();
   await expect(option).toBeVisible({ timeout: 20_000 });
   await option.click();
-}
-
-async function selectAddressOption(page: Page, search: string, optionName: RegExp | string = search) {
-  const rentModal = page.getByTestId("rent-modal");
-  const scope = (await rentModal.isVisible({ timeout: 1_000 }).catch(() => false)) ? rentModal : page;
-  const addressInput = scope.getByRole("combobox").nth(1);
-  const addressControl = addressInput.locator("xpath=..");
-
-  await addressControl.click();
-  await page.keyboard.type(search);
-
-  const optionPattern = optionName instanceof RegExp ? optionName : new RegExp(optionName, "i");
-  const option = page.getByRole("option", { name: optionPattern }).first();
-  await expect(option).toBeVisible({ timeout: 20_000 });
-  await option.click();
-
-  await page.waitForTimeout(1500);
 }
 
 async function fillRichText(page: Page, testId: string, value: string) {
@@ -177,8 +155,12 @@ export async function createListingViaRentModal(page: Page, title: string) {
   await page.getByTestId("rent-modal-primary-action").click();
   await waitForRentStep(page, "location");
 
-  await selectReactOption(page, "input#city-select", "Delhi", "Delhi");
-  await selectAddressOption(page, "Connaught Place New Delhi", /connaught|new delhi|delhi/i);
+  await pickOption(page, "#city-select", /^Delhi$/, "Delhi");
+  await pickOption(page, "#listing-address", /connaught|new delhi|delhi/i, "Connaught Place New Delhi");
+  await expect(page.locator("#listing-address")).toContainText(/connaught|delhi/i, { timeout: 20_000 });
+  await page.getByTestId("rent-modal-primary-action").click();
+  await waitForRentStep(page, "access");
+
   await page.getByTestId("rent-modal-primary-action").click();
   const imagesStep = await waitForRentStep(page, "images");
 
@@ -205,6 +187,10 @@ export async function createListingViaRentModal(page: Page, title: string) {
   await page.getByText("Continuous LED Light").click();
   await page.locator('[id="addon-price-Continuous LED Light"]').fill("250");
   await page.locator('[id="addon-qty-Continuous LED Light"]').fill("1");
+  await page.getByTestId("rent-modal-primary-action").click();
+  const equipmentStep = await waitForRentStep(page, "equipment");
+
+  await equipmentStep.getByRole("radio", { name: /no equipment/i }).click();
   await page.getByTestId("rent-modal-primary-action").click();
   await waitForRentStep(page, "other-details");
 
@@ -241,7 +227,7 @@ export async function createListingViaRentModal(page: Page, title: string) {
   await expect(page.getByTestId("rent-modal-success")).toBeVisible({ timeout: 120_000 });
 }
 
-export async function completeCashfreeCheckout(page: Page) {
+async function completeCashfreeCheckout(page: Page) {
   const method = getE2EEnv().cashfreePaymentMethod;
   const completedBooking = page.getByRole("heading", {
     name: /^(?:your )?reservation (?:has been confirmed|request has been sent)/i,
@@ -327,6 +313,43 @@ export async function completeCashfreeCheckout(page: Page) {
   if (returnedUrl.pathname === "/" && returnedUrl.searchParams.has("tid")) {
     await gotoApp(page, `/payments/cashfree/return?tid=${encodeURIComponent(returnedUrl.searchParams.get("tid") || "")}`);
   }
+}
+
+/** The IST date key `daysAhead` days from today, the calendar day a slot picked that far ahead is stored under. */
+export const istDateKeyAhead = (daysAhead: number) => addDaysToDateKey(istDateKey(new Date()), daysAhead);
+
+/** Picks 11:00 AM to 1:00 PM on the IST day `daysAhead` days from today in the studio's booking calendar. */
+async function selectBookableSlot(page: Page, daysAhead: number) {
+  const today = istDateKey(new Date());
+  const target = new Date(`${istDateKeyAhead(daysAhead)}T00:00:00.000Z`);
+  const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(target);
+
+  if (target.toISOString().slice(0, 7) !== today.slice(0, 7)) {
+    await page.getByRole("button", { name: "Next month" }).click();
+  }
+
+  await page
+    .getByRole("grid", { name: month })
+    .getByRole("button", { name: new RegExp(` ${target.getUTCDate()} ${month}$`) })
+    .click();
+  await expect(page.getByRole("button", { name: /^11:00 AM$/i })).toBeEnabled();
+  await page.getByRole("button", { name: /^11:00 AM$/i }).click();
+  await page.getByRole("button", { name: /^1:00 PM$/i }).click();
+}
+
+/** Books 11:00 AM to 1:00 PM `daysAhead` days out for two people from Delhi and pays through checkout. */
+export async function reserveAndPay(page: Page, listingId: string, daysAhead: number) {
+  await gotoApp(page, `/studio/${listingId}`);
+  await selectBookableSlot(page, daysAhead);
+  await page.getByRole("button", { name: /reserve and pay/i }).click();
+
+  const summary = page.getByTestId("booking-summary-modal");
+  await expect(summary).toBeVisible();
+  await summary.getByLabel("Number of people").fill("2");
+  await pickOption(page, "#customerState", /^Delhi$/, "Delhi");
+  await summary.getByRole("checkbox", { name: /i agree to the terms/i }).check();
+  await summary.getByTestId("booking-summary-modal-primary-action").click();
+  await completeCashfreeCheckout(page);
 }
 
 export function adminBaseUrl() {

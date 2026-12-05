@@ -7,6 +7,7 @@ import { TRANSACTION_OPTIONS } from "../../lib/db/transactionOptions";
 import type { LatLng } from "../../lib/geo";
 import { toGeoPoint } from "../../lib/listing/location";
 import { getE2EConnectionEnv } from "./env";
+import { validGstin } from "./gstin";
 import { readRunState, trackCreated } from "./run-state";
 
 const env = getE2EConnectionEnv();
@@ -239,6 +240,30 @@ export async function createActiveListingFixture(ownerId: string, suffix: string
 
   trackCreated("listing", listing.id);
   return listing;
+}
+
+/** Registers an owner for GST as a Delhi company with a valid GSTIN unique to this run, so their studios sell in their own name. */
+export async function createGstStudioProfileFixture(ownerId: string, suffix: string) {
+  const state = readRunState();
+  const digits = state.runId.replace(/\D/g, "").slice(-5).padStart(5, "0");
+  const pan = `QAEC${"ABCDEFGHIJ"[Number(digits[0])]}${digits.slice(1)}Q`;
+  const gstin = validGstin("07", pan);
+  const legalName = `${state.runId} Studios Pvt Ltd ${suffix}`;
+  const paymentDetails = await prisma.paymentDetails.create({
+    data: {
+      userId: ownerId,
+      accountHolderName: "QA Studio Owner",
+      bankName: "QA Bank",
+      accountNumber: "1234567890",
+      ifscCode: "HDFC0001234",
+      companyName: legalName,
+      companyAddress: "Connaught Place, New Delhi, Delhi 110001",
+      gstin,
+      gstinStateCode: "07",
+    },
+  });
+  trackCreated("paymentDetails", paymentDetails.id);
+  return { legalName, gstin };
 }
 
 export async function createStaffUserFixture(role: "ADMIN" | "FINANCE", suffix: string) {
