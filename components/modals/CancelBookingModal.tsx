@@ -87,7 +87,7 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
       isLoading={isPending}
       actionDisabled={!quote || Boolean(blocked) || recoveryInvalid || refundDetailsInvalid}
       customWidth="md:w-[480px]"
-      customHeight="h-fit max-h-[90vh]"
+      customHeight="h-fit"
       testId="cancel-booking"
       body={
         blocked ? (

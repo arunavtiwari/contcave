@@ -30,7 +30,7 @@ import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import Input from "@/components/ui/Input";
-import Select, { SelectOption } from "@/components/ui/Select";
+import Select, { type SelectOption } from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { useReservationDetail } from "@/hooks/useReservationDetail";
@@ -240,7 +240,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
 
     <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} showClient />
 
-    {isModalOpen && <Modal isOpen={isModalOpen} onCloseAction={() => !deletingId && setModalOpen(false)} onSubmitAction={handleConfirmAction} title={modalAction === "reject" ? "Reason for Rejecting This Booking" : "Delete Reservation"} body={modalAction === "reject" ? <div className="space-y-4"><p>Please select or specify a reason. This will be shared with the customer.</p><Select options={rejectReasonOptions} value={rejectReasonOptions.find((option) => option.value === rejectReasonOption) || null} onChange={(selection) => setRejectReasonOption((selection as SelectOption | null)?.value || "")} isDisabled={!!deletingId} placeholder="Select a reason" />{rejectReasonOption === "Other (please specify)" && <Textarea id="reject-reason-text" aria-label="Rejection reason" rows={4} placeholder="Enter a short reason (min. 10 characters)" value={rejectReasonText} onChange={(event) => setRejectReasonText(event.target.value)} disabled={!!deletingId} />}</div> : <p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel={modalAction === "reject" ? "Reject Booking" : "Delete Reservation"} />}
+    {isModalOpen && <Modal isOpen={isModalOpen} onCloseAction={() => !deletingId && setModalOpen(false)} onSubmitAction={handleConfirmAction} title={modalAction === "reject" ? "Reason for Rejecting This Booking" : "Delete Reservation"} body={modalAction === "reject" ? <div className="space-y-4"><p>Please select or specify a reason. This will be shared with the customer.</p><Select aria-label="Rejection reason" options={rejectReasonOptions} value={rejectReasonOption} onChange={setRejectReasonOption} disabled={!!deletingId} placeholder="Select a reason" />{rejectReasonOption === "Other (please specify)" && <Textarea id="reject-reason-text" aria-label="Rejection reason" rows={4} placeholder="Enter a short reason (min. 10 characters)" value={rejectReasonText} onChange={(event) => setRejectReasonText(event.target.value)} disabled={!!deletingId} />}</div> : <p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel={modalAction === "reject" ? "Reject Booking" : "Delete Reservation"} />}
 
     {extensionReservation && <Modal isOpen onCloseAction={() => !deletingId && setExtensionReservation(null)} onSubmitAction={submitExtension} title="Extend session" body={<div className="space-y-4">
       {extensionAvailability && <p className="text-sm text-muted-foreground">{extensionAvailability.maxDurationMinutes > 0 ? `Available until ${extensionAvailability.maxEndTime} (${extensionAvailability.maxDurationMinutes} minutes)` : extensionAvailability.reason || "No extension slot is available"}</p>}

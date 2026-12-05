@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { Command, CommandInput } from "cmdk";
+import { useEffect, useRef } from "react";
 import { FiCrosshair, FiMapPin, FiX } from "react-icons/fi";
 import { HiLocationMarker } from "react-icons/hi";
 
@@ -28,10 +29,6 @@ export default function LocationCombobox() {
     const anchorRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
 
-    const baseId = useId();
-    const listboxId = `${baseId}-areas`;
-    const optionId = (index: number) => `${baseId}-area-${index}`;
-
     const locating = detectState === "locating";
 
     useEffect(() => {
@@ -39,11 +36,20 @@ export default function LocationCombobox() {
     }, [pickerOpen]);
 
     return (
+        <Command
+            label="Search for an area"
+            shouldFilter={false}
+            loop
+            value={picker.activeRow}
+            onValueChange={picker.setActiveRow}
+            className="w-full min-w-0 sm:max-w-90"
+        >
         <Popover open={pickerOpen && isDesktop} onOpenChange={(open) => !open && closePicker()}>
             <PopoverAnchor
                 ref={anchorRef}
                 className={cn(
-                    "flex h-10 w-full min-w-0 items-center gap-2 rounded-full border bg-background pl-4 pr-1 transition sm:max-w-90",
+                    "flex h-10 w-full min-w-0 items-center gap-2 rounded-full border bg-background pl-4 transition",
+                    location || locating ? "pr-1" : "pr-4",
                     pickerOpen
                         ? "border-2 border-foreground pl-[15px]"
                         : "border-border hover:border-foreground/40"
@@ -56,16 +62,8 @@ export default function LocationCombobox() {
                     <FiMapPin size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
                 )}
 
-                <input
+                <CommandInput
                     ref={inputRef}
-                    role="combobox"
-                    aria-expanded={pickerOpen}
-                    aria-controls={listboxId}
-                    aria-autocomplete="list"
-                    aria-activedescendant={pickerOpen ? optionId(picker.activeIndex) : undefined}
-                    aria-label="Search for an area"
-                    autoComplete="off"
-                    // 16px keeps iOS from zooming the page when the field takes focus.
                     className={cn(
                         "min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-foreground placeholder:text-muted-foreground focus:ring-0 sm:text-sm",
                         location && !pickerOpen && "font-semibold"
@@ -73,11 +71,10 @@ export default function LocationCombobox() {
                     placeholder={locating ? "Finding you…" : location ? location.label : "Search area, e.g. Andheri West"}
                     value={picker.query}
                     onFocus={openPicker}
-                    onChange={(event) => {
-                        picker.setQuery(event.target.value);
+                    onValueChange={(query) => {
+                        picker.setQuery(query);
                         if (!pickerOpen) openPicker();
                     }}
-                    onKeyDown={picker.onKeyDown}
                 />
 
                 {locating ? (
@@ -108,16 +105,7 @@ export default function LocationCombobox() {
                             <FiCrosshair size={16} aria-hidden="true" />
                         </button>
                     </>
-                ) : (
-                    <button
-                        type="button"
-                        onClick={detect}
-                        className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition hover:opacity-90"
-                    >
-                        <FiCrosshair size={15} aria-hidden="true" />
-                        Near me
-                    </button>
-                )}
+                ) : null}
             </PopoverAnchor>
 
             <PopoverContent
@@ -130,11 +118,7 @@ export default function LocationCombobox() {
                 }}
             >
                     <LocationPickerBody
-                        listboxId={listboxId}
-                        optionId={optionId}
                         rows={picker.rows}
-                        activeIndex={picker.activeIndex}
-                        setActiveIndex={picker.setActiveIndex}
                         pick={(row) => void picker.pick(row)}
                         pickPopular={picker.pickPopular}
                         popularAreas={picker.popularAreas}
@@ -151,5 +135,6 @@ export default function LocationCombobox() {
                     </p>
             </PopoverContent>
         </Popover>
+        </Command>
     );
 }

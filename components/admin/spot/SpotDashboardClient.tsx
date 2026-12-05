@@ -89,7 +89,6 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
             onPageSizeChange={(size) => router.push(pageHref(1, size))}
         />
     );
-    const rangeOption = RANGE_OPTIONS.find((option) => option.value === String(data.days));
     const tabCounts: Record<SpotTab, number> = { tools: data.tools.length, spend: data.spend.length, handoffs: data.handoffs };
 
     return (
@@ -121,10 +120,8 @@ export default function SpotDashboardClient({ data, tab, page, pageSize }: Props
                 <div className="w-full sm:w-44">
                     <Select
                         options={RANGE_OPTIONS}
-                        value={rangeOption}
-                        onChange={(option) => option && router.push(hrefFor(Number((option as SelectOption).value), tab))}
-                        size="sm"
-                        isSearchable={false}
+                        value={String(data.days)}
+                        onChange={(days) => router.push(hrefFor(Number(days), tab))}
                         aria-label="Time range"
                     />
                 </div>

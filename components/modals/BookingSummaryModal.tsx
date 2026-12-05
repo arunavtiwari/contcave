@@ -357,9 +357,10 @@ export default function BookingSummaryModal({
 
       <div className="space-y-4">
         <Checkbox
+          id="needGst"
           label="Need GST billing details?"
           checked={needGST}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNeedGST(e.target.checked)}
+          onCheckedChange={setNeedGST}
         />
 
         {businessBlocked && (
@@ -416,10 +417,11 @@ export default function BookingSummaryModal({
         <div className="p-4 bg-muted/50 rounded-xl border border-border/50">
           <div className="flex items-start gap-3">
             <Checkbox
+              aria-labelledby="booking-terms-label"
               checked={agree}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAgree(e.target.checked)}
+              onCheckedChange={setAgree}
             />
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <p id="booking-terms-label" className="text-xs text-muted-foreground leading-relaxed">
               I agree to the{" "}
               <Link href="/terms-and-conditions" target="_blank" className="text-foreground font-semibold underline">
                 Terms & Conditions
@@ -444,8 +446,6 @@ export default function BookingSummaryModal({
       title="Booking summary"
       body={bodyContent}
       actionLabel={saving ? "Processing..." : "Confirm & Continue"}
-      secondaryActionLabel="Cancel"
-      secondaryActionAction={onCloseAction}
       actionDisabled={!agree || businessBlocked}
       disabled={saving}
       isLoading={saving}

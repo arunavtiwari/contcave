@@ -20,6 +20,7 @@ import StatementModal from "@/components/admin/finance/StatementModal";
 import TcsGstinsModal from "@/components/admin/finance/TcsGstinsModal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
+import Combobox from "@/components/ui/Combobox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import SearchInput from "@/components/ui/SearchInput";
@@ -108,6 +109,8 @@ export default function FinanceClient({ filters, data, options, financialYear, m
         gst: { label: "GST status", placeholder: "Any GST status", options: GST_OPTIONS },
         status: { label: "Payout status", placeholder: "Any status", options: STATUS_OPTIONS },
     };
+    const setFilter = (key: FilterKey, value: string | undefined) =>
+        navigate({ [key]: value, ...(key === "owner" ? { studio: undefined } : {}) });
     const tabFilters = FILTERS_BY_TAB[filters.tab];
     const filterCount = activeFilterCount(filters);
     const zipList = ZIP_LISTS[filters.tab];
@@ -165,15 +168,13 @@ export default function FinanceClient({ filters, data, options, financialYear, m
                     )}
                 >
                             <div className={FINANCE_MONTH_CLASS}>
-                                <Select<SelectOption>
-                                    inputId="finance-month"
+                                <Select
+                                    id="finance-month"
                                     aria-label="Month"
-                                    size="sm"
-                                    isSearchable={false}
                                     options={monthOptions}
-                                    value={monthOptions.find((option) => option.value === filters.month) ?? null}
-                                    onChange={(option) => option && navigate({ month: option.value })}
-                                    isDisabled={isNavigating}
+                                    value={filters.month}
+                                    onChange={(month) => navigate({ month })}
+                                    disabled={isNavigating}
                                 />
                             </div>
                             {tabFilters.length > 0 && (
@@ -183,18 +184,16 @@ export default function FinanceClient({ filters, data, options, financialYear, m
                                     </PopoverTrigger>
                                     <PopoverContent className="flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 p-3">
                                         {tabFilters.map((key) => (
-                                            <Select<SelectOption>
+                                            <Combobox
                                                 key={key}
-                                                inputId={`finance-filter-${key}`}
+                                                id={`finance-filter-${key}`}
                                                 label={filterOptions[key].label}
                                                 placeholder={filterOptions[key].placeholder}
-                                                size="sm"
-                                                isClearable
-                                                isSearchable={filterOptions[key].options.length > 8}
                                                 options={filterOptions[key].options}
-                                                value={filterOptions[key].options.find((option) => option.value === filters[key]) ?? null}
-                                                onChange={(option) => navigate({ [key]: option?.value, ...(key === "owner" ? { studio: undefined } : {}) })}
-                                                isDisabled={isNavigating}
+                                                value={filters[key]}
+                                                onChange={(value) => setFilter(key, value)}
+                                                onClear={() => setFilter(key, undefined)}
+                                                disabled={isNavigating}
                                             />
                                         ))}
                                         {filterCount > 0 && (

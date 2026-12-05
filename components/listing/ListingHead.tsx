@@ -1,21 +1,15 @@
 "use client";
 
-import "swiper/css";
-import "swiper/css/navigation";
-
 import Image from "next/image";
 import { useState } from "react";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineVideoCamera } from "react-icons/hi";
 import { IoClose } from "react-icons/io5";
-import { Keyboard, Navigation } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 
-import Modal from "@/components/modals/Modal";
 import VideoTourModal from "@/components/modals/VideoTourModal";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Button from "@/components/ui/Button";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/Carousel";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
-import MediaButton from "@/components/ui/MediaButton";
 import type { BreadcrumbItem } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -33,19 +27,12 @@ const PHOTO_BUTTON = "block overflow-hidden rounded-none border-0 p-0";
 function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrumbs }: Props) {
   const altPrefix = `${title} – ${kind || "Studio"}${locationValue ? ` in ${locationValue}` : ""}`;
   const photoAlt = (index: number) => `${altPrefix}, photo ${index + 1}`;
-  const [showModal, setShowModal] = useState(false);
   const [showVideoModal, setShowVideoModal] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number>(0);
   const [loaded, setLoaded] = useState<boolean[]>(new Array(imageSrc.length).fill(false));
   const [prevImageSignature, setPrevImageSignature] = useState(imageSrc.join("|"));
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [activeLightboxIndex, setActiveLightboxIndex] = useState(0);
-  const [prevSelectedImageIndex, setPrevSelectedImageIndex] = useState<number>(0);
-
-  if (selectedImageIndex !== prevSelectedImageIndex) {
-    setPrevSelectedImageIndex(selectedImageIndex);
-    setActiveLightboxIndex(selectedImageIndex);
-  }
 
   const imageSignature = imageSrc.join("|");
   if (imageSignature !== prevImageSignature) {
@@ -65,16 +52,6 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
     setSelectedImageIndex(index);
     setActiveLightboxIndex(index);
     setIsLightboxOpen(true);
-  };
-
-  const handleModalImageClick = (index: number) => {
-    setSelectedImageIndex(index);
-    setActiveLightboxIndex(index);
-    setIsLightboxOpen(true);
-  };
-
-  const handleShowAllPhotos = () => {
-    setShowModal(true);
   };
 
   const showCarousel = imageSrc.length < 5;
@@ -99,49 +76,6 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
     </Button>
   );
 
-  const modalContent = (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-2">
-      {imageSrc.map((url, index) => {
-        const isHero = index === 0;
-        return (
-          <Button
-            variant="ghost"
-            aria-label={`Open photo ${index + 1}`}
-            key={index}
-            className={cn(
-              isHero ? "col-span-1 md:col-span-2 h-96 sm:h-112 md:h-130" : "col-span-1 h-72 sm:h-84 md:h-96",
-              "group overflow-hidden rounded-2xl border-border/40 p-0 bg-neutral-950/5 hover:bg-neutral-950/5 dark:bg-neutral-900/40 dark:hover:bg-neutral-900/40 transition-all hover:border-border",
-              skeletonClasses(index)
-            )}
-            onClick={() => handleModalImageClick(index)}
-          >
-            <div className="absolute inset-0 overflow-hidden opacity-25 dark:opacity-20 filter blur-xl scale-110 pointer-events-none">
-              <Image
-                src={url}
-                alt=""
-                fill
-                sizes="25vw"
-                className="object-cover"
-                aria-hidden="true"
-              />
-            </div>
-            <Image
-              src={url}
-              alt={photoAlt(index)}
-              fill
-              sizes={isHero ? "(max-width: 768px) 100vw, 80vw" : "(max-width: 768px) 100vw, 45vw"}
-              onLoad={() => handleImageLoad(index)}
-              className={`relative z-10 object-contain group-hover:scale-[1.01] transition-transform duration-300 ${imageOpacityClasses(index)}`}
-            />
-            <span className="glass text-foreground border-border/40 absolute bottom-3 right-3 z-20 text-xs font-medium px-2.5 py-1 rounded-full border select-none">
-              {index + 1} / {imageSrc.length}
-            </span>
-          </Button>
-        );
-      })}
-    </div>
-  );
-
   const galleryActions = (
     <div className="absolute bottom-4 right-4 z-20 flex gap-2">
       {videoSrc && (
@@ -155,7 +89,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
       )}
       <Button
         label="Show all photos"
-        onClick={handleShowAllPhotos}
+        onClick={() => handleImageClick(0)}
         variant="glass"
         fit
       />
@@ -163,20 +97,10 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
   );
 
   const sliderContent = (
-    <div className="relative group">
-      <Swiper
-        modules={[Navigation]}
-        loop={imageSrc.length > 1}
-        speed={500}
-        navigation={{
-          nextEl: '.swiper-button-next-custom',
-          prevEl: '.swiper-button-prev-custom',
-        }}
-        initialSlide={selectedImageIndex || 0}
-        className="w-full aspect-4/3 lg:aspect-auto lg:h-[60vh] rounded-2xl"
-      >
+    <Carousel opts={{ loop: imageSrc.length > 1, startIndex: selectedImageIndex }} className="group">
+      <CarouselContent viewportClassName="w-full aspect-4/3 lg:aspect-auto lg:h-[60vh] rounded-2xl" className="h-full">
         {imageSrc.map((url, index) => (
-          <SwiperSlide key={index}>
+          <CarouselItem key={index} className="relative h-full">
             <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
               <Image
                 src={url}
@@ -189,14 +113,14 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                 className={`object-cover w-full ${imageOpacityClasses(index)}`}
               />
             </Button>
-          </SwiperSlide>
+          </CarouselItem>
         ))}
-      </Swiper>
+      </CarouselContent>
 
-      <MediaButton icon={HiOutlineChevronLeft} tone="dark" size="md" aria-label="Previous photo" className="swiper-button-prev-custom absolute top-1/2 left-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
-      <MediaButton icon={HiOutlineChevronRight} tone="dark" size="md" aria-label="Next photo" className="swiper-button-next-custom absolute top-1/2 right-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
+      <CarouselPrevious icon={HiOutlineChevronLeft} tone="dark" size="md" aria-label="Previous photo" className="absolute top-1/2 left-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
+      <CarouselNext icon={HiOutlineChevronRight} tone="dark" size="md" aria-label="Next photo" className="absolute top-1/2 right-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
       {galleryActions}
-    </div>
+    </Carousel>
   );
 
   return (
@@ -253,14 +177,6 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         </>
       )}
 
-      <Modal
-        isOpen={showModal}
-        onCloseAction={() => setShowModal(false)}
-        title={`All Photos (${imageSrc.length})`}
-        body={modalContent}
-        customWidth="md:w-5/6 lg:w-4/5 xl:w-3/4 max-w-6xl"
-      />
-
       {videoSrc && (
         <>
           <VideoTourModal
@@ -280,6 +196,11 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         className="inset-0 left-0 top-0 flex translate-x-0 translate-y-0 flex-col items-center justify-center"
       >
           <DialogTitle className="sr-only">Photo gallery</DialogTitle>
+          <Carousel
+            opts={{ loop: imageSrc.length > 1, startIndex: selectedImageIndex }}
+            onSelect={setActiveLightboxIndex}
+            className="flex size-full flex-col items-center justify-center"
+          >
           <div className="absolute top-0 inset-x-0 h-20 px-6 md:px-10 flex items-center justify-between z-50 bg-linear-to-b from-foreground/80 to-transparent">
             <Button
               onClick={() => setIsLightboxOpen(false)}
@@ -298,20 +219,9 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
 
           <div className="w-full h-full max-w-screen-2xl max-h-screen flex items-center justify-center group relative">
             <div className="w-full h-full">
-              <Swiper
-                modules={[Navigation, Keyboard]}
-                keyboard={{ enabled: true }}
-                loop={imageSrc.length > 1}
-                initialSlide={selectedImageIndex}
-                className="h-full"
-                navigation={{
-                  nextEl: '.swiper-lb-next',
-                  prevEl: '.swiper-lb-prev',
-                }}
-                onSlideChange={(swiper) => setActiveLightboxIndex(swiper.realIndex)}
-              >
+              <CarouselContent viewportClassName="h-full" className="h-full">
                 {imageSrc.map((url, index) => (
-                  <SwiperSlide key={index}>
+                  <CarouselItem key={index} className="h-full">
                     <div className="h-screen w-full flex items-center justify-center select-none cursor-grab active:cursor-grabbing">
                       <div className="relative h-[80vh] w-full">
                         <Image
@@ -326,14 +236,15 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                         />
                       </div>
                     </div>
-                  </SwiperSlide>
+                  </CarouselItem>
                 ))}
-              </Swiper>
+              </CarouselContent>
             </div>
 
-            <MediaButton icon={HiOutlineChevronLeft} tone="clear" size="lg" aria-label="Previous photo" className="swiper-lb-prev absolute left-4 md:left-6 top-1/2 -translate-y-1/2 z-50 hidden md:inline-flex" />
-            <MediaButton icon={HiOutlineChevronRight} tone="clear" size="lg" aria-label="Next photo" className="swiper-lb-next absolute right-4 md:right-6 top-1/2 -translate-y-1/2 z-50 hidden md:inline-flex" />
+            <CarouselPrevious icon={HiOutlineChevronLeft} tone="clear" size="lg" aria-label="Previous photo" className="absolute left-4 md:left-6 top-1/2 -translate-y-1/2 z-50 hidden md:inline-flex" />
+            <CarouselNext icon={HiOutlineChevronRight} tone="clear" size="lg" aria-label="Next photo" className="absolute right-4 md:right-6 top-1/2 -translate-y-1/2 z-50 hidden md:inline-flex" />
           </div>
+          </Carousel>
       </Dialog>
     </>
   );

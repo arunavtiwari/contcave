@@ -1,8 +1,8 @@
 "use client";
 
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { PickerRow } from "@/components/listing/LocationPickerRows";
+import { type PickerRow, rowKey } from "@/components/listing/LocationPickerRows";
 import { useBrowseLocation } from "@/hooks/useBrowseLocation";
 import {
     type AreaSuggestion,
@@ -16,19 +16,21 @@ import { regionOfPoint } from "@/lib/listing/regions";
 /** How long to wait for the Maps script before calling suggestions unavailable. */
 const PLACES_WAIT_MS = 5_000;
 
+const DETECT_KEY = rowKey({ kind: "detect" });
+
 /**
- * The picker's behaviour - typing, suggestions, keyboard movement, picking - with no markup, so
- * the desktop dropdown and the mobile sheet behave identically.
+ * The picker's behaviour - typing, suggestions, the active row, picking - with no markup, so the
+ * desktop dropdown and the mobile sheet behave identically. cmdk moves the active row with the keys.
  */
 export function useLocationPicker() {
-    const { recents, detect, detectState, setLocation, closePicker, pickerOpen } = useBrowseLocation();
+    const { recents, detect, detectState, setLocation, pickerOpen } = useBrowseLocation();
     const { load, whenReady, suggestAreas, resolvePlace } = useGooglePlaces();
 
     const [query, setQuery] = useState("");
     const [suggestions, setSuggestions] = useState<AreaSuggestion[]>([]);
     const [suggestionsFailed, setSuggestionsFailed] = useState(false);
     const [answeredQuery, setAnsweredQuery] = useState("");
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [activeRow, setActiveRow] = useState(DETECT_KEY);
 
     const typing = query.trim().length >= MIN_SUGGESTION_CHARS;
     const searching = typing && answeredQuery !== query;
@@ -39,7 +41,7 @@ export function useLocationPicker() {
             setQuery("");
             setSuggestions([]);
             setSuggestionsFailed(false);
-            setActiveIndex(0);
+            setActiveRow(DETECT_KEY);
         }
     }, [pickerOpen]);
 
@@ -65,7 +67,8 @@ export function useLocationPicker() {
             setSuggestionsFailed(!result.ok);
             setSuggestions(result.ok ? result.suggestions : []);
             // The first area is pre-selected, so Enter picks the obvious one.
-            setActiveIndex(result.ok && result.suggestions.length ? 1 : 0);
+            const [first] = result.ok ? result.suggestions : [];
+            setActiveRow(first ? rowKey({ kind: "suggestion", suggestion: first }) : DETECT_KEY);
         }, SUGGESTION_DEBOUNCE_MS);
 
         return () => {
@@ -128,43 +131,16 @@ export function useLocationPicker() {
         [setLocation]
     );
 
-    const onKeyDown = useCallback(
-        (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                closePicker();
-                return;
-            }
-            if (event.key === "ArrowDown") {
-                event.preventDefault();
-                setActiveIndex((index) => (index + 1) % rows.length);
-                return;
-            }
-            if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setActiveIndex((index) => (index - 1 + rows.length) % rows.length);
-                return;
-            }
-            if (event.key === "Enter") {
-                event.preventDefault();
-                const row = rows[activeIndex];
-                if (row) void pick(row);
-            }
-        },
-        [activeIndex, closePicker, pick, rows]
-    );
-
     return {
         query,
         setQuery,
         typing,
         searching,
         rows,
-        activeIndex,
-        setActiveIndex,
+        activeRow,
+        setActiveRow,
         suggestionsFailed,
         detectState,
-        onKeyDown,
         pick,
         pickPopular,
         popularAreas: POPULAR_AREAS,

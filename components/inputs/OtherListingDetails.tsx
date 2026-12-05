@@ -4,9 +4,9 @@ import AmenitiesCheckbox from "@/components/inputs/AmenitySelection";
 import TaxonomyPillSelect from "@/components/inputs/TaxonomyPillSelect";
 import FormField from "@/components/ui/FormField";
 import Input from "@/components/ui/Input";
-import Select, { SelectOption } from "@/components/ui/Select";
+import Select, { type SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
-import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
+import { END_TIME_OPTIONS, START_TIME_OPTIONS, TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
 import { AESTHETICS, SET_FEATURES, USE_CASES, VENUE_TYPES } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 import type { DayKey } from "@/types/scheduling";
@@ -60,12 +60,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
     const startTime = details.operationalHours.start || "";
     const startIdx = useMemo(() => TIME_SLOT_OPTIONS.findIndex((t) => t.value === startTime), [startTime]);
 
-    const startTimeOptions = useMemo(() => TIME_SLOT_OPTIONS.slice(0, -1), []);
-
-    const endTimeOptions = useMemo(() => {
-        if (startIdx === -1) return TIME_SLOT_OPTIONS.slice(1);
-        return TIME_SLOT_OPTIONS.slice(startIdx + 1);
-    }, [startIdx]);
+    const endTimeOptions = useMemo(() => (startIdx === -1 ? END_TIME_OPTIONS : TIME_SLOT_OPTIONS.slice(startIdx + 1)), [startIdx]);
 
     const isOpenAllDay = useMemo(() => {
         return (
@@ -144,28 +139,18 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                 <div className="flex gap-3 w-full">
                     <Select
                         className="flex-1"
+                        aria-label="Start day"
                         options={dayOptions}
-                        value={dayOptions.find((d) => d.value === details.operationalDays.start)}
-                        onChange={(newValue) => {
-                            const sel = newValue as SelectOption | null;
-                            handleInputChange("operationalDays", {
-                                ...details.operationalDays,
-                                start: sel?.value as DayKey | undefined,
-                            });
-                        }}
+                        value={details.operationalDays.start}
+                        onChange={(start) => handleInputChange("operationalDays", { ...details.operationalDays, start: start as DayKey })}
                         placeholder="Start"
                     />
                     <Select
                         className="flex-1"
+                        aria-label="End day"
                         options={dayOptions}
-                        value={dayOptions.find((d) => d.value === details.operationalDays.end)}
-                        onChange={(newValue) => {
-                            const sel = newValue as SelectOption | null;
-                            handleInputChange("operationalDays", {
-                                ...details.operationalDays,
-                                end: sel?.value as DayKey | undefined,
-                            });
-                        }}
+                        value={details.operationalDays.end}
+                        onChange={(end) => handleInputChange("operationalDays", { ...details.operationalDays, end: end as DayKey })}
                         placeholder="End"
                     />
                 </div>
@@ -192,11 +177,10 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                     )}>
                         <Select
                             className="flex-1"
-                            options={startTimeOptions}
-                            value={startTimeOptions.find((t) => t.value === (details.operationalHours.start || "")) || null}
-                            onChange={(newValue) => {
-                                const sel = newValue as SelectOption | null;
-                                const nextStart = sel?.value || "";
+                            aria-label="Start time"
+                            options={START_TIME_OPTIONS}
+                            value={details.operationalHours.start}
+                            onChange={(nextStart) => {
                                 const nextStartIdx = TIME_SLOT_OPTIONS.findIndex((t) => t.value === nextStart);
                                 const currentEnd = details.operationalHours.end || "";
                                 const currentEndIdx = TIME_SLOT_OPTIONS.findLastIndex((t) => t.value === currentEnd);
@@ -212,25 +196,17 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
                                 });
                             }}
                             placeholder="Start"
-                            isDisabled={isOpenAllDay}
+                            disabled={isOpenAllDay}
                         />
                         <span className="text-muted-foreground text-sm font-medium px-1">to</span>
                         <Select
                             className="flex-1"
+                            aria-label="End time"
                             options={endTimeOptions}
-                            value={endTimeOptions.find((t) => {
-                                if (isOpenAllDay && t.value === "12:00 AM") return true;
-                                return t.value === (details.operationalHours.end || "");
-                            }) || null}
-                            onChange={(newValue) => {
-                                const sel = newValue as SelectOption | null;
-                                handleInputChange("operationalHours", {
-                                    ...details.operationalHours,
-                                    end: sel?.value || "",
-                                });
-                            }}
+                            value={details.operationalHours.end}
+                            onChange={(end) => handleInputChange("operationalHours", { ...details.operationalHours, end })}
                             placeholder="End"
-                            isDisabled={isOpenAllDay}
+                            disabled={isOpenAllDay}
                         />
                     </div>
                 </div>

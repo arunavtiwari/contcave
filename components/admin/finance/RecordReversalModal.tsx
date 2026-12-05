@@ -35,7 +35,7 @@ export default function RecordReversalModal({ document, onClose }: { document: F
             onCloseAction={onClose}
             title="Record the customer's reversal"
             customWidth="md:w-[480px]"
-            customHeight="h-fit max-h-[90vh]"
+            customHeight="h-fit"
             body={(
                 <div className="flex flex-col gap-4">
                     <p className="text-base text-foreground">

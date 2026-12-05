@@ -12,6 +12,10 @@ export const TIME_SLOTS = [
 /** Options whose value is the 12-hour label itself (opening hours, blocks). */
 export const TIME_SLOT_OPTIONS = TIME_SLOTS.map((slot) => ({ value: slot, label: slot }));
 
+/** A start can't be the closing midnight, and an end can't be the opening one, so each list holds every value once. */
+export const START_TIME_OPTIONS = TIME_SLOT_OPTIONS.slice(0, -1);
+export const END_TIME_OPTIONS = TIME_SLOT_OPTIONS.slice(1);
+
 /** The day's 48 half-hours as 24-hour "HH:mm" values (day status), labelled in 12-hour time. */
 export const DAY_TIME_OPTIONS = TIME_SLOTS.slice(0, 48).map((label, index) => ({
     value: `${String(Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`,

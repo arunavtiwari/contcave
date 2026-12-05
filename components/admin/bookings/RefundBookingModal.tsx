@@ -69,7 +69,7 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
       isLoading={isPending}
       actionDisabled={Boolean(blocked) || invalid}
       customWidth="md:w-[480px]"
-      customHeight="h-fit max-h-[90vh]"
+      customHeight="h-fit"
       body={
         blocked ? (
           <p className="text-base text-foreground">{blocked}</p>

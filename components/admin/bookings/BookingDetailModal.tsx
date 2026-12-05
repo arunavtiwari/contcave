@@ -250,7 +250,7 @@ export default function BookingDetailModal({
         onCloseAction={onClose}
         title="Booking details"
         customWidth="max-w-5xl"
-        customHeight="h-auto max-h-[92vh]"
+        customHeight="h-auto max-h-[92dvh]"
         body={<BookingDetailSkeleton booking={booking} />}
       />
     );
@@ -268,7 +268,7 @@ export default function BookingDetailModal({
       onCloseAction={onClose}
       title="Booking details"
       customWidth="max-w-5xl"
-      customHeight="h-auto max-h-[92vh]"
+      customHeight="h-auto max-h-[92dvh]"
       body={
         <div className="space-y-4">
           <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4 md:flex-row md:items-start md:justify-between">

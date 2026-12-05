@@ -1,16 +1,16 @@
-﻿import "swiper/css";
-import "swiper/css/free-mode";
-
-import Image from "next/image";
+﻿import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiImage } from "react-icons/fi";
-import { FreeMode } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 
+import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/Carousel";
 import Heading from "@/components/ui/Heading";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import Tooltip from "@/components/ui/Tooltip";
 import { Addon } from "@/types/addon";
+
+/** Phone swipe row: free momentum scrolling, no arrows. */
+const ADDON_CAROUSEL = { align: "start", dragFree: true, containScroll: "trimSnaps" } as const;
+
 type AddonListItem = { name: string; imageUrl?: string };
 
 type AddonItemProps = {
@@ -148,28 +148,17 @@ const AddonsList: React.FC<AddonsListProps> = ({ addons = [], onChange, addonLis
 
       {/* Mobile: Swiper carousel —  swipe only, no arrows, free-mode momentum */}
       <div className="sm:hidden">
-        <Swiper
-          modules={[FreeMode]}
-          slidesPerView="auto"
-          spaceBetween={12}
-          freeMode={{
-            enabled: true,
-            momentum: true,
-            momentumRatio: 0.8,
-            momentumBounceRatio: 0.6,
-          }}
-          cssMode={true}
-          className="overflow-visible!"
-        >
-          {addons.length > 0 &&
-            addons.map(addon => (
-              <SwiperSlide key={addon.id || addon.name} style={{ width: "85%" }}>
+        <Carousel opts={ADDON_CAROUSEL}>
+          <CarouselContent className="gap-3">
+            {addons.map(addon => (
+              <CarouselItem key={addon.id || addon.name} className="basis-[85%]">
                 <div className="py-1">
                   {renderAddonItem(addon)}
                 </div>
-              </SwiperSlide>
+              </CarouselItem>
             ))}
-        </Swiper>
+          </CarouselContent>
+        </Carousel>
       </div>
 
       {/* Desktop: Original grid layout */}

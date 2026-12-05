@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { CommandGroup, CommandList } from "cmdk";
 
 import {
     DetectRow,
@@ -14,14 +14,9 @@ import {
 } from "@/components/listing/LocationPickerRows";
 import ShimmerText from "@/components/ui/ShimmerText";
 import type { DetectState } from "@/hooks/useBrowseLocation";
-import { MIN_SUGGESTION_CHARS } from "@/hooks/useGooglePlaces";
 
 type Props = {
-    listboxId: string;
-    optionId: (index: number) => string;
     rows: PickerRow[];
-    activeIndex: number;
-    setActiveIndex: (index: number) => void;
     pick: (row: PickerRow) => void;
     pickPopular: (label: string) => void;
     popularAreas: ReadonlyArray<{ label: string; secondary: string }>;
@@ -38,15 +33,11 @@ const DETECT_PROBLEMS: Partial<Record<DetectState, string>> = {
 };
 
 /**
- * The picker's list. Rendered inside the desktop dropdown and the mobile sheet alike; the
- * surrounding chrome and the input belong to those, this is only what sits under them.
+ * The picker's list. Rendered inside the desktop dropdown and the mobile sheet alike, within the
+ * caller's cmdk Command; the surrounding chrome and the input belong to those.
  */
 export default function LocationPickerBody({
-    listboxId,
-    optionId,
     rows,
-    activeIndex,
-    setActiveIndex,
     pick,
     pickPopular,
     popularAreas,
@@ -57,44 +48,31 @@ export default function LocationPickerBody({
     detectState,
 }: Props) {
     const detectProblem = DETECT_PROBLEMS[detectState];
-    const noAreasFound = typing && !searching && !suggestionsFailed && rows.length === 1;
+    const [detect, ...areas] = rows;
+    const noAreasFound = typing && !searching && !suggestionsFailed && areas.length === 0;
 
     return (
         <div className="p-1.5">
-            <ul id={listboxId} role="listbox" aria-label="Areas">
-                {rows.map((row, index) => {
-                    const shared = {
-                        id: optionId(index),
-                        active: index === activeIndex,
-                        onSelect: () => pick(row),
-                        onHover: () => setActiveIndex(index),
-                    };
-                    if (row.kind === "detect") {
-                        return <DetectRow key={rowKey(row)} {...shared} locating={detectState === "locating"} problem={detectProblem} />;
-                    }
-                    // The section heading is a sibling list item, not a wrapper: an option
-                    // nested inside another list item is not an option as far as a screen
-                    // reader is concerned.
-                    return (
-                        <Fragment key={rowKey(row)}>
-                            {index === 1 && (
-                                <li role="presentation">
-                                    <SectionLabel>{row.kind === "recent" ? "Recent" : "Areas"}</SectionLabel>
-                                </li>
-                            )}
-                            {row.kind === "recent" ? (
-                                <RecentRow {...shared} location={row.location} />
-                            ) : (
-                                <SuggestionRow {...shared} suggestion={row.suggestion} query={query} />
-                            )}
-                        </Fragment>
-                    );
-                })}
-            </ul>
+            <CommandList label="Areas">
+                {detect && (
+                    <DetectRow value={rowKey(detect)} onSelect={() => pick(detect)} locating={detectState === "locating"} problem={detectProblem} />
+                )}
+                {areas.length > 0 && (
+                    <CommandGroup heading={<SectionLabel>{typing ? "Areas" : "Recent"}</SectionLabel>}>
+                        {areas.map((row) =>
+                            row.kind === "recent" ? (
+                                <RecentRow key={rowKey(row)} value={rowKey(row)} onSelect={() => pick(row)} location={row.location} />
+                            ) : row.kind === "suggestion" ? (
+                                <SuggestionRow key={rowKey(row)} value={rowKey(row)} onSelect={() => pick(row)} suggestion={row.suggestion} query={query} />
+                            ) : null
+                        )}
+                    </CommandGroup>
+                )}
+            </CommandList>
 
             {suggestionsFailed && <PickerNotice>Couldn&apos;t load suggestions. Try again.</PickerNotice>}
 
-            {searching && rows.length === 1 && (
+            {searching && areas.length === 0 && (
                 <PickerNotice>
                     <ShimmerText>Searching…</ShimmerText>
                 </PickerNotice>
@@ -109,10 +87,6 @@ export default function LocationPickerBody({
                     <SectionLabel>Popular areas</SectionLabel>
                     <PopularAreaChips areas={popularAreas} onSelect={pickPopular} />
                 </>
-            )}
-
-            {typing && query.trim().length < MIN_SUGGESTION_CHARS && (
-                <PickerNotice>Keep typing to search areas.</PickerNotice>
             )}
         </div>
     );

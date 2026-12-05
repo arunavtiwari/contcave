@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { Command, CommandInput } from "cmdk";
+import { useRef } from "react";
 import { FiSearch, FiX } from "react-icons/fi";
 
 import LocationPickerBody from "@/components/listing/LocationPickerBody";
@@ -25,10 +26,6 @@ export default function LocationSheet() {
     const inputRef = useRef<HTMLInputElement | null>(null);
     const dragStart = useRef<number | null>(null);
 
-    const baseId = useId();
-    const listboxId = `${baseId}-areas`;
-    const optionId = (index: number) => `${baseId}-area-${index}`;
-
     return (
         <Sheet
             open={pickerOpen && !isDesktop}
@@ -48,6 +45,14 @@ export default function LocationSheet() {
                 if (start !== null && end !== undefined && end - start > SWIPE_CLOSE_PX) closePicker();
             }}
         >
+            <Command
+                label="Search for an area"
+                shouldFilter={false}
+                loop
+                value={picker.activeRow}
+                onValueChange={picker.setActiveRow}
+                className="flex min-h-0 flex-1 flex-col"
+            >
                 <div className="shrink-0 px-4 pt-2.5">
                     <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border" />
 
@@ -65,21 +70,12 @@ export default function LocationSheet() {
 
                     <div className="mb-3 flex h-12 items-center gap-2 rounded-2xl border-2 border-foreground px-3.5">
                         <FiSearch size={17} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                        <input
+                        <CommandInput
                             ref={inputRef}
-                            role="combobox"
-                            aria-expanded
-                            aria-controls={listboxId}
-                            aria-autocomplete="list"
-                            aria-activedescendant={optionId(picker.activeIndex)}
-                            aria-label="Search for an area"
-                            autoComplete="off"
-                            // 16px, so iOS doesn't zoom the page when the field takes focus.
                             className="min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-foreground placeholder:text-muted-foreground focus:ring-0"
                             placeholder="Search area, e.g. Andheri West"
                             value={picker.query}
-                            onChange={(event) => picker.setQuery(event.target.value)}
-                            onKeyDown={picker.onKeyDown}
+                            onValueChange={picker.setQuery}
                         />
                         {picker.query && (
                             <button
@@ -97,11 +93,7 @@ export default function LocationSheet() {
                 {/* Only the list scrolls, so the input stays above the keyboard. */}
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
                     <LocationPickerBody
-                        listboxId={listboxId}
-                        optionId={optionId}
                         rows={picker.rows}
-                        activeIndex={picker.activeIndex}
-                        setActiveIndex={picker.setActiveIndex}
                         pick={(row) => void picker.pick(row)}
                         pickPopular={picker.pickPopular}
                         popularAreas={picker.popularAreas}
@@ -112,6 +104,7 @@ export default function LocationSheet() {
                         detectState={detectState}
                     />
                 </div>
+            </Command>
         </Sheet>
     );
 }

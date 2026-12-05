@@ -107,7 +107,7 @@ export default function ListingReviewsModal({
             onCloseAction={onClose}
             title={`Reviews — ${listing.title}`}
             customWidth="max-w-2xl"
-            customHeight="max-h-[88vh]"
+            customHeight="max-h-[88dvh]"
             body={
                 <div className="space-y-6" data-testid="admin-listing-reviews-modal">
                     <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
