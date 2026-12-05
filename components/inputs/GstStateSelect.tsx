@@ -1,9 +1,9 @@
 "use client";
 
-import Select, { type SelectOption } from "@/components/ui/Select";
+import Combobox, { type ComboboxOption } from "@/components/ui/Combobox";
 import { GST_STATE_NAMES_BY_CODE } from "@/constants/gstStateCodes";
 
-const STATE_OPTIONS: SelectOption[] = Object.entries(GST_STATE_NAMES_BY_CODE)
+const STATE_OPTIONS: ComboboxOption[] = Object.entries(GST_STATE_NAMES_BY_CODE)
   .map(([value, label]) => ({ value, label }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
@@ -19,19 +19,17 @@ type Props = {
 
 export default function GstStateSelect({ id, label, value, onChange, error, required, description }: Props) {
   return (
-    <Select
-      inputId={id}
+    <Combobox
+      id={id}
       label={label}
       description={description}
       required={required}
-      isSearchable
       placeholder="Select a state"
+      searchPlaceholder="Search states"
+      emptyText="No state found"
       options={STATE_OPTIONS}
-      value={STATE_OPTIONS.find((option) => option.value === value) ?? null}
-      onChange={(option) => {
-        const selected = option as SelectOption | null;
-        if (selected) onChange(selected.value);
-      }}
+      value={value}
+      onChange={onChange}
       error={error}
     />
   );

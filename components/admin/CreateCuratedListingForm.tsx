@@ -159,13 +159,10 @@ export default function CreateCuratedListingForm({
               label="Category"
               required
               options={CATEGORY_OPTIONS}
-              value={CATEGORY_OPTIONS.find((c) => c.value === field.value) || null}
-              onChange={(option) => {
-                const selected = option as { value: string; label: string } | null;
-                field.onChange(selected?.value ?? "");
-              }}
+              value={field.value}
+              onChange={field.onChange}
               error={errors.category?.message}
-              placeholder="Select category…"
+              placeholder="Select category"
             />
           )}
         />

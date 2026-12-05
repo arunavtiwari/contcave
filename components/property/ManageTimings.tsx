@@ -178,21 +178,21 @@ export default function ManageTimings({
                     ) : (
                         <>
                             <Select
-                                inputId="dayStart"
+                                id="dayStart"
                                 label="Start"
                                 options={withCurrent(startTime)}
-                                value={withCurrent(startTime).find((option) => option.value === startTime) ?? null}
-                                onChange={(option) => option && setStartTime((option as SelectOption).value)}
-                                isDisabled={!isListingActive}
+                                value={startTime}
+                                onChange={setStartTime}
+                                disabled={!isListingActive}
                                 size="sm"
                             />
                             <Select
-                                inputId="dayEnd"
+                                id="dayEnd"
                                 label="End"
                                 options={withCurrent(endTime)}
-                                value={withCurrent(endTime).find((option) => option.value === endTime) ?? null}
-                                onChange={(option) => option && setEndTime((option as SelectOption).value)}
-                                isDisabled={!isListingActive}
+                                value={endTime}
+                                onChange={setEndTime}
+                                disabled={!isListingActive}
                                 size="sm"
                             />
                         </>

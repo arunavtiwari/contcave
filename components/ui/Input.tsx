@@ -8,7 +8,8 @@ import { FaIndianRupeeSign } from "react-icons/fa6";
 import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
 
-const inputVariants = cva(
+/** The field's shell: border, height and the slots beside the text. */
+export const inputVariants = cva(
     "flex items-center w-full bg-background border border-border rounded-xl transition-all duration-150 overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed text-foreground group",
     {
         variants: {
@@ -29,6 +30,21 @@ const inputVariants = cva(
         },
     }
 );
+
+type InputSize = NonNullable<VariantProps<typeof inputVariants>["size"]>;
+
+/** The text control inside the shell, for callers that bring their own input element (cmdk). */
+export const inputControl = (size: InputSize, hasLeading: boolean) =>
+    cn(
+        "flex-1 bg-transparent border-none focus:ring-0 focus:outline-none outline-none h-full w-full min-w-0 placeholder:text-muted-foreground/70",
+        size === "xs" ? "text-xs pr-2" : size === "lg" ? "text-base pr-4" : "text-sm pr-3.5",
+        hasLeading ? "pl-2" : size === "xs" ? "pl-2" : size === "lg" ? "pl-4" : "pl-3.5"
+    );
+
+/** The non-interactive slot before the text (an icon or unit). */
+export const INPUT_LEADING = "pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground text-sm select-none shrink-0";
+/** The slot after the text (actions). */
+export const INPUT_TRAILING = "pr-3 flex items-center justify-center shrink-0";
 
 export interface InputProps
     extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "onChange">,
@@ -107,11 +123,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     }),
                     className
                 )}>
-                    {customLeftContent && (
-                        <div className="pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground text-sm select-none shrink-0">
-                            {customLeftContent}
-                        </div>
-                    )}
+                    {customLeftContent && <div className={INPUT_LEADING}>{customLeftContent}</div>}
 
                     {formatPrice && (
                         <div className="pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground shrink-0">
@@ -125,11 +137,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         aria-invalid={hasError || undefined}
                         type={renderedType}
                         inputMode={inputMode}
-                        className={cn(
-                            "flex-1 bg-transparent border-none focus:ring-0 focus:outline-none outline-none h-full w-full min-w-0 placeholder:text-muted-foreground/70",
-                            size === "xs" ? "text-xs pr-2" : size === "lg" ? "text-base pr-4" : "text-sm pr-3.5",
-                            customLeftContent || formatPrice ? "pl-2" : size === "xs" ? "pl-2" : size === "lg" ? "pl-4" : "pl-3.5"
-                        )}
+                        className={inputControl(size ?? "sm", Boolean(customLeftContent || formatPrice))}
                         ref={ref}
                         required={required}
                         {...register}
@@ -142,11 +150,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         }}
                     />
 
-                    {customRightContent && (
-                        <div className="pr-3 flex items-center justify-center shrink-0">
-                            {customRightContent}
-                        </div>
-                    )}
+                    {customRightContent && <div className={INPUT_TRAILING}>{customRightContent}</div>}
                 </div>
             </FormField>
         );

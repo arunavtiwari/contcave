@@ -1,6 +1,6 @@
 "use client";
 
-import type { HTMLAttributes } from "react";
+import { CommandGroup, CommandList } from "cmdk";
 import { IoAlertCircleOutline, IoHelpCircleOutline, IoInformationCircleOutline, IoSparkles } from "react-icons/io5";
 
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
@@ -9,6 +9,7 @@ import HandoffCallout from "@/components/search/HandoffCallout";
 import QueryChips from "@/components/search/QueryChips";
 import ReasonList from "@/components/search/ReasonList";
 import SearchGroupHeading from "@/components/search/SearchGroupHeading";
+import SearchOption from "@/components/search/SearchOption";
 import StudioThumb from "@/components/search/StudioThumb";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
@@ -48,18 +49,16 @@ const groupTitle = (group: ResultGroup, view: ResultsView, count: number) => {
     return `${count} ${count === 1 ? "studio fits" : "studios fit"} your shoot ${place}`;
 };
 
-type OptionProps = HTMLAttributes<HTMLDivElement> & { id: string };
-
 type AiSearchResultsProps = {
     state: Exclude<AiSearchState, { status: "idle" }>;
     options: ResultOption[];
-    listId: string;
-    optionProps: (option: ResultOption, className?: string) => OptionProps;
+    onChoose: (option: ResultOption) => void;
     onApply: (params: Record<string, string>) => void;
     onRetry: () => void;
 };
 
-function ResultRow({ view, reasons, props }: { view: ResultView; reasons: string[]; props: OptionProps }) {
+function ResultRow({ option, reasons, onChoose }: { option: ResultOption; reasons: string[]; onChoose: (option: ResultOption) => void }) {
+    const { view } = option;
     const subtitle = [
         view.location,
         view.setName && `Best fit: ${view.setName}`,
@@ -67,7 +66,7 @@ function ResultRow({ view, reasons, props }: { view: ResultView; reasons: string
     ].filter(Boolean).join(" · ");
 
     return (
-        <div {...props}>
+        <SearchOption value={option.id} onSelect={() => onChoose(option)} className="items-start">
             <StudioThumb image={view.image} className="size-14 rounded-xl" />
             <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="min-w-0">
@@ -92,7 +91,7 @@ function ResultRow({ view, reasons, props }: { view: ResultView; reasons: string
                     </div>
                 )}
             </div>
-        </div>
+        </SearchOption>
     );
 }
 
@@ -133,7 +132,7 @@ function HelpCallout() {
     );
 }
 
-export default function AiSearchResults({ state, options, listId, optionProps, onApply, onRetry }: AiSearchResultsProps) {
+export default function AiSearchResults({ state, options, onChoose, onApply, onRetry }: AiSearchResultsProps) {
     if (state.status === "loading") return <LoadingRows />;
     if (state.status === "error") {
         return (
@@ -176,29 +175,24 @@ export default function AiSearchResults({ state, options, listId, optionProps, o
                             {notice}
                         </p>
                     ))}
-                    <div id={listId} role="listbox" aria-label="AI search results">
+                    <CommandList label="AI search results">
                         {GROUP_ORDER.map((group) => {
                             const items = options.filter((option) => option.group === group);
                             if (!items.length && group !== "match") return null;
-                            const headingId = `${listId}-${group}-heading`;
                             return (
-                                <div key={group} role="group" aria-labelledby={headingId}>
-                                    <SearchGroupHeading
-                                        id={headingId}
-                                        label={groupTitle(group, view, items.length)}
-                                    />
+                                <CommandGroup key={group} heading={<SearchGroupHeading label={groupTitle(group, view, items.length)} />}>
                                     {items.map((option) => (
                                         <ResultRow
                                             key={option.id}
-                                            view={option.view}
+                                            option={option}
                                             reasons={reasons[option.view.id] ?? option.view.reasons}
-                                            props={optionProps(option, "items-start")}
+                                            onChoose={onChoose}
                                         />
                                     ))}
-                                </div>
+                                </CommandGroup>
                             );
                         })}
-                    </div>
+                    </CommandList>
                     {view.offerHandoff && <HandoffCallout summary={summary} sessionToken={sessionToken} />}
                 </>
             )}

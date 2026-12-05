@@ -22,10 +22,10 @@ import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import MediaButton from "@/components/ui/MediaButton";
 import RadioGroup from "@/components/ui/RadioGroup";
-import Select, { SelectOption } from "@/components/ui/Select";
+import Select, { type SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
 import Textarea from "@/components/ui/Textarea";
-import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
+import { END_TIME_OPTIONS, START_TIME_OPTIONS } from "@/constants/timeSlots";
 import type { EquipmentItem, EquipmentPolicy, ListingAccess } from "@/lib/listing/equipment";
 import { listingLocationValue } from "@/lib/listing/location";
 import { slugify } from "@/lib/strings";
@@ -374,19 +374,19 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
           <FormField label="Operational days" variant="horizontal" align="start">
             <div className="flex items-center gap-3 w-full">
               <Select
-                className="w-full"
+                aria-label="Start day"
                 options={dayOptionsPrepared}
-                value={dayOptionsPrepared.find((d) => d.value === initialListing.operationalDays?.start)}
-                onChange={(sel) => handleInputChange("operationalDays.start", (sel as SelectOption).value)}
-                placeholder="Start Day"
+                value={initialListing.operationalDays?.start}
+                onChange={(day) => handleInputChange("operationalDays.start", day)}
+                placeholder="Start day"
               />
               <div className={propertyFieldSeparatorClassName}>to</div>
               <Select
-                className="w-full"
+                aria-label="End day"
                 options={dayOptionsPrepared}
-                value={dayOptionsPrepared.find((d) => d.value === initialListing.operationalDays?.end)}
-                onChange={(sel) => handleInputChange("operationalDays.end", (sel as SelectOption).value)}
-                placeholder="End Day"
+                value={initialListing.operationalDays?.end}
+                onChange={(day) => handleInputChange("operationalDays.end", day)}
+                placeholder="End day"
               />
             </div>
           </FormField>
@@ -394,19 +394,19 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
           <FormField label="Operational hours" variant="horizontal" align="start">
             <div className="flex items-center gap-3 w-full">
               <Select
-                className="w-full"
-                options={TIME_SLOT_OPTIONS}
-                value={TIME_SLOT_OPTIONS.find((t) => t.value === initialListing.operationalHours?.start)}
-                onChange={(sel) => handleInputChange("operationalHours.start", (sel as SelectOption).value)}
-                placeholder="Start Time"
+                aria-label="Start time"
+                options={START_TIME_OPTIONS}
+                value={initialListing.operationalHours?.start}
+                onChange={(time) => handleInputChange("operationalHours.start", time)}
+                placeholder="Start time"
               />
               <div className={propertyFieldSeparatorClassName}>to</div>
               <Select
-                className="w-full"
-                options={TIME_SLOT_OPTIONS}
-                value={TIME_SLOT_OPTIONS.find((t) => t.value === initialListing.operationalHours?.end)}
-                onChange={(sel) => handleInputChange("operationalHours.end", (sel as SelectOption).value)}
-                placeholder="End Time"
+                aria-label="End time"
+                options={END_TIME_OPTIONS}
+                value={initialListing.operationalHours?.end}
+                onChange={(time) => handleInputChange("operationalHours.end", time)}
+                placeholder="End time"
               />
             </div>
           </FormField>

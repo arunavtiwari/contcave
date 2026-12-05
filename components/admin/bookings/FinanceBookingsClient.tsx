@@ -152,15 +152,13 @@ export default function FinanceBookingsClient({
         <AdminFilterBar
           tabs={(
             <div className={FINANCE_MONTH_FILTER_CLASS}>
-              <Select<SelectOption>
-                inputId="finance-month"
+              <Select
+                id="finance-month"
                 aria-label="Month"
-                size="sm"
-                isSearchable={false}
                 options={monthOptions}
-                value={selectedMonth}
-                onChange={(option) => option && navigate({ month: option.value, page: 1 })}
-                isDisabled={isNavigating}
+                value={month}
+                onChange={(next) => navigate({ month: next, page: 1 })}
+                disabled={isNavigating}
               />
             </div>
           )}

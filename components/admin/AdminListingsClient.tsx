@@ -35,12 +35,12 @@ import { AdminListingSkeletonRows, CuratedListingSkeletonRows, NAME_COLUMN_WIDTH
 import AdminPage from "@/components/admin/AdminPage";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import Combobox, { type ComboboxOption } from "@/components/ui/Combobox";
 import { DetailItem, DetailSection } from "@/components/ui/DetailList";
 import Pill from "@/components/ui/Pill";
 import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import SafeHtml from "@/components/ui/SafeHtml";
 import SearchInput from "@/components/ui/SearchInput";
-import Select, { type SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import {
@@ -284,7 +284,7 @@ function ReviewModal({
                 onCloseAction={onClose}
                 title="Listing review"
                 customWidth="max-w-6xl"
-                customHeight="max-h-[92vh]"
+                customHeight="max-h-[92dvh]"
                 body={<ReviewModalSkeleton />}
             />
         );
@@ -301,7 +301,7 @@ function ReviewModal({
             onCloseAction={onClose}
             title="Listing review"
             customWidth="max-w-6xl"
-            customHeight="max-h-[92vh]"
+            customHeight="max-h-[92dvh]"
             body={
                 <div className="space-y-8" data-testid="admin-listing-review-modal">
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_0.9fr]">
@@ -720,10 +720,11 @@ export default function AdminListingsClient({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchInput]);
 
-    const cityChoices: SelectOption[] = useMemo(
+    const cityChoices: ComboboxOption[] = useMemo(
         () => cities.map((name) => ({ value: name, label: name })),
         [cities]
     );
+    const filterByCity = (city: string) => navigate(viewMode, status, 1, pageData.pageSize, { ...filters, city });
     const hasFilters = Boolean(filters.search || filters.city);
 
     const resetConfirm = () => {
@@ -832,18 +833,15 @@ export default function AdminListingsClient({
                         />
                     </div>
                     <div className="sm:w-56">
-                        <Select
+                        <Combobox
                             id="admin-listing-city"
                             aria-label="Filter by city"
                             placeholder="All cities"
-                            isSearchable
-                            isClearable
+                            searchPlaceholder="Search cities"
                             options={cityChoices}
-                            value={cityChoices.find((option) => option.value === filters.city) || null}
-                            onChange={(option) => navigate(viewMode, status, 1, pageData.pageSize, {
-                                ...filters,
-                                city: (option as SelectOption | null)?.value || "",
-                            })}
+                            value={filters.city}
+                            onChange={filterByCity}
+                            onClear={() => filterByCity("")}
                         />
                     </div>
                     {hasFilters && (

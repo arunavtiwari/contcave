@@ -1,18 +1,13 @@
 "use client";
 
-import "swiper/css";
-import "swiper/css/navigation";
-
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
 import { IoInformationCircleOutline } from "react-icons/io5";
-import type { Swiper as SwiperClass } from "swiper";
-import { Navigation } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 
 import SetDetailModal from "@/components/listing/SetDetailModal";
 import Button from "@/components/ui/Button";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel } from "@/components/ui/Carousel";
 import Checkbox from "@/components/ui/Checkbox";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
@@ -40,6 +35,23 @@ const INR = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
 });
 
+const SETS_CAROUSEL = { align: "start", containScroll: "trimSnaps", breakpoints: { "(min-width: 768px)": { slidesToScroll: 2 } } } as const;
+
+/** Arrows appear only when there is more to scroll to, as before. */
+function SetArrows({ showNext }: { showNext: boolean }) {
+    const { canScrollPrev, canScrollNext } = useCarousel();
+    return (
+        <>
+            {canScrollPrev && (
+                <CarouselPrevious icon={HiOutlineChevronLeft} tone="light" size="sm" aria-label="Scroll left" className="absolute left-1 top-1/2 -translate-y-1/2 z-20" />
+            )}
+            {canScrollNext && showNext && (
+                <CarouselNext icon={HiOutlineChevronRight} tone="light" size="sm" aria-label="Scroll right" className="absolute right-1 top-1/2 -translate-y-1/2 z-20" />
+            )}
+        </>
+    );
+}
+
 export default function SetSelector({
     sets,
     selectedSetIds,
@@ -54,9 +66,6 @@ export default function SetSelector({
     availableSetIds = [],
 }: SetSelectorProps) {
     const [modalSet, setModalSet] = useState<ListingSet | null>(null);
-    const [isBeginning, setIsBeginning] = useState(true);
-    const [isEnd, setIsEnd] = useState(false);
-    const swiperRef = useRef<SwiperClass>(null);
 
     const getSetPrice = (set: ListingSet) => {
         if (set.id === includedSetId) {
@@ -81,11 +90,6 @@ export default function SetSelector({
         };
     };
 
-    const handleSwiperUpdate = (swiper: SwiperClass) => {
-        setIsBeginning(swiper.isBeginning);
-        setIsEnd(swiper.isEnd);
-    };
-
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -99,47 +103,9 @@ export default function SetSelector({
                 )}
             </div>
 
-            <div className="relative overflow-hidden">
-                {/* Left navigation arrow */}
-                {!isBeginning && (
-                    <MediaButton icon={HiOutlineChevronLeft} tone="light" size="sm"
-                        onClick={() => swiperRef.current?.slidePrev()}
-                        aria-label="Scroll left"
-                        className="absolute left-1 top-1/2 -translate-y-1/2 z-20" />
-                )}
-
-                {/* Right navigation arrow */}
-                {!isEnd && sets.length >= 3 && (
-                    <MediaButton icon={HiOutlineChevronRight} tone="light" size="sm"
-                        onClick={() => swiperRef.current?.slideNext()}
-                        aria-label="Scroll right"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 z-20" />
-                )}
-
-                <Swiper
-                    modules={[Navigation]}
-                    slidesPerView="auto"
-                    spaceBetween={16}
-                    slidesPerGroup={1}
-                    breakpoints={{
-                        768: { slidesPerGroup: 2 },
-                    }}
-                    slidesOffsetBefore={4}
-                    slidesOffsetAfter={4}
-                    speed={400}
-                    onSwiper={(swiper: SwiperClass) => {
-                        swiperRef.current = swiper;
-                        handleSwiperUpdate(swiper);
-                    }}
-                    onSlideChange={handleSwiperUpdate}
-                    onReachBeginning={() => setIsBeginning(true)}
-                    onReachEnd={() => setIsEnd(true)}
-                    onFromEdge={(swiper: SwiperClass) => {
-                        setIsBeginning(swiper.isBeginning);
-                        setIsEnd(swiper.isEnd);
-                    }}
-                    className="overflow-visible!"
-                >
+            <Carousel opts={SETS_CAROUSEL} className="overflow-hidden">
+                <SetArrows showNext={sets.length >= 3} />
+                <CarouselContent className="gap-4 px-1">
                     {sets.map((set) => {
                         const isSelected = selectedSetIds.includes(set.id);
 
@@ -153,7 +119,7 @@ export default function SetSelector({
                         const isDisabled = !isAvailable || !isEligible || disabled;
 
                         return (
-                            <SwiperSlide key={set.id} style={{ width: "256px" }}>
+                            <CarouselItem key={set.id} className="basis-64">
                                 <div className="py-2">
                                     <div
                                         className={`
@@ -170,19 +136,7 @@ export default function SetSelector({
                                             onClick={() => onSetToggle(set.id)}
                                             className="absolute inset-0 z-5"
                                         />
-                                        {set.images.length > 1 ? (
-                                            <div className="absolute inset-0 z-0">
-                                                <Swiper loop={set.images.length > 2} speed={500} className="h-full w-full">
-                                                    {set.images.map((img, idx) => (
-                                                        <SwiperSlide key={idx}>
-                                                            <div className="relative w-full h-full aspect-video">
-                                                                <Image src={img} alt={`${set.name} image ${idx + 1}`} fill sizes="220px" className="object-cover transition group-hover:scale-105" />
-                                                            </div>
-                                                        </SwiperSlide>
-                                                    ))}
-                                                </Swiper>
-                                            </div>
-                                        ) : set.images.length === 1 ? (
+                                        {set.images.length > 0 ? (
                                             <Image src={set.images[0]} alt={set.name} fill sizes="220px" className="object-cover transition group-hover:scale-105" />
                                         ) : (
                                             <div className="w-full h-full bg-muted flex items-center justify-center">
@@ -202,7 +156,6 @@ export default function SetSelector({
                                                 checked={isSelected}
                                                 disabled={isDisabled}
                                                 onCheckedChange={() => onSetToggle(set.id)}
-                                                className="data-[state=checked]:bg-success data-[state=checked]:border-success"
                                             />
                                         </div>
 
@@ -227,11 +180,11 @@ export default function SetSelector({
                                         <p className="text-xs text-muted-foreground shrink-0">{getSetPrice(set).label}</p>
                                     </div>
                                 </div>
-                            </SwiperSlide>
+                            </CarouselItem>
                         );
                     })}
-                </Swiper>
-            </div>
+                </CarouselContent>
+            </Carousel>
 
             {sets.length === 0 && (
                 <p className="text-center text-muted-foreground py-8">

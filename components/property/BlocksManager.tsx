@@ -7,10 +7,13 @@ import { toast } from "sonner";
 
 import { createBlockAction, deleteBlockAction, getBlocksAction } from "@/app/actions/listingActions";
 import Button from "@/components/ui/Button";
+import { MultiCombobox, type MultiComboboxOption } from "@/components/ui/Combobox";
 import DatePicker from "@/components/ui/DatePicker";
 import Input from "@/components/ui/Input";
-import Select, { SelectOption } from "@/components/ui/Select";
+import Select from "@/components/ui/Select";
+import { END_TIME_OPTIONS, START_TIME_OPTIONS } from "@/constants/timeSlots";
 import { ALL_SETS, blockSetsSummary, toggleBlockSet } from "@/lib/listing/blockSets";
+import { ListingSet } from "@/types/set";
 
 export interface ListingBlock {
     id: string;
@@ -22,9 +25,6 @@ export interface ListingBlock {
     reason?: string | null;
     createdAt?: string | Date;
 }
-
-import { TIME_SLOT_OPTIONS } from "@/constants/timeSlots";
-import { ListingSet } from "@/types/set";
 
 interface BlocksManagerProps {
     listingId: string;
@@ -112,14 +112,11 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
 
     const allSetIds = sets.map((s) => s.id);
     const isAllSets = newBlock.setIds.length === 0;
-    const setOptions: SelectOption[] = [
+    const setOptions: MultiComboboxOption[] = [
         { value: ALL_SETS, label: "All sets", indeterminate: !isAllSets },
         ...sets.map((s) => ({ value: s.id, label: s.name })),
     ];
-    const selectedSets = setOptions.filter((opt) => isAllSets || newBlock.setIds.includes(opt.value));
-    const changeSets = (clicked?: SelectOption) => {
-        if (clicked) setNewBlock({ ...newBlock, setIds: toggleBlockSet(newBlock.setIds, allSetIds, clicked.value) });
-    };
+    const selectedSets = setOptions.filter((opt) => isAllSets || newBlock.setIds.includes(opt.value)).map((opt) => opt.value);
 
     if (!mounted) return null;
 
@@ -139,35 +136,31 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
 
                     <div className="grid grid-cols-2 gap-2">
                         <Select
-                            inputId="blockStart"
+                            id="blockStart"
                             label="Start"
-                            value={TIME_SLOT_OPTIONS.find(t => t.value === newBlock.startTime) || null}
-                            onChange={(sel) => setNewBlock({ ...newBlock, startTime: sel?.value || "" })}
-                            options={TIME_SLOT_OPTIONS}
-                            size="sm"
+                            value={newBlock.startTime}
+                            onChange={(startTime) => setNewBlock({ ...newBlock, startTime })}
+                            options={START_TIME_OPTIONS}
                         />
                         <Select
-                            inputId="blockEnd"
+                            id="blockEnd"
                             label="End"
-                            value={TIME_SLOT_OPTIONS.find(t => t.value === newBlock.endTime) || null}
-                            onChange={(sel) => setNewBlock({ ...newBlock, endTime: sel?.value || "" })}
-                            options={TIME_SLOT_OPTIONS}
-                            size="sm"
+                            value={newBlock.endTime}
+                            onChange={(endTime) => setNewBlock({ ...newBlock, endTime })}
+                            options={END_TIME_OPTIONS}
                         />
                     </div>
 
                     {sets.length > 0 && (
                         <div className="md:col-span-2">
-                            <Select
-                                inputId="blockSets"
+                            <MultiCombobox
+                                id="blockSets"
                                 label="Sets"
-                                isMulti
-                                isClearable={false}
+                                searchPlaceholder="Search sets"
                                 options={setOptions}
-                                value={selectedSets}
-                                valueSummary={blockSetsSummary(newBlock.setIds, new Map(sets.map((s) => [s.id, s.name])))}
-                                onChange={(_selected, meta) => changeSets(meta.option as SelectOption | undefined)}
-                                size="sm"
+                                selected={selectedSets}
+                                summary={blockSetsSummary(newBlock.setIds, new Map(sets.map((s) => [s.id, s.name])))}
+                                onToggle={(setId) => setNewBlock({ ...newBlock, setIds: toggleBlockSet(newBlock.setIds, allSetIds, setId) })}
                             />
                         </div>
                     )}
