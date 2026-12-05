@@ -777,7 +777,7 @@ export default function AdminListingsClient({
             <AdminPage
                 stats={(
                 <StatGrid columns={4}>
-                    <StatCard label={viewMode === "CURATED" ? "All Curated" : "All Listings"} value={activeCounts?.ALL} icon={FiLayers} tone="info" />
+                    <StatCard label={viewMode === "CURATED" ? "All curated" : "All listings"} value={activeCounts?.ALL} icon={FiLayers} tone="info" />
                     <StatCard label="Pending" value={activeCounts?.PENDING} icon={FiClock} tone="warning" />
                     <StatCard label="Approved" value={activeCounts?.VERIFIED} icon={FiCheck} tone="success" />
                     <StatCard label="Rejected" value={activeCounts?.REJECTED} icon={FiX} tone="danger" />
@@ -821,7 +821,7 @@ export default function AdminListingsClient({
                         </div>
                     )}
                 >
-                    <div className="sm:w-72">
+                    <div className="w-full sm:w-72">
                         <SearchInput
                             id="admin-listing-search"
                             aria-label="Search listings"
@@ -832,7 +832,7 @@ export default function AdminListingsClient({
                             data-testid="admin-listing-search"
                         />
                     </div>
-                    <div className="sm:w-56">
+                    <div className="w-full sm:w-56">
                         <Combobox
                             id="admin-listing-city"
                             aria-label="Filter by city"
@@ -1112,8 +1112,8 @@ export default function AdminListingsClient({
                         isOpen={Boolean(confirmAction)}
                         onCloseAction={() => !isPending && resetConfirm()}
                         onSubmitAction={submitDecision}
-                        title={confirmAction === "approve" ? "Approve Listing" : "Reject Listing"}
-                        actionLabel={confirmAction === "approve" ? "Approve Listing" : "Reject Listing"}
+                        title={confirmAction === "approve" ? "Approve listing" : "Reject listing"}
+                        actionLabel={confirmAction === "approve" ? "Approve listing" : "Reject listing"}
                         primaryActionVariant={confirmAction === "approve" ? "default" : "destructive"}
                         secondaryActionLabel="Cancel"
                         secondaryActionAction={() => !isPending && resetConfirm()}

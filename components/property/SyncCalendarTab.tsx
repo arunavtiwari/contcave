@@ -23,7 +23,7 @@ const SyncCalendarTab: React.FC<SyncCalendarTabProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-5 sm:gap-8 items-center">
-      <div className="flex justify-between w-full items-center">
+      <div className="flex justify-between w-full items-center max-md:flex-col max-md:items-stretch max-md:gap-4">
         <Heading
           title="Connect your Google Calendar"
           subtitle="Sync offline and ContCave bookings to keep your availability up to date—automatically"
@@ -32,7 +32,7 @@ const SyncCalendarTab: React.FC<SyncCalendarTabProps> = ({
           <Button
             onClick={() => signIn("google-calendar")}
             fit
-            className="px-15 h-fit py-2"
+            className="px-15 h-fit py-2 max-md:w-full max-md:px-6 max-md:rounded-full"
           >
             <div className="flex gap-4 items-center">
               <Image

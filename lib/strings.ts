@@ -2,6 +2,9 @@ export const plural = (noun: string) => `${noun}s`;
 
 export const titleCase = (text: string) => text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
+export const toSentenceCase = (text: string) =>
+    text.charAt(0).toUpperCase() + text.slice(1).replace(/\b([A-Z])([a-z]+)/g, (_, first: string, rest: string) => first.toLowerCase() + rest);
+
 export const tidyLabel = (text: string) => {
     const trimmed = text.trim().replace(/\s+/g, " ");
     return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);

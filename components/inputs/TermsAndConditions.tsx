@@ -286,7 +286,7 @@ const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, on
                         </p>
 
                         <div className="mb-3 mt-4">
-                            <div className="font-medium text-sm mb-2">Host Signature</div>
+                            <div className="font-medium text-sm mb-2">Host signature</div>
                             {!signature ? (
                                 <>
                                     <input

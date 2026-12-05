@@ -15,6 +15,7 @@ interface LocationStepProps {
   addressError: string;
   setAddressError: (error: string) => void;
   isLoading: boolean;
+  setAddressResolving: (resolving: boolean) => void;
 }
 
 const LocationStep: React.FC<LocationStepProps> = ({
@@ -26,6 +27,7 @@ const LocationStep: React.FC<LocationStepProps> = ({
   addressError,
   setAddressError,
   isLoading,
+  setAddressResolving,
 }) => (
   <div className="flex flex-col gap-4">
     <Heading title="Where is your space?" subtitle="Help creators find you" variant="h5" />
@@ -35,6 +37,7 @@ const LocationStep: React.FC<LocationStepProps> = ({
       cityError={cityError}
       addressError={addressError}
       disabled={isLoading}
+      onAddressResolvingChange={setAddressResolving}
       onChange={(location) => {
         setCustomValue("actualLocation", location);
         setCityError("");

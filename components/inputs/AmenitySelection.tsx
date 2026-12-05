@@ -12,6 +12,7 @@ export interface AmenitiesData {
 
 import FormField from "@/components/ui/FormField";
 import ToggleChip from "@/components/ui/ToggleChip";
+import { toSentenceCase } from "@/lib/strings";
 
 interface AmenitiesCheckboxProps {
   amenities: SafeAmenity[];
@@ -96,7 +97,7 @@ const AmenitiesCheckbox: React.FC<AmenitiesCheckboxProps> = ({
             const isSelected = !!checkedItems[id];
             return (
               <ToggleChip key={id} selected={isSelected} onClick={() => handleCheckboxChange(id)}>
-                {name}
+                {toSentenceCase(name)}
               </ToggleChip>
             );
           })}
@@ -109,7 +110,7 @@ const AmenitiesCheckbox: React.FC<AmenitiesCheckboxProps> = ({
                 <Input
                   id="custom-amenity"
                   label="Custom amenity"
-                  placeholder="e.g. Infinity Pool"
+                  placeholder="e.g. Infinity pool"
                   value={otherAmenity}
                   onChange={(e) => setOtherAmenity(e.target.value)}
                   onKeyDown={(e) => {

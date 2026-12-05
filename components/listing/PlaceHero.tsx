@@ -45,8 +45,8 @@ export default function PlaceHero({ page, pageLabel, showFaq }: Props) {
         </dl>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button label={copy.browse} href={`#${FEED_ANCHOR}`} rounded fit size="lg" />
-          {showFaq && <Button label="Read the FAQ" href={`#${FAQ_ANCHOR}`} variant="outline" rounded fit size="lg" />}
+          <Button label={copy.browse} href={`#${FEED_ANCHOR}`} rounded fit size="lg" className="max-md:w-full" />
+          {showFaq && <Button label="Read the FAQ" href={`#${FAQ_ANCHOR}`} variant="outline" rounded fit size="lg" className="max-md:w-full" />}
         </div>
       </div>
 

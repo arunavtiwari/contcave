@@ -36,7 +36,7 @@ export default function DeletePropertyModal({
             <div className="flex items-start gap-4 text-danger-text bg-destructive/10 p-4 rounded-xl border border-destructive/20 ">
                 <IoWarningOutline size={28} className="shrink-0 mt-0.5 text-destructive" />
                 <div>
-                    <h4 className="font-bold text-[15px] mb-1">Irreversible Action</h4>
+                    <h4 className="font-bold text-[15px] mb-1">Irreversible action</h4>
                     <p className="text-sm leading-relaxed text-danger-text text-justify">
                         Deleting this property will permanently remove all associated data,
                         including settings, blocks, and media. This action cannot be undone.

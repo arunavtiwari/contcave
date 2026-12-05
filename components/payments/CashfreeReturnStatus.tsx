@@ -15,7 +15,7 @@ export default async function CashfreeReturnStatus({ searchParams }: { searchPar
     if (!tid) {
         return (
             <main className="max-w-xl mx-auto p-6">
-                <h1 className="text-3xl font-bold text-foreground">Your Reservation</h1>
+                <h1 className="text-3xl font-bold text-foreground">Your reservation</h1>
                 <p className="mt-4 text-xl text-danger-text font-medium">
                     Missing <code>order_id</code> or <code>tid</code> in URL.
                 </p>

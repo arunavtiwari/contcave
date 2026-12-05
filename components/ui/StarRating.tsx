@@ -20,7 +20,7 @@ const StarRating: React.FC<StarRatingProps> = ({
     maxRating = 5,
     size = 18,
     className = "",
-    activeColor = "text-warning",
+    activeColor = "text-foreground",
     inactiveColor = "text-muted-foreground/30",
     interactive = false,
     onRate,

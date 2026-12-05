@@ -5,7 +5,7 @@ import { IconType } from "react-icons";
 import { cn } from "@/lib/utils";
 
 const pillVariants = cva(
-    "inline-flex items-center justify-center gap-1.5 font-medium tracking-wider rounded-full border border-transparent transition-all",
+    "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium tracking-wider rounded-full border border-transparent transition-all",
     {
         variants: {
             variant: {
@@ -20,14 +20,13 @@ const pillVariants = cva(
                 danger: "bg-destructive/10 text-danger-text",
                 info: "bg-info/10 text-info",
                 "card-feature": "bg-muted text-muted-foreground",
-                "card-rating": "bg-neutral-50 text-foreground [&>svg]:text-warning [&>svg]:fill-warning",
-                outline: "bg-white border-neutral-200 text-neutral-500 rounded-lg",
+                outline: "bg-white border-neutral-200 text-neutral-600 rounded-lg",
                 fact: "bg-background border-border text-foreground tracking-normal [&>svg]:size-4 [&>svg]:text-muted-foreground",
                 "verified-button": "bg-white border-success text-success-text",
                 "curated-button": "bg-white border-warning text-neutral-500",
             },
             size: {
-                xs: "px-2 h-6 text-[10px]",
+                xs: "px-2 h-6 text-[10px] max-md:h-7 max-md:text-xs",
                 sm: "px-2.5 h-7 text-xs",
                 md: "px-3 h-9 text-sm",
             },
@@ -58,7 +57,7 @@ const Pill: React.FC<PillProps> = ({
             {...props}
         >
             {Icon && <Icon className="shrink-0" size={size === "xs" ? 10 : 12} />}
-            <span>{label}</span>
+            <span className="inline-flex items-center leading-none [text-box:trim-both_cap_alphabetic]">{label}</span>
         </span>
     );
 };

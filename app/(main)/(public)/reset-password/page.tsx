@@ -6,8 +6,7 @@ import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { resetPasswordAction } from "@/app/actions/authActions";
-import Button from "@/components/ui/Button";
-import Heading from "@/components/ui/Heading";
+import AuthFormScreen from "@/components/auth/AuthFormScreen";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Skeleton from "@/components/ui/Skeleton";
 import useUIStore from "@/hooks/useUIStore";
@@ -73,17 +72,13 @@ const ResetPasswordContent = () => {
     if (!token) return null;
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] bg-muted py-12 sm:px-6 lg:px-8">
-            <div className="sm:mx-auto sm:w-full sm:max-w-md">
-                <div className="bg-background py-8 px-4 border border-border sm:rounded-lg sm:px-10">
-                    <div className="mb-6">
-                        <Heading
-                            title="Reset password"
-                            subtitle="Enter your new password"
-                            center
-                        />
-                    </div>
-                    <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        <AuthFormScreen
+            title="Reset password"
+            subtitle="Enter your new password"
+            submitLabel="Reset password"
+            isLoading={isLoading}
+            onSubmit={handleSubmit(onSubmit)}
+        >
                         <PasswordInput
                             id="password" placeholder="Enter a new password"
                             label="New password"
@@ -108,16 +103,7 @@ const ResetPasswordContent = () => {
                             })}
                             errors={errors}
                         />
-
-                        <Button
-                            type="submit"
-                            disabled={isLoading}
-                            label="Reset password"
-                        />
-                    </form>
-                </div>
-            </div>
-        </div>
+        </AuthFormScreen>
     );
 };
 

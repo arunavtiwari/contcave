@@ -9,7 +9,7 @@ import { isOwner } from "@/lib/user/permissions";
 import { PaymentProfile } from "@/types/payment";
 
 export const metadata: Metadata = {
-    title: "Manage Payments",
+    title: "Manage payments",
 };
 
 const PaymentsPage = async () => {

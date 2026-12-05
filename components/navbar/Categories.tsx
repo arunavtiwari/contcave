@@ -66,7 +66,7 @@ const Categories = memo(function Categories(props: Props) {
             variant="ghost"
             size="sm"
             fit
-            className="bg-muted border border-border opacity-50 h-9 px-3 gap-1.5 font-medium"
+            className="hidden bg-muted border border-border opacity-50 h-9 px-3 gap-1.5 font-medium md:flex"
             disabled
           />
         </div>

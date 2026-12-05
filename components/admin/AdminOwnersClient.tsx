@@ -43,6 +43,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCellText,
   TableHead,
   TableHeader,
   TablePagination,
@@ -297,28 +298,25 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
 
                 return (
                   <TableRow key={owner.id}>
-                    {/* Owner Info */}
-                    <TableCell className="max-w-56">
-                      <div className="flex items-center gap-2.5">
-                        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-xs font-semibold text-foreground">
-                          {owner.profileImage ? (
-                            <Image
-                              src={owner.profileImage}
-                              alt={owner.name}
-                              fill
-                              className="object-cover"
-                            />
-                          ) : (
-                            owner.name.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <Tooltip content={owner.name}>
-                            <div className="truncate font-medium text-foreground">{owner.name}</div>
-                          </Tooltip>
-                          <div className="truncate text-xs text-muted-foreground">{owner.email}</div>
-                        </div>
-                      </div>
+                    <TableCell>
+                      <TableCellText
+                        primary={owner.name}
+                        secondary={owner.email}
+                        leading={
+                          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-xs font-semibold text-foreground">
+                            {owner.profileImage ? (
+                              <Image
+                                src={owner.profileImage}
+                                alt={owner.name}
+                                fill
+                                className="object-cover"
+                              />
+                            ) : (
+                              owner.name.slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                        }
+                      />
                     </TableCell>
 
                     {/* Contact & Location */}
@@ -594,7 +592,7 @@ function OwnerDetailModal({
                 <div>
                   <div className="text-xs font-medium text-foreground">Bank account</div>
                   <div className="text-[11px] text-muted-foreground">
-                    {owner.bankVerified ? "Name Matched" : "Unverified"}
+                    {owner.bankVerified ? "Name matched" : "Unverified"}
                   </div>
                 </div>
               </div>
@@ -631,7 +629,7 @@ function OwnerDetailModal({
                         {owner.paymentDetails.cashfreeVendorId}
                       </span>
                     ) : (
-                      "Not Registered"
+                      "Not registered"
                     )
                   }
                 />

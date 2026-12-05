@@ -60,7 +60,7 @@ function FloatingStack({ side, children }: { side: "left" | "right"; children: (
         <div
             ref={stackRef}
             className={cn(
-                "fixed bottom-5 z-50 flex flex-col gap-3 transition-[opacity,visibility] duration-200",
+                "fixed bottom-[calc(var(--bottom-bar-h)+0.75rem)] z-50 md:bottom-5 flex flex-col gap-3 translate-y-(--bottom-bar-shift) transition-[opacity,visibility,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:translate-y-0",
                 side === "left" ? "left-5 items-start" : "right-5 items-end",
                 mode === "hidden" && "invisible opacity-0"
             )}
@@ -76,7 +76,7 @@ export default function FloatingActions({ spot }: { spot: boolean }) {
             <FloatingStack side="left">
                 {() => (
                     <>
-                        <ScrollToTop />
+                        <ScrollToTop className="max-md:hidden" />
                         <WhatsAppFloatingButton />
                     </>
                 )}

@@ -7,11 +7,13 @@ import { toast } from "sonner";
 import { getDayStatusAction, updateDayStatusAction } from "@/app/actions/listingActions";
 import Button from "@/components/ui/Button";
 import Calendar from "@/components/ui/Calendar";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Switch from "@/components/ui/Switch";
 import { DAY_TIME_OPTIONS } from "@/constants/timeSlots";
 import { formatDisplayTime } from "@/lib/chat/displayUtils";
+import { cn } from "@/lib/utils";
 
 function withCurrent(value: string): SelectOption[] {
     if (!value || DAY_TIME_OPTIONS.some((option) => option.value === value)) return DAY_TIME_OPTIONS;
@@ -199,7 +201,9 @@ export default function ManageTimings({
                     )}
                 </div>
 
-                <Button label="Save" onClick={handleSave} loading={isSaving} disabled={loading || isSaving} className="w-full sm:w-fit" />
+                <MobileActionBar>
+                    <Button label="Save" onClick={handleSave} loading={isSaving} disabled={loading || isSaving} className={cn("w-full sm:w-fit", MOBILE_BAR_BUTTON)} />
+                </MobileActionBar>
             </div>
         </div>
     );

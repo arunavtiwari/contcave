@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Textarea from "@/components/ui/Textarea";
 import { formatINR, formatStatus } from "@/lib/utils";
 import { invoiceRecipientSchema } from "@/schemas/reservation";
@@ -108,17 +109,17 @@ export default function PostBookingPaymentClient({
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-2xl items-center px-4 py-10">
-      <section className="w-full rounded-xl border border-border bg-card p-6 sm:p-8">
+    <main className="mx-auto flex min-h-[calc(100vh-var(--nav-h))] w-full max-w-2xl items-center px-6 py-8 md:px-4 md:py-10">
+      <section className="w-full md:rounded-xl md:border md:border-border md:bg-card md:p-8">
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted-foreground">{formatStatus(status)}</p>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
-        <div className="mt-6 space-y-3 rounded-lg border border-border bg-muted/40 p-4">
+        <div className="mt-6 space-y-3 rounded-2xl border border-border bg-muted/40 p-4 md:rounded-lg">
           {lines.map((line, index) => (
-            <div key={`${line.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 text-sm">
+            <div key={`${line.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 text-base md:text-sm">
               <div>
                 <div className="font-medium text-foreground">{line.name}</div>
                 <div className="text-muted-foreground">{line.detail}</div>
@@ -159,12 +160,12 @@ export default function PostBookingPaymentClient({
           </div>
         ) : null}
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button label={canPay ? "Pay now" : "Payment unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className="sm:flex-1" />
+        <MobileActionBar className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Button label={canPay ? "Pay now" : "Payment unavailable"} onClick={pay} loading={loading} disabled={!canPay || rejecting} className={`sm:flex-1 ${MOBILE_BAR_BUTTON}`} />
           {rejectUrl && status === "PENDING_PAYMENT" ? (
-            <Button label="Reject" variant="outline" onClick={reject} loading={rejecting} disabled={loading} className="sm:flex-1" />
+            <Button label="Reject" variant="outline" onClick={reject} loading={rejecting} disabled={loading} className={`sm:flex-1 ${MOBILE_BAR_BUTTON}`} />
           ) : null}
-        </div>
+        </MobileActionBar>
       </section>
     </main>
   );

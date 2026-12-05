@@ -7,6 +7,8 @@ import Logo from "@/components/navbar/Logo";
 import NotificationMenu from "@/components/navbar/NotificationMenu";
 import UserMenu from "@/components/navbar/UserMenu";
 import SpotlightTrigger from "@/components/search/SpotlightTrigger";
+import LiquidGlass from "@/components/ui/LiquidGlass";
+import { cn } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 type Props = {
@@ -15,8 +17,8 @@ type Props = {
 
 const Navbar = memo(function Navbar({ currentUser }: Props) {
   return (
-    <div className="fixed inset-x-0 top-0 w-full bg-background/70 backdrop-blur-md z-60 border-b border-border min-h-16 md:min-h-20">
-      <div className="py-4">
+    <LiquidGlass data-site-header className="fixed inset-x-0 top-0 w-full z-60 border-b border-foreground/10 min-h-16 max-md:flex max-md:items-center md:min-h-20">
+      <div className="w-full py-2 md:py-4">
         <Container>
           <div className="flex flex-row items-center justify-between gap-3 md:gap-6">
             <div className="shrink-0">
@@ -25,14 +27,16 @@ const Navbar = memo(function Navbar({ currentUser }: Props) {
             <div className="flex min-w-0 flex-1 justify-center">
               <SpotlightTrigger />
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className={cn("flex shrink-0 items-center gap-3", !currentUser && "max-md:hidden")}>
               <NotificationMenu currentUser={currentUser} />
-              <UserMenu currentUser={currentUser} />
+              <div className="hidden md:block">
+                <UserMenu currentUser={currentUser} />
+              </div>
             </div>
           </div>
         </Container>
       </div>
-    </div>
+    </LiquidGlass>
   );
 });
 

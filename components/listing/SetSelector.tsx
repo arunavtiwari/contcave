@@ -140,7 +140,7 @@ export default function SetSelector({
                                             <Image src={set.images[0]} alt={set.name} fill sizes="220px" className="object-cover transition group-hover:scale-105" />
                                         ) : (
                                             <div className="w-full h-full bg-muted flex items-center justify-center">
-                                                <span className="text-xs text-muted-foreground">No Image</span>
+                                                <span className="text-xs text-muted-foreground">No image</span>
                                             </div>
                                         )}
 

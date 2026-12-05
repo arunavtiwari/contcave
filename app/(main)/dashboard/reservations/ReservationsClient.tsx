@@ -33,6 +33,7 @@ import Input from "@/components/ui/Input";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { useOpenChat } from "@/hooks/useOpenChat";
 import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { isV2 } from "@/lib/invoice/flow";
@@ -43,7 +44,11 @@ import { formatINR } from "@/lib/utils";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
 
-const extensionPriceFor = (hourlyRate: number, minutes: number) => Math.max(1, Math.ceil((hourlyRate * minutes) / 60));
+const NOTICE = "rounded-lg max-md:rounded-2xl border p-3 max-md:p-4 text-sm";
+const NOTICE_WARNING = `${NOTICE} border-warning/30 bg-warning/10`;
+const NOTICE_DANGER = `${NOTICE} border-destructive/30 bg-destructive/10`;
+
+const extensionPriceFor =(hourlyRate: number, minutes: number) => Math.max(1, Math.ceil((hourlyRate * minutes) / 60));
 
 const rejectReasonOptions: SelectOption[] = [
   { value: "Studio unavailable for the selected date/time", label: "Studio unavailable for the selected date/time" },
@@ -116,7 +121,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
     finally { setDeletingId(""); }
   }, [router]);
   const onReject = useCallback((id: string) => handleRejectModal(id), [handleRejectModal]);
-  const onChat = useCallback((id: string) => window.open(`/dashboard/chat/${id}`, "_blank"), []);
+  const onChat = useOpenChat();
 
   const runReservationAction = useCallback(async (id: string, action: (input: { reservationId: string }) => Promise<{ success?: boolean; error?: string }>, successMessage: string) => {
     setDeletingId(id);
@@ -216,18 +221,18 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
   const needsDamageProof = chargeType === "DAMAGE" && !editingChargeId && isV2(chargeReservation);
 
   return <>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 max-md:gap-6">
       {reservations.map((reservation) => <div key={reservation.id} className="space-y-3">
-        {(reservation.pendingExtensions || []).map((extension) => <div key={extension.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+        {(reservation.pendingExtensions || []).map((extension) => <div key={extension.id} className={NOTICE_WARNING}>
           <div className="font-medium text-foreground">Extension pending payment: {formatINR(extension.extraAmount)}, until {extension.requestedEndTime}</div>
           <Button variant="link" size="sm" className="mt-2 text-xs font-semibold" onClick={() => cancelPendingExtension(extension.id)} label="Cancel request" />
         </div>)}
-        {(reservation.damageClaims || []).map((claim) => <div key={claim.id} className={claim.status === "REJECTED" ? "rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm" : "rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm"}>
+        {(reservation.damageClaims || []).map((claim) => <div key={claim.id} className={claim.status === "REJECTED" ? NOTICE_DANGER : NOTICE_WARNING}>
           <div className="font-medium text-foreground">Damage claim: {formatINR(claim.totalAmount)}</div>
           <div className="mt-1 text-muted-foreground">{damageClaimStatusLabel(claim)}</div>
           {claim.status === "AWAITING_APPROVAL" && <Button variant="link" size="sm" className="mt-2 text-xs font-semibold" onClick={() => cancelPendingCharge(claim.id)} label="Withdraw claim" />}
         </div>)}
-        {(reservation.pendingCharges || []).map((charge) => <div key={charge.id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+        {(reservation.pendingCharges || []).map((charge) => <div key={charge.id} className={NOTICE_WARNING}>
           <div className="font-medium text-foreground">Pending {charge.type === "DAMAGE" ? "damage" : "service"} charge: {formatINR(charge.totalAmount)}</div>
           <div className="mt-2 flex gap-3 text-xs font-semibold"><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => handleEditCharge(reservation, charge.id)} label="Edit" /><Button variant="link" size="sm" className="text-xs font-semibold" onClick={() => cancelPendingCharge(charge.id)} label="Cancel" /></div>
         </div>)}

@@ -76,7 +76,7 @@ const CookieConsentBanner = () => {
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     exit={{ y: 100, opacity: 0, scale: 0.95 }}
                     transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                    className="fixed bottom-4 left-4 right-20 z-9999 md:bottom-6 md:left-6 md:right-auto md:max-w-sm"
+                    className="fixed bottom-[calc(var(--bottom-bar-h)+1rem)] left-4 right-20 z-9999 md:bottom-6 md:left-6 md:right-auto md:max-w-sm"
                     role="dialog"
                     aria-label="Cookie preferences"
                 >

@@ -40,6 +40,14 @@
 		to { opacity: 1; }
 	}
 
+	--animate-sheet-in: sheet-rise 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+	--animate-sheet-out: sheet-rise 0.2s ease-in reverse;
+
+	@keyframes sheet-rise {
+		from { transform: translateY(100%); }
+		to { transform: translateY(0); }
+	}
+
 	--color-black: #000000;
 	--color-white: #FFFFFF;
 
@@ -113,6 +121,71 @@
 	.glass {
 		@apply bg-background/65 backdrop-blur-xl backdrop-saturate-150;
 	}
+
+	.liquid-glass {
+		isolation: isolate;
+		background: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.5));
+		-webkit-backdrop-filter: blur(12px) saturate(180%) brightness(1.08);
+		backdrop-filter: blur(12px) saturate(180%) brightness(1.08);
+	}
+
+	.liquid-glass::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		padding: 1px;
+		background: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 55%);
+		mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+		pointer-events: none;
+	}
+
+	.liquid-glass[data-refract] {
+		background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.4));
+		-webkit-backdrop-filter: var(--lg-filter);
+		backdrop-filter: var(--lg-filter);
+	}
+
+	.liquid-glass:has(> .liquid-glass-spec)::before {
+		display: none;
+	}
+
+	.liquid-glass-spec {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		background-size: 100% 100%;
+		background-repeat: no-repeat;
+		pointer-events: none;
+	}
+
+	@media (max-width: 767.98px) {
+		.mobile-rail {
+			display: flex;
+			gap: 1rem;
+			margin-inline: -1.5rem;
+			padding-inline: 1.5rem;
+			scroll-padding-inline: 1.5rem;
+			overflow-x: auto;
+			scroll-snap-type: x mandatory;
+			scrollbar-width: none;
+		}
+
+		.mobile-rail::-webkit-scrollbar {
+			display: none;
+		}
+
+		.mobile-rail > * {
+			flex: 0 0 82%;
+			scroll-snap-align: start;
+		}
+
+		:root:has([data-mobile-immersive]) [data-site-header] {
+			display: none;
+		}
+	}
 }
 
 @layer base {
@@ -129,9 +202,38 @@
 		border-color: var(--color-border);
 	}
 
+	:root {
+		--nav-h: 5rem;
+		--bottom-bar-h: 0px;
+		--bottom-bar-shift: 0px;
+	}
+
+	@media (max-width: 767.98px) {
+		:root {
+			--nav-h: 4rem;
+		}
+
+		:root:has([data-mobile-tab-bar]) {
+			--bottom-bar-h: calc(4.75rem + env(safe-area-inset-bottom));
+		}
+
+		:root:has([data-mobile-tab-bar][data-hidden]) {
+			--bottom-bar-shift: 4.75rem;
+		}
+
+		:root:has([data-mobile-action-bar]) {
+			--bottom-bar-h: calc(5rem + env(safe-area-inset-bottom));
+		}
+
+		:root:has([data-mobile-immersive]) {
+			--nav-h: 0px;
+		}
+	}
+
 	body {
 		background-color: var(--color-background);
 		color: var(--color-foreground);
+		padding-bottom: var(--bottom-bar-h);
 	}
 
 	input:-webkit-autofill,

@@ -8,8 +8,8 @@ import { isStaff } from '@/lib/user/permissions';
 import LoginForm from './LoginForm';
 
 export const metadata: Metadata = {
-    title: 'Admin Login',
-    description: 'Login to Contcave Admin',
+    title: 'Admin login',
+    description: 'Login to ContCave admin',
     robots: {
         index: false,
         follow: false,

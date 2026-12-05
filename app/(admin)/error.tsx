@@ -26,7 +26,7 @@ export default function AdminError({
       error={error}
       reset={reset}
       homeHref="/admin/dashboard"
-      homeLabel="Admin Dashboard"
+      homeLabel="Admin dashboard"
     />
   );
 }

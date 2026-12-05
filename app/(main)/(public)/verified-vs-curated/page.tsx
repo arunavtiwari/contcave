@@ -108,21 +108,25 @@ export default async function VerifiedVsCuratedPage() {
                 <Heading title="Side by side" variant="h5" />
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-base max-md:block md:text-sm">
                   <caption className="sr-only">How Verified and Curated studios differ</caption>
-                  <thead className="bg-muted/40">
+                  <thead className="bg-muted/40 max-md:hidden">
                     <tr>
                       <th scope="col" className="px-6 py-3 font-medium text-muted-foreground"><span className="sr-only">Detail</span></th>
                       <th scope="col" className="px-6 py-3 font-semibold text-success-text">Verified</th>
                       <th scope="col" className="px-6 py-3 font-semibold text-warning-text">Curated</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border max-md:block">
                     {COMPARISON.map((row) => (
-                      <tr key={row.label}>
-                        <th scope="row" className="px-6 py-4 font-medium text-foreground">{row.label}</th>
-                        <td className="px-6 py-4 text-foreground/80">{row.verified}</td>
-                        <td className="px-6 py-4 text-foreground/80">{row.curated}</td>
+                      <tr key={row.label} className="max-md:flex max-md:flex-col max-md:gap-2 max-md:px-6 max-md:py-5">
+                        <th scope="row" className="px-6 py-4 font-medium text-foreground max-md:p-0">{row.label}</th>
+                        {TIERS.map((tier) => (
+                          <td key={tier.key} className="px-6 py-4 text-foreground/80 max-md:flex max-md:gap-3 max-md:p-0">
+                            <span className={cn("w-20 shrink-0 font-medium md:hidden", tier.key === "verified" ? "text-success-text" : "text-warning-text")}>{tier.label}</span>
+                            <span>{row[tier.key]}</span>
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>

@@ -30,7 +30,7 @@ export const SHOOT_PURPOSES: ShootPurpose[] = [
         // Brand shoots, editorial, reels, pre-wedding. Every studio unless it's specifically a
         // podcast, recording, event, workshop or co-working space.
         slug: "styled",
-        label: "Styled Shoots",
+        label: "Styled shoots",
         description: "Campaigns, fashion, lifestyle",
         useCases: ["Fashion & Lifestyle", "Portrait & Editorial", "UGC & Reels", "Pre-Wedding", "Video & Film", "Food & Beverage", "Product & E-commerce"],
         venueTypes: ["Home-Style Set", "Café / Restaurant", "Outdoor / Rooftop"],
@@ -40,7 +40,7 @@ export const SHOOT_PURPOSES: ShootPurpose[] = [
     {
         // Catalogue, e-com, portfolios
         slug: "backdrop",
-        label: "Backdrop Shoots",
+        label: "Backdrop shoots",
         description: "Cyc, coloured backdrops, green screen",
         setFeatures: ["Cyclorama", "Infinity White Cyc", "Green Screen", "Coloured Backdrops"],
     },
@@ -65,7 +65,7 @@ export const SHOOT_PURPOSES: ShootPurpose[] = [
     {
         // Events, screenings, workshops, masterclasses
         slug: "event",
-        label: "Events & Workshops",
+        label: "Events & workshops",
         description: "Launches, pop-ups, classes",
         useCases: ["Events & Pop-Ups", "Workshops & Classes"],
         venueTypes: ["Event Space"],

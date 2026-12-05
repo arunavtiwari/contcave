@@ -34,7 +34,7 @@ type Props = {
 const steps = [
   { id: 1, title: "Contact", description: "Verify email and save your phone number" },
   { id: 2, title: "Aadhaar KYC", description: "Complete identity verification" },
-  { id: 3, title: "Bank Details", description: "Add payment information" },
+  { id: 3, title: "Bank details", description: "Add payment information" },
 ];
 
 const digitsOnly = (value: string, maxLength: number) =>

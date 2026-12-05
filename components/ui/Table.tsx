@@ -7,6 +7,7 @@ import { LuArrowDown, LuArrowUp, LuArrowUpDown } from "react-icons/lu";
 
 import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
+import Tooltip from "@/components/ui/Tooltip";
 import { cn, isPlainClick } from "@/lib/utils";
 
 interface TableShellProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -214,6 +215,28 @@ const TableCell = React.forwardRef<
   />
 ));
 TableCell.displayName = "TableCell";
+
+interface TableCellTextProps {
+  primary: React.ReactNode;
+  secondary?: React.ReactNode;
+  tooltip?: string;
+  leading?: React.ReactNode;
+  className?: string;
+}
+
+function TableCellText({ primary, secondary, tooltip, leading, className }: TableCellTextProps) {
+  return (
+    <div className={cn("flex max-w-56 min-w-0 items-center gap-2.5", className)}>
+      {leading}
+      <div className="min-w-0 flex-1">
+        <Tooltip content={tooltip ?? (typeof primary === "string" ? primary : undefined)}>
+          <div className="truncate font-medium text-foreground">{primary}</div>
+        </Tooltip>
+        {secondary ? <div className="truncate text-xs text-muted-foreground">{secondary}</div> : null}
+      </div>
+    </div>
+  );
+}
 
 export interface TableSkeletonRowsProps {
   rows?: number;
@@ -429,6 +452,7 @@ export {
   Table,
   TableBody,
   TableCell,
+  TableCellText,
   TableHead,
   TableHeader,
   TablePagination,

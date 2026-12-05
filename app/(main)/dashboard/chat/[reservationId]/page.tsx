@@ -38,7 +38,7 @@ const Profile = async (props: { params: Promise<IParams> }) => {
   }
 
   return (
-    <div data-fill-viewport className="flex min-h-0 flex-1 flex-col">
+    <div data-fill-viewport data-mobile-immersive className="flex min-h-0 flex-1 flex-col">
       <ChatClient profile={currentUser} reservationId={reservationId} initialBooking={booking} />
     </div>
   );

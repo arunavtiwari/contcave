@@ -21,6 +21,7 @@ import ReservationDetailModal from "@/components/modals/ReservationDetailModal";
 import Button from "@/components/ui/Button";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
+import { useOpenChat } from "@/hooks/useOpenChat";
 import { useReservationDetail } from "@/hooks/useReservationDetail";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import { SafeReservation } from "@/types/reservation";
@@ -48,9 +49,7 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
   const handleCancelBooking = useCallback((reservation: SafeReservation) => setCancellingId(reservation.id), []);
   const loadCancellationQuote = useCallback(() => getCancellationQuoteAction({ reservationId: cancellingId, kind: "CUSTOMER" }), [cancellingId]);
 
-  const onChat = useCallback((id: string) => {
-    window.open(`/dashboard/chat/${id}`, "_blank");
-  }, []);
+  const onChat = useOpenChat();
 
   const openExtensionPayment = useCallback(async (extensionRequestId: string) => {
     const res = await createExtensionPaymentLinkAction({ extensionRequestId });

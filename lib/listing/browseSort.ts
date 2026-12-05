@@ -17,15 +17,6 @@ export const BROWSE_SORT_LABELS: Record<BrowseSort, string> = {
     rating: "Top rated",
 };
 
-/** Shown on the sort button, which has room for less than the menu row does. */
-export const BROWSE_SORT_SHORT_LABELS: Record<BrowseSort, string> = {
-    recommended: "Recommended",
-    distance: "Nearest",
-    price_asc: "Price ↑",
-    price_desc: "Price ↓",
-    rating: "Top rated",
-};
-
 /** Sorts that mean nothing without a location: choosing one opens the picker instead. */
 export const SORT_NEEDS_LOCATION: ReadonlySet<BrowseSort> = new Set<BrowseSort>(["distance"]);
 

@@ -343,7 +343,6 @@ function ListingInfo({
           <StarRating
             rating={fullListing.avgReviewRating}
             size={20}
-            activeColor="text-warning"
             showText
           />
         )}
@@ -487,7 +486,7 @@ function ListingInfo({
         {(carpetArea || carpetArea === 0) && (
           <div className="flex gap-10">
             <div className="w-1/2">
-              <strong>Carpet Area</strong>
+              <strong>Carpet area</strong>
             </div>
             <div>{carpetArea || 0} sqft</div>
           </div>
@@ -495,7 +494,7 @@ function ListingInfo({
         {(maximumPax || maximumPax === 0) && (
           <div className="flex gap-10">
             <div className="w-1/2">
-              <strong>Max People</strong>
+              <strong>Max people</strong>
             </div>
             <div>{maximumPax} People</div>
           </div>
@@ -503,7 +502,7 @@ function ListingInfo({
         {(minimumBookingHours || minimumBookingHours === 0) && (
           <div className="flex gap-10">
             <div className="w-1/2">
-              <strong>Min Booking Hours</strong>
+              <strong>Min booking hours</strong>
             </div>
             <div>{minimumBookingHours || 0} Hrs</div>
           </div>
@@ -601,7 +600,6 @@ function ListingInfo({
                     rating={review.rating}
                     onRate={(v) => setReview({ ...review, rating: v })}
                     size={24}
-                    activeColor="text-warning"
                     inactiveColor="text-muted-foreground"
                   />
                 </div>

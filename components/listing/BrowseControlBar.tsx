@@ -4,6 +4,7 @@ import { FiMapPin, FiX } from "react-icons/fi";
 import { HiLocationMarker } from "react-icons/hi";
 
 import BrowseResultLine from "@/components/listing/BrowseResultLine";
+import FiltersButton from "@/components/listing/FiltersButton";
 import SortMenu from "@/components/listing/SortMenu";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
@@ -45,6 +46,7 @@ export default function BrowseControlBar() {
                     </Button>
                 )}
                 <SortMenu compact />
+                <FiltersButton compact />
             </div>
         );
     }
@@ -72,6 +74,7 @@ export default function BrowseControlBar() {
                     />
                 </div>
                 <SortMenu compact />
+                <FiltersButton compact />
             </div>
 
             <BrowseResultLine />

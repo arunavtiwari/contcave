@@ -21,6 +21,8 @@ interface FormFieldProps {
     childWidth?: "full" | "auto";
 }
 
+export const RequiredMark = () => <span aria-hidden="true" className="text-danger-text ml-1">*</span>;
+
 const descriptionId = (id: string) => `${id}-description`;
 const errorId = (id: string) => `${id}-error`;
 
@@ -76,7 +78,7 @@ const FormField = ({
                             className="text-sm font-medium leading-5 text-foreground"
                         >
                             {label}
-                            {required && <span aria-hidden="true" className="text-danger-text ml-1">*</span>}
+                            {required && <RequiredMark />}
                         </LabelTag>
                         {hint && <InfoHint label={label}>{hint}</InfoHint>}
                     </div>

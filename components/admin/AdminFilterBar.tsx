@@ -11,7 +11,7 @@ export default function AdminFilterBar({ tabs, children }: { tabs?: ReactNode; c
     return (
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
             {tabs}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end lg:ml-auto">{children}</div>
+            <div className="flex flex-wrap gap-3 max-sm:[&>*]:grow max-sm:[&>:is(form,.w-full)]:order-first max-sm:[&>:is(form,.w-full)]:basis-full sm:flex-nowrap sm:items-center sm:justify-end lg:ml-auto">{children}</div>
         </div>
     );
 }

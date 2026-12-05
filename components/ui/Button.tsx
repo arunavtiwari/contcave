@@ -58,7 +58,6 @@ const buttonVariants = cva(
       { isIconOnly: true, size: "sm", className: "size-11 p-0 sm:size-9" },
       { isIconOnly: true, size: "md", className: "size-11 p-0" },
       { isIconOnly: true, size: "lg", className: "size-12 p-0" },
-      { isIconOnly: true, className: "rounded-xl" },
       { variant: "link", className: "h-auto px-0" },
       { variant: "link", tone: "default", className: textLinkVariants() },
       { variant: "link", tone: "muted", className: textLinkVariants({ variant: "muted" }) },

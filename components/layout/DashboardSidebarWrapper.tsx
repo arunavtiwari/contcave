@@ -41,9 +41,9 @@ export default function DashboardSidebarWrapper({
     }
 
     return (
-        <div className="mx-auto flex min-h-0 w-full max-w-360 flex-1 flex-col px-4 sm:flex-row sm:px-8">
+        <div className="mx-auto flex min-h-0 w-full max-w-360 flex-1 flex-col px-4 max-md:has-[[data-mobile-immersive]]:px-0! sm:px-8 md:flex-row">
             {showSidebar && (
-                <React.Suspense fallback={<div className="min-w-56" />}>
+                <React.Suspense fallback={<div className="min-w-56 max-md:hidden" />}>
                     <Sidebar
                         menuType={menuType}
                         isOwner={isOwner}
@@ -53,7 +53,7 @@ export default function DashboardSidebarWrapper({
             )}
             <div
                 className={`flex min-h-0 min-w-0 flex-col flex-1 w-full gap-8 border-border overflow-hidden ${
-                    showSidebar ? "pt-5 pb-6 sm:pl-6 sm:pt-8 sm:border-l" : "py-5 sm:py-8"
+                    showSidebar ? "pt-5 pb-6 md:pl-6 md:pt-8 md:border-l" : "py-5 max-md:has-[[data-mobile-immersive]]:py-0! sm:py-8"
                 }`}
             >
                 {children}

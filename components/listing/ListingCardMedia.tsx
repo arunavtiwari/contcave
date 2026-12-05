@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import React, { useEffect, useRef, useState } from "react";
+import { AiFillStar } from "react-icons/ai";
 import { FiMapPin } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
 
@@ -34,8 +35,11 @@ interface ListingCardMediaProps {
     priority?: boolean;
     showListingBadge?: boolean;
     distanceLabel?: string | null;
+    ratingValue?: number | null;
+    reviewCount?: number | null;
     linkTarget?: "_blank";
     imageSizes?: string;
+    swipePhotos?: boolean;
 }
 
 const POSITIVE_STATUSES = new Set(["CONFIRMED", "CHECKED_IN", "COMPLETED"]);
@@ -70,8 +74,11 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
     priority = false,
     showListingBadge = false,
     distanceLabel,
+    ratingValue,
+    reviewCount,
     linkTarget,
-    imageSizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+    imageSizes ="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+    swipePhotos = true,
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isImageLoaded, setIsImageLoaded] = useState(false);
@@ -143,8 +150,8 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
             className="relative mb-3 overflow-hidden rounded-2xl aspect-4/3 bg-muted/40 border border-foreground/5"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
+            onTouchStart={swipePhotos ? handleTouchStart : undefined}
+            onTouchEnd={swipePhotos ? handleTouchEnd : undefined}
         >
             <div
                 className={cn(
@@ -238,10 +245,30 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                 className="absolute bottom-3 right-3 z-20"
             />
 
-            {distanceLabel && (
-                <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1 rounded-full bg-foreground/80 px-2 py-1 text-[11px] font-semibold text-background backdrop-blur-md md:hidden">
-                    <FiMapPin size={11} aria-hidden="true" />
-                    {distanceLabel}
+            {(distanceLabel || ratingValue != null) && (
+                <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5">
+                    {distanceLabel && (
+                        <div className="flex items-center gap-1 rounded-full bg-foreground/80 px-2 py-1 text-[11px] font-semibold text-background backdrop-blur-md md:hidden">
+                            <FiMapPin size={11} aria-hidden="true" />
+                            {distanceLabel}
+                        </div>
+                    )}
+                    {ratingValue != null && (
+                        <Pill
+                            variant="glass"
+                            size="sm"
+                            icon={AiFillStar}
+                            className="[&>svg]:text-foreground"
+                            label={
+                                <span className="flex items-center gap-1 text-xs">
+                                    <span className="sr-only">Rated</span>
+                                    {ratingValue.toFixed(1)}
+                                    <span className="sr-only">out of 5</span>
+                                    {!!reviewCount && <span className="text-[10px] opacity-70">({reviewCount}<span className="sr-only"> reviews</span>)</span>}
+                                </span>
+                            }
+                        />
+                    )}
                 </div>
             )}
 

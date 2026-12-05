@@ -18,6 +18,7 @@ import BookingSummaryModal, { type GuestCheckoutDetails, type InvoiceRecipient, 
 import PhoneModal from "@/components/modals/PhoneModal";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
 import { GST_PERCENT } from "@/constants/gst";
@@ -35,7 +36,7 @@ import { normalizePhone } from "@/lib/phone";
 import { addGst } from "@/lib/pricing";
 import { istToDateOnly } from "@/lib/scheduling";
 import { pluralize } from "@/lib/strings";
-import { formatINR } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
 import {
   ReservationOperationalTimings,
@@ -580,7 +581,7 @@ export default function ListingReservation({
 
       <hr />
       <div className="p-4 pb-0">
-        <Heading title="Choose a date" variant="h6" id={`${sectionId}-date-label`} />
+        <Heading title="Choose a date" variant="h6" id={`${sectionId}-date-label`} className="scroll-mt-6" />
       </div>
       {availabilityLoading ? (
         <div className="p-4" aria-busy="true" aria-labelledby={`${sectionId}-date-label`}>
@@ -641,17 +642,17 @@ export default function ListingReservation({
       )}
       <hr />
 
-      <div className="p-4">
+      <div className="px-4 md:py-4">
         <Button
           label={isPaying ? "Redirecting to Cashfree..." : "Reserve and Pay"}
           onClick={handleReserve}
           disabled={!ready}
           loading={isPaying}
           rounded
-          className="font-bold text-base py-4"
+          className="hidden font-bold text-base py-4 md:flex"
         />
         {!!err && (
-          <p className="mt-4 text-sm text-danger-text font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
+          <p className="my-4 md:mb-0 text-sm text-danger-text font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
             {err}
           </p>
         )}
@@ -707,6 +708,41 @@ export default function ListingReservation({
           <p className="font-semibold">{INR.format(finalTotal)}</p>
         </div>
       </div>
+
+      <MobileActionBar className="md:hidden">
+        <div className="flex h-20 items-center justify-between gap-4">
+          {ready || isPaying ? (
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-foreground">
+                {INR.format(finalTotal)} <span className="text-sm font-normal text-muted-foreground">total</span>
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {selectedDate?.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {localTimes.start} – {localTimes.end}
+              </p>
+            </div>
+          ) : (
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-foreground">
+                {selectedPackage ? INR.format(Number(selectedPackage.offeredPrice || 0)) : INR.format(price)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">{selectedPackage ? "package" : "/ hour"}</span>
+              </p>
+              <p className="truncate text-xs text-muted-foreground">{instantBooking ? "Instant book" : "Request to book"}</p>
+            </div>
+          )}
+          {ready || isPaying ? (
+            <Button label="Reserve" onClick={handleReserve} loading={isPaying} rounded fit className={cn(MOBILE_BAR_BUTTON, "px-6 font-semibold")} />
+          ) : (
+            <Button
+              label="Check availability"
+              onClick={() => document.getElementById(`${sectionId}-date-label`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              disabled={disabled}
+              rounded
+              fit
+              className={cn(MOBILE_BAR_BUTTON, "px-6 font-semibold")}
+            />
+          )}
+        </div>
+      </MobileActionBar>
 
       <PhoneModal
         isOpen={showPhoneModal}

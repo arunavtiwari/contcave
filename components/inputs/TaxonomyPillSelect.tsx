@@ -5,6 +5,7 @@ import React from "react";
 import { DetailLabel } from "@/components/ui/DetailList";
 import FormField from "@/components/ui/FormField";
 import ToggleChip from "@/components/ui/ToggleChip";
+import { toSentenceCase } from "@/lib/strings";
 import { TaxonomyItem } from "@/lib/taxonomy";
 
 interface TaxonomyPillSelectProps {
@@ -52,7 +53,7 @@ const TaxonomyPillSelect: React.FC<TaxonomyPillSelectProps> = ({
                         disabled={disabled || (isFull && !selected)}
                         onClick={() => toggle(item.label)}
                     >
-                        {item.label}
+                        {toSentenceCase(item.label)}
                     </ToggleChip>
                 );
             })}

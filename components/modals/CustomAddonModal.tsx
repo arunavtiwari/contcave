@@ -69,7 +69,7 @@ function CustomAddonModal({ save }: Props) {
             <Input
               id="name"
               label="Name of add-on"
-              placeholder="e.g. Smoke Machine"
+              placeholder="e.g. Smoke machine"
               register={register("name")}
               errors={errors}
               required
@@ -78,7 +78,7 @@ function CustomAddonModal({ save }: Props) {
               {image.length > 0 && (
                 <Image
                   src={image[image.length - 1]}
-                  alt="Uploaded Add-on"
+                  alt="Uploaded add-on"
                   width={128}
                   height={128}
                   className="w-32 h-32 rounded-xl border border-border object-cover"

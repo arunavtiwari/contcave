@@ -94,9 +94,10 @@ interface ImageReorderGridProps {
     images: string[];
     onReorder: (newImages: string[]) => void;
     onRemove?: (index: number) => void;
+    children?: React.ReactNode;
 }
 
-export default function ImageReorderGrid({ images, onReorder, onRemove }: ImageReorderGridProps) {
+export default function ImageReorderGrid({ images, onReorder, onRemove, children }: ImageReorderGridProps) {
     const [activeId, setActiveId] = useState<string | null>(null);
 
     const items = useMemo(() => images, [images]);
@@ -144,7 +145,7 @@ export default function ImageReorderGrid({ images, onReorder, onRemove }: ImageR
             onDragCancel={handleDragCancel}
         >
             <SortableContext items={items} strategy={rectSortingStrategy}>
-                <div className="flex gap-4 w-full flex-wrap justify-center sm:justify-start">
+                <div className="flex w-full flex-wrap gap-4">
                     {items.map((url, index) => (
                         <SortablePhotoItem
                             key={url}
@@ -154,6 +155,7 @@ export default function ImageReorderGrid({ images, onReorder, onRemove }: ImageR
                             onRemove={onRemove}
                         />
                     ))}
+                    {children}
                 </div>
             </SortableContext>
 

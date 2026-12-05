@@ -2,14 +2,35 @@
 
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import type { IconType } from "react-icons";
+import { FiAlertTriangle, FiClock, FiRotateCcw, FiX } from "react-icons/fi";
 
 import getTransaction from "@/app/actions/getTransaction";
-import PaymentAnimation from "@/components/payments/PaymentSuccessAnimation";
+import PaymentSuccessAnimation from "@/components/payments/PaymentSuccessAnimation";
 import Button from "@/components/ui/Button";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Spinner from "@/components/ui/Spinner";
 import { GST_RATE } from "@/constants/gst";
 import { trackPurchase } from "@/lib/analytics/tracking";
 import { formatINR } from "@/lib/utils";
+
+const STATUS_MAIN = "min-h-[calc(100vh-var(--nav-h))] w-full max-w-3xl mx-auto px-6 py-8 sm:py-10";
+const STATUS_CARD = "w-full flex flex-col items-center space-y-6 text-center md:rounded-xl md:border md:border-border md:bg-card md:p-8";
+const BAR_BUTTON = `w-full ${MOBILE_BAR_BUTTON}`;
+
+const STATUS_ICON_TONES = {
+  danger: "bg-danger/10 border-danger/20 text-danger-text",
+  warning: "bg-warning/10 border-warning/20 text-warning-text",
+  neutral: "bg-muted border-border text-foreground",
+} as const;
+
+function StatusIcon({ icon: Icon, tone }: { icon: IconType; tone: keyof typeof STATUS_ICON_TONES }) {
+  return (
+    <div className={`flex h-16 w-16 items-center justify-center rounded-full border ${STATUS_ICON_TONES[tone]}`}>
+      <Icon aria-hidden="true" className="h-7 w-7" />
+    </div>
+  );
+}
 
 interface SerializedListing {
   id: string;
@@ -170,8 +191,8 @@ export default function CashfreeReturnStatusClient({
 
   if (status === "PENDING") {
     return (
-      <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10 flex items-center justify-center">
-        <div className="w-full rounded-xl border border-border bg-card p-8 flex flex-col items-center space-y-6 text-center">
+      <main className={`${STATUS_MAIN} flex items-center justify-center`}>
+        <div className={STATUS_CARD}>
           <Spinner size="lg" />
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Verifying your payment...</h2>
           <p className="text-muted-foreground max-w-md">
@@ -184,19 +205,19 @@ export default function CashfreeReturnStatusClient({
 
   if (status === "PENDING_REVIEW" || (status === "SUCCESS" && !reservation)) {
     return (
-      <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10 flex items-center justify-center">
-        <div className="w-full rounded-xl border border-border bg-card p-8 flex flex-col items-center space-y-6 text-center">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 text-3xl">!</div>
+      <main className={`${STATUS_MAIN} flex items-center justify-center`}>
+        <div className={STATUS_CARD}>
+          <StatusIcon icon={FiClock} tone="warning" />
           <div className="space-y-2">
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
               {status === "SUCCESS" ? "Payment received; finalizing your booking" : "Payment confirmation is taking longer"}
             </h2>
             <p className="text-muted-foreground max-w-md mx-auto">Do not retry the payment yet. Check your bookings shortly or refresh this page while we finish confirming your reservation.</p>
           </div>
-          <div className="w-full max-w-sm flex flex-col gap-3">
-            <Button label="REFRESH STATUS" onClick={() => window.location.reload()} className="w-full" />
-            {!isGuest && <Button label="VIEW BOOKINGS" href="/dashboard/bookings" variant="outline" className="w-full" />}
-          </div>
+          <MobileActionBar className="w-full max-w-sm flex flex-col gap-3">
+            <Button label="Refresh status" onClick={() => window.location.reload()} className={BAR_BUTTON} />
+            {!isGuest && <Button label="View bookings" href="/dashboard/bookings" variant="outline" className={BAR_BUTTON} />}
+          </MobileActionBar>
         </div>
       </main>
     );
@@ -204,15 +225,18 @@ export default function CashfreeReturnStatusClient({
 
   if (status === "REFUNDED") {
     return (
-      <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10 flex items-center justify-center">
-        <div className="w-full rounded-xl border border-border bg-card p-8 flex flex-col items-center space-y-6 text-center">
+      <main className={`${STATUS_MAIN} flex items-center justify-center`}>
+        <div className={STATUS_CARD}>
+          <StatusIcon icon={FiRotateCcw} tone="neutral" />
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Payment refunded</h2>
           <p className="text-muted-foreground max-w-md mx-auto">
             This payment has been refunded.{isGuest ? "" : " You can review the booking and payment status in your dashboard."}
           </p>
-          {isGuest
-            ? <Button label="EXPLORE STUDIOS" href="/studios" className="w-full max-w-sm" />
-            : <Button label="VIEW BOOKINGS" href="/dashboard/bookings" className="w-full max-w-sm" />}
+          <MobileActionBar className="w-full max-w-sm">
+            {isGuest
+              ? <Button label="Explore studios" href="/studios" className={BAR_BUTTON} />
+              : <Button label="View bookings" href="/dashboard/bookings" className={BAR_BUTTON} />}
+          </MobileActionBar>
         </div>
       </main>
     );
@@ -229,23 +253,23 @@ export default function CashfreeReturnStatusClient({
       : undefined;
 
     return (
-      <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10">
+      <main className={STATUS_MAIN}>
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mx-auto rounded-xl border border-border bg-card p-6 sm:p-8 space-y-6"
+          className="mx-auto space-y-6 md:rounded-xl md:border md:border-border md:bg-card md:p-8"
         >
           <div className="flex flex-col items-center text-center space-y-4">
-            <PaymentAnimation status="success" />
+            <PaymentSuccessAnimation />
             <h1 className="text-2xl font-semibold tracking-tight text-foreground mt-4">{heading}</h1>
             {subtext && <p className="text-muted-foreground">{subtext}</p>}
           </div>
 
-          <div className="rounded-lg border border-border bg-muted/40 p-5 space-y-4">
+          <div className="rounded-2xl border border-border bg-muted/40 p-5 space-y-4 md:rounded-lg">
             <p className="text-sm font-semibold text-foreground text-center border-b border-border/60 pb-3">
               Reservation details
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-base md:text-sm">
               <div>
                 <span className="block font-medium text-muted-foreground">Booking ID</span>
                 <span className="text-foreground font-mono">#{reservation.bookingId}</span>
@@ -281,7 +305,7 @@ export default function CashfreeReturnStatusClient({
           {isConfirmed ? (
             <div className="space-y-3">
               <h3 className="font-semibold text-foreground text-sm">Venue guidelines</h3>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground">
+              <ul className="list-disc pl-5 space-y-1.5 text-base text-muted-foreground md:text-sm">
                 <li>Please arrive at least 15 minutes before your scheduled start time.</li>
                 <li>Handle all equipment and studio property with care.</li>
                 <li>Keep noise levels mindful of the surrounding rooms/businesses.</li>
@@ -290,7 +314,7 @@ export default function CashfreeReturnStatusClient({
           ) : (
             <div className="space-y-3">
               <h3 className="font-semibold text-foreground text-sm">What happens next</h3>
-              <ul className="list-disc pl-5 space-y-1.5 text-sm text-muted-foreground">
+              <ul className="list-disc pl-5 space-y-1.5 text-base text-muted-foreground md:text-sm">
                 <li>The studio owner has been notified and will review your request shortly.</li>
                 <li>Your tax invoice will be emailed when your booking ends.</li>
                 <li>
@@ -305,12 +329,14 @@ export default function CashfreeReturnStatusClient({
           {isGuest ? (
             <div className="space-y-3 pt-2">
               <GuestNote />
-              <Button label="EXPLORE STUDIOS" href="/studios" variant="outline" className="w-full" />
+              <MobileActionBar>
+                <Button label="Explore studios" href="/studios" variant="outline" className={BAR_BUTTON} />
+              </MobileActionBar>
             </div>
           ) : (
-            <div className="pt-2">
-              <Button label="GO TO BOOKINGS" href="/dashboard/bookings" className="w-full" />
-            </div>
+            <MobileActionBar className="pt-2">
+              <Button label="Go to bookings" href="/dashboard/bookings" className={BAR_BUTTON} />
+            </MobileActionBar>
           )}
         </motion.div>
       </main>
@@ -319,60 +345,47 @@ export default function CashfreeReturnStatusClient({
 
   if (status === "CANCELLED") {
     return (
-      <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10 flex items-center justify-center">
+      <main className={`${STATUS_MAIN} flex items-center justify-center`}>
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full rounded-xl border border-border bg-card p-8 flex flex-col items-center space-y-6 text-center"
+          className={STATUS_CARD}
         >
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600">
-            <svg
-              className="w-8 h-8"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-          </div>
+          <StatusIcon icon={FiAlertTriangle} tone="warning" />
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">Payment Cancelled</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">Payment cancelled</h2>
             <p className="text-muted-foreground max-w-md mx-auto">
               The payment process was cancelled or did not complete. If any money was deducted from your account, it will be automatically refunded.
             </p>
           </div>
-          <div className="w-full max-w-sm pt-4 flex flex-col gap-3">
-            <Button label="RETRY BOOKING" href={listingHref} className="w-full" />
-            {!isGuest && <Button label="VIEW DASHBOARD" href="/dashboard/bookings" variant="outline" className="w-full" />}
-          </div>
+          <MobileActionBar className="w-full max-w-sm pt-4 flex flex-col gap-3">
+            <Button label="Retry booking" href={listingHref} className={BAR_BUTTON} />
+            {!isGuest && <Button label="View dashboard" href="/dashboard/bookings" variant="outline" className={BAR_BUTTON} />}
+          </MobileActionBar>
         </motion.div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-[calc(100vh-5rem)] w-full max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10 flex items-center justify-center">
+    <main className={`${STATUS_MAIN} flex items-center justify-center`}>
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full rounded-xl border border-border bg-card p-8 flex flex-col items-center space-y-6 text-center"
+        className={STATUS_CARD}
       >
-        <PaymentAnimation status="error" />
+        <StatusIcon icon={FiX} tone="danger" />
         <div className="space-y-2">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground mt-4">Your payment could not be completed</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Your payment could not be completed</h2>
           <p className="text-muted-foreground max-w-md mx-auto">
             We couldn't process your payment. Don't worry, no charges were captured for this attempt. You can try again using the button below.
           </p>
         </div>
         <div className="w-full max-w-sm pt-4 flex flex-col gap-3">
-          <Button label="BACK TO STUDIO" href={listingHref} className="w-full" />
-          <p className="text-xs text-muted-foreground pt-2">
+          <MobileActionBar>
+            <Button label="Back to studio" href={listingHref} className={BAR_BUTTON} />
+          </MobileActionBar>
+          <p className="text-sm text-muted-foreground pt-2 md:text-xs">
             Need help? Contact us at{" "}
             <a href="mailto:info@contcave.com" className="underline hover:text-foreground transition">
               info@contcave.com

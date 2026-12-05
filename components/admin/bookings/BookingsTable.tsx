@@ -1,21 +1,20 @@
 import type { ReactNode } from "react";
-import { FiExternalLink } from "react-icons/fi";
+import { FiDownload, FiExternalLink, FiEye } from "react-icons/fi";
 
 import type { AdminBookingRow } from "@/app/actions/adminBookingActions";
-import BookingDownloadsMenu from "@/components/admin/bookings/BookingDownloadsMenu";
-import { bookingStatus, CompactPill, PdfActions } from "@/components/admin/bookings/shared";
-import Button from "@/components/ui/Button";
+import { bookingStatus, CompactPill } from "@/components/admin/bookings/shared";
+import RowActions, { type RowAction } from "@/components/ui/RowActions";
 import {
   EmptyTable,
   Table,
   TableBody,
   TableCell,
+  TableCellText,
   TableHead,
   TableHeader,
   TableRow,
   TableSkeletonRows,
 } from "@/components/ui/Table";
-import Tooltip from "@/components/ui/Tooltip";
 import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { formatINR, formatShortDate } from "@/lib/utils";
 
@@ -44,6 +43,27 @@ export const BOOKING_COLUMNS: ReadonlyArray<BookingColumn> = [
 ];
 
 const HOST_COLUMN = "Host";
+
+function documentActions(booking: AdminBookingRow, downloadsByBooking?: Record<string, BookingDownload[]>): RowAction[] {
+  if (downloadsByBooking) {
+    return (downloadsByBooking[booking.id] ?? []).map((download) => ({ label: download.label, href: download.href, icon: FiDownload }));
+  }
+  const invoiceUrl = booking.customerInvoiceUrl;
+  if (!invoiceUrl) return [];
+  return [
+    { label: "View customer invoice PDF", icon: FiEye, onSelect: () => window.open(invoiceUrl, "_blank", "noopener,noreferrer") },
+    { label: "Download customer invoice PDF", icon: FiDownload, href: `${invoiceUrl}?download=1` },
+  ];
+}
+
+const bookingActions = (
+  booking: AdminBookingRow,
+  onOpenDetail: (booking: AdminBookingRow) => void,
+  downloadsByBooking?: Record<string, BookingDownload[]>,
+): RowAction[] => [
+  { label: "View details", icon: FiExternalLink, onSelect: () => onOpenDetail(booking) },
+  ...documentActions(booking, downloadsByBooking),
+];
 
 const bookingColumns = (showHost: boolean) =>
   showHost ? BOOKING_COLUMNS : BOOKING_COLUMNS.filter((column) => column.label !== HOST_COLUMN);
@@ -87,22 +107,15 @@ export default function BookingsTable({
                   <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-foreground">
                     {booking.bookingId}
                   </TableCell>
-                  <TableCell className="max-w-50">
-                    <Tooltip content={booking.studioName}>
-                      <div className="truncate font-medium text-foreground">{booking.studioName}</div>
-                    </Tooltip>
-                    <div className="truncate text-xs text-muted-foreground">{booking.studioLocation}</div>
+                  <TableCell>
+                    <TableCellText className="max-w-50" primary={booking.studioName} secondary={booking.studioLocation} />
                   </TableCell>
-                  <TableCell className="max-w-40">
-                    <Tooltip content={booking.customerName}>
-                      <div className="truncate font-medium text-foreground">{booking.customerName}</div>
-                    </Tooltip>
+                  <TableCell>
+                    <TableCellText className="max-w-40" primary={booking.customerName} />
                   </TableCell>
                   {showHost && (
-                    <TableCell className="max-w-40">
-                      <Tooltip content={booking.ownerName}>
-                        <div className="truncate text-muted-foreground">{booking.ownerName}</div>
-                      </Tooltip>
+                    <TableCell>
+                      <TableCellText className="max-w-40" primary={booking.ownerName} />
                     </TableCell>
                   )}
                   <TableCell className="whitespace-nowrap">
@@ -116,21 +129,7 @@ export default function BookingsTable({
                     <CompactPill label={status.label} variant={status.variant} />
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {downloadsByBooking ? (
-                        <BookingDownloadsMenu bookingRef={booking.bookingId} downloads={downloadsByBooking[booking.id] ?? []} />
-                      ) : booking.customerInvoiceUrl ? (
-                        <PdfActions href={booking.customerInvoiceUrl} label="customer invoice" />
-                      ) : null}
-                      <Button
-                        icon={FiExternalLink}
-                        isIconOnly
-                        outline
-                        aria-label="View booking details"
-                        tooltip="View details"
-                        onClick={() => onOpenDetail(booking)}
-                      />
-                    </div>
+                    <RowActions ariaLabel={`Actions for ${booking.bookingId}`} actions={bookingActions(booking, onOpenDetail, downloadsByBooking)} />
                   </TableCell>
                 </TableRow>
               );

@@ -1,14 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { FiShare } from "react-icons/fi";
-
-import HeartButton from "@/components/listing/HeartButton";
-import ShareModal from "@/components/modals/ShareModal";
-import Button from "@/components/ui/Button";
+import StudioActions from "@/components/listing/StudioActions";
 import Heading from "@/components/ui/Heading";
 import useCities from "@/hooks/useCities";
-import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
 import { cityWithState } from "@/lib/listing/cityPaths";
 import type { SafeUser } from "@/types/user";
 
@@ -22,27 +16,20 @@ type Props = {
   currentUser?: SafeUser | null;
 };
 
-export default function ListingTitle({ id, title, locationValue, locality, path, image, currentUser }: Props) {
-  const [sharing, setSharing] = useState(false);
-  const siteUrl = usePublicSiteUrl();
+export function useStudioLocation(locationValue: string, locality?: string | null) {
   const cityData = useCities().getByValue(locationValue);
-  const location = locality ?? (cityData ? cityWithState(cityData.name, cityData.state) : locationValue);
+  return locality ?? (cityData ? cityWithState(cityData.name, cityData.state) : locationValue);
+}
+
+export default function ListingTitle({ id, title, locationValue, locality, path, image, currentUser }: Props) {
+  const location = useStudioLocation(locationValue, locality);
 
   return (
     <div className="flex items-start justify-between gap-4">
       <Heading variant="h5" as="h1" title={title} subtitle={location} />
-      <div className="flex shrink-0 items-center gap-1">
-        <Button label="Share" icon={FiShare} variant="ghost" fit onClick={() => setSharing(true)} />
-        <HeartButton listingId={id} currentUser={currentUser} />
+      <div className="hidden shrink-0 md:block">
+        <StudioActions variant="inline" id={id} title={title} location={location} path={path} image={image} currentUser={currentUser} />
       </div>
-      <ShareModal
-        isOpen={sharing}
-        onClose={() => setSharing(false)}
-        url={siteUrl(path)}
-        title={title}
-        location={location}
-        image={image}
-      />
     </div>
   );
 }
