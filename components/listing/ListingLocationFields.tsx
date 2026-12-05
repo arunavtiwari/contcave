@@ -21,6 +21,7 @@ type Props = {
   disabled?: boolean;
   variant?: "vertical" | "horizontal";
   showMap?: boolean;
+  onAddressResolvingChange?: (resolving: boolean) => void;
 };
 
 export default function ListingLocationFields({
@@ -32,6 +33,7 @@ export default function ListingLocationFields({
   disabled,
   variant = "vertical",
   showMap = true,
+  onAddressResolvingChange,
 }: Props) {
   const latlng = value?.latlng;
   const mapCenter = React.useMemo(() => {
@@ -59,6 +61,7 @@ export default function ListingLocationFields({
         value={value?.display_name || ""}
         error={addressError}
         disabled={disabled}
+        onResolvingChange={onAddressResolvingChange}
         onChange={(place: PlaceValue) =>
           onChange(applyAddressChoice(value, place))
         }

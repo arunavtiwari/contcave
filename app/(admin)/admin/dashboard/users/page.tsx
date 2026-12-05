@@ -18,7 +18,7 @@ type SearchParams = { tab?: string; page?: string; pageSize?: string; q?: string
 
 function UsersSkeleton() {
   return (
-    <AdminPageSkeleton label="Loading users" toolbar={{ tabs: USER_ROLE_TABS.length, controls: ["w-full sm:w-72", "w-full sm:w-28"] }}>
+    <AdminPageSkeleton label="Loading users" toolbar={{ tabs: USER_ROLE_TABS.length, controls: ["w-full sm:w-72", "w-28"] }}>
       <Table footer={<TablePagination page={1} pageSize={20} total={0} label="users" className="pointer-events-none opacity-50" />}>
         <UsersTableHeader />
         <TableBody>

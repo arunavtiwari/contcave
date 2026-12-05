@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -8,8 +7,16 @@ import { deleteAccount } from "@/app/actions/profileActions";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
+import { ListGroup, ListRow } from "@/components/ui/ListGroup";
+import { FAQ_ANCHOR } from "@/lib/seo";
 import { formatISTDateTime } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
+
+const SUPPORT_EMAIL = ["info", "contcave.com"].join("@");
+
+const openSupportEmail = (subject: string) => {
+  window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+};
 
 type Props = {
   profile: SafeUser | null;
@@ -43,41 +50,20 @@ const ProfileSettings = ({ profile }: Props) => {
     <div className="flex flex-col w-full gap-8">
       <Heading title="Settings" subtitle="Manage your account settings." />
       <div className="flex flex-col gap-8">
-        <div className="pl-4">
-          <ul className="list-decimal flex flex-col gap-5">
-            <li>
-              <div className="text-lg font-bold text-foreground">Support</div>
-              <ul className="list-disc pl-4">
-                <li>Access help resources, FAQs, or contact customer support.</li>
-                <li>Help Center</li>
-                <li>Contact Support</li>
-              </ul>
-            </li>
-            <li>
-              <div className="text-lg font-bold text-foreground">Legal & Compliance</div>
-              <ul className="list-disc pl-4">
-                <li>Links to terms of service, privacy policy, and other legal documents</li>
-                <li>
-                  <Link href="/terms-and-conditions">Terms of Service</Link>
-                </li>
-                <li>
-                  <Link href="/privacy-policy">Privacy Policy</Link>
-                </li>
-              </ul>
-            </li>
-            <li>
-              <div className="text-lg font-bold text-foreground">Feedback & Surveys</div>
-              <ul className="list-disc pl-4">
-                <li>Provide feedback or participate in surveys to improve the platform.</li>
-                <li>Submit Feedback</li>
-                <li>Take Survey</li>
-              </ul>
-            </li>
-          </ul>
-        </div>
+        <ListGroup title="Support" description="Access help resources, FAQs, or contact customer support.">
+          <ListRow label="Help center" href={`/#${FAQ_ANCHOR}`} />
+          <ListRow label="Contact support" onClick={() => openSupportEmail("Support request")} />
+        </ListGroup>
+        <ListGroup title="Legal & compliance" description="Links to terms of service, privacy policy, and other legal documents">
+          <ListRow label="Terms of service" href="/terms-and-conditions" />
+          <ListRow label="Privacy policy" href="/privacy-policy" />
+        </ListGroup>
+        <ListGroup title="Feedback" description="Tell us how we can improve the platform.">
+          <ListRow label="Submit feedback" onClick={() => openSupportEmail("Feedback")} />
+        </ListGroup>
         <div className="bg-destructive/5 p-6 rounded-2xl border border-destructive/20">
           <Heading title="Danger zone" variant="h5" className="mb-4 text-danger-text" />
-          <p className="text-danger-text text-base font-bold mb-1">Deactivate Account</p>
+          <p className="text-danger-text text-base font-bold mb-1">Deactivate account</p>
           <p className="text-muted-foreground font-medium text-sm">
             Deactivation signs you out and hides your active listings. Your account and records are retained,
             and signing in again restores the account and listings that were active when you deactivated it.
@@ -98,7 +84,7 @@ const ProfileSettings = ({ profile }: Props) => {
           )}
 
           <Button
-            label="DEACTIVATE ACCOUNT"
+            label="Deactivate account"
             onClick={() => setShowConfirmModal(true)}
             disabled={isSubmitting}
             variant="destructive"

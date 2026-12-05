@@ -172,7 +172,7 @@ export default function AdminJobLogsClient({
       <AdminFilterBar
         tabs={(
         <div className={toolbarGroupClass}>
-          <div className="w-64">
+          <div className="w-full sm:w-64">
             <Combobox
               options={allJobOptions}
               value={currentJob}
@@ -182,7 +182,7 @@ export default function AdminJobLogsClient({
             />
           </div>
 
-          <div className="w-44">
+          <div className="w-full sm:w-44">
             <Select
               options={STATUS_OPTIONS}
               value={currentStatus}
@@ -248,7 +248,7 @@ export default function AdminJobLogsClient({
                       <div className="font-mono text-xs font-semibold text-foreground">{job.jobName}</div>
                       <div className="mt-0.5 text-xs text-muted-foreground">{job.durationMs}ms</div>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="whitespace-nowrap text-center">
                       <CompactPill label={formatStatus(job.status)} variant={variant} />
                     </TableCell>
                     <TableCell>
@@ -291,7 +291,7 @@ export default function AdminJobLogsClient({
             <div className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3">
                 <div>
-                  <span className="font-medium text-muted-foreground">Job Name: </span>
+                  <span className="font-medium text-muted-foreground">Job name: </span>
                   <span className="font-mono font-semibold">{selectedLog.jobName}</span>
                 </div>
                 <div>
@@ -299,7 +299,7 @@ export default function AdminJobLogsClient({
                   <span className="font-semibold">{selectedLog.status}</span>
                 </div>
                 <div>
-                  <span className="font-medium text-muted-foreground">Modified Records: </span>
+                  <span className="font-medium text-muted-foreground">Modified records: </span>
                   <span className="font-semibold">{selectedLog.itemsModified}</span>
                 </div>
                 <div>
@@ -311,20 +311,20 @@ export default function AdminJobLogsClient({
                   <span className="font-medium">{selectedLog.summary}</span>
                 </div>
                 <div className="col-span-2">
-                  <span className="font-medium text-muted-foreground">Executed At: </span>
+                  <span className="font-medium text-muted-foreground">Executed at: </span>
                   <span>{formatISTDateTime(selectedLog.createdAt)}</span>
                 </div>
               </div>
 
               {selectedLog.error ? (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-danger-text">
-                  <div className="font-semibold">Error Message:</div>
+                  <div className="font-semibold">Error message:</div>
                   <div className="mt-1 font-mono">{selectedLog.error}</div>
                 </div>
               ) : null}
 
               <div>
-                <div className="mb-1 font-semibold text-foreground">Mutation & Change Details (JSON):</div>
+                <div className="mb-1 font-semibold text-foreground">Mutation and change details (JSON):</div>
                 <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-muted p-3 font-mono text-[11px] leading-relaxed">
                   {JSON.stringify(selectedLog.details, null, 2)}
                 </pre>

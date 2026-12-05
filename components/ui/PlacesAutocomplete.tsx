@@ -36,6 +36,7 @@ interface PlacesAutocompleteProps {
   required?: boolean;
   variant?: "vertical" | "horizontal";
   error?: string;
+  onResolvingChange?: (resolving: boolean) => void;
 }
 
 function PlaceRow({ option }: { option: PlaceOption }) {
@@ -61,6 +62,7 @@ export default function PlacesAutocomplete({
   required,
   variant = "vertical",
   error,
+  onResolvingChange,
 }: PlacesAutocompleteProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API || "";
   const [search, setSearch] = useState("");
@@ -68,6 +70,10 @@ export default function PlacesAutocomplete({
   const [searching, setSearching] = useState(false);
   const [pending, setPending] = useState<PlaceOption | null>(null);
   const [lookupError, setLookupError] = useState<string>();
+
+  useEffect(() => {
+    onResolvingChange?.(pending !== null);
+  }, [pending, onResolvingChange]);
   const predictionId = useRef(0);
   const lookupId = useRef(0);
 

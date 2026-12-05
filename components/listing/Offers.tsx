@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 import IconList, { ICON_LIST_PREVIEW } from "@/components/ui/IconList";
 import { amenityIcon } from "@/constants/amenities";
-import { tidyLabel } from "@/lib/strings";
+import { tidyLabel, toSentenceCase } from "@/lib/strings";
 
 interface AmenityProp {
   id: string;
@@ -36,7 +36,7 @@ function Offers({ amenities, definedAmenities, customAmenities }: Props) {
   }, [amenities, definedAmenities, customAmenities]);
 
   const [showAll, setShowAll] = useState(false);
-  const listItems = items.map((name) => ({ key: name, icon: amenityIcon(name), label: name }));
+  const listItems = items.map((name) => ({ key: name, icon: amenityIcon(name), label: toSentenceCase(name) }));
 
   return (
     <div className="space-y-6">

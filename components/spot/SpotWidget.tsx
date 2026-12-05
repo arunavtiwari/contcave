@@ -24,7 +24,7 @@ import Button from "@/components/ui/Button";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import { floatingButton } from "@/components/ui/floatingButton";
 import Pill from "@/components/ui/Pill";
-import Sheet from "@/components/ui/Sheet";
+import Sheet, { SHEET_FULL_HEIGHT } from "@/components/ui/Sheet";
 import ShimmerText from "@/components/ui/ShimmerText";
 import Textarea from "@/components/ui/Textarea";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -183,7 +183,7 @@ function Panel({ open, onOpenChange, onOpened, children }: PanelProps) {
             {children}
         </Dialog>
     ) : (
-        <Sheet open={open} onOpenChange={onOpenChange} onOpenAutoFocus={focusComposer} className="top-0 rounded-none">
+        <Sheet open={open} onOpenChange={onOpenChange} onOpenAutoFocus={focusComposer} className={cn(SHEET_FULL_HEIGHT, "rounded-none")}>
             {children}
         </Sheet>
     );

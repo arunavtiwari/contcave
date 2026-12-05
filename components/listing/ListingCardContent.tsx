@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { AiFillStar } from "react-icons/ai";
 import { FiMapPin } from "react-icons/fi";
 
 import CardLink from "@/components/listing/CardLink";
@@ -15,9 +14,6 @@ interface ListingCardContentProps {
     carpetArea?: number;
     maximumPax?: number;
     lightsIncluded?: boolean;
-    ratingValue?: number;
-    reviewCount?: number | null;
-    showRating?: boolean;
     reservationDate?: string;
     reservationTime?: string;
     distanceLabel?: string | null;
@@ -32,9 +28,6 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
     carpetArea,
     maximumPax,
     lightsIncluded,
-    ratingValue,
-    reviewCount,
-    showRating,
     reservationDate,
     reservationTime,
     distanceLabel,
@@ -49,35 +42,14 @@ const ListingCardContent: React.FC<ListingCardContentProps> = ({
     if (carpetArea && carpetArea > 0) chips.push({ key: "area", label: `${carpetArea.toLocaleString("en-IN")} sq ft` });
     if (maximumPax && maximumPax > 0) chips.push({ key: "pax", label: `${maximumPax} pax` });
 
-    const hasChips = chips.length > 0 || (ratingValue != null && showRating);
-
     return (
         <div className="px-1 pt-1 pb-1">
             <div className="flex items-start justify-between gap-3">
-                {hasChips && (
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {chips.length > 0 && (
+                    <div className="flex min-w-0 items-center gap-1.5">
                         {chips.map((chip) => (
-                            <Pill key={chip.key} label={chip.label} variant="outline" size="xs" />
+                            <Pill key={chip.key} label={chip.label} variant="outline" size="xs" className="whitespace-nowrap" />
                         ))}
-
-                        {ratingValue != null && showRating && (
-                            <Pill
-                                label={
-                                    <span className="text-[11px] font-extrabold flex items-center gap-1">
-                                        {ratingValue.toFixed(1)}
-
-                                        {!!reviewCount && (
-                                            <span className="font-medium text-muted-foreground opacity-60 tracking-tighter">
-                                                ({reviewCount})
-                                            </span>
-                                        )}
-                                    </span>
-                                }
-                                icon={AiFillStar}
-                                variant="card-rating"
-                                size="xs"
-                            />
-                        )}
                     </div>
                 )}
 

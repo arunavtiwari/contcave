@@ -11,7 +11,7 @@ const iconTile = cva("flex size-9 shrink-0 items-center justify-center rounded-l
       neutral: "bg-muted text-foreground",
       info: "bg-info/10 text-info",
       success: "bg-success/10 text-success",
-      warning: "bg-warning/15 text-warning",
+      warning: "bg-warning/15 text-warning-text",
       danger: "bg-danger/10 text-danger",
     },
   },

@@ -7,8 +7,7 @@ import type { FinanceTabData } from "@/app/actions/adminFinanceActions";
 import { CompactPill, documentDelivery, MutedDash } from "@/components/admin/bookings/shared";
 import { alignClass, FINANCE_COLUMNS } from "@/components/admin/finance/financeColumns";
 import RowActions, { type RowAction } from "@/components/ui/RowActions";
-import { TableCell, TableRow } from "@/components/ui/Table";
-import Tooltip from "@/components/ui/Tooltip";
+import { TableCell, TableCellText, TableRow } from "@/components/ui/Table";
 import { documentTypeLabel } from "@/lib/admin/documentLabels";
 import type { FinanceDocumentRow } from "@/lib/admin/financeDocuments";
 import type { FinanceTab } from "@/lib/admin/financeFilters";
@@ -29,14 +28,7 @@ type Handlers = {
 const money = (value: number) => <span className="tabular-nums">{formatINR(value)}</span>;
 
 function Truncated({ text, sub }: { text: string; sub?: string | null }) {
-    return (
-        <Tooltip content={text}>
-            <div className="max-w-44 min-w-0">
-                <div className="truncate">{text}</div>
-                {sub ? <div className="mt-1 truncate text-xs text-muted-foreground">{sub}</div> : null}
-            </div>
-        </Tooltip>
-    );
+    return <TableCellText className="max-w-44" primary={text} secondary={sub} />;
 }
 
 function Row({ tab, cells, actions, label }: { tab: FinanceTab; cells: ReactNode[]; actions: RowAction[]; label: string }) {

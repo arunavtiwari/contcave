@@ -6,6 +6,8 @@ import { IoMdCloseCircle } from "react-icons/io";
 import Button from "@/components/ui/Button";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import Heading from "@/components/ui/Heading";
+import { SHEET_MOTION } from "@/components/ui/Sheet";
+import useKeyboardInset from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -54,6 +56,7 @@ function Modal({
   };
   const hasPrimary = Boolean(actionLabel);
   const hasSecondary = Boolean(secondaryActionAction && secondaryActionLabel);
+  useKeyboardInset(isOpen);
 
   return (
     <Dialog
@@ -70,8 +73,11 @@ function Modal({
         !nestedModal && isLoading && "backdrop-blur-md"
       )}
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-background",
-        "w-[calc(100%-2rem)] max-h-[90dvh]",
+        "flex flex-col overflow-hidden bg-background",
+        "inset-x-0 bottom-(--vv-bottom,0px) top-auto w-full max-h-[calc(92dvh-var(--vv-top,0px)-var(--vv-bottom,0px))] translate-x-0 translate-y-0 rounded-t-2xl border-t border-border/80 pb-[env(safe-area-inset-bottom)]",
+        SHEET_MOTION,
+        "md:right-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[calc(100%-2rem)] md:max-h-[90dvh] md:rounded-2xl md:border md:pb-0",
+        "md:data-[state=open]:animate-menu-in md:data-[state=closed]:animate-menu-out",
         customWidth || "md:w-4/6 md:max-w-2xl lg:w-3/6 xl:w-2/5",
         customHeight
       )}

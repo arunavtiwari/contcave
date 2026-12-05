@@ -83,6 +83,7 @@ interface ListingCardProps {
   priority?: boolean;
   showListingBadge?: boolean;
   showDistance?: boolean;
+  swipePhotos?: boolean;
 }
 
 const ListingCard: React.FC<ListingCardProps> = ({
@@ -115,6 +116,7 @@ const ListingCard: React.FC<ListingCardProps> = ({
   priority = false,
   showListingBadge = false,
   showDistance = false,
+  swipePhotos,
 }) => {
   const shouldShowHeart = showHeart ?? (!isHost && !reservation && !onEdit);
   const { getByValue } = useCities();
@@ -165,7 +167,6 @@ const ListingCard: React.FC<ListingCardProps> = ({
     return (
       <ListingCardSkeleton
         hideActions={hideActions}
-        showRating={showRating}
         isReservation={!!reservation}
         isHost={isHost}
       />
@@ -204,6 +205,9 @@ const ListingCard: React.FC<ListingCardProps> = ({
           priority={priority}
           showListingBadge={showListingBadge}
           distanceLabel={distanceLabel}
+          ratingValue={showRating ? ratingValue : undefined}
+          reviewCount={data?.reviewCount}
+          swipePhotos={swipePhotos}
         />
 
         <ListingCardContent
@@ -215,9 +219,6 @@ const ListingCard: React.FC<ListingCardProps> = ({
           carpetArea={data?.carpetArea ?? undefined}
           maximumPax={data?.maximumPax ?? undefined}
           lightsIncluded={Boolean(data?.lightsIncluded)}
-          ratingValue={ratingValue}
-          reviewCount={data?.reviewCount}
-          showRating={showRating}
           reservationDate={reservationDate}
           reservationTime={reservationTime}
         />
@@ -251,14 +252,12 @@ const ListingCard: React.FC<ListingCardProps> = ({
 
 interface ListingCardSkeletonProps {
   hideActions?: boolean;
-  showRating?: boolean;
   isReservation?: boolean;
   isHost?: boolean;
 }
 
 function ListingCardSkeleton({
   hideActions,
-  showRating = true,
   isReservation = false,
   isHost = false,
 }: ListingCardSkeletonProps) {
@@ -283,7 +282,6 @@ function ListingCardSkeleton({
           <div className="flex items-center gap-1.5 flex-wrap">
             <Skeleton className="h-5 w-16 rounded-full" />
             <Skeleton className="h-5 w-12 rounded-full" />
-            {showRating && <Skeleton className="h-5 w-11 rounded-full opacity-60" />}
           </div>
 
           <div className="mt-2 shrink-0">

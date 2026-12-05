@@ -3,6 +3,7 @@ import Image from "next/image";
 import Container from "@/components/layout/Container";
 import CookieSettingsLink from "@/components/layout/CookieSettingsLink";
 import ExploreStudios from "@/components/layout/ExploreStudios";
+import FooterLinkGroup from "@/components/layout/FooterLinkGroup";
 import Logo from "@/components/navbar/Logo";
 import EmailShield from "@/components/ui/EmailShield";
 import TextLink, { textLinkVariants } from "@/components/ui/TextLink";
@@ -14,16 +15,16 @@ function Footer() {
       <ExploreStudios />
       <Container>
         <div className="grid grid-cols-1 gap-10 py-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
-          <div className="flex flex-col items-center gap-6 md:items-start">
-            <div className="flex flex-col items-center md:items-start w-full gap-2 max-w-sm">
+          <div className="flex flex-col items-start gap-6">
+            <div className="flex flex-col items-start w-full gap-2 max-w-sm">
               <Logo />
-              <p className="text-sm text-muted-foreground text-center md:text-left">
+              <p className="text-base text-muted-foreground md:text-sm">
                 ContCave helps creators discover, compare, and book verified studios and production-ready spaces across India.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-4 md:justify-start">
-              <p className="whitespace-nowrap text-base font-semibold">Follow Us</p>
+            <div className="flex flex-wrap items-center justify-start gap-4">
+              <p className="whitespace-nowrap text-base font-semibold">Follow us</p>
               <div className="flex gap-4 items-center">
                 <a href="https://www.linkedin.com/company/contcave/" target="_blank" rel="noopener noreferrer">
                   <Image src="/images/icons/linkedin.png" width={32} height={32} alt="linkedin" className="object-cover hover:scale-105 transition-all contrast-180" />
@@ -40,7 +41,7 @@ function Footer() {
               </div>
             </div>
 
-            <div className="flex flex-col space-x-4 justify-center text-center md:text-left">
+            <div className="flex flex-col space-x-4 justify-center text-left">
               <p className="text-base text-muted-foreground">
                 Have a question? Feel free to reach out to us at{" "}
                 <EmailShield email="info@contcave.com" className="text-foreground font-semibold underline" />
@@ -48,39 +49,36 @@ function Footer() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 text-sm font-medium text-center sm:grid-cols-3 md:text-left">
-            <div className="flex flex-col space-y-3">
-              <p className="text-lg font-bold text-foreground">Company</p>
+          <div className="grid grid-cols-1 text-sm font-medium text-left max-md:border-t max-md:border-border md:grid-cols-3 md:gap-x-6 md:gap-y-10">
+            <FooterLinkGroup title="Company">
               <TextLink variant="muted" href="/about">About</TextLink>
-              <TextLink variant="muted" href="/privacy-policy">Privacy Policy</TextLink>
-              <TextLink variant="muted" href="/terms-and-conditions">Terms & Conditions</TextLink>
+              <TextLink variant="muted" href="/privacy-policy">Privacy policy</TextLink>
+              <TextLink variant="muted" href="/terms-and-conditions">Terms & conditions</TextLink>
               <CookieSettingsLink />
               <TextLink variant="muted" href="/blog">Blogs</TextLink>
-            </div>
+            </FooterLinkGroup>
 
-            <div className="flex flex-col space-y-3">
-              <p className="text-lg font-bold text-foreground">Support</p>
-              <TextLink variant="muted" href="/list-your-space">List Your Space</TextLink>
-              <TextLink variant="muted" rel="noopener noreferrer" target="_blank" href={STUDIO_OWNER_GUIDE_URL}>For Studio Owners</TextLink>
-              <TextLink variant="muted" href="/cancellation">Cancellation Policy</TextLink>
+            <FooterLinkGroup title="Support">
+              <TextLink variant="muted" href="/list-your-space">List your space</TextLink>
+              <TextLink variant="muted" rel="noopener noreferrer" target="_blank" href={STUDIO_OWNER_GUIDE_URL}>For studio owners</TextLink>
+              <TextLink variant="muted" href="/cancellation">Cancellation policy</TextLink>
               <TextLink variant="muted" href="/verified-vs-curated">Verified vs Curated</TextLink>
-              <EmailShield email="info@contcave.com" className={textLinkVariants({ variant: "muted" })}>Contact Us</EmailShield>
-            </div>
+              <EmailShield email="info@contcave.com" className={textLinkVariants({ variant: "muted" })}>Contact us</EmailShield>
+            </FooterLinkGroup>
 
-            <div className="flex flex-col space-y-3">
-              <p className="text-lg font-bold text-foreground">Activities</p>
-              <TextLink variant="muted" href="/studios?type=Fashion+%26+Lifestyle">Fashion Shoot</TextLink>
-              <TextLink variant="muted" href="/studios?type=Video+%26+Film">Video & Film</TextLink>
+            <FooterLinkGroup title="Activities">
+              <TextLink variant="muted" href="/studios?type=Fashion+%26+Lifestyle">Fashion shoot</TextLink>
+              <TextLink variant="muted" href="/studios?type=Video+%26+Film">Video & film</TextLink>
               <TextLink variant="muted" href="/studios?type=Pre-Wedding">Pre-Wedding Shoot</TextLink>
-              <TextLink variant="muted" href="/studios?purpose=backdrop">Backdrop Shoots</TextLink>
+              <TextLink variant="muted" href="/studios?purpose=backdrop">Backdrop shoots</TextLink>
               <TextLink variant="muted" href="/studios?purpose=podcast">Podcasts</TextLink>
-              <TextLink variant="muted" href="/studios?purpose=event">Events & Workshops</TextLink>
-              <TextLink variant="muted" href="/studios?type=Product+%26+E-commerce">Product Shoots</TextLink>
-            </div>
+              <TextLink variant="muted" href="/studios?purpose=event">Events & workshops</TextLink>
+              <TextLink variant="muted" href="/studios?type=Product+%26+E-commerce">Product shoots</TextLink>
+            </FooterLinkGroup>
           </div>
         </div>
       </Container>
-      <div className="bg-foreground text-background py-3 text-[10px] md:text-xs text-center">
+      <div className="bg-foreground text-background py-3 px-6 text-xs text-center text-balance">
         © {new Date().getFullYear()} ContCave by Arkanet Ventures LLP. All rights reserved.
       </div>
     </footer>

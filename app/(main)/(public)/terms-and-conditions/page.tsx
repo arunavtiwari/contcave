@@ -32,7 +32,7 @@ const Clause = ({ id, children }: { id: string; children: React.ReactNode }) => 
 const SubList = ({ items }: { items: string[] }) => (
     <div className="pl-6 space-y-1">
         {items.map((item, i) => (
-            <p key={i} className="text-muted-foreground text-sm leading-relaxed">
+            <p key={i} className={LEGAL_BODY}>
                 <span className="font-medium text-foreground">({String.fromCharCode(97 + i)})</span> {item}
             </p>
         ))}
@@ -53,10 +53,10 @@ const TermsAndConditions = () => {
                             <p className="text-muted-foreground text-sm leading-relaxed">
                                 Welcome to ContCave, operated by <strong>Arkanet Ventures LLP</strong> (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), a limited liability partnership registered under the laws of India, with its registered office at SN/317-A, Shanti Nagar, Lucknow, Uttar Pradesh – 226008.
                             </p>
-                            <p className="text-muted-foreground text-sm leading-relaxed">
+                            <p className={LEGAL_BODY}>
                                 ContCave is a technology platform that connects studio owners (&quot;Hosts&quot;) with individuals and businesses (&quot;Clients&quot; or &quot;Bookers&quot;) seeking to book creative studio spaces and production facilities (&quot;Studios&quot;) for photography, videography, content creation, and related professional activities.
                             </p>
-                            <p className="text-muted-foreground text-sm leading-relaxed">
+                            <p className={LEGAL_BODY}>
                                 By accessing or using the Platform at contcave.com or any associated mobile application, you (&quot;User&quot;, &quot;you&quot;) agree to be bound by these Terms &amp; Conditions (&quot;Terms&quot;). If you do not agree, please do not use the Platform.
                             </p>
                         </div>
@@ -125,10 +125,10 @@ const TermsAndConditions = () => {
                         <div className="space-y-2">
                             <Clause id="6.1">Cancellation by the Client is subject to the following policy:</Clause>
                             <div className="overflow-x-auto my-3 text-foreground">
-                                <table className="w-full text-sm border border-border rounded-lg overflow-hidden">
+                                <table className="w-full text-base md:text-sm border border-border rounded-lg overflow-hidden">
                                     <thead>
                                         <tr className="bg-muted">
-                                            <th className="text-left px-4 py-3 font-semibold border-b border-border">Cancellation Timing</th>
+                                            <th className="text-left px-4 py-3 font-semibold border-b border-border">Cancellation timing</th>
                                             <th className="text-left px-4 py-3 font-semibold border-b border-border">Refund</th>
                                         </tr>
                                     </thead>
@@ -339,15 +339,15 @@ const TermsAndConditions = () => {
                         {/* 23. Grievance Officer */}
                         <LegalSection number={23} title="Grievance Officer" />
                         <div className="space-y-2">
-                            <p className="text-muted-foreground text-sm leading-relaxed">
+                            <p className={LEGAL_BODY}>
                                 In accordance with the Information Technology Act, 2000, and the Consumer Protection Act, 2019, the Grievance Officer for the Platform is:
                             </p>
-                            <div className="bg-muted rounded-lg p-4 text-sm text-foreground space-y-1 border border-border">
+                            <div className={LEGAL_CARD}>
                                 <p><strong>Name:</strong> Arunav Tiwari</p>
                                 <p><strong>Email:</strong> info@contcave.com</p>
                                 <p><strong>Address:</strong> SN/317-A, Shanti Nagar, Lucknow, Uttar Pradesh – 226008</p>
                             </div>
-                            <p className="text-muted-foreground text-sm leading-relaxed">
+                            <p className={LEGAL_BODY}>
                                 The Grievance Officer shall acknowledge complaints within 48 hours and endeavour to resolve them within 30 days.
                             </p>
                         </div>
@@ -364,10 +364,10 @@ const TermsAndConditions = () => {
                         {/* 25. Contact */}
                         <LegalSection number={25} title="Contact" />
                         <div className="space-y-2">
-                            <p className="text-muted-foreground text-sm leading-relaxed">
+                            <p className={LEGAL_BODY}>
                                 For any questions regarding these Terms, please contact us at:
                             </p>
-                            <div className="bg-muted rounded-lg p-4 text-sm text-foreground space-y-1 border border-border">
+                            <div className={LEGAL_CARD}>
                                 <p><strong>Email:</strong> info@contcave.com</p>
                                 <p><strong>Address:</strong> Arkanet Ventures LLP, SN/317-A, Shanti Nagar, Lucknow, Uttar Pradesh – 226008</p>
                             </div>

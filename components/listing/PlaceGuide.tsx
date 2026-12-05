@@ -34,7 +34,7 @@ function ReasonCard({ icon: Icon, title, text, action }: Reason) {
         <Icon size={18} className="text-foreground" />
       </div>
       <Heading as="h3" variant="h6" title={title} />
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground md:text-sm">{text}</p>
       {action && <div className="mt-auto pt-5">{action}</div>}
     </div>
   );
@@ -51,7 +51,7 @@ export default function PlaceGuide({ page }: { page: PlacePage }) {
             badge="Why ContCave"
             title={<>Why book {copy.noun} <span className="text-muted-foreground italic">on ContCave</span></>}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mobile-rail grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <ReasonCard {...VERIFIED_REASON} />
             <ReasonCard icon={FiZap} title="Book in minutes" text={copy.instantNote} />
             <ReasonCard {...PRICING_REASON} />

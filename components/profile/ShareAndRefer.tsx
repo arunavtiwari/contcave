@@ -13,12 +13,25 @@ import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
-import { getBaseUrl } from "@/lib/utils";
+import { cn, getBaseUrl } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 interface Props {
     profile: SafeUser | null;
 }
+
+const StepList = ({ steps, className }: { steps: string[]; className?: string }) => (
+    <ol className={cn("text-muted-foreground", className)}>
+        {steps.map((step, index) => (
+            <li key={step} className="flex items-center gap-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                    {index + 1}
+                </span>
+                <span className="font-medium">{step}</span>
+            </li>
+        ))}
+    </ol>
+);
 
 const ShareAndRefer: React.FC<Props> = ({ profile }) => {
     const [copied, setCopied] = useState(false);
@@ -115,27 +128,24 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
 
             <div className="bg-muted/30 rounded-2xl p-6 border border-foreground/20">
                 <Heading title="How it works" variant="h5" className="mb-6" />
-                <ol className="space-y-4 text-muted-foreground">
-                    <li className="flex items-center">
-                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 shrink-0 ">1</span>
-                        <span className="font-medium">Share your unique referral link or code with friends.</span>
-                    </li>
-                    <li className="flex items-center">
-                        <span className="bg-foreground text-background rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 shrink-0 ">2</span>
-                        <span className="font-medium">When someone signs up and books their first space using your referral link, you both earn rewards!</span>
-                    </li>
-                </ol>
+                <StepList
+                    className="space-y-4"
+                    steps={[
+                        "Share your unique referral link or code with friends.",
+                        "When someone signs up and books their first space using your referral link, you both earn rewards!",
+                    ]}
+                />
             </div>
 
             <div className="bg-background rounded-2xl border border-border p-6 ">
-                <h3 className="text-lg font-semibold text-foreground mb-4">Your Referral Link</h3>
+                <Heading title="Your referral link" variant="h5" className="mb-4" />
 
                 <div className="space-y-4">
                     <div className="bg-muted/30 rounded-lg p-4 border border-border">
                         <div className="flex items-center justify-between">
                             <div className="flex-1 min-w-0">
-                                <p className="text-sm text-muted-foreground mb-1">Referral Code</p>
-                                <p className="text-lg font-mono font-semibold text-foreground truncate">
+                                <p className="text-sm text-muted-foreground mb-1">Referral code</p>
+                                <p className="text-lg font-semibold text-foreground truncate">
                                     {referralCode}
                                 </p>
                             </div>
@@ -152,8 +162,8 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                     <div className="bg-muted/30 rounded-lg p-4 border border-border">
                         <div className="flex items-center justify-between gap-4">
                             <div className="flex-1 min-w-0">
-                                <p className="text-sm text-muted-foreground mb-1">Referral Link</p>
-                                <p className="text-sm font-mono text-muted-foreground truncate">
+                                <p className="text-sm text-muted-foreground mb-1">Referral link</p>
+                                <p className="text-sm text-muted-foreground truncate">
                                     {referralLink}
                                 </p>
                             </div>
@@ -222,20 +232,14 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                 <div className="grid md:grid-cols-2 gap-6">
                     <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">
                         <Heading title="How it works" variant="h5" />
-                        <ol className="space-y-3 text-muted-foreground">
-                            <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">1</span>
-                                <span className="text-sm font-medium">Shoot content at one of our featured properties and tag us in your posts or videos.</span>
-                            </li>
-                            <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">2</span>
-                                <span className="text-sm font-medium">Share your content with your audience and mention your experience with us.</span>
-                            </li>
-                            <li className="flex items-center">
-                                <span className="bg-info text-background rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 shrink-0 ">3</span>
-                                <span className="text-sm font-medium">Contact us with links to your posts or videos to claim your rewards!</span>
-                            </li>
-                        </ol>
+                        <StepList
+                            className="space-y-3 text-sm"
+                            steps={[
+                                "Shoot content at one of our featured properties and tag us in your posts or videos.",
+                                "Share your content with your audience and mention your experience with us.",
+                                "Contact us with links to your posts or videos to claim your rewards!",
+                            ]}
+                        />
                     </div>
 
                     <div className="bg-background rounded-2xl p-6 border border-border flex flex-col gap-4">

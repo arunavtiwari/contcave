@@ -4,6 +4,7 @@ import Ably from "ably";
 import Image from "next/image";
 import { FC, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
+import { FiChevronLeft } from "react-icons/fi";
 import { IoChatbubblesOutline, IoLockClosedOutline, IoSend } from "react-icons/io5";
 
 import BookingBreakdown from "@/components/listing/BookingBreakdown";
@@ -11,7 +12,9 @@ import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
+import Sheet, { SheetTitle } from "@/components/ui/Sheet";
 import Tooltip from "@/components/ui/Tooltip";
+import useKeyboardInset from "@/hooks/useKeyboardInset";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
 import type { ChatBooking } from "@/lib/chat/types";
 import { cn, formatISTDate, formatISTTime } from "@/lib/utils";
@@ -105,12 +108,14 @@ function mergeMessages(existing: Message[], incoming: Message[]) {
 const dayKey = (timestamp: string) => formatISTDate(timestamp);
 
 const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationId }) => {
+  useKeyboardInset(true);
   const [messages, setMessages] = useState<Message[]>(() => initialBooking.messages ?? []);
   const [seededMessages, setSeededMessages] = useState(initialBooking.messages);
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isChannelReady, setIsChannelReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const ablyRef = useRef<Ably.Realtime | null>(null);
   const channelRef = useRef<Ably.RealtimeChannel | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -299,31 +304,76 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   );
   const showCounter = newMessage.length >= COUNTER_THRESHOLD;
 
+  const whatsAppLink = initialBooking.counterpartWhatsAppUrl && (
+    <Tooltip content={`WhatsApp ${initialBooking.counterpartName}`}>
+      <a
+        href={initialBooking.counterpartWhatsAppUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`WhatsApp ${initialBooking.counterpartName}`}
+        className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-transparent bg-background text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-foreground focus-visible:outline-none md:h-10 md:w-auto md:rounded-xl md:border-border md:px-4"
+      >
+        <FaWhatsapp size={18} className="text-whatsapp" />
+        <span className="hidden md:inline">WhatsApp</span>
+      </a>
+    </Tooltip>
+  );
+
+  const bookingDetails = (
+    <>
+      {propertyImage ? (
+        <Image
+          src={propertyImage}
+          alt={listingTitle}
+          width={340}
+          height={212}
+          sizes="(min-width: 1024px) 340px, 100vw"
+          className="aspect-16/10 w-full rounded-lg object-cover max-md:rounded-2xl"
+        />
+      ) : null}
+      <h2 className="mt-3 text-lg font-semibold leading-snug text-foreground">{listingTitle}</h2>
+      <BookingBreakdown booking={initialBooking} className="mt-3" />
+      <Button variant="outline" href={initialBooking.bookingHref} label="View booking" className="mt-4 w-full max-md:h-12 max-md:rounded-full max-md:text-base" />
+    </>
+  );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 max-md:gap-0">
+      <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-background px-2 md:hidden">
+        <Button
+          variant="ghost"
+          isIconOnly
+          rounded
+          href={initialBooking.bookingHref.split("?")[0]}
+          aria-label="Back"
+          icon={FiChevronLeft}
+          size="md"
+        />
+        <Button
+          variant="ghost"
+          rounded
+          className="h-12 min-w-0 flex-1 justify-start gap-3 px-1.5"
+          onClick={() => setDetailsOpen(true)}
+          aria-label="Booking details"
+          aria-haspopup="dialog"
+        >
+          {propertyImage && (
+            <Image src={propertyImage} alt="" width={40} height={40} sizes="40px" className="size-10 shrink-0 rounded-full object-cover" />
+          )}
+          <span className="truncate text-base font-semibold text-foreground">{initialBooking.counterpartName}</span>
+        </Button>
+        {whatsAppLink}
+      </header>
+      <div className="flex items-center justify-between gap-3 max-md:hidden">
         <Heading title={`Chat with ${initialBooking.counterpartName}`} />
-        {initialBooking.counterpartWhatsAppUrl && (
-          <Tooltip content={`WhatsApp ${initialBooking.counterpartName}`}>
-            <a
-              href={initialBooking.counterpartWhatsAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`WhatsApp ${initialBooking.counterpartName}`}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-foreground focus-visible:outline-none sm:px-4"
-            >
-              <FaWhatsapp size={18} className="text-whatsapp" />
-              <span className="hidden sm:inline">WhatsApp</span>
-            </a>
-          </Tooltip>
-        )}
+        {whatsAppLink}
       </div>
-      <div className="flex w-full flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+      <div className="flex w-full flex-col gap-4 max-md:min-h-0 max-md:flex-1 lg:min-h-0 lg:flex-1 lg:flex-row">
         <section
           aria-label={`Messages with ${initialBooking.counterpartName}`}
-          className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background lg:h-auto lg:min-h-112 lg:flex-1"
+          className="flex h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-background max-md:h-auto max-md:flex-1 max-md:rounded-none max-md:border-0 lg:h-auto lg:min-h-112 lg:flex-1"
         >
-          <div ref={messagesRef} className="grow overflow-y-auto px-4 py-5 sm:px-6">
+          <div ref={messagesRef} className="grow overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
             {messages.length === 0 ? (
               <EmptyState
                 size="panel"
@@ -388,7 +438,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
             )}
           </div>
 
-          <div className="flex-none border-t border-border p-3 sm:p-4">
+          <div className="flex-none border-t border-border p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4">
             {initialBooking.readOnly ? (
               <p className="flex items-center justify-center gap-2 py-1 text-sm text-muted-foreground">
                 <IoLockClosedOutline aria-hidden="true" className="size-4 shrink-0" />
@@ -417,10 +467,11 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
                   autoComplete="off"
                   enterKeyHint="send"
                   data-testid="chat-input"
+                  className="max-md:rounded-full max-md:pl-1"
                   customRightContent={
                     <Button
                       isIconOnly
-                      className="size-9 shrink-0 rounded-lg hover:opacity-90 sm:size-9 disabled:border-muted disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                      className="size-9 shrink-0 rounded-lg hover:opacity-90 max-md:rounded-full max-md:-mr-1.5 sm:size-9 disabled:border-muted disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                       onClick={() => {
                         void handleSend();
                       }}
@@ -449,23 +500,16 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
 
         <aside
           aria-label="Booking details"
-          className="w-full shrink-0 rounded-xl border border-border bg-background p-4 lg:w-85 lg:overflow-y-auto"
+          className="w-full shrink-0 rounded-xl border border-border bg-background p-4 max-md:hidden lg:w-85 lg:overflow-y-auto"
         >
-          {propertyImage ? (
-            <Image
-              src={propertyImage}
-              alt={listingTitle}
-              width={340}
-              height={212}
-              sizes="(min-width: 1024px) 340px, 100vw"
-              className="aspect-16/10 w-full rounded-lg object-cover"
-            />
-          ) : null}
-          <h2 className="mt-3 text-lg font-semibold leading-snug text-foreground">{listingTitle}</h2>
-          <BookingBreakdown booking={initialBooking} className="mt-3" />
-          <Button variant="outline" href={initialBooking.bookingHref} label="View booking" className="mt-4 w-full" />
+          {bookingDetails}
         </aside>
       </div>
+      <Sheet open={detailsOpen} onOpenChange={setDetailsOpen} className="top-auto max-h-[85dvh] md:hidden" aria-describedby={undefined}>
+        <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
+        <SheetTitle className="sr-only">Booking details</SheetTitle>
+        <div className="overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4">{bookingDetails}</div>
+      </Sheet>
     </div>
   );
 };

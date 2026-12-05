@@ -21,6 +21,29 @@ export function DetailItem({ label, value, className }: { label: ReactNode; valu
   );
 }
 
+type DetailRowProps = {
+  label: ReactNode;
+  icon?: ComponentType<{ size?: number; className?: string }>;
+  children: ReactNode;
+  className?: string;
+};
+
+export const EmptyValue = ({ children = "Not specified" }: { children?: ReactNode }) => (
+  <span className="font-normal text-muted-foreground">{children}</span>
+);
+
+export function DetailRow({ label, icon: Icon, children, className }: DetailRowProps) {
+  return (
+    <div className={cn("flex items-center justify-between gap-4", className)}>
+      <div className="flex shrink-0 items-center gap-3">
+        {Icon && <Icon size={18} className="text-muted-foreground/60" />}
+        <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      </div>
+      <div className="min-w-0 text-right text-sm font-medium text-foreground wrap-anywhere">{children}</div>
+    </div>
+  );
+}
+
 type DetailSectionProps = {
   title: string;
   icon?: ComponentType<{ size?: number; className?: string }>;

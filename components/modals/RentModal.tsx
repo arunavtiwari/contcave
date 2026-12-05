@@ -77,6 +77,8 @@ enum STEPS {
   ACCESS,
 }
 
+const LIST_SPACE_TITLE = "List your space";
+
 const STEP_TEST_IDS: Record<STEPS, string> = {
   [STEPS.LISTING_TYPE]: "listing-type",
   [STEPS.CATEGORY]: "category",
@@ -340,6 +342,7 @@ export default function RentModal({
   const [categoryError, setCategoryError] = useState<string>("");
   const [cityError, setCityError] = useState<string>("");
   const [addressError, setAddressError] = useState<string>("");
+  const [addressResolving, setAddressResolving] = useState(false);
   const [imageError, setImageError] = useState<string>("");
   const [setsError, setSetsError] = useState<string>("");
   const [verificationError, setVerificationError] = useState<string>("");
@@ -407,8 +410,10 @@ export default function RentModal({
       setAddressError(issues.address ?? "");
       return false;
     }
-    return trigger("actualLocation");
-  }, [actualLocation, trigger]);
+    const valid = await trigger("actualLocation");
+    if (!valid) setAddressError(getFieldState("actualLocation").error?.message || "Please pick your address from the suggestions");
+    return valid;
+  }, [actualLocation, trigger, getFieldState]);
 
   const validateImagesStep = useCallback(async () => {
     const totalImages = (imageSrc || []).length;
@@ -629,7 +634,7 @@ export default function RentModal({
     () => ({
       [STEPS.LISTING_TYPE]: {
         id: STEPS.LISTING_TYPE,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         render: () => (
           <ListingTypeStep listingType={listingType} setCustomValue={setCustomValue} />
@@ -637,7 +642,7 @@ export default function RentModal({
       },
       [STEPS.CATEGORY]: {
         id: STEPS.CATEGORY,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateCategoryStep,
         render: () => (
@@ -651,7 +656,7 @@ export default function RentModal({
       },
       [STEPS.LOCATION]: {
         id: STEPS.LOCATION,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateLocationStep,
         render: () => (
@@ -664,12 +669,13 @@ export default function RentModal({
             addressError={addressError}
             setAddressError={setAddressError}
             isLoading={isLoading}
+            setAddressResolving={setAddressResolving}
           />
         ),
       },
       [STEPS.IMAGES]: {
         id: STEPS.IMAGES,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateImagesStep,
         render: () => (
@@ -683,14 +689,14 @@ export default function RentModal({
       },
       [STEPS.VIDEO]: {
         id: STEPS.VIDEO,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateVideoStep,
         render: () => <VideoStep videoSrc={videoSrc ?? null} setCustomValue={setCustomValue} />,
       },
       [STEPS.DESCRIPTION]: {
         id: STEPS.DESCRIPTION,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateDescriptionStep,
         render: () => (
@@ -706,7 +712,7 @@ export default function RentModal({
       },
       [STEPS.AMENITIES]: {
         id: STEPS.AMENITIES,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateAmenitiesStep,
         render: () => (
@@ -720,7 +726,7 @@ export default function RentModal({
       },
       [STEPS.ADDONS]: {
         id: STEPS.ADDONS,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateAddonsStep,
         render: () => (
@@ -734,7 +740,7 @@ export default function RentModal({
       },
       [STEPS.EQUIPMENT]: {
         id: STEPS.EQUIPMENT,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateEquipmentStep,
         render: () => (
@@ -757,7 +763,7 @@ export default function RentModal({
       },
       [STEPS.ACCESS]: {
         id: STEPS.ACCESS,
-        modalTitle: isCurated ? "List Curated Space" : "List Your Space",
+        modalTitle: isCurated ? "List curated space" : LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateAccessStep,
         render: () => (
@@ -776,7 +782,7 @@ export default function RentModal({
       },
       [STEPS.OTHERDETAILS]: {
         id: STEPS.OTHERDETAILS,
-        modalTitle: isCurated ? "List Curated Space" : "List Your Space",
+        modalTitle: isCurated ? "List curated space" : LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateOtherDetailsStep,
         render: () => (
@@ -789,7 +795,7 @@ export default function RentModal({
       },
       [STEPS.CUSTOMTERMS]: {
         id: STEPS.CUSTOMTERMS,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateCustomTermsStep,
         render: () => (
@@ -798,7 +804,7 @@ export default function RentModal({
       },
       [STEPS.SETS]: {
         id: STEPS.SETS,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateSetsStep,
         render: () => (
@@ -816,7 +822,7 @@ export default function RentModal({
       },
       [STEPS.PACKAGES]: {
         id: STEPS.PACKAGES,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validatePackagesStep,
         render: () => (
@@ -833,7 +839,7 @@ export default function RentModal({
       },
       [STEPS.VERIFICATION]: {
         id: STEPS.VERIFICATION,
-        modalTitle: "List Your Space",
+        modalTitle: LIST_SPACE_TITLE,
         actionLabel: "Next",
         validate: validateVerificationStep,
         render: () => (
@@ -846,8 +852,8 @@ export default function RentModal({
       },
       [STEPS.TERMS]: {
         id: STEPS.TERMS,
-        modalTitle: "List Your Space",
-        actionLabel: "Create Listing",
+        modalTitle: LIST_SPACE_TITLE,
+        actionLabel: "Create listing",
         validate: async () => true,
         render: () => (
           <TermsStep
@@ -1189,7 +1195,7 @@ export default function RentModal({
 
   const isLastStep = currentStepIndex === activeSteps.length - 1;
   const actionLabel = isLastStep
-    ? (isCurated ? "Publish Curated Space" : "Create Listing")
+    ? (isCurated ? "Publish curated space" : "Create listing")
     : currentStepDefinition.actionLabel;
 
   const secondActionLabel = currentStepIndex <= 0 ? undefined : "Back";
@@ -1204,9 +1210,10 @@ export default function RentModal({
     <>
       <Modal
         disabled={isLoading}
+        actionDisabled={addressResolving}
         isOpen={uiStore.modals.rent}
         testId="rent-modal"
-        title={isCurated ? "List Curated Space" : currentStepDefinition.modalTitle}
+        title={isCurated ? "List curated space" : currentStepDefinition.modalTitle}
         actionLabel={actionLabel}
         onSubmitAction={() => {
           const isLastStep = currentStepIndex === activeSteps.length - 1;
@@ -1260,7 +1267,7 @@ export default function RentModal({
           setShowSuccessModal(false);
           router.push("/dashboard/profile");
         }}
-        title={needsVerification ? "Details Submitted Successfully 🎉" : isCurated ? "Curated Space Submitted 🎉" : "Listing Submitted 🎉"}
+        title={needsVerification ? "Details submitted successfully 🎉" : isCurated ? "Curated space submitted 🎉" : "Listing submitted 🎉"}
         customHeight="h-auto"
         actionLabel={needsVerification ? "Verify your profile" : undefined}
         secondaryActionLabel={needsVerification ? "Later" : undefined}

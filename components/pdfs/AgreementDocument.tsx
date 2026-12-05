@@ -169,7 +169,7 @@ const AgreementDocument = ({ signatureUrl, dateStr }: AgreementDocumentProps) =>
                 </View>
 
                 <View style={styles.signatureBlock}>
-                    <Text style={styles.signatureLabel}>Host Signature</Text>
+                    <Text style={styles.signatureLabel}>Host signature</Text>
                     {signatureUrl ? (
                         <Image src={signatureUrl} style={styles.signatureImage} />
                     ) : (

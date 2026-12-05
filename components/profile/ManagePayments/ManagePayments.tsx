@@ -18,7 +18,7 @@ interface Props {
     onPaymentDetailsUpdate?: (newPaymentDetails: PaymentProfile) => void;
 }
 
-type TabType = "Transaction History" | "Payment Details";
+type TabType = "Transaction history" | "Payment details";
 
 const ManagePayments: React.FC<Props> = ({
     paymentDetails: propPaymentDetails,
@@ -26,7 +26,7 @@ const ManagePayments: React.FC<Props> = ({
     paymentDataLoading,
     onPaymentDetailsUpdate
 }) => {
-    const [selectedTab, setSelectedTab] = useState<TabType>("Payment Details");
+    const [selectedTab, setSelectedTab] = useState<TabType>("Payment details");
 
     const apiCall = useCallback(async (url: string, options: RequestInit = {}) => {
         const response = await fetch(url, {
@@ -101,26 +101,26 @@ const ManagePayments: React.FC<Props> = ({
                 className="w-full gap-6"
             >
                 <TabsList>
-                    <TabsTrigger value="Payment Details" icon={FiCreditCard}>
-                        Payment Details
+                    <TabsTrigger value="Payment details" icon={FiCreditCard}>
+                        Payment details
                     </TabsTrigger>
                     <TabsTrigger
-                        value="Transaction History"
+                        value="Transaction history"
                         icon={FiClock}
                         count={propTransactions && propTransactions.length > 0 ? propTransactions.length : undefined}
                     >
-                        Transaction History
+                        Transaction history
                     </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="Payment Details" className="w-full">
+                <TabsContent value="Payment details" className="w-full">
                     <PaymentDetails
                         paymentDetails={propPaymentDetails}
                         onSave={handleSave}
                     />
                 </TabsContent>
 
-                <TabsContent value="Transaction History" className="w-full">
+                <TabsContent value="Transaction history" className="w-full">
                     <TransactionHistory
                         transactions={propTransactions || []}
                         loading={paymentDataLoading || false}

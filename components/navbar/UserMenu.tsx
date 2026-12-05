@@ -1,20 +1,9 @@
 "use client";
 
-import { signOut } from "next-auth/react";
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import { AiOutlineMenu } from "react-icons/ai";
-import {
-  FiCalendar,
-  FiHeart,
-  FiLogIn,
-  FiLogOut,
-  FiPlusCircle,
-  FiUser,
-  FiUserCheck,
-  FiUserPlus,
-} from "react-icons/fi";
-import { MdApartment } from "react-icons/md";
 
+import { accountMenuItems, useAccountAction } from "@/components/navbar/accountMenu";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import {
@@ -24,8 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
-import useUIStore from "@/hooks/useUIStore";
-import { isOwner } from "@/lib/user/permissions";
 import { SafeUser } from "@/types/user";
 
 type Props = {
@@ -33,7 +20,7 @@ type Props = {
 };
 
 const UserMenu = memo(function UserMenu({ currentUser }: Props) {
-  const uiStore = useUIStore();
+  const runAction = useAccountAction();
 
   return (
     <DropdownMenu>
@@ -54,27 +41,19 @@ const UserMenu = memo(function UserMenu({ currentUser }: Props) {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent className="min-w-64 p-1.5">
-            {currentUser ? (
-              <>
-                <DropdownMenuItem href="/dashboard/bookings" label="My bookings" icon={FiCalendar} size="lg" />
-                <DropdownMenuItem href="/dashboard/favorites" label="My favorites" icon={FiHeart} size="lg" />
-                {isOwner(currentUser.role) && (
-                  <>
-                    <DropdownMenuItem href="/dashboard/reservations" label="Customer reservations" icon={FiUserCheck} size="lg" />
-                    <DropdownMenuItem href="/dashboard/properties" label="My properties" icon={MdApartment} size="lg" />
-                    <DropdownMenuItem onSelect={() => uiStore.onOpen("rent")} label="List your space" icon={FiPlusCircle} size="lg" />
-                  </>
-                )}
-                <DropdownMenuItem href="/dashboard/profile" label="My profile" icon={FiUser} size="lg" />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/" })} label="Log out" icon={FiLogOut} tone="destructive" size="lg" />
-              </>
-            ) : (
-              <>
-                <DropdownMenuItem onSelect={() => uiStore.onOpen("login")} label="Log in" icon={FiLogIn} size="lg" />
-                <DropdownMenuItem onSelect={() => uiStore.onOpen("register")} label="Sign up" icon={FiUserPlus} size="lg" />
-              </>
-            )}
+        {accountMenuItems(currentUser).map(({ label, icon, href, action, destructive, group }) => (
+          <Fragment key={label}>
+            {group && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              href={href}
+              onSelect={action ? () => runAction(action) : undefined}
+              label={label}
+              icon={icon}
+              tone={destructive ? "destructive" : undefined}
+              size="lg"
+            />
+          </Fragment>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

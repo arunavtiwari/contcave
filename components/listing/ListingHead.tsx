@@ -1,15 +1,18 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useState } from "react";
+import { FiChevronLeft } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineVideoCamera } from "react-icons/hi";
 import { IoClose } from "react-icons/io5";
 
 import VideoTourModal from "@/components/modals/VideoTourModal";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Button from "@/components/ui/Button";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/Carousel";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel } from "@/components/ui/Carousel";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
+import MediaButton from "@/components/ui/MediaButton";
 import type { BreadcrumbItem } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -20,11 +23,25 @@ type Props = {
   imageSrc: string[];
   videoSrc?: string | null;
   breadcrumbs: BreadcrumbItem[];
+  mobileActions?: ReactNode;
 };
 
 const PHOTO_BUTTON = "block overflow-hidden rounded-none border-0 p-0";
+const FULL_BLEED = "-mx-6 md:mx-0 md:mt-4";
 
-function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrumbs }: Props) {
+function SlideCounter() {
+  const { selectedIndex, slideCount } = useCarousel();
+  if (slideCount < 2) return null;
+  return (
+    <span className="rounded-full bg-foreground/70 px-2.5 py-1 text-xs font-medium text-background backdrop-blur-md md:hidden">
+      {selectedIndex + 1} / {slideCount}
+    </span>
+  );
+}
+
+function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrumbs, mobileActions }: Props) {
+  const router = useRouter();
+  const goBack = () => (window.history.length > 1 ? router.back() : router.push("/studios"));
   const altPrefix = `${title} – ${kind || "Studio"}${locationValue ? ` in ${locationValue}` : ""}`;
   const photoAlt = (index: number) => `${altPrefix}, photo ${index + 1}`;
   const [showVideoModal, setShowVideoModal] = useState(false);
@@ -76,8 +93,8 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
     </Button>
   );
 
-  const galleryActions = (
-    <div className="absolute bottom-4 right-4 z-20 flex gap-2">
+  const galleryActions = (counter?: ReactNode) => (
+    <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
       {videoSrc && (
         <Button
           label="Video tour"
@@ -92,13 +109,19 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         onClick={() => handleImageClick(0)}
         variant="glass"
         fit
+        className={cn(counter && "hidden md:flex")}
       />
+      {counter}
     </div>
   );
 
   const sliderContent = (
     <Carousel opts={{ loop: imageSrc.length > 1, startIndex: selectedImageIndex }} className="group">
-      <CarouselContent viewportClassName="w-full aspect-4/3 lg:aspect-auto lg:h-[60vh] rounded-2xl" className="h-full">
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 md:hidden">
+        <MediaButton icon={FiChevronLeft} tone="light" size="md" aria-label="Back" onClick={goBack} />
+        {mobileActions}
+      </div>
+      <CarouselContent viewportClassName="w-full aspect-4/3 lg:aspect-auto lg:h-[60vh] md:rounded-2xl" className="h-full">
         {imageSrc.map((url, index) => (
           <CarouselItem key={index} className="relative h-full">
             <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
@@ -119,16 +142,18 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
 
       <CarouselPrevious icon={HiOutlineChevronLeft} tone="dark" size="md" aria-label="Previous photo" className="absolute top-1/2 left-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
       <CarouselNext icon={HiOutlineChevronRight} tone="dark" size="md" aria-label="Next photo" className="absolute top-1/2 right-3 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
-      {galleryActions}
+      {galleryActions(<SlideCounter />)}
     </Carousel>
   );
 
   return (
     <>
-      <Breadcrumbs items={breadcrumbs.slice(0, -1)} />
+      <div className="hidden md:block">
+        <Breadcrumbs items={breadcrumbs.slice(0, -1)} />
+      </div>
 
       {showCarousel ? (
-        <div className="mt-4">
+        <div className={FULL_BLEED}>
           {sliderContent}
         </div>
       ) : (
@@ -168,10 +193,10 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                 </div>
               )}
             </div>
-            {galleryActions}
+            {galleryActions()}
           </div>
 
-          <div className="lg:hidden mt-4">
+          <div className={cn(FULL_BLEED, "lg:hidden")}>
             {sliderContent}
           </div>
         </>

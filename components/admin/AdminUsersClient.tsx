@@ -16,7 +16,7 @@ import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
-import { Table, TableBody, TableCell, TablePagination, TableRow } from "@/components/ui/Table";
+import { Table, TableBody, TableCell, TableCellText, TablePagination, TableRow } from "@/components/ui/Table";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { allowedRoleChanges, ROLE_LABELS, roleAfter, type RoleChange, USER_ROLE_TABS, type UserRoleTab } from "@/lib/admin/userRoles";
 import { USERS_PATH, usersHref } from "@/lib/admin/usersHref";
@@ -128,13 +128,13 @@ export default function AdminUsersClient({ users, total, page, pageSize, tab, ta
               return (
                 <TableRow key={user.id} data-testid="user-row">
                   <TableCell>
-                    <div className="font-medium text-foreground">
-                      {user.name || "—"}
-                      {isSelf && <span className="text-muted-foreground"> (you)</span>}
-                    </div>
-                    <div className="text-sm text-muted-foreground">{user.email || "No email"}</div>
+                    <TableCellText
+                      primary={<>{user.name || "—"}{isSelf && <span className="text-muted-foreground"> (you)</span>}</>}
+                      tooltip={user.name || undefined}
+                      secondary={user.email || "No email"}
+                    />
                   </TableCell>
-                  <TableCell className="text-sm">{user.phone || "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{user.phone || "—"}</TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                       <Pill label={ROLE_LABELS[user.role]} variant={isStaff(user.role) ? "info" : "secondary"} size="xs" />

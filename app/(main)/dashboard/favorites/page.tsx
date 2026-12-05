@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { FiHeart } from "react-icons/fi";
 
 import FavoritesClient from "@/app/(main)/dashboard/favorites/FavoritesClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
@@ -18,7 +19,7 @@ import Heading from "@/components/ui/Heading";
 const FavoritePage = () => {
   return (
     <div className="space-y-8">
-      <Heading title="Favorites" subtitle="List of places you favorited!" />
+      <Heading title="Favorites" subtitle="List of places you favorited" />
       <Suspense fallback={<ListingGridSkeleton hideActions />}>
         <FavoriteContent />
       </Suspense>
@@ -38,6 +39,7 @@ async function FavoriteContent() {
   if (firstPage.items.length === 0) {
     return (
       <EmptyState
+        icon={FiHeart}
         title="No favorites found"
         subtitle="Looks like you have no favorite listings."
       />

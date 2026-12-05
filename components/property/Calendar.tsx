@@ -188,7 +188,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
     }
 
     return (
-        <div className="select-none h-full bg-background rounded-2xl border border-border p-5">
+        <div className="select-none h-full bg-background rounded-2xl border border-border p-5 max-md:p-4 max-md:[&_.fc-toolbar-title]:text-lg!">
             <FullCalendar
                 ref={calendarRef}
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
@@ -232,7 +232,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
                 onCloseAction={() => setModalOpen(false)}
                 title="Event details"
                 body={
-                    <div className="flex flex-col gap-2 min-w-87.5">
+                    <div className="flex flex-col gap-2 min-w-87.5 max-md:min-w-0">
                         <div>
                             <h2 className="text-xl font-semibold">{modalData.title}</h2>
                             <div className="flex gap-2 text-sm place-items-center">

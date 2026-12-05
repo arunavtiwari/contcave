@@ -10,9 +10,11 @@ import Button from "@/components/ui/Button";
 import { MultiCombobox, type MultiComboboxOption } from "@/components/ui/Combobox";
 import DatePicker from "@/components/ui/DatePicker";
 import Input from "@/components/ui/Input";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Select from "@/components/ui/Select";
 import { END_TIME_OPTIONS, START_TIME_OPTIONS } from "@/constants/timeSlots";
 import { ALL_SETS, blockSetsSummary, toggleBlockSet } from "@/lib/listing/blockSets";
+import { cn } from "@/lib/utils";
 import { ListingSet } from "@/types/set";
 
 export interface ListingBlock {
@@ -122,7 +124,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
 
     return (
         <div className="space-y-8">
-            <div className="bg-muted/30 p-6 rounded-2xl border border-border">
+            <div className="bg-muted/30 p-6 max-md:p-4 rounded-2xl border border-border">
                 <h3 className="mb-4 text-lg font-semibold">Create a block</h3>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <DatePicker
@@ -177,13 +179,15 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                         />
                     </div>
                 </div>
-                <Button
-                    label="Create block"
-                    onClick={handleCreateBlock}
-                    disabled={isCreating}
-                    loading={isCreating}
-                    className="mt-6 w-full"
-                />
+                <MobileActionBar className="mt-6">
+                    <Button
+                        label="Create block"
+                        onClick={handleCreateBlock}
+                        disabled={isCreating}
+                        loading={isCreating}
+                        className={cn("w-full", MOBILE_BAR_BUTTON)}
+                    />
+                </MobileActionBar>
             </div>
 
             <div className="space-y-4">
@@ -199,7 +203,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                         {blocks.map((block) => (
                             <div
                                 key={block.id}
-                                className="flex items-center justify-between p-4 border border-border rounded-xl bg-background hover: transition"
+                                className="flex items-center justify-between max-md:gap-3 p-4 border border-border rounded-xl max-md:rounded-2xl bg-background hover: transition"
                             >
                                 <div className="flex flex-col gap-1">
                                     <div className="font-medium flex items-center gap-2">

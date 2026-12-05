@@ -59,7 +59,7 @@ const PrivacyPolicy = () => {
               <Clause>
                 We use personal information collected via our platform for a variety of business purposes:
               </Clause>
-              <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
+              <ul className={`${LEGAL_LIST} list-disc`}>
                 <li>To facilitate account creation and logon process.</li>
                 <li>To send administrative information to you.</li>
                 <li>To fulfill and manage your bookings.</li>
@@ -108,7 +108,7 @@ const PrivacyPolicy = () => {
               <Clause>
                 If you have questions or comments about this policy, you may email us at:
               </Clause>
-              <div className="bg-muted rounded-lg p-4 text-sm text-foreground space-y-1 border border-border">
+              <div className={LEGAL_CARD}>
                 <p><strong>Email:</strong> <a href="mailto:info@contcave.com" className="text-foreground hover:underline">info@contcave.com</a></p>
               </div>
             </div>

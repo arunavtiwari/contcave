@@ -18,9 +18,11 @@ import ListingLocationFields from "@/components/listing/ListingLocationFields";
 import CustomAddonModal from "@/components/modals/CustomAddonModal";
 import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
+import { FormSection } from "@/components/ui/FormSection";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import MediaButton from "@/components/ui/MediaButton";
+import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import RadioGroup from "@/components/ui/RadioGroup";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import Switch from "@/components/ui/Switch";
@@ -30,6 +32,7 @@ import type { EquipmentItem, EquipmentPolicy, ListingAccess } from "@/lib/listin
 import { listingLocationValue } from "@/lib/listing/location";
 import { slugify } from "@/lib/strings";
 import { AESTHETICS, SET_FEATURES, USE_CASE_LABELS, USE_CASES, VENUE_TYPES } from "@/lib/taxonomy";
+import { cn } from "@/lib/utils";
 import { CONTCAVE_NOTE_MAX_LENGTH } from "@/schemas/listing";
 import { Addon } from "@/types/addon";
 import type { SafeAmenity } from "@/types/amenity";
@@ -75,21 +78,10 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 }) => {
   const isCurated = initialListing.listingType === "CURATED";
   const equipmentItems = (initialListing.equipment ?? []) as EquipmentItem[];
-  const equipmentField = (
-    <FormField label="Equipment" description="Included gear, paid extras and items on request" variant="horizontal" align="start">
-      <EquipmentEditor
-        value={{ policy: (initialListing.equipmentPolicy as EquipmentPolicy | null) ?? null, items: equipmentItems }}
-        onChange={({ policy, items }) => {
-          if (policy !== (initialListing.equipmentPolicy ?? null)) handleInputChange("equipmentPolicy", policy);
-          if (items !== equipmentItems) handleInputChange("equipment", items);
-        }}
-      />
-    </FormField>
-  );
 
   return (
     <div className="flex flex-col gap-5 sm:gap-8">
-      <Heading title={isCurated ? "Edit Curated Property" : "Edit Property"} />
+      <Heading title={isCurated ? "Edit curated property" : "Edit property"} />
       <Input
         id="listingName"
         label="Name"
@@ -187,7 +179,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
               <Input
                 id="priceRangeMin"
                 type="number"
-                placeholder="Min Price"
+                placeholder="Min price"
                 value={Number.isFinite(initialListing.priceRangeMin ?? undefined) ? (initialListing.priceRangeMin as number) : ""}
                 onNumberChange={(val) => handleInputChange("priceRangeMin", val)}
               />
@@ -195,7 +187,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
               <Input
                 id="priceRangeMax"
                 type="number"
-                placeholder="Max Price"
+                placeholder="Max price"
                 value={Number.isFinite(initialListing.priceRangeMax ?? undefined) ? (initialListing.priceRangeMax as number) : ""}
                 onNumberChange={(val) => handleInputChange("priceRangeMax", val)}
               />
@@ -252,24 +244,21 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
       />
 
       <FormField label="Images" description="(Max 30)" variant="horizontal" align="start">
-        <div className="w-full">
-          <ImageReorderGrid
-            images={initialListing.imageSrc ?? []}
-            onReorder={(newOrder) => handleInputChange("imageSrc", newOrder)}
-            onRemove={removeMedia}
-          />
-          <div className="mt-4">
-            {(initialListing.imageSrc?.length ?? 0) < 30 && (
-              <div className="h-32 w-32 inline-block">
-                <ImageUpload
-                  uid="property-main-upload"
-                  onChange={(value) => handleInputChange("imageSrc", value)}
-                  values={initialListing.imageSrc ?? []}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+        <ImageReorderGrid
+          images={initialListing.imageSrc ?? []}
+          onReorder={(newOrder) => handleInputChange("imageSrc", newOrder)}
+          onRemove={removeMedia}
+        >
+          {(initialListing.imageSrc?.length ?? 0) < 30 && (
+            <div className="size-32">
+              <ImageUpload
+                uid="property-main-upload"
+                onChange={(value) => handleInputChange("imageSrc", value)}
+                values={initialListing.imageSrc ?? []}
+              />
+            </div>
+          )}
+        </ImageReorderGrid>
       </FormField>
 
       {!isCurated && (
@@ -278,7 +267,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
             <div className="w-full">
               <ImageUpload
                 uid="property-video-upload"
-                uploadLabel="Upload Video Tour"
+                uploadLabel="Upload video tour"
                 onChange={(v) => handleInputChange("videoSrc", v[v.length - 1] || null)}
                 values={initialListing.videoSrc ? [initialListing.videoSrc] : []}
                 allowedTypes={["video/mp4", "video/webm", "video/quicktime"]}
@@ -306,48 +295,8 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
             onChange={handleAmenitiesChange}
             customAmenities={initialListing.otherAmenities}
           />
-
-          <>
-              <AddonsSelection
-                label="Addons"
-                variant="horizontal"
-                initialSelectedAddons={initialListing.addons}
-                addons={addons}
-                onSelectedAddonsChange={handleAddonChange}
-              />
-              <div className="flex justify-end -mt-8">
-                <CustomAddonModal
-                  save={(value) => {
-                    const updated = [...addons, { ...value, price: 0, qty: 0, imageUrl: value.imageUrl ?? "" }];
-                    setAddons(updated);
-                  }}
-                />
-              </div>
-          </>
-
-          {equipmentField}
-
-          <PackagesForm
-            label="Packages"
-            variant="horizontal"
-            value={initialListing.packages ?? []}
-            onChange={handlePackagesChange}
-            availableSets={initialListing.hasSets ? (initialListing.sets ?? []) : []}
-            required={Boolean(initialListing.hasSets)}
-            equipmentItems={equipmentItems}
-            equipmentPolicy={initialListing.equipmentPolicy ?? null}
-          />
         </>
       )}
-
-      {isCurated && equipmentField}
-
-      <FormField label="Access and load-in" description="Leave anything you're unsure about blank" variant="horizontal" align="start">
-        <AccessEditor
-          value={(initialListing.access as ListingAccess | null) ?? null}
-          onChange={(access) => handleInputChange("access", access)}
-        />
-      </FormField>
 
       <Input
         id="carpetArea"
@@ -430,68 +379,113 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
             size="sm"
           />
 
-          <div className="border-t border-border/40 pt-8 mt-4 flex flex-col gap-6">
-            <Heading title="Sets management" subtitle="Manage your bookable sets and pricing" variant="h5" />
-            <FormField label="Enable sets" variant="horizontal">
-              <div className="w-full flex items-center">
-                <Switch
-                  checked={Boolean(initialListing.hasSets)}
-                  onChange={(checked) => handleInputChange("hasSets", checked)}
-                />
-              </div>
-            </FormField>
-
-            {initialListing.hasSets && (
-              <div className="flex flex-col gap-6 pl-4">
-                <FormField label="Pricing type" variant="horizontal" align="start">
-                  <div className="flex gap-4 w-full">
-                    <Button
-                      onClick={() => handleInputChange("additionalSetPricingType", "FIXED")}
-                      variant={initialListing.additionalSetPricingType === "FIXED" ? "default" : "outline"}
-                      label="Fixed add-on"
-                      fit
-                      className="flex-1"
-                    />
-                    <Button
-                      onClick={() => handleInputChange("additionalSetPricingType", "HOURLY")}
-                      variant={initialListing.additionalSetPricingType === "HOURLY" ? "default" : "outline"}
-                      label="Hourly add-on"
-                      fit
-                      className="flex-1"
-                    />
-                  </div>
-                </FormField>
-
-                <FormField label="Will all sets have the same price?" variant="horizontal" align="start">
-                  <RadioGroup
-                    layout="cards"
-                    name="priceConsistency"
-                    aria-label="Will all sets have the same price?"
-                    options={SAME_PRICE_OPTIONS}
-                    value={samePriceChoice(setsHaveSamePrice)}
-                    onChange={(v) => setSetsHaveSamePrice(v === "yes")}
-                  />
-                </FormField>
-
-                <SetsEditor
-                  label="Manage sets"
-                  variant="horizontal"
-                  sets={initialListing.sets ?? []}
-                  onChange={(updated) => handleInputChange("sets", updated)}
-                  pricingType={initialListing.additionalSetPricingType || null}
-                  isPricingUniform={setsHaveSamePrice ?? undefined}
-                  uniformPrice={unifiedSetPrice}
-                  onUniformPriceChange={setUnifiedSetPrice}
-                />
-              </div>
-            )}
-          </div>
+          <FormSection variant="divided" title="Add-ons">
+            <AddonsSelection
+              initialSelectedAddons={initialListing.addons}
+              addons={addons}
+              onSelectedAddonsChange={handleAddonChange}
+            />
+            <CustomAddonModal
+              save={(value) => {
+                const updated = [...addons, { ...value, price: 0, qty: 0, imageUrl: value.imageUrl ?? "" }];
+                setAddons(updated);
+              }}
+            />
+          </FormSection>
         </>
       )}
 
-      <div className="col-span-3 pt-5 flex justify-end">
-        <Button label={isUpdating ? "Saving..." : "Save"} onClick={update} fit className="px-8" disabled={isUpdating} />
-      </div>
+      <FormSection variant="divided" title="Equipment" subtitle="Included gear, paid extras and items on request">
+        <EquipmentEditor
+          value={{ policy: (initialListing.equipmentPolicy as EquipmentPolicy | null) ?? null, items: equipmentItems }}
+          onChange={({ policy, items }) => {
+            if (policy !== (initialListing.equipmentPolicy ?? null)) handleInputChange("equipmentPolicy", policy);
+            if (items !== equipmentItems) handleInputChange("equipment", items);
+          }}
+        />
+      </FormSection>
+
+      {!isCurated && (
+        <FormSection variant="divided" title="Packages" required={Boolean(initialListing.hasSets)}>
+          <PackagesForm
+            value={initialListing.packages ?? []}
+            onChange={handlePackagesChange}
+            availableSets={initialListing.hasSets ? (initialListing.sets ?? []) : []}
+            required={Boolean(initialListing.hasSets)}
+            equipmentItems={equipmentItems}
+            equipmentPolicy={initialListing.equipmentPolicy ?? null}
+          />
+        </FormSection>
+      )}
+
+      <FormSection variant="divided" title="Access and load-in" subtitle="Leave anything you're unsure about blank">
+        <AccessEditor
+          value={(initialListing.access as ListingAccess | null) ?? null}
+          onChange={(access) => handleInputChange("access", access)}
+        />
+      </FormSection>
+
+      {!isCurated && (
+        <FormSection variant="divided" title="Sets management" subtitle="Manage your bookable sets and pricing">
+          <FormField label="Enable sets" variant="horizontal">
+            <div className="w-full flex items-center">
+              <Switch
+                checked={Boolean(initialListing.hasSets)}
+                onChange={(checked) => handleInputChange("hasSets", checked)}
+              />
+            </div>
+          </FormField>
+
+          {initialListing.hasSets && (
+            <div className="flex flex-col gap-6 pl-4 max-md:pl-0">
+              <FormField label="Pricing type" variant="horizontal" align="start">
+                <div className="flex gap-4 w-full">
+                  <Button
+                    onClick={() => handleInputChange("additionalSetPricingType", "FIXED")}
+                    variant={initialListing.additionalSetPricingType === "FIXED" ? "default" : "outline"}
+                    label="Fixed add-on"
+                    fit
+                    className="flex-1"
+                  />
+                  <Button
+                    onClick={() => handleInputChange("additionalSetPricingType", "HOURLY")}
+                    variant={initialListing.additionalSetPricingType === "HOURLY" ? "default" : "outline"}
+                    label="Hourly add-on"
+                    fit
+                    className="flex-1"
+                  />
+                </div>
+              </FormField>
+
+              <FormField label="Will all sets have the same price?" variant="horizontal" align="start">
+                <RadioGroup
+                  layout="cards"
+                  name="priceConsistency"
+                  aria-label="Will all sets have the same price?"
+                  options={SAME_PRICE_OPTIONS}
+                  value={samePriceChoice(setsHaveSamePrice)}
+                  onChange={(v) => setSetsHaveSamePrice(v === "yes")}
+                />
+              </FormField>
+
+              <SetsEditor
+                label="Manage sets"
+                variant="horizontal"
+                sets={initialListing.sets ?? []}
+                onChange={(updated) => handleInputChange("sets", updated)}
+                pricingType={initialListing.additionalSetPricingType || null}
+                isPricingUniform={setsHaveSamePrice ?? undefined}
+                uniformPrice={unifiedSetPrice}
+                onUniformPriceChange={setUnifiedSetPrice}
+              />
+            </div>
+          )}
+        </FormSection>
+      )}
+
+      <MobileActionBar className="col-span-3 pt-5 flex justify-end">
+        <Button label={isUpdating ? "Saving..." : "Save"} onClick={update} fit className={cn("px-8", MOBILE_BAR_BUTTON)} disabled={isUpdating} />
+      </MobileActionBar>
     </div>
   );
 };

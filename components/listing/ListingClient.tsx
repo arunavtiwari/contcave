@@ -9,7 +9,8 @@ import ListingHead from "@/components/listing/ListingHead";
 import ListingInfo from "@/components/listing/ListingInfo";
 import ListingQuickFacts from "@/components/listing/ListingQuickFacts";
 import ListingReservation from "@/components/listing/ListingReservation";
-import ListingTitle from "@/components/listing/ListingTitle";
+import ListingTitle, { useStudioLocation } from "@/components/listing/ListingTitle";
+import StudioActions from "@/components/listing/StudioActions";
 import PackageSetModal from "@/components/modals/PackageSetModal";
 import { categories } from "@/components/navbar/categoriesData";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
@@ -307,6 +308,7 @@ function ListingClient({
     [listing.category]
   );
   const kindLabel = listing.venueTypes?.[0] || listing.category || "Studio";
+  const studioLocation = useStudioLocation(listing.locationValue, listing.locality);
   const trackingStudio = useMemo<TrackedStudio>(() => ({
     id: listing.id,
     name: listing.title,
@@ -423,7 +425,7 @@ function ListingClient({
   }, [selectedAddons]);
 
   return (
-    <div className="pt-10">
+    <div data-mobile-immersive className="md:pt-10">
       <Container>
         <div className="mx-auto w-full max-w-300 pb-24">
           {isPreview && (
@@ -443,6 +445,17 @@ function ListingClient({
               locationValue={listing.locationValue}
               kind={kindLabel}
               breadcrumbs={breadcrumbs}
+              mobileActions={
+                <StudioActions
+                  variant="overlay"
+                  id={listing.id}
+                  title={listing.title}
+                  location={studioLocation}
+                  path={path}
+                  image={listing.imageSrc[0]}
+                  currentUser={currentUser}
+                />
+              }
             />
             <div className="grid grid-cols-1 md:grid-cols-12 md:gap-8 lg:gap-12 mt-6">
               <ListingInfo
@@ -495,7 +508,7 @@ function ListingClient({
                 equipmentNote={isCuratedListing ? "Indicative details shared by the studio. Confirm with ContCave before your shoot." : null}
                 equipmentDisabled={isPreview || isCuratedListing}
               />
-              <div className="order-first mb-10 md:order-last md:col-span-5 lg:col-span-5 xl:col-span-4">
+              <div className="mb-10 md:order-last md:col-span-5 lg:col-span-5 xl:col-span-4">
                 <div ref={panelRef} {...{ [FLOATING_OBSTACLE_ATTRIBUTE]: "" }} className="md:sticky" style={{ top: panelTop }}>
                   {isOwnListing ? (
                     <div className="rounded-xl border border-border bg-muted/30 p-6 text-sm text-muted-foreground">

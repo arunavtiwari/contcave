@@ -10,6 +10,7 @@ import {
 
 export interface NavigationItem {
     name: string;
+    tab?: string;
     icon: React.ReactNode;
     href?: string;
     ownerOnly?: boolean;
@@ -19,24 +20,29 @@ export interface NavigationItem {
 
 export const MAIN_SIDEBAR_ITEMS: NavigationItem[] = [
     {
-        name: "Edit Property",
+        name: "Edit property",
+        tab: "Edit Property",
         icon: <FaHouse size={20} />
     },
     {
-        name: "Sync Calendar",
+        name: "Sync calendar",
+        tab: "Sync Calendar",
         icon: <FaCalendarDays size={20} />,
         hiddenForAdmin: true
     },
     {
-        name: "Manage Timings",
+        name: "Manage timings",
+        tab: "Manage Timings",
         icon: <FaClock size={20} />
     },
     {
-        name: "Manage Blocks",
+        name: "Manage blocks",
+        tab: "Manage Blocks",
         icon: <FaCalendarDays size={20} />
     },
     {
         name: "Settings",
+        tab: "Settings",
         icon: <FaGear size={20} />
     },
 ];
@@ -48,7 +54,7 @@ export const PROFILE_SIDEBAR_ITEMS: NavigationItem[] = [
         href: "/dashboard/profile"
     },
     {
-        name: "Manage Payments",
+        name: "Manage payments",
         icon: <FaCreditCard size={20} />,
         href: "/dashboard/payments",
         ownerOnly: true
@@ -60,7 +66,7 @@ export const PROFILE_SIDEBAR_ITEMS: NavigationItem[] = [
         customerOnly: true
     },
     {
-        name: "Share & Refer",
+        name: "Share & refer",
         icon: <FaUserPlus size={20} />,
         href: "/dashboard/referral"
     },

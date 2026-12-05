@@ -20,7 +20,7 @@ function JobLogsSkeleton() {
     <AdminPageSkeleton
       label="Loading job logs"
       stats={{ count: 4, columns: 4, subtext: true }}
-      toolbar={{ filters: ["w-64", "w-44"], controls: ["w-28", "w-32"] }}
+      toolbar={{ filters: ["w-full sm:w-64", "w-full sm:w-44"], controls: ["w-28", "w-32"] }}
     >
 
       <Table

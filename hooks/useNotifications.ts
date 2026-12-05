@@ -38,6 +38,7 @@ export const useNotifications = (userId: string | undefined) => {
                 const data = await getUnreadNotifications();
                 if (active && request === latestRequest) setNotifications(data);
             } catch (error) {
+                if (error instanceof TypeError) return;
                 console.error("Failed to fetch notifications:", error);
             } finally {
                 if (active && request === latestRequest) setLoading(false);

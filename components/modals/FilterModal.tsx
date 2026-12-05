@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { FiSliders } from "react-icons/fi";
 
 import TaxonomyPillSelect from "@/components/inputs/TaxonomyPillSelect";
+import FiltersButton from "@/components/listing/FiltersButton";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import DatePicker from "@/components/ui/DatePicker";
@@ -14,14 +15,9 @@ import { useStudioSearch } from "@/hooks/useStudioSearch";
 import useUIStore from "@/hooks/useUIStore";
 import { BOOKING_HORIZON_DAYS } from "@/lib/booking/dayAvailability";
 import { PAGE_PARAM } from "@/lib/pagination";
-import { AESTHETICS, SET_FEATURES, USE_CASES } from "@/lib/taxonomy";
+import { TAG_FILTERS, TAG_KEYS, type TagKey } from "@/lib/search/filterTags";
+import { SET_FEATURES } from "@/lib/taxonomy";
 
-const TAG_FILTERS = [
-  { key: "type", label: "Shoot type", vocab: USE_CASES },
-  { key: "aesthetics", label: "Aesthetics", vocab: AESTHETICS },
-] as const;
-
-type TagKey = (typeof TAG_FILTERS)[number]["key"] | "setFeatures";
 
 type Draft = {
   tags: Record<TagKey, string[]>;
@@ -29,7 +25,6 @@ type Draft = {
   hasSets: boolean;
 };
 
-const TAG_KEYS: TagKey[] = [...TAG_FILTERS.map((filter) => filter.key), "setFeatures"];
 const DATE_PARAMS = ["date", "selectedDate", "startDate", "endDate"];
 const RETIRED_PARAMS = ["venueTypes"];
 const RESET_PARAMS = [...TAG_KEYS, ...DATE_PARAMS, ...RETIRED_PARAMS, "hasSets"];
@@ -59,12 +54,6 @@ const FilterModalContent = ({ city }: Props) => {
     if (!isOpen) return;
     setDraft({ tags: appliedTags, date: active.date, hasSets: active.hasSets });
   }, [isOpen, appliedTags, active.date, active.hasSets]);
-
-  const activeFilterCount = [
-    ...TAG_KEYS.map((key) => appliedTags[key].length > 0),
-    Boolean(active.date),
-    active.hasSets,
-  ].filter(Boolean).length;
 
   const urlSearchParams = useMemo(() => {
     const next = new URLSearchParams(params ? Array.from(params.entries()) : []);
@@ -136,21 +125,7 @@ const FilterModalContent = ({ city }: Props) => {
 
   return (
     <div className="shrink-0">
-      <Button
-        label="Filters"
-        icon={FiSliders}
-        variant="ghost"
-        size="sm"
-        fit
-        onClick={() => setIsOpen(true)}
-        className="bg-muted border border-border hover:bg-muted/80 h-11 sm:h-9 px-3 gap-1.5 font-medium"
-      >
-        {activeFilterCount > 0 && (
-          <span className="ml-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-foreground text-background text-[10px] font-bold leading-none">
-            {activeFilterCount}
-          </span>
-        )}
-      </Button>
+      <FiltersButton className="hidden md:flex" />
 
       <Modal
         isOpen={isOpen}
@@ -177,7 +152,7 @@ const FilterModal = ({ city }: Props) => {
           variant="ghost"
           size="sm"
           fit
-          className="bg-muted border border-border opacity-50 h-11 sm:h-9 px-3 gap-1.5 font-medium"
+          className="hidden bg-muted border border-border opacity-50 h-11 sm:h-9 px-3 gap-1.5 font-medium md:flex"
           disabled
         />
       </div>

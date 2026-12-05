@@ -6,7 +6,7 @@ import { FiArrowUp } from "react-icons/fi";
 import { floatingButton } from "@/components/ui/floatingButton";
 import { cn } from "@/lib/utils";
 
-export default function ScrollToTop() {
+export default function ScrollToTop({ className }: { className?: string }) {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function ScrollToTop() {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Scroll to top"
-      className={cn(floatingButton(), "transition-[color,background-color,border-color,opacity,visibility] duration-150", !isVisible && "invisible opacity-0")}
+      className={cn(floatingButton(), "transition-[color,background-color,border-color,opacity,visibility] duration-150", !isVisible && "invisible opacity-0", className)}
     >
       <FiArrowUp aria-hidden="true" className="size-5" />
     </button>

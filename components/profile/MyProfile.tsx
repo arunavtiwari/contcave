@@ -25,6 +25,7 @@ import OwnerEnableModal from "@/components/modals/OwnerEnableModal";
 import VerificationModal from "@/components/modals/VerificationModal";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
+import { DetailRow, EmptyValue } from "@/components/ui/DetailList";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import LoadingOverlay from "@/components/ui/LoadingOverlay";
@@ -204,7 +205,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                             className="relative h-24 bg-center bg-no-repeat bg-cover"
                             style={{ backgroundImage: "url('/images/banner.svg')" }}
                         >
-                            <div className="absolute -bottom-12 left-8">
+                            <div className="absolute -bottom-12 left-4 sm:left-8">
                                 <div className="relative">
                                     <div className="w-24 h-24 rounded-full border-4 border-background overflow-hidden bg-background">
                                         {editMode ? (
@@ -288,7 +289,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                         )}
                                     </AnimatePresence>
                                     <Button
-                                        label={editMode ? (isSubmitting ? 'Saving...' : 'Save Changes') : 'Edit Profile'}
+                                        label={editMode ? (isSubmitting ? 'Saving…' : 'Save changes') : 'Edit profile'}
                                         onClick={() => editMode ? handleSubmit(onSubmit)() : setEditMode(true)}
                                         variant="ghost"
                                         outline
@@ -335,16 +336,12 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                         </div>
                     </div>
 
-                    <div className="bg-background rounded-2xl border border-border p-8">
+                    <div className="bg-background rounded-2xl border border-border p-4 sm:p-8">
                         <Heading title="Personal details" variant="h5" className="mb-6" />
 
                         <div className="space-y-6">
 
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <FaUser size={18} className="text-muted-foreground/60" />
-                                    <span className="font-medium text-muted-foreground text-sm">Title</span>
-                                </div>
+                            <DetailRow label="Title" icon={FaUser}>
                                 <AnimatePresence mode="wait">
                                     {editMode ? (
                                         <motion.div
@@ -372,25 +369,17 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                             exit={{ opacity: 0, x: -10 }}
                                             transition={{ duration: 0.2 }}
                                         >
-                                            <span className="text-foreground font-medium text-sm">{userData.title || "Not specified"}</span>
+                                            {userData.title || <EmptyValue />}
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
-                            </div>
+                            </DetailRow>
 
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <FaEnvelope size={18} className="text-muted-foreground/60" />
-                                    <span className="font-medium text-muted-foreground text-sm">Email</span>
-                                </div>
-                                <span className="text-foreground font-medium text-sm">{userData.email}</span>
-                            </div>
+                            <DetailRow label="Email" icon={FaEnvelope}>
+                                {userData.email}
+                            </DetailRow>
 
-                            <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-3">
-                                    <FaPhone size={18} className="text-muted-foreground/60" />
-                                    <span className="font-medium text-muted-foreground text-sm">Phone</span>
-                                </div>
+                            <DetailRow label="Phone" icon={FaPhone}>
                                 <div
                                     className={`flex items-center justify-end rounded-xl transition-all ${editMode ? 'pl-3 border border-border bg-background' : ''
                                         }`}
@@ -429,20 +418,16 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                                 exit={{ opacity: 0, x: -10 }}
                                                 transition={{ duration: 0.2 }}
                                             >
-                                                <span className="text-foreground font-medium whitespace-nowrap text-sm">
+                                                <span className="whitespace-nowrap">
                                                     {userData.phone || 'Not added'}
                                                 </span>
                                             </motion.div>
                                         )}
                                     </AnimatePresence>
                                 </div>
-                            </div>
+                            </DetailRow>
 
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <FaMapMarkerAlt size={18} className="text-muted-foreground/60" />
-                                    <span className="font-medium text-muted-foreground text-sm">City</span>
-                                </div>
+                            <DetailRow label="City" icon={FaMapMarkerAlt}>
                                 <AnimatePresence mode="wait">
                                     {editMode ? (
                                         <motion.div
@@ -467,17 +452,13 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                             exit={{ opacity: 0, x: -10 }}
                                             transition={{ duration: 0.2 }}
                                         >
-                                            <span className="text-foreground font-medium text-sm">{userData.location || "Not specified"}</span>
+                                            {userData.location || <EmptyValue />}
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
-                            </div>
+                            </DetailRow>
 
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-3">
-                                    <FaGlobe size={18} className="text-muted-foreground/60" />
-                                    <span className="font-medium text-muted-foreground text-sm">Languages</span>
-                                </div>
+                            <DetailRow label="Languages" icon={FaGlobe} className="items-start">
                                 <AnimatePresence mode="wait">
                                     {editMode ? (
                                         <motion.div
@@ -510,7 +491,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                             animate={{ opacity: 1, x: 0 }}
                                             exit={{ opacity: 0, x: -10 }}
                                             transition={{ duration: 0.2 }}
-                                            className="flex flex-wrap gap-2"
+                                            className="flex flex-wrap justify-end gap-2"
                                         >
                                             {(userData.languages || []).length > 0 ? (
                                                 (userData.languages || []).map((language) => (
@@ -521,12 +502,12 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                                     />
                                                 ))
                                             ) : (
-                                                <span className="text-muted-foreground/60">No languages specified</span>
+                                                <EmptyValue />
                                             )}
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
-                            </div>
+                            </DetailRow>
                         </div>
                     </div>
                 </div>

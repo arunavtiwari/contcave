@@ -16,6 +16,7 @@ import LoginModal from "@/components/modals/LoginModal";
 import OwnerRegisterModal from "@/components/modals/OwnerRegisterModal";
 import RegisterModal from "@/components/modals/RegisterModal";
 import RentModal from "@/components/modals/RentModal";
+import MobileTabBar from "@/components/navbar/MobileTabBar";
 import NavbarWrapper from "@/components/navbar/NavbarWrapper";
 import GlobalProviders from "@/components/providers/GlobalProviders";
 import SpotlightSearch from "@/components/search/SpotlightSearch";
@@ -80,6 +81,7 @@ export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
     maximumScale: 1,
+    viewportFit: "cover",
     themeColor: "#111827",
 };
 
@@ -189,6 +191,7 @@ j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefo
                         <CookieConsent />
                     </ClientOnly>
                     {children}
+                    <MobileTabBar currentUser={currentUser} />
                 </GlobalProviders>
             </body>
         </html>

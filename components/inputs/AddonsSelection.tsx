@@ -179,8 +179,8 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
                             <FiPlus size={32} className="text-muted-foreground" />
                         </div>
                         <div className="text-center">
-                            <p className="text-sm font-bold">No Addons Available</p>
-                            <p className="text-xs text-muted-foreground">Start by creating your own custom addons</p>
+                            <p className="text-sm font-bold">No add-ons available</p>
+                            <p className="text-xs text-muted-foreground">Start by creating your own custom add-ons</p>
                         </div>
                         <Button rounded fit onClick={handleCreateCustomAddon} label="Create custom add-on" className="mt-2" />
                     </div>

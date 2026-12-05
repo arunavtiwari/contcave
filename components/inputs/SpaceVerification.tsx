@@ -108,7 +108,7 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
 
                     <div className="flex flex-col gap-4">
                         <div>
-                            <h4 className="font-medium text-foreground mb-2">Required Documents</h4>
+                            <h4 className="font-medium text-foreground mb-2">Required documents</h4>
                             <p className="text-sm text-muted-foreground leading-relaxed">
                                 To verify your ownership or authority to rent this space, please upload
                                 <span className="font-medium text-foreground"> at least one </span>

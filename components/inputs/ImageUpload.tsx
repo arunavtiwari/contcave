@@ -136,7 +136,7 @@ function ImageUpload({
                 </div>
                 <div className="flex flex-col">
                   <span className="font-semibold text-sm text-foreground">
-                    {uploadLabel || "Upload Image"}
+                    {uploadLabel || "Upload image"}
                   </span>
                   <span className="text-xs text-muted-foreground mt-1">
                     Drag & drop or click to browse

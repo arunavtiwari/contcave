@@ -90,7 +90,7 @@ export default function Switch({
             >
                 <Radix.Thumb className={thumb({ size })}>
                     {styleVariant === "bolt" && checked && (
-                        <FaBolt aria-hidden="true" className={cn("text-warning", size === "sm" ? "size-2.5" : "size-3.5")} />
+                        <FaBolt aria-hidden="true" className={cn("text-warning-text", size === "sm" ? "size-2.5" : "size-3.5")} />
                     )}
                 </Radix.Thumb>
             </Radix.Root>

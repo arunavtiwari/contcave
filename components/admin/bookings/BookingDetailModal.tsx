@@ -340,7 +340,7 @@ export default function BookingDetailModal({
                   <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2">Voucher #</th>
-                      <th className="px-3 py-2">Document Type</th>
+                      <th className="px-3 py-2">Document type</th>
                       <th className="px-3 py-2 text-right">Amount</th>
                       <th className="px-3 py-2 text-center">Status</th>
                       <th className="px-3 py-2">Issued</th>

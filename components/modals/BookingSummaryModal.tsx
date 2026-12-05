@@ -216,7 +216,7 @@ export default function BookingSummaryModal({
       )}
       <div className="space-y-3 text-muted-foreground">
         <div className="flex justify-between text-sm">
-          <p>Booking Fee</p>
+          <p>Booking fee</p>
           <p>{formatINR(bookingFee)}</p>
         </div>
         <div className="flex justify-between text-sm">
@@ -224,7 +224,7 @@ export default function BookingSummaryModal({
           <p>{formatINR(addonsSum)}</p>
         </div>
         <div className="flex justify-between text-sm">
-          <p>Platform Fee</p>
+          <p>Platform fee</p>
           <p>{formatINR(platformFee)}</p>
         </div>
         <div className="flex justify-between text-sm">

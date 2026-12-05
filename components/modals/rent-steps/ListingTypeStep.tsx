@@ -16,14 +16,14 @@ interface ListingTypeStepProps {
 const OPTIONS = [
     {
         value: "STANDARD" as const,
-        label: "Standard Listing",
+        label: "Standard listing",
         badge: "Full onboarding",
         description: "Direct bookings, live availability calendar, full pricing, and a green Verified badge after admin review. Best if you're ready to take bookings right away.",
         features: ["Direct booking with payments", "Verified badge after review", "Full pricing & calendar"],
     },
     {
         value: "CURATED" as const,
-        label: "Curated Listing",
+        label: "Curated listing",
         badge: "Quick publish",
         description: "Get listed faster with minimal info. Brands can discover you and enquire via WhatsApp. No booking system required. You can upgrade to Standard anytime.",
         features: ["WhatsApp enquiry CTA", "No pricing or calendar required", "Amber Curated badge"],

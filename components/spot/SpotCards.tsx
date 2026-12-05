@@ -79,6 +79,7 @@ function StudioPickCard({ pick, onAsk, disabled }: { pick: StudioPick; onAsk: Pr
                 hasSets={studio.hasSets}
                 listingId={studio.id}
                 showListingBadge
+                ratingValue={studio.avgReviewRating}
                 linkTarget="_blank"
                 imageSizes="248px"
             />
@@ -89,8 +90,6 @@ function StudioPickCard({ pick, onAsk, disabled }: { pick: StudioPick; onAsk: Pr
                 carpetArea={studio.carpetArea ?? undefined}
                 maximumPax={studio.maximumPax ?? undefined}
                 lightsIncluded={Boolean(studio.lightsIncluded)}
-                ratingValue={studio.avgReviewRating}
-                showRating
                 linkTarget="_blank"
             />
             <div className="flex flex-1 flex-col gap-2 px-1 pt-2">

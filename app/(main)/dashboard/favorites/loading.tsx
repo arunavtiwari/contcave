@@ -6,7 +6,7 @@ import Heading from "@/components/ui/Heading";
 export default function FavoritesLoading() {
   return (
     <div className="space-y-8">
-      <Heading title="Favorites" subtitle="List of places you favorited!" />
+      <Heading title="Favorites" subtitle="List of places you favorited" />
       <ListingGridSkeleton hideActions />
     </div>
   );

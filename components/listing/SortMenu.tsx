@@ -1,6 +1,7 @@
 "use client";
 
 import { FiChevronDown } from "react-icons/fi";
+import { LuArrowDownUp } from "react-icons/lu";
 
 import Button from "@/components/ui/Button";
 import {
@@ -13,7 +14,6 @@ import {
 import { useBrowseLocation } from "@/hooks/useBrowseLocation";
 import {
     BROWSE_SORT_LABELS,
-    BROWSE_SORT_SHORT_LABELS,
     BROWSE_SORTS,
     DEFAULT_BROWSE_SORT,
     parseBrowseSort,
@@ -28,21 +28,26 @@ export default function SortMenu({ compact = false }: { compact?: boolean }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button
-                    variant="outline"
-                    rounded
-                    fit
-                    className={cn(
-                        "group shrink-0 gap-1.5 hover:bg-background",
-                        compact ? "h-11" : "h-10",
-                        isDefault ? "border-border" : "border-foreground"
-                    )}
-                >
-                    <span className="whitespace-nowrap">
-                        {compact ? BROWSE_SORT_SHORT_LABELS[sort] : `Sort: ${BROWSE_SORT_LABELS[sort]}`}
-                    </span>
-                    <FiChevronDown size={15} aria-hidden="true" className="transition group-data-[state=open]:rotate-180" />
-                </Button>
+                {compact ? (
+                    <Button
+                        variant="outline"
+                        size="md"
+                        rounded
+                        icon={LuArrowDownUp}
+                        aria-label={`Sort: ${BROWSE_SORT_LABELS[sort]}`}
+                        className={cn("shrink-0 hover:bg-background", isDefault ? "border-border" : "border-foreground")}
+                    />
+                ) : (
+                    <Button
+                        variant="outline"
+                        rounded
+                        fit
+                        className={cn("group h-10 shrink-0 gap-1.5 hover:bg-background", isDefault ? "border-border" : "border-foreground")}
+                    >
+                        <span className="whitespace-nowrap">Sort: {BROWSE_SORT_LABELS[sort]}</span>
+                        <FiChevronDown size={15} aria-hidden="true" className="transition group-data-[state=open]:rotate-180" />
+                    </Button>
+                )}
             </DropdownMenuTrigger>
 
             <DropdownMenuContent aria-label="Sort studios" className="w-64">

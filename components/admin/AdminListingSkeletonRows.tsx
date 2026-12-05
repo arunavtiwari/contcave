@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/Table";
 import { cn } from "@/lib/utils";
 
-export const NAME_COLUMN_WIDTH = "w-80";
+export const NAME_COLUMN_WIDTH = "w-56 md:w-80";
 
 const RowActionsSkeleton = () => <Skeleton className="ml-auto size-11 rounded-xl sm:size-9" />;
 
@@ -111,7 +111,7 @@ export function AdminListingsPageSkeleton({ view }: { view: ListingView }) {
     <AdminPageSkeleton
       label="Loading listings"
       stats={{ count: 4, columns: 4 }}
-      toolbar={{ tabs: [2, 4], controls: ["w-full sm:w-72", "w-full sm:w-56", ...(view === "CURATED" ? ["w-full sm:w-36"] : [])] }}
+      toolbar={{ tabs: [2, 4], controls: ["w-full sm:w-72", "w-full sm:w-56", ...(view === "CURATED" ? ["w-36"] : [])] }}
     >
       <Table
         footer={<TablePagination page={1} pageSize={SKELETON_ROWS} total={0} label="listings" className="pointer-events-none opacity-50" />}

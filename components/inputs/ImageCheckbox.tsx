@@ -95,7 +95,7 @@ const ImageCheckbox = ({
     return (
       <div
         className="w-14 h-14 rounded-xl bg-muted shrink-0 border border-border/40 flex flex-col items-center justify-center gap-0.5 text-muted-foreground"
-        aria-label={`${label || "Addon"} image not available`}
+        aria-label={`${label || "Add-on"} image not available`}
       >
         <FiImage size={17} aria-hidden="true" />
         <span className="text-[9px] font-medium leading-none">No image</span>
