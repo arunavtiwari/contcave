@@ -48,7 +48,7 @@ const NOTICE = "rounded-lg max-md:rounded-2xl border p-3 max-md:p-4 text-sm";
 const NOTICE_WARNING = `${NOTICE} border-warning/30 bg-warning/10`;
 const NOTICE_DANGER = `${NOTICE} border-destructive/30 bg-destructive/10`;
 
-const extensionPriceFor =(hourlyRate: number, minutes: number) => Math.max(1, Math.ceil((hourlyRate * minutes) / 60));
+const extensionPriceFor = (hourlyRate: number, minutes: number) => Math.max(1, Math.ceil((hourlyRate * minutes) / 60));
 
 const rejectReasonOptions: SelectOption[] = [
   { value: "Studio unavailable for the selected date/time", label: "Studio unavailable for the selected date/time" },

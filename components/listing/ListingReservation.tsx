@@ -213,6 +213,9 @@ export default function ListingReservation({
 
   const mountedRef = useRef(true);
   const inflight = useRef<AbortController | null>(null);
+  const revealAlert = useCallback((node: HTMLParagraphElement | null) => {
+    node?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, []);
   const sectionId = useId();
 
   const selectedStartLabel = selectedTime?.[0];
@@ -652,7 +655,7 @@ export default function ListingReservation({
           className="hidden font-bold text-base py-4 md:flex"
         />
         {!!err && (
-          <p className="my-4 md:mb-0 text-sm text-danger-text font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
+          <p ref={revealAlert} className="my-4 scroll-mt-24 scroll-mb-28 md:mb-0 text-sm text-danger-text font-medium bg-destructive/5 p-3 rounded-lg border border-destructive/10" role="alert">
             {err}
           </p>
         )}

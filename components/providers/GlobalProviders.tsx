@@ -4,6 +4,7 @@ import React from "react";
 
 import { CategoryProvider } from "./CategoryProvider";
 import { ConsentProvider } from "./ConsentProvider";
+import InAppHistoryTracker from "./InAppHistoryTracker";
 import NextAuthProvider from "./NextAuthProvider";
 
 interface GlobalProvidersProps {
@@ -15,6 +16,7 @@ export default function GlobalProviders({ children }: GlobalProvidersProps) {
         <NextAuthProvider>
             <ConsentProvider>
                 <CategoryProvider>
+                    <InAppHistoryTracker />
                     {children}
                 </CategoryProvider>
             </ConsentProvider>

@@ -73,6 +73,7 @@ export default function PlacesAutocomplete({
 
   useEffect(() => {
     onResolvingChange?.(pending !== null);
+    return () => onResolvingChange?.(false);
   }, [pending, onResolvingChange]);
   const predictionId = useRef(0);
   const lookupId = useRef(0);
