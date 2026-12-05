@@ -7,6 +7,7 @@ import React from "react";
 import { FiArrowRight } from "react-icons/fi";
 
 import { getBlogGradient } from "@/lib/blogGradient";
+import { toSentenceCase } from "@/lib/strings";
 import { cn, formatISTDate } from "@/lib/utils";
 import { BlogCard } from "@/types/blog";
 
@@ -25,7 +26,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
             <Link
                 href={`/blog/${post.id}`}
                 className={cn(
-                    "group flex h-full overflow-hidden rounded-3xl bg-background ring-1 ring-border transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-transparent",
+                    "group flex h-full overflow-hidden rounded-3xl border border-border bg-background transition duration-300 hover:-translate-y-1 hover:border-foreground/20 focus-visible:border-foreground focus-visible:outline-none",
                     featured ? "flex-col md:flex-row" : "flex-col"
                 )}
             >
@@ -46,7 +47,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
                         />
                     )}
                     {featured && (
-                        <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-900 shadow">
+                        <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-bold text-neutral-900">
                             Latest
                         </span>
                     )}
@@ -56,7 +57,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                         {category && (
                             <span className={cn("rounded-full px-2.5 py-1 font-semibold", tagClassName ?? "bg-muted text-foreground")}>
-                                {category}
+                                {toSentenceCase(category)}
                             </span>
                         )}
                         <span className="text-muted-foreground">

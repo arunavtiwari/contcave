@@ -147,7 +147,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
 
     return (
         <div
-            className="relative mb-3 overflow-hidden rounded-2xl aspect-4/3 bg-muted/40 border border-foreground/5"
+            className="relative isolate mb-3 overflow-hidden rounded-2xl aspect-4/3 bg-muted/40 border border-foreground/5"
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             onTouchStart={swipePhotos ? handleTouchStart : undefined}

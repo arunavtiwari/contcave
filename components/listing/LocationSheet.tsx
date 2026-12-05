@@ -32,7 +32,7 @@ export default function LocationSheet() {
             onOpenChange={(open) => !open && closePicker()}
             onOpenAutoFocus={(event) => {
                 event.preventDefault();
-                inputRef.current?.focus();
+                inputRef.current?.focus({ preventScroll: true });
             }}
             className="md:hidden"
             onTouchStart={(event) => {

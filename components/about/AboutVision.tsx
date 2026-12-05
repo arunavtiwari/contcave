@@ -2,6 +2,8 @@
 
 import { motion } from "framer-motion";
 
+import { DetailLabel } from "@/components/ui/DetailList";
+
 
 const MILESTONES = [
     { year: "2024", title: "The spark", body: "Creators couldn't find affordable spaces to shoot." },
@@ -12,7 +14,7 @@ const MILESTONES = [
 const AboutVision = () => (
     <section className="flex flex-col gap-12">
         <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">The roadmap</p>
+            <DetailLabel>The roadmap</DetailLabel>
             <h2 className="text-[clamp(1.8rem,3.5vw,2.5rem)] font-bold tracking-tight">Where we&apos;re headed</h2>
         </div>
 
@@ -35,7 +37,7 @@ const AboutVision = () => (
                     className="relative flex flex-col items-center gap-2 text-center"
                 >
                     <span
-                        className="flex h-14 min-w-14 items-center justify-center rounded-full bg-foreground px-3 text-sm font-bold text-background ring-8 ring-muted"
+                        className="flex h-14 min-w-14 items-center justify-center rounded-full bg-foreground px-3 text-sm font-bold text-background outline-8 outline-muted"
                     >
                         {item.year}
                     </span>

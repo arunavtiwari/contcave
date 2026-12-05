@@ -3,6 +3,8 @@
 import { motion } from "framer-motion";
 import { FiCompass, FiHeart, FiZap } from "react-icons/fi";
 
+import { DetailLabel } from "@/components/ui/DetailList";
+
 
 const POINTS = [
     { icon: FiCompass, title: "Discoverable", body: "Find the right space in minutes, not days." },
@@ -19,7 +21,7 @@ const AboutStory = () => (
             transition={{ duration: 0.6 }}
             className="flex flex-col gap-5"
         >
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Why ContCave</p>
+            <DetailLabel>Why ContCave</DetailLabel>
             <blockquote className="text-balance text-[clamp(1.6rem,3.2vw,2.4rem)] font-bold leading-tight tracking-tight">
                 No creative idea should go unmade because the{" "}
                 <span className="underline decoration-emerald-500 decoration-[3px] underline-offset-[0.15em]">

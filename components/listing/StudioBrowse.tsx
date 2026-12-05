@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import Container from "@/components/layout/Container";
+import BrowseControlBar from "@/components/listing/BrowseControlBar";
 import ListingFeedHeader from "@/components/listing/ListingFeedHeader";
 import PendingFeed from "@/components/listing/PendingFeed";
 import Categories from "@/components/navbar/Categories";
@@ -28,8 +29,9 @@ export default function StudioBrowse({ feed, hero, guide, title, city, initialLo
         <FilterNavigationProvider>
           <BrowseLocationProvider initialLocation={initialLocation} isLoggedIn={isLoggedIn}>
             {hero}
-            <Categories city={city} />
             <FeedSummaryProvider>
+              <BrowseControlBar />
+              <Categories city={city} />
               <ListingFeedHeader title={hero ? null : title} />
               <div id={FEED_ANCHOR} className="scroll-mt-28 pb-24">
                 <PendingFeed>{feed}</PendingFeed>

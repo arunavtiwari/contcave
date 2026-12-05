@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import React from "react";
 
-import LegalLayout, { LegalSection } from "@/components/legal/LegalLayout";
+import LegalLayout, { LegalClause, LegalSection } from "@/components/legal/LegalLayout";
 import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 const DESCRIPTION =
@@ -11,7 +10,29 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: DESCRIPTION,
   alternates: { canonical: "/privacy-policy" },
-  ...socialMetadata({ title: "Privacy Policy", description: DESCRIPTION, path: "/privacy-policy", article: {} }),
+  openGraph: {
+    title: "Privacy Policy",
+    description: DESCRIPTION,
+    url: `${SITE_URL}/privacy-policy`,
+    siteName: BRAND_NAME,
+    type: "article",
+    images: [
+      {
+        url: `${SITE_URL}${OG_IMAGE}`,
+        width: 1200,
+        height: 630,
+        alt: "Privacy Policy",
+      },
+    ],
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy Policy",
+    description: DESCRIPTION,
+    site: "@ContCave",
+    images: [`${SITE_URL}${OG_IMAGE}`],
+  },
   robots: {
     index: true,
     follow: true,
@@ -23,17 +44,11 @@ export const metadata: Metadata = {
   },
 };
 
-const Clause = ({ id, children }: { id?: string; children: React.ReactNode }) => (
-  <p className="text-muted-foreground text-sm leading-relaxed">
-    {id && <span className="font-medium text-foreground">{id}</span>} {children}
-  </p>
-);
-
 const PrivacyPolicy = () => {
   return (
 <LegalLayout
   eyebrow="Privacy"
-  title="Privacy Policy"
+  title="Privacy policy"
   summary="What we collect, why, and how we keep it safe."
   dates={["Last updated 20 October 2025"]}
 >
@@ -46,20 +61,20 @@ const PrivacyPolicy = () => {
             </div>
 
             {/* 1. Information We Collect */}
-            <LegalSection number={1} title="Information We Collect" />
+            <LegalSection number={1} title="Information we collect" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 We collect personal information that you voluntarily provide to us when you register on the platform, express an interest in obtaining information about us or our products and services, when you participate in activities on the platform, or otherwise when you contact us.
-              </Clause>
+              </LegalClause>
             </div>
 
             {/* 2. How We Use Information */}
-            <LegalSection number={2} title="How We Use Your Information" />
+            <LegalSection number={2} title="How we use your information" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 We use personal information collected via our platform for a variety of business purposes:
-              </Clause>
-              <ul className={`${LEGAL_LIST} list-disc`}>
+              </LegalClause>
+              <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
                 <li>To facilitate account creation and logon process.</li>
                 <li>To send administrative information to you.</li>
                 <li>To fulfill and manage your bookings.</li>
@@ -68,51 +83,52 @@ const PrivacyPolicy = () => {
             </div>
 
             {/* 3. Sharing Information */}
-            <LegalSection number={3} title="Sharing Your Information" />
+            <LegalSection number={3} title="Sharing your information" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 We only share information with your consent, to comply with laws, to provide you with services, to protect your rights, or to fulfill business obligations.
-              </Clause>
+              </LegalClause>
             </div>
 
             {/* 4. Cookie Policy */}
-            <LegalSection number={4} title="Cookie Policy" />
+            <LegalSection number={4} title="Cookie policy" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 We may use cookies and similar tracking technologies to access or store information. Specific information about how we use such technologies and how you can refuse certain cookies is set out in our Cookie Policy.
-              </Clause>
+              </LegalClause>
             </div>
 
             {/* 5. Data Security */}
-            <LegalSection number={5} title="Data Security" />
+            <LegalSection number={5} title="Data security" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 We aim to protect your personal information through a system of organizational and technical security measures. However, no electronic transmission over the internet or information storage technology can be guaranteed to be 100% secure.
-              </Clause>
+              </LegalClause>
             </div>
 
             {/* 6. Information About Third-Party Studios */}
-            <LegalSection number={6} title="Information About Third-Party Studios" />
+            <LegalSection number={6} title="Information about third-party studios" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 ContCave may collect and publish publicly available information about studios that have not registered with our platform, for the purpose of enabling brand discovery. This information is sourced from public directories, Google Maps, studio websites, and social media profiles.
-              </Clause>
-              <Clause>
+              </LegalClause>
+              <LegalClause>
                 Studio owners who wish to exercise their right to remove or correct their studio&apos;s information may contact us at <strong>info@contcave.com</strong>. We will action such requests within a reasonable timeframe.
-              </Clause>
+              </LegalClause>
             </div>
 
             {/* 7. Contact Us */}
-            <LegalSection number={7} title="Contact Us" />
+            <LegalSection number={7} title="Contact us" />
             <div className="space-y-2">
-              <Clause>
+              <LegalClause>
                 If you have questions or comments about this policy, you may email us at:
-              </Clause>
-              <div className={LEGAL_CARD}>
+              </LegalClause>
+              <div className="bg-muted rounded-lg p-4 text-sm text-foreground space-y-1 border border-border">
                 <p><strong>Email:</strong> <a href="mailto:info@contcave.com" className="text-foreground hover:underline">info@contcave.com</a></p>
               </div>
             </div>
 
+            {/* Footer */}
             <div className="border-t border-border pt-4 mt-6">
               <p className="text-xs text-muted-foreground text-center">
                 Your privacy is important to us. These policies describe how your data is handled.

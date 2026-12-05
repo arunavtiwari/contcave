@@ -3,6 +3,8 @@
 import { motion } from "framer-motion";
 import { IoBusinessOutline, IoHeartOutline, IoPeopleOutline } from "react-icons/io5";
 
+import { DetailLabel } from "@/components/ui/DetailList";
+
 
 const VALUES = [
     { icon: IoBusinessOutline, title: "Space utilisation", body: "No creative space should go to waste." },
@@ -13,7 +15,7 @@ const VALUES = [
 const AboutValues = () => (
     <section className="flex flex-col gap-10">
         <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Our values</p>
+            <DetailLabel>Our values</DetailLabel>
             <h2 className="text-[clamp(1.8rem,3.5vw,2.5rem)] font-bold tracking-tight">What we stand for</h2>
         </div>
         <div className="grid gap-5 md:grid-cols-3">
@@ -26,7 +28,7 @@ const AboutValues = () => (
                         viewport={{ once: true }}
                         transition={{ delay: i * 0.1 }}
                         whileHover={{ y: -6 }}
-                        className="group relative overflow-hidden rounded-3xl bg-muted/60 p-7 ring-1 ring-transparent transition hover:ring-border"
+                        className="group relative overflow-hidden rounded-3xl bg-muted/60 border border-transparent p-7 transition hover:border-border"
                     >
                         <span
                             aria-hidden="true"
