@@ -61,6 +61,7 @@ export default defineConfig({
   globalTeardown: "./tests/e2e/support/global-teardown.ts",
   use: {
     baseURL,
+    timezoneId: "Asia/Kolkata",
     actionTimeout: 30_000,
     navigationTimeout: 60_000,
     screenshot: "only-on-failure",

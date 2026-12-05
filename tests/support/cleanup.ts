@@ -18,6 +18,20 @@ function jsonStrings(value: unknown): string[] {
   return [];
 }
 
+/** Drops the document series of studio GSTINs the run sold under, once no remaining document was issued under them. */
+async function deleteUnusedSellerSeries(gstins: string[]) {
+  for (const gstin of gstins) {
+    const [invoices, vouchers] = await Promise.all([
+      prisma.invoice.count({ where: { sellerGstin: gstin } }),
+      prisma.paymentVoucher.count({ where: { sellerGstin: gstin } }),
+    ]);
+    if (invoices + vouchers > 0) continue;
+    const sellerKey = `GSTIN:${gstin}`;
+    await prisma.documentSequence.deleteMany({ where: { sellerKey } });
+    await prisma.sellerSeriesCode.deleteMany({ where: { sellerKey } });
+  }
+}
+
 export async function cleanupE2ERun(state: RunState) {
   const env = getE2EEnv();
   const runId = state.runId;
@@ -62,9 +76,10 @@ export async function cleanupE2ERun(state: RunState) {
         { listingId: { in: listingIds } },
       ],
     },
-    select: { id: true },
+    select: { id: true, sellerType: true, sellerGstin: true },
   });
   const reservationIds = unique([...state.created.reservation, ...reservations.map((reservation) => reservation.id)]);
+  const studioSellerGstins = unique(reservations.filter((reservation) => reservation.sellerType === "STUDIO").map((reservation) => reservation.sellerGstin));
 
   const transactions = await prisma.transaction.findMany({
     where: {
@@ -123,6 +138,17 @@ export async function cleanupE2ERun(state: RunState) {
     ...vouchers.map((voucher) => voucher.voucherUrl),
   ]);
 
+  const recoveries = await prisma.studioRecovery.findMany({
+    where: { OR: [{ reservationId: { in: reservationIds } }, { ownerId: { in: userIds } }] },
+    select: { id: true },
+  });
+  const recoveryIds = recoveries.map((recovery) => recovery.id);
+  await prisma.recoveryDeduction.deleteMany({ where: { OR: [{ recoveryId: { in: recoveryIds } }, { transactionId: { in: transactionIds } }] } });
+  await prisma.studioRecovery.deleteMany({ where: { id: { in: recoveryIds } } });
+  await prisma.payoutCommissionCredit.deleteMany({ where: { OR: [{ transactionId: { in: transactionIds } }, { invoiceId: { in: invoiceIds } }] } });
+  await prisma.paymentRefund.deleteMany({ where: { OR: [{ reservationId: { in: reservationIds } }, { transactionId: { in: transactionIds } }] } });
+  await prisma.reservationChatMessage.deleteMany({ where: { reservationId: { in: reservationIds } } });
+  await prisma.auditLog.deleteMany({ where: { resourceId: { in: [...reservationIds, ...transactionIds, ...invoiceIds, ...voucherIds] } } });
   await prisma.paymentVoucher.deleteMany({ where: { id: { in: voucherIds } } });
   await prisma.paymentVoucherIdempotencyLock.deleteMany({
     where: {
@@ -136,6 +162,7 @@ export async function cleanupE2ERun(state: RunState) {
   await prisma.invoice.deleteMany({ where: { id: { in: invoiceIds } } });
   await prisma.invoiceIdempotencyLock.deleteMany({ where: { idempotencyKey: { in: invoiceIdempotencyKeys } } });
   await prisma.invoiceSeriesCode.deleteMany({ where: { ownerId: { in: userIds } } });
+  await deleteUnusedSellerSeries(studioSellerGstins);
   await prisma.review.deleteMany({
     where: {
       OR: [
