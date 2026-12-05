@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -22,12 +22,11 @@ export function useCycle(length: number, ms: number, paused = false) {
 
 /** A quiet dot grid with one soft light that drifts slowly, for dark hero sections. */
 export function ColorBackdrop() {
-    const reduceMotion = useReducedMotion();
     return (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <motion.div
                 className="absolute -top-40 left-1/4 size-[36rem] rounded-full bg-white/6 blur-3xl"
-                animate={reduceMotion ? undefined : { x: [0, 80, 0] }}
+                animate={{ x: [0, 80, 0] }}
                 transition={{ duration: 24, repeat: Infinity, ease: "easeInOut" }}
             />
             <div className="absolute inset-0 bg-[radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1px)] bg-size-[24px_24px] mask-[linear-gradient(to_bottom,black,transparent)]" />
@@ -40,7 +39,7 @@ export function LiveBadge({ children, className }: { children: ReactNode; classN
     return (
         <span
             className={cn(
-                "flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-white/80",
+                "flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80",
                 className
             )}
         >
@@ -55,8 +54,7 @@ export function LiveBadge({ children, className }: { children: ReactNode; classN
 
 /** A word that swaps in place on a loop. */
 export function RotatingWord({ words, ms = 2200 }: { words: string[]; ms?: number }) {
-    const reduceMotion = useReducedMotion();
-    const [index] = useCycle(words.length, ms, Boolean(reduceMotion));
+    const [index] = useCycle(words.length, ms);
     return (
         <span className="relative inline-grid align-bottom">
             <AnimatePresence mode="popLayout" initial={false}>

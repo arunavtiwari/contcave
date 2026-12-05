@@ -276,7 +276,7 @@ export default function SpotWidget({ compact = false }: { compact?: boolean }) {
                             onClick={() => {
                                 chat.reset();
                                 setDraft("");
-                                inputRef.current?.focus();
+                                inputRef.current?.focus({ preventScroll: true });
                             }}
                         />
                     )}

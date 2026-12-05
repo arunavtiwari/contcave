@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 
 import { purposeCategories } from "./purposeCategories";
 
+const CATEGORY_ROW = "mt-1 mb-3 w-full flex flex-row items-center justify-between gap-2 border-b border-border md:mt-4 md:mb-6";
 
 type Props = {
   city?: string;
@@ -36,7 +37,7 @@ const CategoriesContent = memo(function CategoriesContent({ city }: Props) {
   );
 
   return (
-    <div className="mt-4 mb-6 w-full flex flex-row items-center justify-between gap-2 border-b border-border">
+    <div className={CATEGORY_ROW}>
       <div className="flex-1 overflow-x-auto hide-scrollbar flex gap-4 items-center">
         {categoryItems}
       </div>
@@ -50,7 +51,7 @@ CategoriesContent.displayName = "CategoriesContent";
 const Categories = memo(function Categories(props: Props) {
   return (
     <Suspense fallback={
-      <div className="mt-4 mb-6 w-full flex flex-row items-center justify-between gap-2 border-b border-border">
+      <div className={CATEGORY_ROW}>
         <div className="flex-1 overflow-x-auto hide-scrollbar flex gap-4 items-center">
           {purposeCategories.map((item) => (
             <div key={item.slug} className="flex flex-col items-center justify-center gap-1 px-3 py-2 border-b-2 border-transparent text-muted-foreground">

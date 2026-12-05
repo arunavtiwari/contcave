@@ -2,11 +2,12 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { FiSearch, FiX } from "react-icons/fi";
 
 import BlogItem from "@/components/blog/BlogItem";
 import ColorHero, { RotatingWord } from "@/components/brand/ColorHero";
 import Container from "@/components/layout/Container";
+import SearchInput from "@/components/ui/SearchInput";
+import { toSentenceCase } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import type { BlogCard } from "@/types/blog";
 
@@ -46,27 +47,18 @@ export default function BlogExplorer({ posts }: { posts: BlogCard[] }) {
                 }
                 subtitle="Guides, costs and checklists for creators, brands and studio owners."
             >
-                <label className="relative flex w-full max-w-lg items-center">
-                    <span className="sr-only">Search articles</span>
-                    <FiSearch aria-hidden="true" className="pointer-events-none absolute left-4 text-neutral-500" />
-                    <input
-                        type="search"
+                <div className="w-full max-w-lg">
+                    <SearchInput
+                        id="blog-search"
+                        aria-label="Search articles"
+                        size="lg"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
+                        onClear={() => setQuery("")}
                         placeholder="Search articles, e.g. GST, podcast, green screen"
-                        className="h-12 w-full rounded-full bg-white pl-11 pr-11 text-sm text-neutral-900 shadow-lg outline-none ring-2 ring-transparent transition placeholder:text-neutral-400 focus:ring-white/40"
+                        className="rounded-full"
                     />
-                    {query && (
-                        <button
-                            type="button"
-                            onClick={() => setQuery("")}
-                            aria-label="Clear search"
-                            className="absolute right-3 flex size-7 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100"
-                        >
-                            <FiX />
-                        </button>
-                    )}
-                </label>
+                </div>
             </ColorHero>
 
             <nav aria-label="Categories" className="sticky top-16 z-30 border-b border-border bg-background/90 backdrop-blur md:top-20">
@@ -87,7 +79,7 @@ export default function BlogExplorer({ posts }: { posts: BlogCard[] }) {
                                                 : "bg-muted text-muted-foreground hover:bg-neutral-200 hover:text-foreground"
                                         )}
                                     >
-                                        {c.name ?? "All"}
+                                        {c.name ? toSentenceCase(c.name) : "All"}
                                         <span className={cn("text-xs tabular-nums", active ? "opacity-80" : "opacity-60")}>{c.count}</span>
                                     </button>
                                 </li>

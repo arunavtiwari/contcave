@@ -10,6 +10,7 @@ import { FiArrowLeft, FiCheck, FiClock, FiLink } from "react-icons/fi";
 import { ColorBackdrop } from "@/components/brand/ColorHero";
 import { useSectionSpy } from "@/components/brand/useSectionSpy";
 import Container from "@/components/layout/Container";
+import { DetailLabel } from "@/components/ui/DetailList";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -111,7 +112,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                                             <span
                                                 key={b.name}
                                                 aria-hidden="true"
-                                                className="flex size-8 items-center justify-center rounded-full bg-white text-xs font-bold text-neutral-950 ring-2 ring-neutral-950"
+                                                className="flex size-8 items-center justify-center rounded-full bg-white text-xs font-bold text-neutral-950 outline-2 outline-neutral-950"
                                             >
                                                 {b.name.charAt(0).toUpperCase()}
                                             </span>
@@ -137,7 +138,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                     initial={{ opacity: 0, y: 24 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.7, delay: 0.15 }}
-                    className="relative z-10 mx-auto -mt-20 aspect-video max-w-5xl overflow-hidden rounded-3xl shadow-2xl ring-1 ring-black/5 md:-mt-32"
+                    className="relative z-10 mx-auto -mt-20 aspect-video max-w-5xl overflow-hidden rounded-3xl border border-border md:-mt-32"
                 >
                     {cover ? (
                         <Image src={cover} alt={title} fill priority sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" />
@@ -174,7 +175,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                         <div className="sticky top-28 flex max-h-[calc(100vh-8rem)] flex-col gap-8 overflow-y-auto pr-2">
                             {sections.length > 1 && (
                                 <nav aria-label="In this article">
-                                    <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">In this article</p>
+                                    <DetailLabel className="mb-3">In this article</DetailLabel>
                                     <ul className="flex flex-col gap-0.5 border-l border-border">
                                         {sections.map((section) => {
                                             const active = activeId === section.id;
@@ -198,7 +199,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                                 </nav>
                             )}
                             <div className="xl:hidden">
-                                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Share</p>
+                                <DetailLabel className="mb-3">Share</DetailLabel>
                                 <ShareButtons title={title} url={shareUrl} />
                             </div>
                         </div>
@@ -214,7 +215,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
 
                     <aside className="hidden xl:block">
                         <div className="sticky top-28 flex flex-col items-start gap-3">
-                            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Share</p>
+                            <DetailLabel>Share</DetailLabel>
                             <ShareButtons title={title} url={shareUrl} vertical />
                         </div>
                     </aside>

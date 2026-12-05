@@ -20,6 +20,7 @@ import Kbd from "@/components/ui/Kbd";
 import Pill from "@/components/ui/Pill";
 import Spinner from "@/components/ui/Spinner";
 import { useAiSearch } from "@/hooks/useAiSearch";
+import useKeyboardInset from "@/hooks/useKeyboardInset";
 import useUIStore from "@/hooks/useUIStore";
 import { trackSearch } from "@/lib/analytics/tracking";
 import { SEARCH_CONFIG } from "@/lib/search/config";
@@ -168,7 +169,7 @@ function SpotlightPanel({ close }: { close: () => void }) {
     const clearRecent = useCallback(() => {
         writeRecent([]);
         setRecent([]);
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
     }, []);
 
     const groups = useMemo<OptionGroup[]>(() => {
@@ -379,6 +380,8 @@ export default function SpotlightSearch() {
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [open]);
 
+    useKeyboardInset(isOpen);
+
     useEffect(() => {
         if (pathRef.current === pathname) return;
         pathRef.current = pathname;
@@ -393,7 +396,7 @@ export default function SpotlightSearch() {
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
-            className="inset-0 h-dvh w-full translate-x-0 translate-y-0 sm:p-6 data-[state=closed]:animate-none data-[state=open]:animate-none"
+            className="inset-x-0 top-(--vv-top,0px) bottom-(--vv-bottom,0px) w-full translate-x-0 translate-y-0 sm:p-6 data-[state=closed]:animate-none data-[state=open]:animate-none"
         >
             <SpotlightPanel close={close} />
         </Dialog>

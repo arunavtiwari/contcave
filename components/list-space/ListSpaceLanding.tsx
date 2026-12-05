@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import type { IconType } from "react-icons";
 import {
@@ -24,6 +24,7 @@ import { ColorBackdrop, GradientBand, LiveBadge, RotatingWord, useCycle } from "
 import BrandStrip from "@/components/landing/BrandStrip";
 import ListSpaceButton from "@/components/landing/ListSpaceButton";
 import Container from "@/components/layout/Container";
+import { DetailLabel } from "@/components/ui/DetailList";
 import { STUDIO_OWNER_GUIDE_URL } from "@/lib/studioOwnerGuide";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/user";
@@ -113,8 +114,7 @@ function embedUrl(url: string): string | null {
 }
 
 function Hero({ role }: { role: UserRole | null }) {
-  const reduceMotion = useReducedMotion();
-  const [pingIndex] = useCycle(HERO_PINGS.length, 2600, Boolean(reduceMotion));
+  const [pingIndex] = useCycle(HERO_PINGS.length, 2600);
   const ping = HERO_PINGS[pingIndex];
 
   return (
@@ -157,8 +157,8 @@ function Hero({ role }: { role: UserRole | null }) {
           {/* A booking card with a cycling notification, to show the platform working. */}
           <div aria-hidden="true" className="relative mx-auto w-full max-w-sm">
             <motion.div
-              className="rounded-3xl border border-white/10 bg-white/10 p-5 shadow-2xl backdrop-blur-md"
-              animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+              className="rounded-3xl border border-white/10 bg-white/10 p-5 backdrop-blur-md"
+              animate={{ y: [0, -8, 0] }}
               transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
             >
               <div className="mb-4 flex items-center justify-between">
@@ -172,7 +172,7 @@ function Hero({ role }: { role: UserRole | null }) {
                     <motion.span
                       key={i}
                       className={cn("aspect-square rounded-md", booked ? "bg-white/85" : "bg-white/10")}
-                      initial={reduceMotion ? false : { opacity: 0, scale: 0.6 }}
+                      initial={{ opacity: 0, scale: 0.6 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: 0.3 + i * 0.03 }}
                     />
@@ -189,7 +189,7 @@ function Hero({ role }: { role: UserRole | null }) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -12, scale: 0.96 }}
                   transition={{ duration: 0.35 }}
-                  className="flex items-center gap-3 rounded-2xl bg-white p-3 text-neutral-900 shadow-xl"
+                  className="flex items-center gap-3 rounded-2xl bg-white p-3 text-neutral-900"
                 >
                   <span className={"flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-950 text-white"}>
                     <ping.icon size={16} />
@@ -220,11 +220,11 @@ function VideoTour({ url }: { url?: string }) {
   }
   const embed = embedUrl(url);
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-3xl bg-neutral-950 shadow-lg ring-1 ring-border">
+    <div className="aspect-video w-full overflow-hidden rounded-3xl border border-border bg-neutral-950">
       {embed ? (
         <iframe
           src={embed}
-          title="How listing your studio on ContCave works"
+          aria-label="How listing your studio on ContCave works"
           className="h-full w-full"
           loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -240,9 +240,8 @@ function VideoTour({ url }: { url?: string }) {
 }
 
 function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
-  const reduceMotion = useReducedMotion();
   const [interacted, setInteracted] = useState(false);
-  const [active, setActive] = useCycle(BENEFITS.length, BENEFIT_CYCLE_MS, interacted || Boolean(reduceMotion));
+  const [active, setActive] = useCycle(BENEFITS.length, BENEFIT_CYCLE_MS, interacted);
 
   const pick = (index: number) => {
     setInteracted(true);
@@ -254,7 +253,7 @@ function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
       <Container>
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="flex flex-col gap-5 lg:sticky lg:top-28 lg:self-start">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">2-minute tour</p>
+            <DetailLabel>2-minute tour</DetailLabel>
             <h2 className="text-[clamp(1.8rem,3.5vw,2.5rem)] font-bold leading-tight tracking-tight">
               See ContCave from the host&apos;s side.
             </h2>
@@ -262,7 +261,7 @@ function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
           </div>
 
           <div className="flex flex-col gap-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Why list with us</p>
+            <DetailLabel>Why list with us</DetailLabel>
             <ul className="flex flex-col gap-2.5" onMouseLeave={() => setInteracted(false)}>
               {BENEFITS.map((benefit, i) => {
                 const isActive = i === active;
@@ -291,7 +290,7 @@ function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
                         <span className="flex items-center gap-2 font-semibold text-foreground">
                           {benefit.title}
                           {benefit.comingSoon && (
-                            <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                               Soon
                             </span>
                           )}
@@ -311,7 +310,7 @@ function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
                         </AnimatePresence>
                       </span>
                       {/* Progress to the next benefit while auto-cycling. */}
-                      {isActive && !interacted && !reduceMotion && (
+                      {isActive && !interacted && (
                         <motion.span
                           aria-hidden="true"
                           className={"absolute bottom-0 left-0 h-0.5 bg-foreground/60"}
@@ -356,7 +355,7 @@ function Steps() {
                 viewport={{ once: true, amount: 0.6 }}
                 transition={{ delay: 0.2 + i * 0.3 }}
               >
-                <span className={"flex size-12 items-center justify-center rounded-full bg-foreground text-lg font-bold text-background ring-8 ring-muted"}>
+                <span className={"flex size-12 items-center justify-center rounded-full bg-foreground text-lg font-bold text-background outline-8 outline-muted"}>
                   {i + 1}
                 </span>
                 <p className="font-semibold text-foreground">{step.title}</p>
@@ -378,10 +377,10 @@ function OwnerGuide() {
           href={STUDIO_OWNER_GUIDE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="group grid items-center gap-10 overflow-hidden rounded-3xl bg-muted/60 p-6 ring-1 ring-border transition hover:shadow-lg md:grid-cols-2 md:p-12"
+          className="group grid items-center gap-10 overflow-hidden rounded-3xl border border-border bg-muted/60 p-6 transition hover:border-foreground/20 focus-visible:border-foreground focus-visible:outline-none md:grid-cols-2 md:p-12"
         >
           <div className="flex flex-col gap-4">
-            <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold uppercase tracking-widest text-foreground">
+            <span className="flex w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground">
               <FiBookOpen size={13} aria-hidden="true" /> Studio owner guide
             </span>
             <h2 className="text-[clamp(1.8rem,3.5vw,2.5rem)] font-bold leading-tight tracking-tight text-neutral-900">
@@ -404,7 +403,7 @@ function OwnerGuide() {
           {/* Thumbnail of the Notion guide. */}
           <div aria-hidden="true" className="relative">
             <div className="absolute inset-4 rotate-3 rounded-2xl bg-neutral-200 transition duration-500 group-hover:rotate-6" />
-            <div className="relative -rotate-1 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-black/5 transition duration-500 group-hover:-translate-y-1 group-hover:rotate-0">
+            <div className="relative -rotate-1 overflow-hidden rounded-2xl border border-black/5 bg-white transition duration-500 group-hover:-translate-y-1 group-hover:rotate-0">
               <div className="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-4 py-2.5">
                 <span className="size-2.5 rounded-full bg-neutral-300" />
                 <span className="size-2.5 rounded-full bg-neutral-300" />
@@ -413,7 +412,7 @@ function OwnerGuide() {
               </div>
               <div className="h-16 bg-neutral-100" />
               <div className="flex flex-col gap-3 px-6 pb-6">
-                <span className="-mt-6 flex size-12 items-center justify-center rounded-xl bg-white text-neutral-900 shadow-md ring-1 ring-black/5"><FiBookOpen size={20} /></span>
+                <span className="-mt-6 flex size-12 items-center justify-center rounded-xl border border-black/5 bg-white text-neutral-900"><FiBookOpen size={20} /></span>
                 <p className="text-lg font-bold text-neutral-900">For Studio Owners</p>
                 <ul className="flex flex-col divide-y divide-neutral-100 text-sm text-neutral-700">
                   {GUIDE_TOPICS.map((topic) => (

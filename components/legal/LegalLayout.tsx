@@ -7,6 +7,7 @@ import { FiMail } from "react-icons/fi";
 import ColorHero from "@/components/brand/ColorHero";
 import { useSectionSpy } from "@/components/brand/useSectionSpy";
 import Container from "@/components/layout/Container";
+import { DetailLabel } from "@/components/ui/DetailList";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -73,7 +74,7 @@ export default function LegalLayout({ eyebrow, title, summary, dates, children }
                 <div className="grid gap-12 py-12 lg:grid-cols-[16rem_1fr] lg:py-16">
                     <aside className="hidden lg:block">
                         <nav aria-label="Contents" className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
-                            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Contents</p>
+                            <DetailLabel className="mb-3">Contents</DetailLabel>
                             <ul className="flex flex-col gap-0.5 border-l border-border">
                                 {sections.map((section, i) => {
                                     const active = activeId === section.id;
@@ -128,5 +129,13 @@ export function LegalSection({ number, title }: { number: number; title: string 
             </span>
             {title}
         </h2>
+    );
+}
+
+export function LegalClause({ id, children }: { id?: string; children: ReactNode }) {
+    return (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+            {id && <span className="font-medium text-foreground">{id}</span>} {children}
+        </p>
     );
 }

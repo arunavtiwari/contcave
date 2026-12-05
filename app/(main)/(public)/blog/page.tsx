@@ -11,7 +11,6 @@ import {
   SITE_URL,
   socialMetadata,
 } from "@/lib/seo";
-import { toSentenceCase } from "@/lib/strings";
 import { BlogPost } from "@/types/blog";
 
 export const revalidate = 3600;

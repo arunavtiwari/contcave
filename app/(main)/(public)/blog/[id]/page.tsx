@@ -9,6 +9,7 @@ import BlogItem from "@/components/blog/BlogItem";
 import { GradientBand } from "@/components/brand/ColorHero";
 import Container from "@/components/layout/Container";
 import JsonLd from "@/components/seo/JsonLd";
+import { DetailLabel } from "@/components/ui/DetailList";
 import { getBlogGradient } from "@/lib/blogGradient";
 import { getStudiosForPost } from "@/lib/blogStudios";
 import { getPostData, getSortedPostsData, toBlogCard } from "@/lib/posts";
@@ -227,7 +228,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
               case "image":
                 return (
                   <figure key={block.id} className="flex flex-col gap-2">
-                    <div className="group relative aspect-video w-full overflow-hidden rounded-2xl ring-1 ring-border">
+                    <div className="group relative aspect-video w-full overflow-hidden rounded-2xl border border-border">
                       <Image
                         src={block.src!}
                         alt={block.alt || ""}
@@ -257,7 +258,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
 
           {post.tags?.length ? (
             <div className="mt-6 border-t border-border pt-8">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Related topics</p>
+              <DetailLabel className="mb-4">Related topics</DetailLabel>
               <div className="flex flex-wrap gap-2">
                 {post.tags.map((tag) => (
                   <span key={tag} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
@@ -276,7 +277,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
             <section aria-labelledby="blog-studios-heading" className="flex flex-col gap-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="flex flex-col gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Book a space</p>
+                  <DetailLabel>Book a space</DetailLabel>
                   <h2 id="blog-studios-heading" className="text-[clamp(1.6rem,3vw,2.2rem)] font-bold tracking-tight">
                     Studios for this shoot
                   </h2>
@@ -296,7 +297,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
                   <li key={studio.id}>
                     <Link
                       href={studio.href}
-                      className="group block h-full overflow-hidden rounded-3xl bg-background ring-1 ring-border transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-transparent"
+                      className="group block h-full overflow-hidden rounded-3xl border border-border bg-background transition duration-300 hover:-translate-y-1 hover:border-foreground/20 focus-visible:border-foreground focus-visible:outline-none"
                     >
                       {studio.image ? (
                         <div className="relative aspect-4/3 w-full overflow-hidden">
@@ -325,7 +326,7 @@ export default async function PostPage(props: { params: Promise<RouteParams> }) 
           {related.length ? (
             <section aria-labelledby="blog-related-heading" className="flex flex-col gap-6">
               <div className="flex flex-col gap-2">
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Keep reading</p>
+                <DetailLabel>Keep reading</DetailLabel>
                 <h2 id="blog-related-heading" className="text-[clamp(1.6rem,3vw,2.2rem)] font-bold tracking-tight">
                   More from the journal
                 </h2>

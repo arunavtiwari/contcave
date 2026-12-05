@@ -146,7 +146,7 @@ export async function createListingViaRentModal(page: Page, title: string) {
   await seedCookieConsent(page);
   await gotoApp(page, "/");
   await openUserMenu(page);
-  await page.getByText("List your space").click();
+  await page.getByRole("menuitem", { name: "List your space" }).click();
   await expect(page.getByTestId("rent-modal")).toBeVisible();
   await chooseStandardListingTypeIfPresent(page);
   await waitForRentStep(page, "category");

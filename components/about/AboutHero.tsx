@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { FiArrowRight, FiCamera,FiCoffee, FiFilm, FiHome, FiMic, FiSun } from "react-icons/fi";
 
 import ColorHero, { RotatingWord } from "@/components/brand/ColorHero";
@@ -17,14 +17,13 @@ const SPACES = [
 
 /** Space types drifting in a grid: every corner can be a canvas. */
 function SpaceTiles() {
-    const reduceMotion = useReducedMotion();
     return (
         <div aria-hidden="true" className="mx-auto grid w-full max-w-sm grid-cols-3 gap-3">
             {SPACES.map((space, i) => (
                 <motion.div
                     key={space.label}
                     initial={{ opacity: 0, scale: 0.8 }}
-                    animate={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: 1, scale: 1, y: [0, i % 2 ? -8 : 8, 0] }}
+                    animate={{ opacity: 1, scale: 1, y: [0, i % 2 ? -8 : 8, 0] }}
                     transition={{
                         opacity: { delay: 0.2 + i * 0.08 },
                         scale: { delay: 0.2 + i * 0.08 },
