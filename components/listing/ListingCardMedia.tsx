@@ -10,7 +10,7 @@ import HeartButton from "@/components/listing/HeartButton";
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
 import MediaButton from "@/components/ui/MediaButton";
 import Pill from "@/components/ui/Pill";
-import { cn } from "@/lib/utils";
+import { cn, formatStatus } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 interface ListingCardMediaProps {
@@ -203,7 +203,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
             {reservationLifecycleStatus && (
                 <div className={`absolute left-3 top-3 z-20 transition-transform ${allowScale ? "group-hover:scale-110" : ""}`}>
                     <Pill
-                        label={reservationLifecycleStatus.replaceAll("_", " ")}
+                        label={formatStatus(reservationLifecycleStatus)}
                         variant={reservationStyle(reservationLifecycleStatus).variant}
                         size="xs"
                         className={cn("bg-background/80 backdrop-blur-md font-semibold text-[11px] px-3 border", reservationStyle(reservationLifecycleStatus).className)}
