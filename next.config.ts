@@ -6,7 +6,7 @@ import { buildCSP, SECURITY_HEADERS } from './lib/http/securityHeaders'
 const nextConfig: NextConfig = {
     serverExternalPackages: ['jsdom', 'isomorphic-dompurify'],
     htmlLimitedBots: HTML_ONLY_CRAWLER_UA_RE,
-    allowedDevOrigins: ['192.168.1.3', 'admin.localhost', '*.localhost'],
+    allowedDevOrigins: ['192.168.1.*', 'admin.localhost', '*.localhost'],
     images: {
         loader: 'custom',
         loaderFile: './lib/cloudflare-image-loader.ts',
