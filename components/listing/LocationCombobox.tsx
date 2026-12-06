@@ -2,7 +2,7 @@
 
 import { Command, CommandInput } from "cmdk";
 import { useEffect, useRef } from "react";
-import { FiCrosshair, FiMapPin, FiX } from "react-icons/fi";
+import { FiMapPin, FiX } from "react-icons/fi";
 import { HiLocationMarker } from "react-icons/hi";
 
 import LocationPickerBody from "@/components/listing/LocationPickerBody";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  * but was a button, and opened a panel containing a second, real input.
  */
 export default function LocationCombobox() {
-    const { location, pickerOpen, openPicker, closePicker, clearLocation, detect, detectState, cancelDetect } =
+    const { location, pickerOpen, openPicker, closePicker, clearLocation, detectState, cancelDetect } =
         useBrowseLocation();
     const picker = useLocationPicker();
     // Below md the phone sheet is the picker; mounting this dropdown as well would put a second
@@ -87,24 +87,14 @@ export default function LocationCombobox() {
                         Cancel
                     </button>
                 ) : location ? (
-                    <>
-                        <button
-                            type="button"
-                            onClick={clearLocation}
-                            aria-label="Clear location"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                        >
-                            <FiX size={17} aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={detect}
-                            aria-label="Use my current location"
-                            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition hover:border-foreground hover:bg-muted"
-                        >
-                            <FiCrosshair size={16} aria-hidden="true" />
-                        </button>
-                    </>
+                    <button
+                        type="button"
+                        onClick={clearLocation}
+                        aria-label="Clear location"
+                        className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                        <FiX size={17} aria-hidden="true" />
+                    </button>
                 ) : null}
             </PopoverAnchor>
 

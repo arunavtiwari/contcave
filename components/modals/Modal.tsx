@@ -80,7 +80,7 @@ function Modal({
         "md:data-[state=open]:animate-menu-in md:data-[state=closed]:animate-menu-out",
         customWidth || "md:w-4/6 md:max-w-2xl lg:w-3/6 xl:w-2/5",
         customHeight,
-        "max-md:max-h-[calc(92dvh-var(--vv-top,0px)-var(--vv-bottom,0px))]"
+        "max-md:w-full max-md:max-w-none max-md:max-h-[calc(92dvh-var(--vv-top,0px)-var(--vv-bottom,0px))]"
       )}
     >
             <div className="relative flex shrink-0 items-center justify-between bg-background p-5">
@@ -105,7 +105,7 @@ function Modal({
             </div>
 
             {(hasSecondary || hasPrimary) && (
-              <div className="flex shrink-0 flex-col items-center justify-end gap-3 border-t border-border/40 bg-muted/10 px-5 py-4 md:flex-row">
+              <div className="flex shrink-0 flex-row items-center justify-end gap-3 border-t border-border/40 bg-muted/10 px-5 py-4">
                 {hasSecondary && (
                   <Button
                     outline
