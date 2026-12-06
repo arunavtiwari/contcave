@@ -214,11 +214,11 @@
 		}
 
 		:root:has([data-mobile-tab-bar]) {
-			--bottom-bar-h: calc(4.75rem + env(safe-area-inset-bottom));
+			--bottom-bar-h: calc(4.25rem + env(safe-area-inset-bottom));
 		}
 
 		:root:has([data-mobile-tab-bar][data-hidden]) {
-			--bottom-bar-shift: 4.75rem;
+			--bottom-bar-shift: 4.25rem;
 		}
 
 		:root:has([data-mobile-action-bar]) {

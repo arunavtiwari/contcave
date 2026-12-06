@@ -54,7 +54,7 @@ function tabsFor(user: SafeUser | null | undefined): Tab[] {
     ];
 }
 
-const TAB = "flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors duration-300";
+const TAB = "flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full text-[11px] transition-colors duration-300";
 
 function scrollToTopIfCurrent(event: MouseEvent<HTMLAnchorElement>, href: string, pathname: string) {
     if (href !== pathname) return;
@@ -82,21 +82,21 @@ export default function MobileTabBar({ currentUser }: { currentUser?: SafeUser |
                 className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-60 mx-auto max-w-md transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-hidden:translate-y-[calc(100%+1.5rem+env(safe-area-inset-bottom))] md:hidden"
             >
                 <LiquidGlass className="relative rounded-full border border-foreground/10">
-                    <ul className="relative flex h-16 items-stretch p-1.5">
+                    <ul className="relative flex h-14 items-stretch p-1">
                         <li
                             aria-hidden="true"
                             className={cn(
-                                "pointer-events-none absolute inset-y-1.5 left-1.5 rounded-full bg-foreground/[0.07] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+                                "pointer-events-none absolute inset-y-1 left-1 rounded-full bg-foreground/10 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
                                 activeIndex < 0 && "opacity-0"
                             )}
-                            style={{ width: `calc((100% - 0.75rem) / ${tabs.length})`, transform: `translateX(${Math.max(activeIndex, 0) * 100}%)` }}
+                            style={{ width: `calc((100% - 0.5rem) / ${tabs.length})`, transform: `translateX(${Math.max(activeIndex, 0) * 100}%)` }}
                         />
                         {tabs.map(({ label, icon: Icon, href }, index) => {
                             const active = index === activeIndex;
-                            const className = cn(TAB, active ? "text-foreground" : "text-foreground/75");
+                            const className = cn(TAB, active ? "font-semibold text-foreground" : "font-medium text-muted-foreground");
                             const content = (
                                 <>
-                                    <Icon size={20} strokeWidth={active ? 2.4 : 1.8} aria-hidden="true" />
+                                    <Icon size={20} strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
                                     {label}
                                 </>
                             );
