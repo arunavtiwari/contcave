@@ -81,7 +81,7 @@ export default function MobileTabBar({ currentUser }: { currentUser?: SafeUser |
                 data-hidden={scrolledAway || undefined}
                 className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-60 mx-auto max-w-md transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-hidden:translate-y-[calc(100%+1.5rem+env(safe-area-inset-bottom))] md:hidden"
             >
-                <LiquidGlass className="relative rounded-full border border-foreground/10">
+                <LiquidGlass className="relative rounded-full border border-foreground/10 [--lg-wash:0.78]">
                     <ul className="relative flex h-14 items-stretch p-1">
                         <li
                             aria-hidden="true"
@@ -93,7 +93,7 @@ export default function MobileTabBar({ currentUser }: { currentUser?: SafeUser |
                         />
                         {tabs.map(({ label, icon: Icon, href }, index) => {
                             const active = index === activeIndex;
-                            const className = cn(TAB, active ? "font-semibold text-foreground" : "font-medium text-muted-foreground");
+                            const className = cn(TAB, active ? "font-semibold text-foreground" : "font-medium text-foreground/75");
                             const content = (
                                 <>
                                     <Icon size={20} strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
