@@ -15,7 +15,6 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 80 | Baby Shower & Celebration Content Studios: What to Book | baby shower photoshoot studio india | studio-guides | creators |
 | 81 | UGC Studio Space: What Brands Should Book for Creator Shoots | ugc studio space for brands india | booking-tips | brands |
 | 82 | Holi & Colour-Safe Studio Shoots: Planning a Festival Content Day | holi photoshoot studio india | booking-tips | creators, brands |
 | 83 | Studio Membership & Subscription Plans: Should Hosts Offer Them | studio membership plan for creators india | host-guides | hosts |
@@ -120,3 +119,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-02 | 77 | accessible-studio-for-creators-india |
 | 2026-12-04 | 78 | content-house-for-creators-india |
 | 2026-12-07 | 79 | real-estate-shoot-studio-india |
+| 2026-12-09 | 80 | baby-shower-photoshoot-studio-india |
