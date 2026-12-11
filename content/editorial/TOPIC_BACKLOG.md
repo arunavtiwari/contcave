@@ -15,11 +15,18 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 81 | UGC Studio Space: What Brands Should Book for Creator Shoots | ugc studio space for brands india | booking-tips | brands |
 | 82 | Holi & Colour-Safe Studio Shoots: Planning a Festival Content Day | holi photoshoot studio india | booking-tips | creators, brands |
 | 83 | Studio Membership & Subscription Plans: Should Hosts Offer Them | studio membership plan for creators india | host-guides | hosts |
 | 84 | AI Avatar & Virtual Influencer Content: Do You Still Need a Studio | ai avatar content studio india | creator-economy | creators |
 | 85 | Audition Tape & Self-Tape Studios for Actors and OTT Auditions | audition tape studio india | studio-guides | creators |
+| 86 | Live Commerce Studio Setup: Shoppable Livestreams for D2C Brands | live commerce studio setup india | content-creation | brands |
+| 87 | ASMR & Soundproof Content Studios: What Creators Should Check | asmr studio india | studio-guides | creators |
+| 88 | Talking-Head & Thought-Leadership Video Studios for LinkedIn | talking head video studio india | content-creation | brands |
+| 89 | Rooftop & Terrace Studios for Golden-Hour Shoots in Delhi NCR | rooftop studio delhi ncr | studio-guides | creators, brands |
+| 90 | Republic Day & New Year Content Shoots: Booking a Studio in Peak Season | republic day photoshoot studio booking india | booking-tips | creators, brands |
+| 91 | Fire Safety & Compliance Checklist for Studio Hosts | studio fire safety compliance india | host-guides | hosts |
+| 92 | Always-On Content Retainers: Booking a Studio for Monthly Brand Output | studio retainer for brand content india | booking-tips | brands |
+| 93 | Media Junket & Press Interview Studios for Film and Product Launches | media junket studio delhi ncr | studio-guides | brands |
 
 ## Published
 
@@ -120,3 +127,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-04 | 78 | content-house-for-creators-india |
 | 2026-12-07 | 79 | real-estate-shoot-studio-india |
 | 2026-12-09 | 80 | baby-shower-photoshoot-studio-india |
+| 2026-12-11 | 81 | ugc-studio-space-for-brands-india |
