@@ -1,0 +1,318 @@
+{
+  "id": "multi-camera-podcast-studio-india",
+  "title": "Multi-Camera Podcast Studio in India: Setup Guide for Panels",
+  "categories": [
+    {
+      "id": "studio-guides",
+      "title": "Studio Guides",
+      "breadcrumbs": [
+        {
+          "doc": "home",
+          "label": "Home",
+          "id": "bc-home"
+        },
+        {
+          "doc": "blogs",
+          "label": "Blogs",
+          "id": "bc-blogs"
+        },
+        {
+          "doc": "category",
+          "label": "Studio Guides",
+          "id": "bc-studio-guides"
+        }
+      ],
+      "createdAt": "2026-11-30T00:00:00Z",
+      "updatedAt": "2026-11-30T00:00:00Z"
+    }
+  ],
+  "publishedAt": "2026-11-30T04:00:00Z",
+  "authors": [
+    "ContCave Editorial"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "A multi-camera podcast studio turns a flat two-person chat into something that cuts like a real show. Here's how to plan the setup, book the right room, and avoid the mistakes that waste a shoot day."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "Multi-Camera Podcast Studio in India: Setup Guide for Panels"
+    },
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "If your podcast has grown from a one-on-one chat into a panel with two or three guests, a single webcam angle stops working. A multi-camera podcast studio in India gives every speaker their own close-up and a wide shot that ties the room together, which is the difference between a video that looks like a Zoom call and one that looks like a produced show. Before you book, it helps to know how many cameras an interview or panel actually needs, what a studio should already have wired in, and what the extra cameras typically add to the hourly rate."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "How many cameras does a multi-camera podcast actually need"
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "For a straightforward two-person interview, three camera angles cover almost everything: a close-up on the host, a close-up on the guest, and a wide shot showing both. Editors cut between these to follow whoever is speaking without the flat, static feel of a single lock-off camera."
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "Panels don't scale one-to-one with camera count. Beyond three or four speakers, most working setups give each person a close-up and lean on one or two shared wide shots rather than a dedicated camera per guest — a five-person panel rarely needs five cameras, usually four is plenty if the wide shot is framed well. Treat this as a starting point, not a fixed rule: the right number depends on the room size, how often guests move, and how much the edit will lean on cuts versus a single continuous wide."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "Setting up a two-person interview shoot"
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "For a host-and-guest format, confirm the room has:"
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "Two matched cameras at eye level, angled in slightly rather than shot head-on",
+        "A third wide or two-shot camera that can run the whole time as a safety angle",
+        "A dedicated microphone per speaker, not a single shared mic on the table",
+        "Enough physical distance between host and guest that neither close-up camera creeps into the other's frame"
+      ]
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "A good rule of thumb: book one close-up per speaker plus one wide shot that never stops recording. If the edit falls apart, the wide shot saves the episode."
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "Matched cameras matter more than expensive ones. Two different camera bodies with mismatched color and exposure settings create a jarring cut every time the edit switches angles, so ask the studio whether their multi-camera rigs are matched before you lock in a slot."
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "Scaling up for panel discussions with three or more guests"
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "Panels add two problems a two-person setup doesn't have: framing and audio bleed. With three or four people around a table, a single wide shot can start to feel crowded, and a lapel mic on one guest will often pick up the guest sitting next to them."
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "Before booking a panel shoot, ask the studio specifically about:"
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Whether they can provide one mic per guest, run through a mixer rather than merged into a single channel",
+        "Seating that keeps enough gap between guests for clean individual close-ups",
+        "Whether their switcher or camera rig can genuinely handle the number of speakers you're bringing, not just the number of chairs in the room"
+      ]
+    },
+    {
+      "id": "p-8",
+      "blockType": "paragraph",
+      "content": "A panel with five or six people is a materially bigger production than a two-person interview, so build in extra setup time, and don't assume a room built for interviews can absorb a last-minute panel without warning the host first."
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "What to check in a multi-camera podcast studio before booking"
+    },
+    {
+      "id": "p-9",
+      "blockType": "paragraph",
+      "content": "A room advertised as \"podcast studio\" doesn't automatically mean multi-camera. Before you pay for the slot, confirm:"
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "The exact number of cameras included, and whether any are static phone rigs rather than proper cameras",
+        "Whether a camera operator or technical producer is included, or if you're expected to run the switcher yourself",
+        "Soundproofing — multi-camera panel shoots run long, and street noise or HVAC hum becomes obvious across several angles",
+        "Whether raw multi-camera footage is handed over unedited, or if a basic sync-and-cut is part of the package",
+        "Backdrop and lighting consistency across all camera positions, since mismatched lighting between angles is one of the most common giveaways of a rushed multi-camera edit"
+      ]
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "What this typically costs in India"
+    },
+    {
+      "id": "p-10",
+      "blockType": "paragraph",
+      "content": "Pricing varies a lot by city and studio tier, but as a general pattern, a single-camera podcast room tends to sit at the lower end of a studio's hourly rate card, while a genuine multi-camera setup with three or more angles, individual mics, and a technical hand on the switcher sits noticeably higher — often by a meaningful premium over the base hourly rate rather than a token add-on. Panel-sized rooms with four or more mic channels usually cost more again, since they need more gear and more setup time per booking."
+    },
+    {
+      "id": "p-11",
+      "blockType": "paragraph",
+      "content": "Treat any number you see quoted online as a typical range rather than a fixed figure, and always confirm the final rate with the studio directly — it should include setup and teardown time, not just the hours you're recording."
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "Common mistakes that waste a multi-camera shoot day"
+    },
+    {
+      "id": "list-4",
+      "blockType": "list",
+      "items": [
+        "Booking a two-camera room for a four-person panel and discovering the framing doesn't work on the day",
+        "Assuming a studio's \"multi-cam\" tag means a technician is included when it's actually self-operated",
+        "Skipping a sound check per guest, so one lapel mic bleeds into the next",
+        "Not confirming how footage is delivered — synced multi-camera files take real editing time if the studio hands them over raw",
+        "Underestimating setup time for a panel and arriving with no buffer before guests show up"
+      ]
+    },
+    {
+      "id": "h-8",
+      "blockType": "heading",
+      "content": "FAQs: Multi-camera podcast studios in India"
+    },
+    {
+      "id": "h-9",
+      "blockType": "heading",
+      "content": "How many cameras do I need for a podcast with multiple guests?"
+    },
+    {
+      "id": "p-12",
+      "blockType": "paragraph",
+      "content": "For a two-person interview, three angles (two close-ups plus a wide shot) usually cover it. For panels of three to five guests, most studios lean on one close-up per person plus a shared wide shot rather than a dedicated camera for everyone, so four cameras can often handle a five-person panel if the wide shot is framed well."
+    },
+    {
+      "id": "h-10",
+      "blockType": "heading",
+      "content": "Can one studio room handle a four- or five-person panel shoot?"
+    },
+    {
+      "id": "p-13",
+      "blockType": "paragraph",
+      "content": "Many rooms can, but only if the seating, mic count, and camera rig are actually built for that many people — not just a room with enough chairs. Ask the studio directly whether their panel setup has been used for that group size before, rather than assuming a standard two-person room will stretch to fit."
+    },
+    {
+      "id": "h-11",
+      "blockType": "heading",
+      "content": "Do I need a separate camera operator for a multi-camera podcast?"
+    },
+    {
+      "id": "p-14",
+      "blockType": "paragraph",
+      "content": "Not always. Some studios run a pre-set multi-camera rig that records all angles automatically, which works fine for simple cuts. A live-switched show, or a panel with a lot of movement, usually benefits from having someone operate the switcher in real time so the edit doesn't need to be rebuilt entirely in post."
+    },
+    {
+      "id": "h-12",
+      "blockType": "heading",
+      "content": "What's the difference between a single-camera and multi-camera podcast studio?"
+    },
+    {
+      "id": "p-15",
+      "blockType": "paragraph",
+      "content": "A single-camera room gives you one angle, which is fine for audio-first podcasts with a simple video companion. A multi-camera studio gives you several synchronized angles, individual mics per speaker, and usually a technical setup that supports proper cutaways — better suited for shows built primarily for video and YouTube or Instagram clips."
+    },
+    {
+      "id": "h-13",
+      "blockType": "heading",
+      "content": "How much more does a multi-camera setup cost than a single-camera podcast room?"
+    },
+    {
+      "id": "p-16",
+      "blockType": "paragraph",
+      "content": "Expect a noticeable premium over a basic single-camera hourly rate, since the studio is covering more cameras, more mic channels, and often a technician's time. The exact gap varies by studio and city, so compare a few listings rather than assuming one flat markup applies everywhere."
+    },
+    {
+      "id": "h-14",
+      "blockType": "heading",
+      "content": "Why book with ContCave"
+    },
+    {
+      "id": "p-17",
+      "blockType": "paragraph",
+      "content": "ContCave lists studios across Delhi NCR with clear, upfront hourly pricing, so you can compare single-camera and multi-camera podcast rooms side by side before you commit. Listings show exactly what's included — camera count, mic setup, and whether a technician comes with the room — and booking happens instantly online instead of back-and-forth messaging to confirm basic details. For a panel shoot especially, being able to check the real camera and mic setup in advance saves you from discovering gaps on the day."
+    },
+    {
+      "id": "h-15",
+      "blockType": "heading",
+      "content": "Final takeaways"
+    },
+    {
+      "id": "p-18",
+      "blockType": "paragraph",
+      "content": "A multi-camera podcast setup is worth the extra cost once your show has grown past a single host-and-guest format, but only if the room is genuinely built for the number of people you're bringing. Confirm the camera count, mic channels, and whether a technician is included before you book, not after you arrive."
+    },
+    {
+      "id": "list-5",
+      "blockType": "list",
+      "items": [
+        "Match your camera count to your speaker count: three angles for two people, roughly one close-up per guest plus a shared wide for panels",
+        "Insist on a dedicated mic per speaker, not a shared table mic",
+        "Ask explicitly whether a camera operator or switcher technician is included in the price",
+        "Confirm how footage is delivered — raw multi-camera files versus a basic synced cut",
+        "Build extra setup time into any panel booking with three or more guests"
+      ]
+    }
+  ],
+  "slug": "multi-camera-podcast-studio-india",
+  "meta": {
+    "title": "Multi-Camera Podcast Studio in India: Setup Guide for Panels",
+    "description": "Planning a multi-camera podcast studio shoot in India? Here's how many cameras you need, what to check before booking, and typical pricing on ContCave."
+  },
+  "_status": "published",
+  "createdAt": "2026-11-30T04:00:00Z",
+  "updatedAt": "2026-11-30T04:00:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-cc-edit",
+      "name": "ContCave Editorial"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "multi camera podcast studio india",
+    "multi cam podcast setup india",
+    "podcast studio with multiple cameras",
+    "video podcast studio delhi ncr",
+    "panel podcast studio india",
+    "interview podcast studio setup",
+    "podcast studio for panel discussions",
+    "multi guest podcast recording studio",
+    "podcast camera setup india",
+    "video podcast production studio",
+    "podcast studio gurugram",
+    "podcast studio noida",
+    "podcast studio in delhi",
+    "podcast studio south delhi",
+    "multi camera recording studio india",
+    "panel discussion video studio",
+    "youtube panel show studio india",
+    "video interview studio rental",
+    "podcast studio price india",
+    "podcast studio cost per hour",
+    "book podcast studio near me",
+    "podcast studio for youtubers",
+    "podcast studio for brands",
+    "multi camera setup rental india",
+    "2026 podcast studio guide",
+    "podcast studio for creators",
+    "three camera podcast setup",
+    "video podcast studio for startups",
+    "multi mic podcast studio",
+    "ContCave"
+  ]
+}
