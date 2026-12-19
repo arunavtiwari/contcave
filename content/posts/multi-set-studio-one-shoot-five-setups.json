@@ -1,0 +1,217 @@
+{
+  "id": "multi-set-studio-one-shoot-five-setups",
+  "title": "One Shoot, Five Setups: When a Multi-Set Studio Makes Sense",
+  "categories": [
+    {
+      "id": "studio-guides",
+      "title": "Studio Guides",
+      "breadcrumbs": [],
+      "createdAt": "2026-12-19T04:30:00Z",
+      "updatedAt": "2026-12-19T04:30:00Z"
+    }
+  ],
+  "publishedAt": "2026-12-19T04:30:00Z",
+  "authors": [
+    "Samiksha | ContCave Studio Relations"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "A product shot, a bedroom scene, a reel corner and a campaign video usually mean four locations. A multi-set studio can cover them in one booking, if you plan the day around it."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "Say you are launching a clothing collection. You need clean product shots, a few lifestyle frames in a bedroom, some reels for Instagram, model photos against a proper backdrop and a short campaign video. On paper that is five locations, five bookings and a crew moving across the city with racks of clothes."
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "A multi-set studio puts several of those looks under one roof. Done well, it turns five shoot days into one. Done badly, it is one cramped room with three backdrops. This guide covers how to tell the difference and how to plan the day so you actually get all five setups."
+    },
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "What a multi-set studio is"
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "It is a studio built as several small sets instead of one large empty floor. A typical one might have:"
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "A white or grey seamless backdrop for product and catalogue shots",
+        "A styled living room or bedroom for lifestyle frames",
+        "A coloured or textured wall for fashion and editorial portraits",
+        "A kitchen counter or café corner for food and everyday-use shots",
+        "A quiet corner with a sofa or desk for podcasts and interviews"
+      ]
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "Every studio is different, so read the listing photos and the floor plan, not just the cover image."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "Why it saves more than rent"
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "The obvious saving is fewer bookings. The bigger one is travel. Every location change means packing lights, loading a car, sitting in traffic, unpacking and setting up again. In Delhi NCR that can easily take two hours out of a shoot day. The model's makeup has to hold up through it, and the crew gets paid for it anyway."
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "In one building, the next set is often ten steps away. Your stylist keeps one station, your products stay in one place and the light setup from the last set can often move across with small changes."
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "The saving is not the rent. It is the hours you stop losing between locations."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "Who it suits"
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Fashion labels: a backdrop for catalogue shots and a lived-in room for lifestyle frames, in the same outfits on the same day.",
+        "Beauty brands: a clean background for packshots and a vanity setup for tutorials and get-ready-with-me reels.",
+        "Food brands: a kitchen set for recipes plus a plain table for packaging shots.",
+        "Creators: a different corner for each reel, so a month of content does not look like it was shot in one room.",
+        "Agencies: room to test two or three campaign ideas for a client without booking separate spaces."
+      ]
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "It suits shoots with lots of small looks. It is not the answer if you need one very large set, a vehicle, or a ceiling high enough for a full lighting grid."
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "Check these before you book"
+    },
+    {
+      "id": "p-8",
+      "blockType": "paragraph",
+      "content": "A studio can look great in photos and still not work on the day. Before paying, ask:"
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "Does each set match the look on your mood board, or only roughly?",
+        "Can two sets be used at once, or does one block the light or sound of the other?",
+        "Which lights, stands and backdrops are included on each set, and what costs extra?",
+        "Is there room for your crew, products and wardrobe rack without standing in frame?",
+        "How noisy is the space if you are recording audio?",
+        "Are the hourly rate, overtime and cancellation terms written down?",
+        "Is it free on your date, with buffer time before and after?"
+      ]
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "Plan the day set by set"
+    },
+    {
+      "id": "p-9",
+      "blockType": "paragraph",
+      "content": "Write your shot list by set, not by product. Shoot everything on the white backdrop together, then move to the lifestyle room, then the reel corner. Moving products is quick. Moving lights is slow."
+    },
+    {
+      "id": "list-4",
+      "blockType": "list",
+      "items": [
+        "White backdrop: product and catalogue photos",
+        "Lifestyle set: brand story and in-use shots",
+        "Fashion or textured wall: model portraits and lookbook frames",
+        "Podcast or desk corner: founder interviews and talking-head videos",
+        "Feature wall or styled corner: Instagram reels and short-form video"
+      ]
+    },
+    {
+      "id": "p-10",
+      "blockType": "paragraph",
+      "content": "Start with the setup that needs the most light changes, while the crew is fresh. Leave reels for last; they are quick and forgiving. If you are stuck on the order, our [call sheet and shot list guide](/blog/photoshoot-call-sheet-shot-list) has a template."
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "Finding one without a week of WhatsApp messages"
+    },
+    {
+      "id": "p-11",
+      "blockType": "paragraph",
+      "content": "Most people find studios through Instagram, a friend's recommendation or Google Maps, then message each one for rates and dates. It works, but it is slow, and you end up comparing studios from screenshots."
+    },
+    {
+      "id": "p-12",
+      "blockType": "paragraph",
+      "content": "On ContCave you can filter studios by the kind of shoot, see each space's sets, equipment and hourly rate on one page, check open slots and book directly. If you need more than the space, our team can help match photographers and vendors, plan equipment and schedule the day."
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "The question to ask next time"
+    },
+    {
+      "id": "p-13",
+      "blockType": "paragraph",
+      "content": "Most people plan a shoot by asking which studio to book. A better question is how much you can get out of one booking. With the right space and a shot list grouped by set, a single day can cover your catalogue, your reels and your campaign."
+    },
+    {
+      "id": "p-14",
+      "blockType": "paragraph",
+      "content": "Browse multi-set studios on [ContCave](/home), compare their setups side by side and book the one that fits your shot list."
+    }
+  ],
+  "slug": "multi-set-studio-one-shoot-five-setups",
+  "meta": {
+    "title": "Multi-Set Studios: One Booking, Five Setups, One Shoot Day",
+    "description": "How multi-set studios let brands, photographers and agencies shoot product, lifestyle, fashion and reels content in one booking, and what to check first."
+  },
+  "_status": "published",
+  "createdAt": "2026-12-19T04:30:00Z",
+  "updatedAt": "2026-12-19T04:30:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-samiksha",
+      "name": "Samiksha"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "multi-set studio",
+    "multi-set photography studio india",
+    "studio with multiple setups",
+    "one day multiple looks shoot",
+    "lifestyle set studio",
+    "product and lifestyle shoot same day",
+    "brand campaign shoot planning",
+    "studio for clothing brand shoot",
+    "reels and photoshoot studio",
+    "book a shoot studio",
+    "ContCave"
+  ]
+}

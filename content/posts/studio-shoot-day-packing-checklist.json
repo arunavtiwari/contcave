@@ -1,0 +1,240 @@
+{
+  "id": "studio-shoot-day-packing-checklist",
+  "title": "Studio Shoot Day Packing Checklist: What to Carry, Confirm and Leave at Home",
+  "categories": [
+    {
+      "id": "booking-tips",
+      "title": "Booking Tips",
+      "breadcrumbs": [],
+      "createdAt": "2026-12-19T05:30:00Z",
+      "updatedAt": "2026-12-19T05:30:00Z"
+    }
+  ],
+  "publishedAt": "2026-12-19T05:30:00Z",
+  "authors": [
+    "Himanshi"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "You pay for a studio by the hour, so the forgotten charger costs real money. This is the list we would hand any creator, brand or small crew the night before a shoot."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "Most shoot-day stress has nothing to do with creativity. It is the charger left on the desk, the shoes in the wrong colour, or the prop still sitting on the bed at home. When you pay for a studio by the hour, every one of those costs money."
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "This is the list we would hand a creator, a brand team or a small crew the night before a studio shoot. Pack from it, tick it off, and take a photo of the packed bags so you can check later what made it in."
+    },
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "Why bother with a list"
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "Studios are usually booked by the hour, so twenty minutes spent looking for a cable is twenty minutes you are paying for. A list means your first fifteen minutes go into setting up, not panicking. Make it the night before, not the morning of."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "1. Planning and paperwork"
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "Shot list and script, printed and on your phone",
+        "Reference images or a mood board for the light and framing you want",
+        "Call sheet with arrival times for models, makeup artists and assistants",
+        "Product list with SKU names, so nothing gets shot twice or missed",
+        "Booking confirmation, the studio's address, a contact number and any entry instructions"
+      ]
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "If you have not made a call sheet before, our [call sheet and shot list guide](/blog/photoshoot-call-sheet-shot-list) has a template."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "2. Camera and audio"
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Camera bodies, lenses and a spare battery for each one; batteries run down faster than you expect",
+        "More memory cards than you think you need, formatted before you leave home",
+        "Tripod, phone mount and a clean lens cloth",
+        "A lapel or shotgun mic if you are recording voice, plus headphones to check the audio",
+        "Power bank, extension board and charging cables; check the listing for how many plug points there are"
+      ]
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "3. Wardrobe and styling"
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "Outfits on hangers in a garment bag, plus a small steamer or a lint roller",
+        "Two or three backup options in different colours. A shirt that matches the backdrop disappears on camera.",
+        "Shoes, belts, jewellery and accessories for every look",
+        "Safety pins, fashion tape, a small sewing kit and clips to adjust the fit"
+      ]
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "4. Makeup and grooming"
+    },
+    {
+      "id": "list-4",
+      "blockType": "list",
+      "items": [
+        "Base makeup, powder and blotting sheets for touch-ups between takes",
+        "Comb, hairbrush, hair spray and hair ties",
+        "Wet wipes, tissues and a small mirror",
+        "Lip balm, and a water bottle with a straw so lipstick survives"
+      ]
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "5. Props and quick fixes"
+    },
+    {
+      "id": "list-5",
+      "blockType": "list",
+      "items": [
+        "Props packed in a labelled box",
+        "Reflectors or small flags, if the studio does not provide them",
+        "Tape, scissors, clamps and cable ties",
+        "Cleaning wipes for products, glass and anything shiny that shows fingerprints"
+      ]
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "Message the studio the day before"
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "Listings say what is included, but a short message the day before saves you carrying things you do not need. Ask:"
+    },
+    {
+      "id": "list-6",
+      "blockType": "list",
+      "items": [
+        "Which lights, stands and backdrops are included? So you do not rent or carry duplicates.",
+        "Is there a changing room and a mirror? It decides how much wardrobe space you need.",
+        "Is there parking or loading access? It matters when you are moving props and equipment.",
+        "Are there entry and exit rules? Some buildings restrict timings or deliveries.",
+        "Is there Wi-Fi for tethering or uploads? Useful when a client wants to approve shots on the spot."
+      ]
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "Five minutes of messages the day before can save an hour on the day."
+    },
+    {
+      "id": "h-8",
+      "blockType": "heading",
+      "content": "Things people forget"
+    },
+    {
+      "id": "list-7",
+      "blockType": "list",
+      "items": [
+        "Water, light snacks and an electrolyte sachet for long days",
+        "A small first-aid kit and a pain reliever",
+        "A phone charger that is separate from the camera chargers",
+        "Some cash for small costs, such as parking or tea for the crew"
+      ]
+    },
+    {
+      "id": "h-9",
+      "blockType": "heading",
+      "content": "What to leave at home"
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "Heavy equipment the studio already provides, outfits you have not tried on yet, and anything fragile you cannot afford to scratch. Fewer, better-chosen things mean less time unpacking and more time shooting."
+    },
+    {
+      "id": "h-10",
+      "blockType": "heading",
+      "content": "A simple shoot-day timeline"
+    },
+    {
+      "id": "list-8",
+      "blockType": "list",
+      "items": [
+        "The night before: pack, charge batteries, format cards and confirm call times.",
+        "Arrive 10 to 15 minutes early: unload, walk through the space and set up the first look.",
+        "First 20 minutes: test the light, check audio and shoot a few trial frames.",
+        "Main shoot: follow the shot list and back up cards during breaks.",
+        "Last 15 minutes: pack up, check the floor for anything left behind and collect your gear."
+      ]
+    },
+    {
+      "id": "h-11",
+      "blockType": "heading",
+      "content": "Ready to book?"
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "Browse verified studios on [ContCave](/home), check each listing for the equipment included and the house rules, and book the slot that fits your shoot. Then save this checklist somewhere you will see it the night before. For booking-side questions, our [studio booking checklist](/blog/studio-booking-checklist) covers what to sort out before you pay."
+    }
+  ],
+  "slug": "studio-shoot-day-packing-checklist",
+  "meta": {
+    "title": "Studio Shoot Day Packing Checklist: What to Carry and Confirm",
+    "description": "A studio shoot day packing checklist for creators and brands: camera kit, wardrobe, makeup and props to carry, what to confirm with the studio, and a timeline."
+  },
+  "_status": "published",
+  "createdAt": "2026-12-19T05:30:00Z",
+  "updatedAt": "2026-12-19T05:30:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-himanshi",
+      "name": "Himanshi"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "shoot day checklist",
+    "photoshoot packing list",
+    "studio shoot checklist",
+    "what to bring to a photoshoot",
+    "video shoot kit list",
+    "content creator shoot prep",
+    "studio rental tips",
+    "shoot day timeline",
+    "brand shoot preparation",
+    "hourly studio booking tips",
+    "ContCave"
+  ]
+}
