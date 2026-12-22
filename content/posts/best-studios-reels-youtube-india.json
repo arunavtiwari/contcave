@@ -4,7 +4,7 @@
     "categories": [
       {
         "id": "studio-guides",
-        "title": "Studio Rental & Production Guides",
+        "title": "Studio Guides",
         "breadcrumbs": [
           { "doc": "home", "label": "Home", "id": "home" },
           { "doc": "blog", "label": "Blog", "id": "blog" },

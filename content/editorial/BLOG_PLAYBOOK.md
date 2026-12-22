@@ -83,8 +83,8 @@ Block `id`s must be unique within the post (`h-intro`, `p-intro`, `list-x`, …)
 
 ## Content structure (every post)
 
-1. **H1 heading block** — same as the title.
-2. **Intro paragraph** — state the reader's problem and what the post delivers,
+1. **No title block** — the page already shows the title as its H1.
+2. **Intro paragraph** — the first block: state the reader's problem and what the post delivers,
    with the primary keyword in the first 100 words.
 3. **4–7 H2 sections** — each a `heading` block followed by paragraphs/lists.
    Use secondary keywords naturally in H2s. Prefer concrete, India-specific

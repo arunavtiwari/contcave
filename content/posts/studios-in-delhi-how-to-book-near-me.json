@@ -4,11 +4,11 @@
   "categories": [
     {
       "id": "studio-guides",
-      "title": "Studio Rental & Production Guides",
+      "title": "Studio Guides",
       "breadcrumbs": [
         { "doc": "home", "label": "Home", "id": "bc-home" },
         { "doc": "blogs", "label": "Blogs", "id": "bc-blogs" },
-        { "doc": "category", "label": "Studio Rental & Production Guides", "id": "bc-fft" }
+        { "doc": "category", "label": "Studio Guides", "id": "bc-fft" }
       ],
       "createdAt": "2026-02-21T07:30:00Z",
       "updatedAt": "2026-02-21T07:30:00Z"

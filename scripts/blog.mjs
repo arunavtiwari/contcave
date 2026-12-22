@@ -35,7 +35,6 @@ category: <studio-guides | booking-tips | content-creation | creator-economy | h
 date: <optional YYYY-MM-DD; a future date schedules the post (hidden until 9:30 AM IST that day)>
 tags: <20-30 comma-separated, head -> long-tail; the script appends "ContCave">
 ---
-# <H1, same as title>
 <intro paragraph: primary keyword in first 100 words>
 ## <4-7 H2 sections: paragraphs, "- " bullet lists, "> " one quote min>
 ## FAQs: <topic>
@@ -141,7 +140,7 @@ function cmdPublish(draftPath) {
   if (fm.date && !/^\d{4}-\d{2}-\d{2}$/.test(fm.date)) errors.push(`date "${fm.date}" must be YYYY-MM-DD`);
 
   const headings = blocks.filter((b) => b.blockType === "heading");
-  if (headings[0] !== blocks[0]) errors.push("draft body must start with a # H1 heading");
+  if (blocks[0]?.blockType !== "paragraph") errors.push("draft body must start with the intro paragraph; the page already shows the title");
   if (!blocks.some((b) => b.blockType === "quote")) errors.push("add at least one > quote");
   if (!headings.some((b) => /^FAQs?\b/i.test(b.content))) errors.push('missing "FAQs: <topic>" section');
   if (!headings.some((b) => /contcave/i.test(b.content))) errors.push('missing "Why book with ContCave" section');
