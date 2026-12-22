@@ -15,21 +15,21 @@ const PRIVATE_PATHS = [
   "/payments/",
 ];
 
-const NAMED_CRAWLERS = [
+/** Search engines and assistants that answer people and link back. Google-Extended stays, because it also decides whether Gemini can cite us. */
+const ANSWER_CRAWLERS = [
   "Googlebot",
   "Bingbot",
-  "GPTBot",
   "OAI-SearchBot",
   "ChatGPT-User",
-  "ClaudeBot",
   "Claude-User",
   "Claude-SearchBot",
   "PerplexityBot",
   "Perplexity-User",
   "Google-Extended",
-  "Applebot-Extended",
-  "CCBot",
 ];
+
+/** Crawlers that only collect training data, which the content signal below declines. */
+const TRAINING_CRAWLERS = ["GPTBot", "ClaudeBot", "Applebot-Extended", "CCBot"];
 
 const CONTENT_SIGNAL = "Content-Signal: search=yes, ai-input=yes, ai-train=no";
 
@@ -49,7 +49,8 @@ async function publicRobots() {
   ];
   return [
     rules(["*"], [CONTENT_SIGNAL]),
-    rules(NAMED_CRAWLERS, [CONTENT_SIGNAL]),
+    rules(ANSWER_CRAWLERS, [CONTENT_SIGNAL]),
+    [...TRAINING_CRAWLERS.map((agent) => `User-agent: ${agent}`), "Disallow: /"].join("\n"),
     sitemaps.join("\n"),
   ].join("\n\n") + "\n";
 }
