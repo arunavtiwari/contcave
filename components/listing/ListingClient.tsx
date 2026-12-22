@@ -11,6 +11,7 @@ import ListingQuickFacts from "@/components/listing/ListingQuickFacts";
 import ListingReservation from "@/components/listing/ListingReservation";
 import ListingTitle, { useStudioLocation } from "@/components/listing/ListingTitle";
 import StudioActions from "@/components/listing/StudioActions";
+import { useAvailability } from "@/components/listing/useAvailability";
 import PackageSetModal from "@/components/modals/PackageSetModal";
 import { categories } from "@/components/navbar/categoriesData";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
@@ -29,10 +30,12 @@ import {
   minutesToLabel,
 } from "@/lib/booking/dayAvailability";
 import { FLOATING_OBSTACLE_ATTRIBUTE } from "@/lib/layout/floatingActions";
+import { dateFromYmd, toCalendarYmd } from "@/lib/listing/calendarDate";
 import { includedEquipmentSummary, packageEquipmentFor, visibleAccess, visibleEquipment } from "@/lib/listing/equipment";
-import { extraHourRate } from "@/lib/pricing";
+import { type AddonItem,keepUnchangedAddons, normalizeAddons } from "@/lib/listing/selectedAddons";
 import {
   calculateSetPricing,
+  extraHourRate,
   suggestWholeStudioPackage,
   validateSetSelection,
 } from "@/lib/pricing";
@@ -42,15 +45,11 @@ import {
   labelToMinutes,
 } from "@/lib/scheduling";
 import type { BreadcrumbItem } from "@/lib/seo";
+import { MINUTE_MS } from "@/lib/time";
 import { SafeAmenity } from "@/types/amenity";
 import { FullListing } from "@/types/listing";
 import { Package } from "@/types/package";
-import {
-  CalendarBusyEvent,
-  ListingAvailability,
-  PublicDayStatus,
-  PublicReservationSlot,
-} from "@/types/reservation";
+import { ListingAvailability } from "@/types/reservation";
 import { PublicReview } from "@/types/review";
 import {
   buildOperationalTimings,
@@ -65,8 +64,8 @@ type Props = {
   isPreview?: boolean;
   currentUser?: SafeUser | null;
   availability: Promise<ListingAvailability>;
-  reviews?: PublicReview[];
-  amenities?: SafeAmenity[];
+  reviews: PublicReview[];
+  amenities: SafeAmenity[];
   processedDescription?: string | null;
   processedTerms?: string | null;
   descriptionShouldTruncate?: boolean;
@@ -77,73 +76,6 @@ type Props = {
   path: string;
   businessInvoicesBlocked?: boolean;
 };
-
-type AddonItem = { name?: string; price: number; qty: number };
-
-const toCalendarYmd = (date: Date) => {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
-
-const dateFromYmd = (value: string) => {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-};
-
-const toNum = (v: unknown, def = 0) => {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string") {
-    const n = Number(v.replace(/[^\d.+-]/g, ""));
-    return Number.isFinite(n) ? n : def;
-  }
-  return def;
-};
-
-const normalizeAddons = (input: unknown): AddonItem[] => {
-  const base = Array.isArray(input) ? input : input && typeof input === "object" ? (Object.values(input as Record<string, unknown>) as unknown[]) : [];
-  return base
-    .map((a: unknown) => {
-      const item = a as Record<string, unknown>;
-      return {
-        name: typeof item?.name === 'string' ? item.name : undefined,
-        price: Math.max(0, toNum(item?.price, 0)),
-        qty: Math.max(0, toNum(item?.qty, 0))
-      };
-    })
-    .filter((a) => a.price >= 0 && a.qty > 0);
-};
-
-const addonsSig = (arr: AddonItem[]) =>
-  arr.map((a) => `${a.name ?? ""}|${a.price}|${a.qty}`).sort().join(",");
-
-const NO_RESERVATIONS: PublicReservationSlot[] = [];
-const NO_DAY_STATUSES: PublicDayStatus[] = [];
-const NO_CALENDAR_EVENTS: CalendarBusyEvent[] = [];
-const NO_AVAILABILITY: ListingAvailability = {
-  reservations: NO_RESERVATIONS,
-  dayStatuses: NO_DAY_STATUSES,
-  googleCalendarEvents: NO_CALENDAR_EVENTS,
-};
-
-function useAvailability(promise: Promise<ListingAvailability>) {
-  const [availability, setAvailability] = useState<ListingAvailability | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    promise.then(
-      (value) => {
-        if (current) setAvailability(value);
-      },
-      () => {
-        if (current) setAvailability(NO_AVAILABILITY);
-      }
-    );
-    return () => {
-      current = false;
-    };
-  }, [promise]);
-
-  return availability;
-}
 
 const PANEL_TOP_OFFSET = 96;
 
@@ -166,16 +98,13 @@ function ListingClient({
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const panelTop = useStickyTop(panelRef, PANEL_TOP_OFFSET);
-  const availability = useAvailability(availabilityPromise);
-  const reservations = availability?.reservations ?? NO_RESERVATIONS;
-  const dayStatuses = availability?.dayStatuses ?? NO_DAY_STATUSES;
-  const googleCalendarEvents = availability?.googleCalendarEvents ?? NO_CALENDAR_EVENTS;
+  const { reservations, dayStatuses, googleCalendarEvents, isLoading: availabilityLoading } = useAvailability(availabilityPromise);
 
   const isOwnListing = Boolean(currentUser?.id && currentUser.id === listing.userId);
   const detailsViewer = { isOwnerOrAdmin: isOwnListing || currentUser?.role === "ADMIN" };
   const equipment = visibleEquipment(listing, detailsViewer);
   const access = visibleAccess(listing, detailsViewer);
-  const isCuratedListing = listing.listingType === "CURATED";
+  const isCurated = listing.listingType === "CURATED";
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => (initialDate ? dateFromYmd(initialDate) : null));
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<[TimeLabel | null, TimeLabel | null]>(() => initialTimeSlot ?? [null, null]);
   const [selectedAddons, setSelectedAddons] = useState<AddonItem[]>([]);
@@ -184,7 +113,6 @@ function ListingClient({
     setSelectedDate(value);
     setSelectedTimeSlot([null, null]);
   }, []);
-  const [timeDifferenceInHours, setTimeDifferenceInHours] = useState(0);
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
   const includedEquipmentLabel = (() => {
     if (!equipment) return null;
@@ -197,9 +125,6 @@ function ListingClient({
 
   const [selectedSetIds, setSelectedSetIds] = useState<string[]>(initialSelectedSetIds);
   const [isPackageSetModalOpen, setIsPackageSetModalOpen] = useState(false);
-
-  const lastSigRef = useRef("");
-
 
   const defaultSetId = useMemo(() => {
     return listing.sets?.[0]?.id || null;
@@ -214,17 +139,9 @@ function ListingClient({
   useEffect(() => {
     if (!selectedDate || !selectedPackage || !selectedTimeSlot[0]) return;
     const startLabel = selectedTimeSlot[0];
-    const startDate = dateFromLabel(selectedDate, startLabel);
-    const endDate = new Date(startDate);
-    endDate.setHours(endDate.getHours() + selectedPackage.durationHours);
-    const hh = endDate.getHours() % 12 || 12;
-    const mm = endDate.getMinutes().toString().padStart(2, "0");
-    const ampm = endDate.getHours() >= 12 ? "PM" : "AM";
-    const endLabel = `${hh}:${mm} ${ampm}` as TimeLabel;
+    const endLabel = minutesToLabel(labelToMinutes(startLabel) + selectedPackage.durationHours * 60);
     if (selectedTimeSlot[1] !== endLabel) setSelectedTimeSlot([startLabel, endLabel]);
   }, [selectedDate, selectedPackage, selectedTimeSlot]);
-
-
 
   const operationalTimings: ReservationOperationalTimings = useMemo(
     () => buildOperationalTimings(listing),
@@ -270,8 +187,6 @@ function ListingClient({
     return { starts: ranges.map((range) => minutesToClock(range.start) as TimeHM), ends: ranges.map((range) => minutesToClock(range.end) as TimeHM) };
   }, [selectedDay, setRequirement, selectedSetIds]);
 
-  const isCurated = listing.listingType === "CURATED";
-
   const selectedOperationalTimings = useMemo<ReservationOperationalTimings>(() => {
     if (!selectedDay?.hours) return operationalTimings;
     return {
@@ -287,20 +202,16 @@ function ListingClient({
       .map(dateFromYmd);
   }, [dayAvailabilityFor, selectedPackage, setRequirement]);
 
-  useEffect(() => {
+  const timeDifferenceInHours = useMemo(() => {
     const [startLabel, endLabel] = selectedTimeSlot;
-    if (!selectedDate || !startLabel || !endLabel) {
-      setTimeDifferenceInHours(0);
-      return;
-    }
+    if (!selectedDate || !startLabel || !endLabel) return 0;
     const start = dateFromLabel(selectedDate, startLabel);
     let end = dateFromLabel(selectedDate, endLabel);
     // "12:00 AM" as end time means next midnight, not start-of-day
     if (end.getTime() <= start.getTime()) {
       end = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1, end.getHours(), end.getMinutes());
     }
-    const diffHours = (end.getTime() - start.getTime()) / 36e5;
-    setTimeDifferenceInHours(diffHours);
+    return (end.getTime() - start.getTime()) / (60 * MINUTE_MS);
   }, [selectedDate, selectedTimeSlot]);
 
   const category = useMemo(
@@ -409,20 +320,10 @@ function ListingClient({
     setIsPackageSetModalOpen(false);
   }, []);
 
-
-
   const handleAddonChange = useCallback((payload: unknown) => {
     const next = normalizeAddons(payload);
-    const sig = addonsSig(next);
-    if (sig !== lastSigRef.current) {
-      lastSigRef.current = sig;
-      setSelectedAddons(next);
-    }
+    setSelectedAddons((current) => keepUnchangedAddons(current, next));
   }, []);
-  useEffect(() => {
-    const sig = addonsSig(selectedAddons);
-    if (sig !== lastSigRef.current) lastSigRef.current = sig;
-  }, [selectedAddons]);
 
   return (
     <div data-mobile-immersive className="md:pt-10">
@@ -478,18 +379,13 @@ function ListingClient({
                     />
                   </div>
                 }
-                user={listing.user}
                 category={category}
-                description={listing.description}
-                locationValue={listing.locationValue}
-                fullListing={listing as unknown as FullListing}
+                listing={listing}
                 definedAmenities={amenities}
-                initialReviews={reviews}
+                reviews={reviews}
+                isSignedIn={Boolean(currentUser)}
                 onAddonChange={handleAddonChange}
-                services={[]}
                 onPackageSelect={handlePackageSelect}
-
-
                 selectedSetIds={selectedSetIds}
                 onSetToggle={handleSetToggle}
                 wholeStudioSuggestion={wholeStudioSuggestion}
@@ -505,8 +401,8 @@ function ListingClient({
                 descriptionShouldTruncate={descriptionShouldTruncate}
                 equipment={equipment}
                 access={access}
-                equipmentNote={isCuratedListing ? "Indicative details shared by the studio. Confirm with ContCave before your shoot." : null}
-                equipmentDisabled={isPreview || isCuratedListing}
+                equipmentNote={isCurated ? "Indicative details shared by the studio. Confirm with ContCave before your shoot." : null}
+                equipmentDisabled={isPreview || isCurated}
               />
               <div className="mb-10 md:order-last md:col-span-5 lg:col-span-5 xl:col-span-4">
                 <div ref={panelRef} {...{ [FLOATING_OBSTACLE_ATTRIBUTE]: "" }} className="md:sticky" style={{ top: panelTop }}>
@@ -538,7 +434,7 @@ function ListingClient({
                       setSelectTimeSlotsAction={setSelectedTimeSlot}
                       selectedTime={selectedTimeSlot}
                       instantBooking={!!listing.instantBooking}
-                      availabilityLoading={!availability}
+                      availabilityLoading={availabilityLoading}
                       disabledDates={disabledDates}
                       disabledStartTimes={disabledPairsForPicker.starts}
                       disabledEndTimes={disabledPairsForPicker.ends}
@@ -551,14 +447,12 @@ function ListingClient({
                       minBookingHours={Number(listing.minimumBookingHours ?? 0)}
                       selectedPackage={selectedPackage}
                       hasSets={listing.hasSets && (listing.sets?.length ?? 0) >= 1}
-                      sets={listing.sets}
                       additionalSetPricingType={listing.additionalSetPricingType}
                       selectedSetIds={selectedSetIds}
                       pricingResult={pricingResult}
                       selectedPackageId={selectedPackage?.id || null}
                       setSelectionError={setSelectionError}
                       slotError={slotError}
-                      reservations={reservations}
                       disabled={isPreview}
                       contcaveNote={listing.contcaveNote}
                       maximumPax={listing.maximumPax}

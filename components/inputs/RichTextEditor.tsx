@@ -25,7 +25,7 @@ import {
   SELECTION_CHANGE_COMMAND,
   UNDO_COMMAND,
 } from "lexical";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import {
   FaArrowRotateLeft,
   FaArrowRotateRight,
@@ -36,6 +36,7 @@ import {
   FaUnderline
 } from "react-icons/fa6";
 
+import FormField from "@/components/ui/FormField";
 import Tooltip from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 
@@ -234,13 +235,24 @@ function ToolbarPlugin() {
   );
 }
 
-function LoadInitialValue({ value, onInitialized }: { value?: string; onInitialized: () => void }) {
+type LoadInitialValueProps = {
+  value?: string;
+  lastEmitted: RefObject<string | null>;
+  onInitialized: () => void;
+};
+
+function LoadInitialValue({ value, lastEmitted, onInitialized }: LoadInitialValueProps) {
   const [editor] = useLexicalComposerContext();
   const isInitialized = useRef(false);
 
   useEffect(() => {
-    if (!value || isInitialized.current) {
-      if (!value) onInitialized();
+    if (!value) {
+      onInitialized();
+      return;
+    }
+    if (isInitialized.current) return;
+    if (value === lastEmitted.current) {
+      isInitialized.current = true;
       return;
     }
 
@@ -266,12 +278,10 @@ function LoadInitialValue({ value, onInitialized }: { value?: string; onInitiali
       });
       onInitialized();
     });
-  }, [value, editor, onInitialized]);
+  }, [value, editor, lastEmitted, onInitialized]);
 
   return null;
 }
-
-import FormField from "@/components/ui/FormField";
 
 interface Props {
   value?: string;
@@ -302,10 +312,10 @@ export default function RichTextEditor({
 }: Props) {
   const [hasInitialized, setHasInitialized] = useState(false);
   const isHydrating = useRef(Boolean(value));
-  const [_isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
+  const lastEmitted = useRef<string | null>(null);
+  const finishLoading = useCallback(() => {
+    isHydrating.current = false;
+    setHasInitialized(true);
   }, []);
 
   return (
@@ -364,18 +374,13 @@ export default function RichTextEditor({
               if (isHydrating.current) return;
               editorState.read(() => {
                 const html = $generateHtmlFromNodes(editor);
+                lastEmitted.current = html;
                 onChange(html);
               });
             }}
           />
 
-          <LoadInitialValue
-            value={value}
-            onInitialized={() => {
-              isHydrating.current = false;
-              setHasInitialized(true);
-            }}
-          />
+          <LoadInitialValue value={value} lastEmitted={lastEmitted} onInitialized={finishLoading} />
         </div>
       </LexicalComposer>
     </FormField>

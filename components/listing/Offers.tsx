@@ -8,17 +8,11 @@ import Heading from "@/components/ui/Heading";
 import IconList, { ICON_LIST_PREVIEW } from "@/components/ui/IconList";
 import { amenityIcon } from "@/constants/amenities";
 import { tidyLabel, toSentenceCase } from "@/lib/strings";
-
-interface AmenityProp {
-  id: string;
-  name: string;
-  icon?: string | null;
-  createdAt: string;
-}
+import type { SafeAmenity } from "@/types/amenity";
 
 type Props = {
   amenities?: string[];
-  definedAmenities?: AmenityProp[];
+  definedAmenities?: SafeAmenity[];
   customAmenities?: string[];
 };
 

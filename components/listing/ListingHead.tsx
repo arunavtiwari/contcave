@@ -228,6 +228,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
           <div className="absolute top-0 inset-x-0 h-20 px-6 md:px-10 flex items-center justify-between z-50 bg-linear-to-b from-foreground/80 to-transparent">
             <Button
               onClick={() => setIsLightboxOpen(false)}
+              aria-label="Close"
               variant="ghost"
               icon={IoClose}
               fit

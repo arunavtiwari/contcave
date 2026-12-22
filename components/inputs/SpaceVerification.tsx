@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { BsFileEarmarkPdf } from "react-icons/bs";
 import { FiX } from "react-icons/fi";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ export interface VerificationDocument {
     bytes: number;
     format: string;
     resource_type: string;
-    previewUrl?: string;
     public_id?: string;
     version?: number;
     thumbnail?: string;
@@ -44,14 +43,6 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
         });
     }, [onVerification]);
 
-    const isInitialized = React.useRef(false);
-    useEffect(() => {
-        if (!isInitialized.current && initialDocuments.length > 0) {
-            setDocuments(initialDocuments);
-            isInitialized.current = true;
-        }
-    }, [initialDocuments]);
-
     const uploadedDocsRef = React.useRef<HTMLDivElement>(null);
 
     const handleFilesChange = useCallback((files: File[]) => {
@@ -66,7 +57,6 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
             bytes: f.size,
             format: 'pdf',
             resource_type: 'raw',
-            previewUrl: URL.createObjectURL(f),
         }));
 
         const nextDocs = [...documents, ...mapped];
@@ -81,25 +71,11 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
     }, [documents, notifyParent]);
 
     const removeDocument = useCallback((index: number) => {
-        const doc = documents[index];
-        if (doc.previewUrl) {
-            URL.revokeObjectURL(doc.previewUrl);
-        }
         const updatedDocs = documents.filter((_, i) => i !== index);
         setDocuments(updatedDocs);
         notifyParent(updatedDocs);
         toast.info("Document removed");
     }, [documents, notifyParent]);
-
-    useEffect(() => {
-        return () => {
-            documents.forEach((doc) => {
-                if (doc.previewUrl) {
-                    URL.revokeObjectURL(doc.previewUrl);
-                }
-            });
-        };
-    }, [documents]);
 
     return (
         <div className="flex flex-col gap-6">
@@ -180,7 +156,7 @@ const SpaceVerification: React.FC<Props> = ({ onVerification, initialDocuments =
                                 </div>
                                 <button
                                     onClick={() => removeDocument(index)}
-                                    className="ml-2 p-2 text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 rounded-full transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                    className="ml-2 p-2 text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 rounded-full transition-all pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus:opacity-100"
                                     aria-label="Remove document"
                                     type="button"
                                 >

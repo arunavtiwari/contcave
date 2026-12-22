@@ -1,6 +1,5 @@
 "use client";
 
-import { Cashfree, load } from "@cashfreepayments/cashfree-js";
 import {
   useCallback,
   useEffect,
@@ -14,6 +13,8 @@ import { FaBolt } from "react-icons/fa";
 import { updateUser } from "@/app/actions/updateUser";
 import Calendar from "@/components/inputs/Calendar";
 import TimeSlotPicker from "@/components/inputs/TimeSlotPicker";
+import { type BookingCheckoutPayload, type SelectedAddon, startBookingCheckout } from "@/components/listing/bookingCheckout";
+import BookingPriceSummary from "@/components/listing/BookingPriceSummary";
 import BookingSummaryModal, { type GuestCheckoutDetails, type InvoiceRecipient, type ShootDetails } from "@/components/modals/BookingSummaryModal";
 import PhoneModal from "@/components/modals/PhoneModal";
 import Button from "@/components/ui/Button";
@@ -21,7 +22,6 @@ import Heading from "@/components/ui/Heading";
 import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Pill from "@/components/ui/Pill";
 import Skeleton from "@/components/ui/Skeleton";
-import { GST_PERCENT } from "@/constants/gst";
 import useUIStore from "@/hooks/useUIStore";
 import {
   trackAddPaymentInfo,
@@ -31,11 +31,11 @@ import {
   type TrackedStudio,
   trackTimeSelection,
 } from "@/lib/analytics/tracking";
-import { minimumBookingMinutes } from "@/lib/booking/dayAvailability";
+import { BOOKING_HORIZON_DAYS, minimumBookingMinutes } from "@/lib/booking/dayAvailability";
+import { toCalendarYmd } from "@/lib/listing/calendarDate";
 import { normalizePhone } from "@/lib/phone";
 import { addGst } from "@/lib/pricing";
 import { istToDateOnly } from "@/lib/scheduling";
-import { pluralize } from "@/lib/strings";
 import { cn, formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
 import {
@@ -45,28 +45,14 @@ import {
 } from "@/types/scheduling";
 import {
   AdditionalSetPricingType,
-  ListingSet,
   SetPricingResult,
 } from "@/types/set";
-
-interface SafeReservation {
-  startDate: Date | string;
-  startTime: string;
-  endTime: string;
-  setIds?: string[];
-}
-
-const INR = { format: formatINR };
-
-type Addon = { price: number; qty?: number };
 
 type GSTDetails = {
   companyName: string;
   gstin: string;
   billingAddress: string;
 };
-
-type LocalTimes = { start: TimeLabel | null; end: TimeLabel | null };
 
 type Props = {
   listingId: string;
@@ -85,18 +71,16 @@ type Props = {
   disabledEndTimes: readonly TimeHM[];
   operationalTimings: ReservationOperationalTimings;
   instantBooking: boolean;
-  selectedAddons?: Addon[];
+  selectedAddons?: SelectedAddon[];
   currentUserPhone?: string | null;
   currentUserName?: string | null;
   isAuthenticated: boolean;
   businessInvoicesBlocked?: boolean;
   minBookingHours?: number;
-  reservations?: SafeReservation[];
 
   selectedPackage?: Package | null;
 
   hasSets?: boolean;
-  sets?: ListingSet[];
 
   additionalSetPricingType?: AdditionalSetPricingType | null;
 
@@ -113,36 +97,9 @@ type Props = {
   extraHourPrice?: number;
 };
 
-let cashfreePromise: Promise<Cashfree | null> | null = null;
-function getCashfree(mode: "sandbox" | "production") {
-  if (!cashfreePromise) {
-    cashfreePromise = load({ mode });
-  }
-  return cashfreePromise;
-}
-
 const clampRound = (n: number) => Math.max(0, Math.round(n || 0));
 const isValidDate = (d: unknown): d is Date =>
   d instanceof Date && !Number.isNaN(d.getTime());
-
-const parseLabel = (label: string) => {
-  const m = label.match(/^\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i);
-  if (!m) return { hours: 0, minutes: 0 };
-  let h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  const period = m[3].toUpperCase();
-  if (period === "PM" && h < 12) h += 12;
-  if (period === "AM" && h === 12) h = 0;
-  return { hours: h, minutes: min };
-};
-
-const formatLabel = (d: Date): TimeLabel => {
-  let h = d.getHours();
-  const m = d.getMinutes();
-  const ampm = h >= 12 ? "PM" : "AM";
-  h = h % 12 || 12;
-  return `${h}:${String(m).padStart(2, "0")} ${ampm}` as TimeLabel;
-};
 
 export default function ListingReservation({
   listingId,
@@ -188,13 +145,7 @@ export default function ListingReservation({
 }: Props) {
   const uiStore = useUIStore();
 
-  const [localTimes, setLocalTimes] = useState<LocalTimes>({
-    start: selectedTime?.[0] ?? null,
-    end: selectedTime?.[1] ?? null,
-  });
-  const [hasPickedDate, setHasPickedDate] = useState<boolean>(
-    Boolean(selectedDate)
-  );
+  const [startLabel, endLabel] = selectedTime;
   const [isPaying, setIsPaying] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showPhoneModal, setShowPhoneModal] = useState(false);
@@ -218,31 +169,6 @@ export default function ListingReservation({
   }, []);
   const sectionId = useId();
 
-  const selectedStartLabel = selectedTime?.[0];
-  useEffect(() => {
-    if (selectedPackage && selectedStartLabel && selectedDate) {
-      const startLabel = selectedStartLabel;
-      const { hours, minutes } = parseLabel(startLabel!);
-      const startDate = new Date(selectedDate);
-      startDate.setHours(hours, minutes, 0, 0);
-
-      const endDate = new Date(startDate);
-      endDate.setHours(
-        endDate.getHours() + Number(selectedPackage.durationHours || 0)
-      );
-      const endLabel = formatLabel(endDate);
-
-      setLocalTimes({ start: startLabel, end: endLabel });
-    }
-  }, [selectedPackage, selectedStartLabel, selectedDate]);
-
-  const selStart = (selectedTime?.[0] as TimeLabel | null) ?? null;
-  const selEnd = (selectedTime?.[1] as TimeLabel | null) ?? null;
-  useEffect(() => {
-    if (selectedPackage && selStart && selectedDate) return;
-    setLocalTimes({ start: selStart, end: selEnd });
-  }, [selStart, selEnd, selectedPackage, selectedDate]);
-
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -251,11 +177,13 @@ export default function ListingReservation({
     };
   }, []);
 
-  const ltStart = localTimes.start;
-  const ltEnd = localTimes.end;
   useEffect(() => {
-    setSelectTimeSlotsAction([ltStart, ltEnd]);
-  }, [ltStart, ltEnd, setSelectTimeSlotsAction]);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsPaying(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   const safeHours = useMemo(
     () => (Number.isFinite(time) && time > 0 ? time : 0),
@@ -291,27 +219,18 @@ export default function ListingReservation({
 
   const finalTotal = typeof totalPrice === "number" ? clampRound(totalPrice) : totalWithGst;
 
-  const hasValidTime = useMemo(
-    () => Boolean(localTimes.start && localTimes.end),
-    [localTimes.start, localTimes.end]
-  );
-
   const setValidation = useMemo(() => {
     if (!hasSets) return { valid: true };
     return { valid: !setSelectionError, error: setSelectionError };
   }, [hasSets, setSelectionError]);
 
-  const ready = useMemo(
-    () =>
-      !disabled &&
-      !availabilityLoading &&
-      hasPickedDate &&
-      hasValidTime &&
-      !slotError &&
-      !isPaying &&
-      setValidation.valid,
-    [disabled, availabilityLoading, hasPickedDate, hasValidTime, slotError, isPaying, setValidation.valid]
-  );
+  const ready =
+    !disabled &&
+    !availabilityLoading &&
+    Boolean(selectedDate && startLabel && endLabel) &&
+    !slotError &&
+    !isPaying &&
+    setValidation.valid;
 
   const minBookingMinutes = useMemo(
     () => Math.max(
@@ -323,7 +242,7 @@ export default function ListingReservation({
 
   const bookingDateRange = useMemo(() => {
     const min = istToDateOnly(new Date());
-    const max = new Date(min.getFullYear(), min.getMonth(), min.getDate() + 90);
+    const max = new Date(min.getFullYear(), min.getMonth(), min.getDate() + BOOKING_HORIZON_DAYS);
     return { min, max };
   }, []);
 
@@ -331,23 +250,10 @@ export default function ListingReservation({
     (value: TimeLabel | null, field: "start" | "end") => {
       setErr(null);
       if (value && trackingStudio) trackTimeSelection(trackingStudio);
-      if (selectedPackage && field === "start") {
-        setLocalTimes({ start: value, end: null });
-        return;
-      }
-      setLocalTimes((prev) =>
-        field === "start" ? { start: value, end: null } : { ...prev, end: value }
-      );
+      setSelectTimeSlotsAction(field === "start" ? [value, null] : [startLabel, value]);
     },
-    [selectedPackage, trackingStudio]
+    [setSelectTimeSlotsAction, startLabel, trackingStudio]
   );
-
-  const formatLocalYmd = (d: Date) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  };
 
   const ensurePhone = useCallback(() => {
     const n = normalizePhone(customerPhone);
@@ -387,42 +293,13 @@ export default function ListingReservation({
 
   const startPayment = useCallback(
     async (controller: AbortController, billingDetailId: string | null, shootDetails: ShootDetails, recipient: InvoiceRecipient, guest?: GuestCheckoutDetails) => {
-      if (!listingId || !selectedDate || !localTimes.start || !localTimes.end)
-        return;
-      const startDateStr = formatLocalYmd(selectedDate);
+      if (!selectedDate || !startLabel || !endLabel) throw new Error("Choose a date and time first.");
 
-      interface PaymentPayload {
-        listingId: string;
-        startDate: string;
-        startTime: string;
-        endTime: string;
-        totalPrice: number;
-        selectedAddons: Addon[];
-        instantBooking: boolean;
-        billingDetailId?: string | null;
-        pax: number;
-        shootType?: string;
-        customerName?: string;
-        customerPhone?: string;
-        customerEmail?: string;
-        customerStateCode: string;
-        customerAddress?: string;
-        guestBilling?: GuestCheckoutDetails["billing"];
-        setIds?: string[];
-        setPackageId?: string | null;
-        pricingSnapshot?: unknown;
-        selectedPackage?: {
-          title: string;
-          offeredPrice: number;
-          durationHours: number;
-        };
-      }
-
-      const payload: PaymentPayload = {
+      const payload: BookingCheckoutPayload = {
         listingId,
-        startDate: startDateStr,
-        startTime: localTimes.start,
-        endTime: localTimes.end,
+        startDate: toCalendarYmd(selectedDate),
+        startTime: startLabel,
+        endTime: endLabel,
         totalPrice: finalTotal,
         selectedAddons,
         instantBooking: !!instantBooking,
@@ -456,56 +333,13 @@ export default function ListingReservation({
         payload.pricingSnapshot = pricingResult.breakdown;
       }
 
-      const res = await fetch("/api/payments/cashfree/process", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      const j = (await res.json().catch(() => ({}))) as {
-        success?: boolean;
-        data?: { tId?: string; paymentSessionId?: string; mode?: "sandbox" | "production"; guestAccess?: string };
-        message?: string;
-        error?: string;
-      };
-
-      const tId = j?.data?.tId;
-      const sessionId = j?.data?.paymentSessionId;
-      const mode = j?.data?.mode || "sandbox";
-
-      if (!res.ok || !sessionId)
-        throw new Error(j?.error || j?.message || "Failed to create reservation");
-
-      if (process.env.NEXT_PUBLIC_E2E_BYPASS_CASHFREE_CHECKOUT === "true" && tId) {
-        const simulated = await fetch("/api/payments/cashfree/e2e-complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tid: tId }),
-          signal: controller.signal,
-        });
-        const simulatedJson = (await simulated.json().catch(() => ({}))) as { error?: string; message?: string };
-        if (!simulated.ok) {
-          throw new Error(simulatedJson.error || simulatedJson.message || "Failed to simulate payment");
-        }
-        const guestAccess = j?.data?.guestAccess;
-        window.location.assign(
-          `/payments/cashfree/return?tid=${encodeURIComponent(tId)}${guestAccess ? `&g=${encodeURIComponent(guestAccess)}` : ""}`
-        );
-        return;
-      }
-
-      const cf = await getCashfree(mode);
-      if (!cf) throw new Error("Unable to initialize payment gateway");
-      await cf.checkout({
-        paymentSessionId: sessionId,
-        redirectTarget: "_self",
-      });
+      await startBookingCheckout(payload, controller.signal);
     },
     [
       listingId,
       selectedDate,
-      localTimes.start,
-      localTimes.end,
+      startLabel,
+      endLabel,
       finalTotal,
       selectedAddons,
       instantBooking,
@@ -564,13 +398,13 @@ export default function ListingReservation({
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 p-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="whitespace-nowrap text-2xl font-semibold" id={`${sectionId}-title`}>
-            {selectedPackage ? INR.format(Number(selectedPackage.offeredPrice || 0)) : INR.format(price)}
+            {selectedPackage ? formatINR(Number(selectedPackage.offeredPrice || 0)) : formatINR(price)}
             <span className="ml-1 text-base font-normal text-muted-foreground">
               {selectedPackage ? "package" : "/ hour"}
             </span>
           </p>
           {extraHourPrice > 0 && (
-            <p className="text-xs text-muted-foreground">Extra hours {INR.format(extraHourPrice)} / hour</p>
+            <p className="text-xs text-muted-foreground">Extra hours {formatINR(extraHourPrice)} / hour</p>
           )}
         </div>
 
@@ -600,11 +434,9 @@ export default function ListingReservation({
             if (isValidDate(value)) {
               if (trackingStudio) trackDateSelection(trackingStudio);
               setSelectDateAction(value);
-              setHasPickedDate(true);
               setErr(null);
             } else {
               setSelectDateAction(null);
-              setHasPickedDate(false);
             }
           }}
           aria-labelledby={`${sectionId}-date-label`}
@@ -631,8 +463,8 @@ export default function ListingReservation({
       </div>
       <TimeSlotPicker
         onTimeSelect={handleTimeSelect}
-        selectedStart={localTimes.start}
-        selectedEnd={localTimes.end}
+        selectedStart={startLabel}
+        selectedEnd={endLabel}
         disabledStartTimes={disabledStartTimes}
         disabledEndTimes={disabledEndTimes}
         selectedDate={selectedDate ?? null}
@@ -662,71 +494,35 @@ export default function ListingReservation({
       </div>
 
       <hr />
-      <div className="p-4 flex flex-col text-muted-foreground gap-1.5" aria-live="polite">
-        <div className="flex justify-between">
-          {selectedPackage ? (
-            <p>Package: {selectedPackage.title}</p>
-          ) : hasSets && pricingResult ? (
-            <div className="flex-1">
-              <p>Base booking ({pricingResult.breakdown.includedSetName})</p>
-              {pricingResult.breakdown.additionalSets.map((s) => (
-                <p key={s.id} className="text-sm text-muted-foreground">
-                  + {s.name} ({additionalSetPricingType === "HOURLY" ? `${INR.format(s.price)}/hr` : INR.format(s.price)})
-                </p>
-              ))}
-              {pricingResult.breakdown.packageTitle && (
-                <p className="text-sm text-muted-foreground">
-                  + Package: {pricingResult.breakdown.packageTitle}
-                </p>
-              )}
-            </div>
-          ) : (
-            <p>
-              Base booking fee {INR.format(price)} × {pluralize(safeHours, "hr")}
-            </p>
-          )}
-          <p>{INR.format(clampRound(bookingFee))}</p>
-        </div>
-        {includedEquipmentLabel && (
-          <div className="flex justify-between gap-3">
-            <p>Included equipment: {includedEquipmentLabel}</p>
-            <p>{INR.format(0)}</p>
-          </div>
-        )}
-        <div className="flex justify-between">
-          <p>Addons</p>
-          <p>{INR.format(clampRound(addonsSum))}</p>
-        </div>
-        <div className="flex justify-between pb-3">
-          <p>Platform fee</p>
-          <p>{INR.format(clampRound(platformFee || 0))}</p>
-        </div>
-        <div className="flex justify-between pb-3 text-foreground">
-          <p className="font-medium">GST ({GST_PERCENT}%)</p>
-          <p className="font-medium">{INR.format(gstAmount)}</p>
-        </div>
-        <hr />
-        <div className="flex justify-between pt-4 text-foreground">
-          <p className="font-semibold">Total</p>
-          <p className="font-semibold">{INR.format(finalTotal)}</p>
-        </div>
-      </div>
+      <BookingPriceSummary
+        price={price}
+        hours={safeHours}
+        packageTitle={selectedPackage?.title ?? null}
+        setPricing={hasSets ? pricingResult : null}
+        additionalSetPricingType={additionalSetPricingType}
+        includedEquipmentLabel={includedEquipmentLabel}
+        bookingFee={clampRound(bookingFee)}
+        addonsSum={clampRound(addonsSum)}
+        platformFee={clampRound(platformFee)}
+        gstAmount={gstAmount}
+        finalTotal={finalTotal}
+      />
 
       <MobileActionBar className="md:hidden">
         <div className="flex h-20 items-center justify-between gap-4">
           {ready || isPaying ? (
             <div className="min-w-0">
               <p className="text-base font-semibold text-foreground">
-                {INR.format(finalTotal)} <span className="text-sm font-normal text-muted-foreground">total</span>
+                {formatINR(finalTotal)} <span className="text-sm font-normal text-muted-foreground">total</span>
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {selectedDate?.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {localTimes.start} – {localTimes.end}
+                {selectedDate?.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {startLabel} – {endLabel}
               </p>
             </div>
           ) : (
             <div className="min-w-0">
               <p className="text-base font-semibold text-foreground">
-                {selectedPackage ? INR.format(Number(selectedPackage.offeredPrice || 0)) : INR.format(price)}{" "}
+                {selectedPackage ? formatINR(Number(selectedPackage.offeredPrice || 0)) : formatINR(price)}{" "}
                 <span className="text-sm font-normal text-muted-foreground">{selectedPackage ? "package" : "/ hour"}</span>
               </p>
               <p className="truncate text-xs text-muted-foreground">{instantBooking ? "Instant book" : "Request to book"}</p>

@@ -75,7 +75,7 @@ export default function SetDetailModal({
                                                 fill
                                                 sizes="(max-width: 768px) 100vw, 540px"
                                                 className="object-cover"
-                                                priority={idx === 0}
+                                                preload={idx === 0}
                                             />
                                         </div>
                                     </CarouselItem>

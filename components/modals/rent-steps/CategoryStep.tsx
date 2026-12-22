@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { FiAlertCircle } from "react-icons/fi";
 
 import CategoryInput from "@/components/inputs/CategoryInput";
 import { categories } from "@/components/navbar/categoriesData";
 import Heading from "@/components/ui/Heading";
+
+import StepError from "./StepError";
 
 interface CategoryStepProps {
   venueTypes: string[];
@@ -44,12 +45,7 @@ const CategoryStep: React.FC<CategoryStepProps> = ({
           />
         ))}
       </div>
-      {categoryError && (
-        <div role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger-text animate-in fade-in-50 slide-in-from-top-0.5">
-          <FiAlertCircle className="size-3.5 shrink-0 stroke-[2.25]" />
-          <span>{categoryError}</span>
-        </div>
-      )}
+      <StepError message={categoryError} />
     </div>
   );
 };

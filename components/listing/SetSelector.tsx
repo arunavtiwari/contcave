@@ -12,6 +12,7 @@ import Checkbox from "@/components/ui/Checkbox";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
 import { isRichTextEmpty } from "@/lib/richText";
+import { formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
 import { ListingSet } from "@/types/set";
 
@@ -28,12 +29,6 @@ interface SetSelectorProps {
     selectedPackage?: Package | null;
     availableSetIds?: string[];
 }
-
-const INR = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-});
 
 const SETS_CAROUSEL = { align: "start", containScroll: "trimSnaps", breakpoints: { "(min-width: 768px)": { slidesToScroll: 2 } } } as const;
 
@@ -67,6 +62,9 @@ export default function SetSelector({
 }: SetSelectorProps) {
     const [modalSet, setModalSet] = useState<ListingSet | null>(null);
 
+    const isEligible = (set: ListingSet) =>
+        !selectedPackage?.eligibleSetIds?.length || selectedPackage.eligibleSetIds.includes(set.id);
+
     const getSetPrice = (set: ListingSet) => {
         if (set.id === includedSetId) {
             return { label: "Included", amount: 0 };
@@ -79,13 +77,13 @@ export default function SetSelector({
         if (pricingType === "HOURLY") {
             const total = set.price * hours;
             return {
-                label: `+${INR.format(set.price)}/hr`,
+                label: `+${formatINR(set.price)}/hr`,
                 amount: total,
             };
         }
 
         return {
-            label: `+${INR.format(set.price)}`,
+            label: `+${formatINR(set.price)}`,
             amount: set.price,
         };
     };
@@ -109,14 +107,9 @@ export default function SetSelector({
                     {sets.map((set) => {
                         const isSelected = selectedSetIds.includes(set.id);
 
-                        const isEligible = !selectedPackage ||
-                            !selectedPackage.eligibleSetIds ||
-                            selectedPackage.eligibleSetIds.length === 0 ||
-                            selectedPackage.eligibleSetIds.includes(set.id);
-
                         const isAvailable = availableSetIds.includes(set.id);
 
-                        const isDisabled = !isAvailable || !isEligible || disabled;
+                        const isDisabled = !isAvailable || !isEligible(set) || disabled;
 
                         return (
                             <CarouselItem key={set.id} className="basis-64">
@@ -200,7 +193,7 @@ export default function SetSelector({
                 onToggle={() => modalSet && onSetToggle(modalSet.id)}
                 priceLabel={modalSet ? getSetPrice(modalSet).label : ""}
                 isAvailable={modalSet ? availableSetIds.includes(modalSet.id) : false}
-                isEligible={modalSet ? (!selectedPackage || !selectedPackage.eligibleSetIds || selectedPackage.eligibleSetIds.length === 0 || selectedPackage.eligibleSetIds.includes(modalSet.id)) : false}
+                isEligible={modalSet ? isEligible(modalSet) : false}
             />
         </div>
     );

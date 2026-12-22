@@ -18,6 +18,7 @@ import Button from "@/components/ui/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import { canCancel } from "@/lib/reservation/cancellationPolicy";
 import { canCheckInNow, canMarkNoShowNow, hasSessionEnded } from "@/lib/reservation/status";
+import { DAY_MS } from "@/lib/time";
 import { SafeReservation } from "@/types/reservation";
 
 interface ListingCardActionsProps {
@@ -65,7 +66,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
     const completedAt = reservation?.completedAt ? new Date(reservation.completedAt) : null;
     const canAddPostBookingCharge = Boolean(
         reservation?.status === "CHECKED_IN" ||
-        (reservation?.status === "COMPLETED" && completedAt && Date.now() - completedAt.getTime() <= 24 * 60 * 60 * 1000)
+        (reservation?.status === "COMPLETED" && completedAt && Date.now() - completedAt.getTime() <= DAY_MS)
     );
     const isPendingApproval = reservation?.status === "PENDING_APPROVAL";
     const session = reservation?.startDate && reservation.startTime && reservation.endTime

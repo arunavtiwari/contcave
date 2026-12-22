@@ -13,7 +13,9 @@ import Skeleton from "@/components/ui/Skeleton";
 import Switch from "@/components/ui/Switch";
 import { DAY_TIME_OPTIONS } from "@/constants/timeSlots";
 import { formatDisplayTime } from "@/lib/chat/displayUtils";
+import { toHHMM } from "@/lib/scheduling";
 import { cn } from "@/lib/utils";
+import { openWeekdays } from "@/lib/utils/operationalDays";
 
 function withCurrent(value: string): SelectOption[] {
     if (!value || DAY_TIME_OPTIONS.some((option) => option.value === value)) return DAY_TIME_OPTIONS;
@@ -27,7 +29,7 @@ const SelectSkeleton = () => (
     </div>
 );
 
-const dayNameToIndex: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const toOptionValue = (time: string): string => toHHMM(time) ?? "00:00";
 
 type Props = {
     listingId: string;
@@ -37,22 +39,6 @@ type Props = {
     defaultEndDay?: string;
 };
 
-function normalizeDayKey(key?: string): string | null {
-    if (!key) return null;
-    const k = key.trim().slice(0, 3).toLowerCase();
-    return k in dayNameToIndex ? k : null;
-}
-
-function formatTime(input: string, period?: "AM" | "PM"): string {
-    const s = String(input).trim();
-    if (/^\d{1,2}:\d{2}$/.test(s)) return s;
-    let hour = parseInt(s, 10);
-    if (Number.isNaN(hour)) hour = 0;
-    if (period === "PM" && hour < 12) hour += 12;
-    if (period === "AM" && hour === 12) hour = 0;
-    return `${String(hour).padStart(2, "0")}:00`;
-}
-
 export default function ManageTimings({
     listingId,
     defaultStartTime,
@@ -60,22 +46,12 @@ export default function ManageTimings({
     defaultStartDay,
     defaultEndDay,
 }: Props) {
-    const startKey = useMemo(() => normalizeDayKey(defaultStartDay), [defaultStartDay]);
-    const endKey = useMemo(() => normalizeDayKey(defaultEndDay), [defaultEndDay]);
-
-    const isDayEnabled = (date: Date) => {
-        if (!startKey || !endKey) return true;
-        const dayIndex = getDay(date);
-        const startIndex = dayNameToIndex[startKey];
-        const endIndex = dayNameToIndex[endKey];
-        if (startIndex <= endIndex) return dayIndex >= startIndex && dayIndex <= endIndex;
-        return dayIndex >= startIndex || dayIndex <= endIndex;
-    };
+    const openDays = useMemo(() => openWeekdays(defaultStartDay, defaultEndDay), [defaultStartDay, defaultEndDay]);
 
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [isListingActive, setIsListingActive] = useState(true);
-    const [startTime, setStartTime] = useState<string>(formatTime(defaultStartTime, "AM"));
-    const [endTime, setEndTime] = useState<string>(formatTime(defaultEndTime, "PM"));
+    const [startTime, setStartTime] = useState<string>(toOptionValue(defaultStartTime));
+    const [endTime, setEndTime] = useState<string>(toOptionValue(defaultEndTime));
     const [loading, setLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [mounted, setMounted] = useState(false);
@@ -93,14 +69,14 @@ export default function ManageTimings({
                 const data = await getDayStatusAction(listingId, formattedDate);
                 if (cancelled) return;
                 setIsListingActive(data?.listingActive ?? true);
-                setStartTime(formatTime(data?.startTime ?? defaultStartTime, "AM"));
-                setEndTime(formatTime(data?.endTime ?? defaultEndTime, "PM"));
+                setStartTime(toOptionValue(data?.startTime ?? defaultStartTime));
+                setEndTime(toOptionValue(data?.endTime ?? defaultEndTime));
             } catch (e) {
                 console.error("[ManageTimings] Failed to fetch day status", e);
                 if (!cancelled) {
                     setIsListingActive(true);
-                    setStartTime(formatTime(defaultStartTime, "AM"));
-                    setEndTime(formatTime(defaultEndTime, "PM"));
+                    setStartTime(toOptionValue(defaultStartTime));
+                    setEndTime(toOptionValue(defaultEndTime));
                     toast.error("Failed to load timings for the selected date");
                 }
             } finally {
@@ -153,7 +129,7 @@ export default function ManageTimings({
                 selected={selectedDate}
                 onSelect={handleDateChange}
                 minDate={startOfToday()}
-                isDateDisabled={(day) => !isDayEnabled(day)}
+                isDateDisabled={(day) => !openDays.includes(getDay(day))}
                 className="w-full shrink-0 rounded-xl border border-border p-3 md:w-80"
             />
 

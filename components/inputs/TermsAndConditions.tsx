@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 
 import Button from '@/components/ui/Button';
 import Checkbox from '@/components/ui/Checkbox';
@@ -15,15 +15,13 @@ export interface SignatureMeta {
 interface TermsProps {
     onChange: (checked: boolean) => void;
     onSignature: (meta: SignatureMeta) => void;
-    onAgreementPdf: (meta: AgreementPdfMeta) => void;
     value?: SignatureMeta | null;
     checked?: boolean;
 }
 
-const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, onSignature, onAgreementPdf, value, checked = false }, ref) => {
+const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, onSignature, value, checked = false }, ref) => {
     const [agree, setAgree] = useState(checked);
     const [signature, setSignature] = useState<SignatureMeta | null>(value || null);
-    const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (value) setSignature(value);
@@ -75,9 +73,7 @@ const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, on
                 throw new Error(result.error || "Failed to generate agreement PDF");
             }
 
-            const meta = result.data;
-            onAgreementPdf?.(meta);
-            return meta;
+            return result.data;
         } catch (e) {
             console.error("[Terms] Agreement PDF error", e);
             throw e;
@@ -98,7 +94,7 @@ const TermsAndConditionsModal = forwardRef<TermsRef, TermsProps>(({ onChange, on
         <div className="flex justify-center items-center">
             <div className="bg-background w-full mx-auto rounded-lg">
                 <div className="px-4">
-                    <div ref={containerRef} className="my-4 text-sm text-foreground bg-background">
+                    <div className="my-4 text-sm text-foreground bg-background">
 
                         <p className="mb-4 leading-relaxed">
                             This Agreement (&quot;Agreement&quot;) is entered into between <strong>Arkanet Ventures LLP</strong>, a limited liability partnership registered under the laws of India, having its registered office at SN/317-A, Shanti Nagar, Lucknow, Uttar Pradesh – 226008 (hereinafter referred to as the &quot;Company&quot; or &quot;ContCave&quot;), and the individual or entity (&quot;Host&quot;) who wishes to list their studio, production space, or creative property (&quot;Property&quot; or &quot;Studio&quot;) on the Company&apos;s platform at contcave.com (&quot;Platform&quot;).

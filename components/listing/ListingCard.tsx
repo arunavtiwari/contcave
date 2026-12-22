@@ -1,12 +1,12 @@
 "use client";
 
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import React, { useMemo } from "react";
 
 import ListingCardActions from "@/components/listing/ListingCardActions";
 import ListingCardContent from "@/components/listing/ListingCardContent";
 import ListingCardMedia from "@/components/listing/ListingCardMedia";
-import Skeleton from "@/components/ui/Skeleton";
+import ListingCardSkeleton from "@/components/listing/ListingCardSkeleton";
+import TiltSurface from "@/components/listing/TiltSurface";
 import useCities from "@/hooks/useCities";
 import { formatTimeString } from "@/lib/chat/bookingDisplay";
 import { formatDistanceKm } from "@/lib/listing/browseLocation";
@@ -18,40 +18,9 @@ import {
   getLocationLabel,
   normalizeImages,
 } from "@/lib/utils/listing-client";
+import type { ListingCardData } from "@/types/listing";
 import { SafeReservation } from "@/types/reservation";
 import { SafeUser } from "@/types/user";
-
-export interface ListingCardData {
-  id: string | number;
-  title?: string;
-  name?: string;
-  imageSrc?: string | string[];
-  image?: string;
-  price: number | string | null;
-  locationValue?: string;
-  area?: string;
-  city?: string | null;
-  category?: string;
-  tags?: string[];
-  avgReviewRating?: number;
-  rating?: number;
-  reviewCount?: number | null;
-  verified?: boolean;
-  status?: string;
-  active?: boolean;
-  userId?: string;
-  hasSets?: boolean;
-  carpetArea?: number | null;
-  maximumPax?: number | null;
-  listingType?: "STANDARD" | "CURATED";
-  priceRangeMin?: number | null;
-  priceRangeMax?: number | null;
-  lightsIncluded?: boolean;
-  slug?: string | null;
-  href?: string;
-  distanceKm?: number | null;
-  locality?: string | null;
-}
 
 interface ListingCardProps {
   data?: ListingCardData;
@@ -142,27 +111,6 @@ const ListingCard: React.FC<ListingCardProps> = ({
     [reservation?.startTime]
   );
 
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const mouseXSpring = useSpring(x);
-  const mouseYSpring = useSpring(y);
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["5deg", "-5deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-5deg", "5deg"]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
-    if (!useTilt) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const xPct = (e.clientX - rect.left) / rect.width - 0.5;
-    const yPct = (e.clientY - rect.top) / rect.height - 0.5;
-    x.set(xPct);
-    y.set(yPct);
-  };
-
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
-  };
-
   if (isLoading) {
     return (
       <ListingCardSkeleton
@@ -173,17 +121,14 @@ const ListingCard: React.FC<ListingCardProps> = ({
     );
   }
 
+  const Surface = useTilt ? TiltSurface : "div";
+
   return (
     <div
       style={useTilt ? { perspective: "1200px" } : undefined}
       className={`group select-none ${cardHref ? "cursor-pointer" : ""} ${className}`}
     >
-      <motion.div
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        style={useTilt ? { rotateY, rotateX } : undefined}
-        className="flex flex-col w-full relative"
-      >
+      <Surface className="flex flex-col w-full relative">
         <ListingCardMedia
           images={images}
           displayTitle={displayTitle}
@@ -245,70 +190,9 @@ const ListingCard: React.FC<ListingCardProps> = ({
             isHost={isHost}
           />
         )}
-      </motion.div>
+      </Surface>
     </div>
   );
 };
-
-interface ListingCardSkeletonProps {
-  hideActions?: boolean;
-  isReservation?: boolean;
-  isHost?: boolean;
-}
-
-function ListingCardSkeleton({
-  hideActions,
-  isReservation = false,
-  isHost = false,
-}: ListingCardSkeletonProps) {
-  return (
-    <div className="flex flex-col w-full">
-      <div className="relative mb-3 overflow-hidden rounded-2xl aspect-4/3 bg-neutral-100 border border-foreground/5">
-        <Skeleton className="w-full h-full rounded-none" />
-
-        {isReservation && (
-          <div className="absolute left-3 top-3 z-20">
-            <Skeleton className="h-6 w-20 rounded-full opacity-80" />
-          </div>
-        )}
-
-        <div className="absolute bottom-3 right-3 z-20">
-          <Skeleton className="h-7.5 w-16 rounded-full opacity-80" />
-        </div>
-      </div>
-
-      <div className="px-1 pt-1 pb-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Skeleton className="h-5 w-16 rounded-full" />
-            <Skeleton className="h-5 w-12 rounded-full" />
-          </div>
-
-          <div className="mt-2 shrink-0">
-            <Skeleton className="h-3.5 w-16 rounded-md opacity-60" />
-          </div>
-        </div>
-
-        <div className="mt-2.5 min-h-9">
-          <Skeleton className="h-4 w-3/4 rounded-md" />
-          <Skeleton className="h-4 w-1/2 rounded-md mt-1" />
-        </div>
-
-        {!hideActions && (
-          <div className="flex mt-3 gap-2">
-            {isReservation && (
-              <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
-            )}
-            <div className="flex gap-2 flex-1">
-              <Skeleton className="h-9 flex-1 rounded-xl" />
-              {(isReservation || !hideActions) && <Skeleton className="h-9 flex-1 rounded-xl" />}
-              {isReservation && isHost && <Skeleton className="h-9 flex-1 rounded-xl" />}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export default React.memo(ListingCard);

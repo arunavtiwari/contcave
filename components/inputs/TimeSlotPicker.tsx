@@ -5,7 +5,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import RadioGroup from "@/components/ui/RadioGroup";
 import ToggleChip from "@/components/ui/ToggleChip";
 import { TIME_SLOTS } from "@/constants/timeSlots";
-import { asEndOfDayMinutes } from "@/lib/scheduling";
+import { asEndOfDayMinutes, labelToMinutes as toMinutes } from "@/lib/scheduling";
 
 type TimeLabel = string;
 type TimeSlot = TimeLabel | null;
@@ -26,30 +26,6 @@ interface TimeSlotPickerProps {
     minBookingMinutes?: number;
 }
 
-const ampmToMinutes = (label: string): number => {
-    const m = label.match(/^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i);
-    if (!m) return NaN;
-    let h = Number(m[1]);
-    const min = Number(m[2]);
-    const period = m[3].toUpperCase();
-    if (period === "PM" && h < 12) h += 12;
-    if (period === "AM" && h === 12) h = 0;
-    return h * 60 + min;
-};
-const hhmmToMinutes = (hhmm: string): number => {
-    const m = hhmm.match(/^(\d{1,2}):([0-5]\d)$/);
-    if (!m) return NaN;
-    const h = Number(m[1]);
-    const min = Number(m[2]);
-    return h * 60 + min;
-};
-const toMinutes = (s?: string | null): number => {
-    if (!s) return NaN;
-    const m12 = ampmToMinutes(s);
-    if (!Number.isNaN(m12)) return m12;
-    const m24 = hhmmToMinutes(s);
-    return m24;
-};
 const to12hLabel = (input?: string | null): string => {
     const s = String(input ?? "").trim();
     if (!s) return "";
@@ -76,7 +52,7 @@ function resolveOperationalRange(ops?: ReservationOperationalTimings) {
     const rawStart = ops?.operationalHours?.start?.trim();
     const rawEnd = ops?.operationalHours?.end?.trim();
 
-    const labelMinutes = TIME_SLOTS.map(ampmToMinutes);
+    const labelMinutes = TIME_SLOTS.map(toMinutes);
     const toMin = (s?: string, useLast?: boolean): number | null => {
         if (!s) return null;
         const searchLabel = to12hLabel(s);
@@ -176,7 +152,9 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                 if (normEnd) {
                     const startM = toMinutes(normalized);
                     const endM = asEndOfDayMinutes(toMinutes(normEnd));
-                    if (!Number.isNaN(startM) && !Number.isNaN(endM) && endM < startM + minBookingMinutes) {
+                    const tooShort = endM < startM + minBookingMinutes;
+                    const crossesBlocked = disabledIntervals.some(({ s, e }) => Math.max(startM, s) < Math.min(endM, e));
+                    if (!Number.isNaN(startM) && !Number.isNaN(endM) && (tooShort || crossesBlocked)) {
                         onTimeSelect(null, "end");
                     }
                 }
@@ -187,7 +165,7 @@ const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
                 onTimeSelect(normalized, "end");
             }
         },
-        [activeSegment, normEnd, minBookingMinutes, onTimeSelect, isSlotDisabled]
+        [activeSegment, normEnd, minBookingMinutes, disabledIntervals, onTimeSelect, isSlotDisabled]
     );
 
     const noDatePicked = !selectedDate;

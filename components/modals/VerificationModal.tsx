@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { FaCheckCircle, FaShieldAlt } from "react-icons/fa";
 import { toast } from "sonner";
@@ -60,6 +60,7 @@ const VerificationModal: React.FC<Props> = ({
   onUserChange,
   onComplete,
 }) => {
+  const startedRef = useRef(false);
   const [userState, setUserState] = useState<SafeUser | null>(currentUser);
   const [step, setStep] = useState(getInitialStep(currentUser));
   const [busyAction, setBusyAction] = useState<"email" | "phone" | "aadhaar" | "bank" | null>(null);
@@ -98,7 +99,12 @@ const VerificationModal: React.FC<Props> = ({
   const isBusy = busyAction !== null;
 
   useEffect(() => {
-    if (isOpen && currentUser) {
+    if (!isOpen) {
+      startedRef.current = false;
+      return;
+    }
+    if (currentUser && !startedRef.current) {
+      startedRef.current = true;
       setUserState(currentUser);
       setStep(getInitialStep(currentUser));
       setAadhaarFile(null);
@@ -253,10 +259,12 @@ const VerificationModal: React.FC<Props> = ({
         const nextUser = mergeUserState(userState, result.data as Partial<SafeUser>);
         setUserState(nextUser);
         onUserChange?.(nextUser);
+        setStep(2);
+      } catch {
+        toast.error("Unable to save phone number");
       } finally {
         setBusyAction(null);
       }
-      setStep(2);
     } else if (step === 2) {
       if (userState?.aadhaar_verified) {
         setStep(3);

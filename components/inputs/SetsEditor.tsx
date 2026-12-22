@@ -12,6 +12,7 @@ import FormField from "@/components/ui/FormField";
 import Input from "@/components/ui/Input";
 import MediaButton from "@/components/ui/MediaButton";
 import { AESTHETICS, SET_FEATURES } from "@/lib/taxonomy";
+import { formatINR } from "@/lib/utils";
 import { AdditionalSetPricingType } from "@/types/set";
 
 interface SetsEditorProps {
@@ -39,12 +40,6 @@ interface SetEditorItem {
     setFeatures?: string[];
 }
 
-const INR = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-});
-
 export default function SetsEditor({
     sets,
     onChange,
@@ -70,7 +65,7 @@ export default function SetsEditor({
 
     const addSet = useCallback(() => {
         const newSet: SetEditorItem = {
-            tempId: Math.random().toString(36).substr(2, 9),
+            tempId: Math.random().toString(36).slice(2, 11),
             name: "",
             description: "",
             images: [],
@@ -83,11 +78,7 @@ export default function SetsEditor({
 
     const removeSet = useCallback(
         (index: number) => {
-            const updated = sets.filter((_, i) => i !== index);
-            updated.forEach((s, i) => {
-                s.position = i;
-            });
-            onChange(updated);
+            onChange(sets.filter((_, i) => i !== index).map((set, position) => ({ ...set, position })));
             if (expandedIndex === index) {
                 setExpandedIndex(null);
             } else if (expandedIndex !== null && expandedIndex > index) {
@@ -140,7 +131,7 @@ export default function SetsEditor({
                     <div className="bg-muted p-4 rounded-xl border border-border">
                         <Input
                             id="uniform-price"
-                            label={`${priceLabel} (?) - Applies to ALL sets`}
+                            label={`${priceLabel} (₹) - Applies to ALL sets`}
                             type="number"
                             value={uniformPrice || ""}
                             onNumberChange={(val) => {
@@ -171,7 +162,17 @@ export default function SetsEditor({
                                         setExpandedIndex(expandedIndex === index ? null : index)
                                     }
                                 >
-                                    <div className="flex items-center gap-3">
+                                    <div
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-expanded={expandedIndex === index}
+                                        onKeyDown={(event) => {
+                                            if (event.key !== "Enter" && event.key !== " ") return;
+                                            event.preventDefault();
+                                            setExpandedIndex(expandedIndex === index ? null : index);
+                                        }}
+                                        className="-m-px flex items-center gap-3 rounded-lg border border-transparent outline-none focus-visible:border-foreground"
+                                    >
                                         <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-sm font-medium">
                                             {index + 1}
                                         </div>
@@ -181,7 +182,7 @@ export default function SetsEditor({
                                             </p>
 
                                             <p className="text-sm text-muted-foreground">
-                                                {INR.format(set.price || 0)}
+                                                {formatINR(set.price || 0)}
                                                 {pricingType === "HOURLY" ? "/hr" : ""}
                                             </p>
                                         </div>
@@ -234,7 +235,7 @@ export default function SetsEditor({
                                             <div>
                                                 <Input
                                                     id={`set-price-${index}`}
-                                                    label={`${priceLabel} (?)`}
+                                                    label={`${priceLabel} (₹)`}
                                                     type="number"
                                                     value={set.price === null ? "" : set.price}
                                                     onNumberChange={(val) => {

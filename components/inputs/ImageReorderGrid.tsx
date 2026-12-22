@@ -20,15 +20,14 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Image from "next/image";
-import React, { useId, useMemo, useState } from "react";
+import React, { useId, useState } from "react";
 import { IoMdClose } from "react-icons/io";
 
 import MediaButton from "@/components/ui/MediaButton";
-
-const isVideo = (url: string) => /\.(mp4|webm|mov)$/i.test(url);
+import { isVideoUrl } from "@/lib/utils";
 
 function MediaPreview({ url, alt }: { url: string; alt: string }) {
-    return isVideo(url) ? (
+    return isVideoUrl(url) ? (
         <video src={url} className="h-full w-full object-cover pointer-events-none" muted playsInline aria-label={alt} />
     ) : (
         <Image src={url} alt={alt} fill sizes="128px" className="object-cover pointer-events-none" unoptimized={url.startsWith("blob:")} />
@@ -100,8 +99,6 @@ interface ImageReorderGridProps {
 export default function ImageReorderGrid({ images, onReorder, onRemove, children }: ImageReorderGridProps) {
     const [activeId, setActiveId] = useState<string | null>(null);
 
-    const items = useMemo(() => images, [images]);
-
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
@@ -124,9 +121,9 @@ export default function ImageReorderGrid({ images, onReorder, onRemove, children
         const { active, over } = event;
 
         if (over && active.id !== over.id) {
-            const oldIndex = items.indexOf(active.id as string);
-            const newIndex = items.indexOf(over.id as string);
-            const newArray = arrayMove(items, oldIndex, newIndex);
+            const oldIndex = images.indexOf(active.id as string);
+            const newIndex = images.indexOf(over.id as string);
+            const newArray = arrayMove(images, oldIndex, newIndex);
             onReorder(newArray);
         }
     };
@@ -144,9 +141,9 @@ export default function ImageReorderGrid({ images, onReorder, onRemove, children
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
         >
-            <SortableContext items={items} strategy={rectSortingStrategy}>
+            <SortableContext items={images} strategy={rectSortingStrategy}>
                 <div className="flex w-full flex-wrap gap-4">
-                    {items.map((url, index) => (
+                    {images.map((url, index) => (
                         <SortablePhotoItem
                             key={url}
                             id={url}

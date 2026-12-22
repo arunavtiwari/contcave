@@ -28,7 +28,6 @@ const TermsStep: React.FC<TermsStepProps> = ({
         checked={terms}
         onChange={handleTermsAndConditions}
         onSignature={handleSignature}
-        onAgreementPdf={() => {}} // Not needed here as we handle it during submission
         value={agreementSignature}
       />
     </div>

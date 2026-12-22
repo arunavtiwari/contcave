@@ -22,7 +22,7 @@ import {
   type PublishedListing,
 } from "@/lib/listing/cities";
 import { cityCategoryPath, cityPath, citySlug, cityWithState } from "@/lib/listing/cityPaths";
-import { collectionMetadata, hourlyPrice, UNPUBLISHED_COLLECTION_METADATA, withCityAlias } from "@/lib/listing/seo";
+import { cityNames, collectionMetadata, hourlyPrice, UNPUBLISHED_COLLECTION_METADATA, withCityAlias } from "@/lib/listing/seo";
 import { pagePath, pageTitle } from "@/lib/pagination";
 import { truncateText } from "@/lib/richText";
 import { type BreadcrumbItem, META_DESCRIPTION_LENGTH } from "@/lib/seo";
@@ -273,17 +273,26 @@ export const placeFeedFilters = ({ entry, category }: PlacePage): StudioFeedFilt
 
 type PlaceRoute = { page: PlacePage } | { redirect: string } | null;
 
+function firstMatch(slugs: string[], find: (slug: string) => CityEntry | undefined) {
+  for (const slug of slugs) {
+    const match = find(slug);
+    if (match) return match;
+  }
+  return undefined;
+}
+
 export function resolvePlaceRoute(places: Places, requestedSlug: string, categorySlug: string | null): PlaceRoute {
   const category = categorySlug ? findCategory(categorySlug) : undefined;
   if (categorySlug && !category) return null;
 
   const slug = citySlug(requestedSlug);
-  const place = placeIn(places, slug);
+  const slugs = [slug, ...cityNames(slug).map(citySlug)];
+  const place = firstMatch(slugs, (candidate) => placeIn(places, candidate));
   if (place && (!category || isCategoryPublished(place, category))) {
-    return slug === requestedSlug ? { page: buildPlacePage(places, place, category) } : { redirect: placePath(place, category) };
+    return place.slug === requestedSlug ? { page: buildPlacePage(places, place, category) } : { redirect: placePath(place, category) };
   }
 
-  const metro = metroIn(places, slug);
+  const metro = firstMatch(slugs, (candidate) => metroIn(places, candidate));
   if (category && metro && isCategoryPublished(metro, category)) return { redirect: placePath(metro, category) };
   if (category && place) return { redirect: placePath(place) };
   return metro ? { redirect: placePath(metro) } : null;

@@ -5,6 +5,7 @@ import { IoCheckmark } from "react-icons/io5";
 
 import Heading from "@/components/ui/Heading";
 import { EQUIPMENT_REVEAL_EVENT, type EquipmentItem, lightingTier, packageEquipmentChip, packageEquipmentFor } from "@/lib/listing/equipment";
+import { formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
 
 interface Props {
@@ -21,12 +22,6 @@ function scrollToEquipment(equipmentId: string) {
   // The Equipment section may be collapsed; it opens itself and scrolls to the item.
   window.dispatchEvent(new CustomEvent(EQUIPMENT_REVEAL_EVENT, { detail: equipmentId }));
 }
-
-const INR = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
 
 export default function PackageList({ packages, onSelect, selectedPackageId, hasSets = false, equipmentItems = [], equipmentPolicy = null }: Props) {
 
@@ -166,7 +161,7 @@ export default function PackageList({ packages, onSelect, selectedPackageId, has
                       <>
                         <span className="text-muted-foreground/30">•</span>
                         <span className="text-success-text font-bold">
-                          + {INR.format(pkg.fixedAddOn || 0)} flat fee
+                          + {formatINR(pkg.fixedAddOn || 0)} flat fee
                         </span>
                       </>
                     )}
@@ -177,11 +172,11 @@ export default function PackageList({ packages, onSelect, selectedPackageId, has
                 <div className="flex items-center gap-2 sm:justify-end">
                   {(pkg.originalPrice || 0) > (pkg.offeredPrice || 0) && (
                     <span className="text-sm text-muted-foreground line-through">
-                      {INR.format(pkg.originalPrice || 0)}
+                      {formatINR(pkg.originalPrice || 0)}
                     </span>
                   )}
                   <span className="font-semibold text-foreground text-lg">
-                    {INR.format(pkg.offeredPrice || 0)}
+                    {formatINR(pkg.offeredPrice || 0)}
                   </span>
                 </div>
               </div>

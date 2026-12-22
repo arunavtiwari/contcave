@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AiFillStar } from "react-icons/ai";
 import { FiMapPin } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
@@ -94,15 +94,18 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
         );
     }, [currentIndex, images.length]);
 
-    const clearSlideshow = () => {
+    const clearSlideshow = useCallback(() => {
         if (slideshowInterval.current) {
             clearInterval(slideshowInterval.current);
             slideshowInterval.current = null;
         }
-    };
+    }, []);
+
+    useEffect(() => clearSlideshow, [clearSlideshow]);
 
     const handleMouseEnter = () => {
         if (images.length <= 1) return;
+        clearSlideshow();
         slideshowInterval.current = setInterval(() => {
             setCurrentIndex((prev) => (prev + 1) % images.length);
         }, 2800);
@@ -179,7 +182,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                             src={images[index]}
                             alt={index === currentIndex ? displayTitle : ""}
                             aria-hidden={index !== currentIndex}
-                            priority={priority && index === 0}
+                            preload={priority && index === 0}
                             onLoad={index === 0 ? () => setIsImageLoaded(true) : undefined}
                         />
                     ))}

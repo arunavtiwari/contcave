@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { FiAlertCircle } from "react-icons/fi";
 
 import SpaceVerification, { VerificationPayload } from "@/components/inputs/SpaceVerification";
 import Heading from "@/components/ui/Heading";
+
+import StepError from "./StepError";
 
 interface VerificationStepProps {
   verifications: VerificationPayload;
@@ -24,12 +25,7 @@ const VerificationStep: React.FC<VerificationStepProps> = ({
         onVerification={handleVerificationChange}
         initialDocuments={verifications?.documents || []}
       />
-      {verificationError && (
-        <div role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger-text animate-in fade-in-50 slide-in-from-top-0.5">
-          <FiAlertCircle className="size-3.5 shrink-0 stroke-[2.25]" />
-          <span>{verificationError}</span>
-        </div>
-      )}
+      <StepError message={verificationError} />
     </div>
   );
 };

@@ -203,7 +203,7 @@ export default function BlocksManager({ listingId, sets }: BlocksManagerProps) {
                         {blocks.map((block) => (
                             <div
                                 key={block.id}
-                                className="flex items-center justify-between max-md:gap-3 p-4 border border-border rounded-xl max-md:rounded-2xl bg-background hover: transition"
+                                className="flex items-center justify-between max-md:gap-3 p-4 border border-border rounded-xl max-md:rounded-2xl bg-background transition"
                             >
                                 <div className="flex flex-col gap-1">
                                     <div className="font-medium flex items-center gap-2">

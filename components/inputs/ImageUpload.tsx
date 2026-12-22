@@ -6,6 +6,7 @@ import { IconType } from "react-icons";
 import { TbPhotoPlus } from "react-icons/tb";
 
 import FormField from "@/components/ui/FormField";
+import { isVideoUrl } from "@/lib/utils";
 
 type Props = {
   onChange: (value: string[]) => void;
@@ -53,21 +54,15 @@ function ImageUpload({
   multiple = true,
   className,
 }: Props & { className?: string }) {
-  const isVideo = (url: string) => {
-    return /\.(mp4|webm|mov)$/i.test(url);
-  };
+  const addFiles = (files: File[]) => {
+    if (files.length === 0) return;
 
-  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       if (file.size > maxSize) {
         alert(
           `File "${file.name}" is too large. Maximum size is ${maxSize / 1024 / 1024
           }MB.`
         );
-        event.target.value = "";
         return;
       }
 
@@ -77,15 +72,24 @@ function ImageUpload({
             ", "
           )}`
         );
-        event.target.value = "";
         return;
       }
     }
 
-    const previews = Array.from(files).map((file) => URL.createObjectURL(file));
+    const previews = files.map((file) => URL.createObjectURL(file));
     onChange([...values, ...previews]);
-    onFilesChange?.(Array.from(files));
+    onFilesChange?.(files);
+  };
+
+  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(event.target.files ?? []));
     event.target.value = "";
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    const files = Array.from(event.dataTransfer.files);
+    addFiles(multiple ? files : files.slice(0, 1));
   };
 
   return (
@@ -100,7 +104,9 @@ function ImageUpload({
     >
       <label
         htmlFor={uid}
-        className={`relative cursor-pointer hover:bg-muted transition border-dashed flex flex-col justify-center items-center text-muted-foreground ${circle ? "rounded-full" : "rounded-xl"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={handleDrop}
+        className={`relative cursor-pointer hover:bg-muted has-focus-visible:border-foreground transition border-dashed flex flex-col justify-center items-center text-muted-foreground ${circle ? "rounded-full" : "rounded-xl"
           } ${circle
             ? "w-full h-full"
             : className || "w-32 h-32 p-4 border border-border"
@@ -108,7 +114,7 @@ function ImageUpload({
       >
         {circle ? (
           values && values.length > 0 ? (
-            isVideo(values[0]) ? (
+            isVideoUrl(values[0]) ? (
               <video
                 src={values[0]}
                 className="w-full h-full object-cover rounded-full"
@@ -159,7 +165,7 @@ function ImageUpload({
           type="file"
           multiple={multiple}
           onChange={handleUpload}
-          className="hidden"
+          className="sr-only"
           accept={allowedTypes.join(",")}
         />
       </label>

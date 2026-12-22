@@ -120,6 +120,15 @@ const ImageCheckbox = ({
       <div
         onClick={onClickChange || handleCheckboxChange}
         className="flex items-center gap-4 cursor-pointer"
+        {...(hideCheckbox && {
+          role: "button",
+          tabIndex: 0,
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.currentTarget.click();
+          },
+        })}
       >
         {renderVisual()}
 
@@ -136,6 +145,7 @@ const ImageCheckbox = ({
         {!hideCheckbox && (
           <div onClick={(e) => e.stopPropagation()}>
             <Checkbox
+              aria-label={label}
               checked={isChecked}
               onCheckedChange={onClickChange || handleCheckboxChange}
             />

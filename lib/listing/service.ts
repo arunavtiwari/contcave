@@ -1,14 +1,16 @@
 import { AdditionalSetPricingType, Prisma } from "@prisma/client";
-import { formatInTimeZone } from "date-fns-tz";
 
 import { TIME_SLOTS } from "@/constants/timeSlots";
-import { loadDayAvailabilities } from "@/lib/availability";
+import { findActiveReservations, loadDayAvailabilities } from "@/lib/availability";
 import { addDaysToDateKey, BOOKING_HORIZON_DAYS, isBookable, istDateKey } from "@/lib/booking/dayAvailability";
 import { isObjectId } from "@/lib/db/objectId";
+import { escapeRegex } from "@/lib/db/textSearch";
 import { UserFacingError } from "@/lib/errors";
 import type { LatLng } from "@/lib/geo";
+import { runAfterResponse } from "@/lib/http/background";
 import { type ListPage, pageOf } from "@/lib/infiniteList";
 import { loadAmenityNames } from "@/lib/listing/amenityNames";
+import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import { studioChanged } from "@/lib/listing/changes";
 import {
     type EquipmentItem,
@@ -18,6 +20,17 @@ import {
     type PackageEquipmentRef,
     validPackageEquipment,
 } from "@/lib/listing/equipment";
+import {
+    assertCompletePrivateVerification,
+    assertOwnedVerificationReferences,
+    assertPersistedListingMedia,
+    isJsonEqual,
+    isPackageEqual,
+    isSetEqual,
+    parseListingUpdateBody,
+    sanitizeListingJsonFields,
+    toNullableJson,
+} from "@/lib/listing/listingInput";
 import { deriveLocality } from "@/lib/listing/locality";
 import { findShootPurpose } from "@/lib/listing/shootPurposes";
 import { loadStudioCards } from "@/lib/listing/studioCards";
@@ -26,14 +39,11 @@ import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { isRichTextEmpty } from "@/lib/richText";
 import { generateUniqueSlug, isSlugTaken } from "@/lib/slug";
 import { dispatchMediaDeletion } from "@/lib/storage/mediaDeletion";
-import { slugify } from "@/lib/strings";
-import { sanitizeStringList } from "@/lib/strings";
+import { sanitizeStringList, slugify } from "@/lib/strings";
 import { normaliseUseCase } from "@/lib/taxonomy";
 import {
     hasActivePackage,
-    listingBaseSchema,
     listingSchema,
-    persistedMediaUrlSchema,
     SETS_REQUIRE_PACKAGE_MESSAGE,
     type StudioFeedFilters,
     studioFeedSearchParamsSchema,
@@ -148,129 +158,6 @@ const withoutListingId = <T extends { listingId: string }>({ listingId: _listing
 
 export type SearchCandidateRecord = Awaited<ReturnType<typeof ListingService.getSearchCandidates>>[number];
 
-const JSON_FIELD_KEYS = new Set([
-    "actualLocation",
-    "addons",
-    "operationalDays",
-    "operationalHours",
-    "verifications",
-]);
-
-const LISTING_UPDATE_KEYS = new Set(
-    Object.keys(listingBaseSchema.shape).filter((key) => key !== "id" && key !== "agreementSignature")
-);
-
-function parseListingUpdateBody(body: Record<string, unknown>): Record<string, unknown> {
-    const rawUpdateData = Object.entries(body).reduce<Record<string, unknown>>((acc, [key, value]) => {
-        if (LISTING_UPDATE_KEYS.has(key)) acc[key] = value;
-        return acc;
-    }, {});
-
-    const result = listingBaseSchema.partial().safeParse(rawUpdateData);
-    if (!result.success) throw new UserFacingError(result.error.issues[0]?.message || "Invalid listing data");
-    const parsed = result.data as Record<string, unknown>;
-
-    return Object.keys(rawUpdateData).reduce<Record<string, unknown>>((acc, key) => {
-        acc[key] = parsed[key];
-        return acc;
-    }, {});
-}
-
-function assertPersistedMediaUrl(value: unknown, field: string) {
-    if (!persistedMediaUrlSchema.safeParse(value).success) {
-        throw new UserFacingError(`${field} must be uploaded before saving the listing`, 400);
-    }
-}
-
-function assertPersistedListingMedia(data: Record<string, unknown>) {
-    if ("imageSrc" in data) {
-        if (!Array.isArray(data.imageSrc)) {
-            throw new UserFacingError("Listing images must be uploaded before saving the listing", 400);
-        }
-        data.imageSrc.forEach((image, index) => assertPersistedMediaUrl(image, `Listing image ${index + 1}`));
-    }
-
-    if ("videoSrc" in data && data.videoSrc != null) {
-        assertPersistedMediaUrl(data.videoSrc, "Video tour");
-    }
-
-    if (Array.isArray(data.sets)) {
-        data.sets.forEach((set, setIndex) => {
-            if (!set || typeof set !== "object" || Array.isArray(set)) return;
-            const images = (set as { images?: unknown }).images;
-            if (!Array.isArray(images)) return;
-            images.forEach((image, imageIndex) => assertPersistedMediaUrl(image, `Set ${setIndex + 1} image ${imageIndex + 1}`));
-        });
-    }
-
-    if (Array.isArray(data.addons)) {
-        data.addons.forEach((addon, addonIndex) => {
-            if (!addon || typeof addon !== "object" || Array.isArray(addon)) return;
-            const imageUrl = (addon as { imageUrl?: unknown }).imageUrl;
-            if (imageUrl) assertPersistedMediaUrl(imageUrl, `Add-on ${addonIndex + 1} image`);
-        });
-    }
-}
-
-function isFileLike(value: object): boolean {
-    const candidate = value as {
-        name?: unknown;
-        size?: unknown;
-        slice?: unknown;
-        arrayBuffer?: unknown;
-    };
-
-    return (
-        typeof candidate.name === "string" &&
-        typeof candidate.size === "number" &&
-        (typeof candidate.slice === "function" || typeof candidate.arrayBuffer === "function")
-    );
-}
-
-function assertOwnedVerificationReferences(value: unknown, userId: string, listingId: string) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return;
-    const expectedPrefix = `r2-private://users/${userId}/listings/${listingId}/compliance/`;
-    const record = value as Record<string, unknown>;
-    const documents = Array.isArray(record.documents) ? record.documents : [];
-    const agreement = record.agreementPdf && typeof record.agreementPdf === "object" && !Array.isArray(record.agreementPdf)
-        ? record.agreementPdf as Record<string, unknown>
-        : null;
-    if (documents.some((item) => {
-        if (!item || typeof item !== "object" || Array.isArray(item)) return true;
-        return typeof (item as Record<string, unknown>).storageRef !== "string";
-    }) || (agreement && typeof agreement.storageRef !== "string")) {
-        throw new UserFacingError("Verification documents must be stored privately before submission", 400);
-    }
-    const refs = [
-        ...documents.map((item) => item && typeof item === "object" && !Array.isArray(item)
-            ? (item as Record<string, unknown>).storageRef
-            : undefined),
-        agreement?.storageRef,
-    ].filter((item): item is string => typeof item === "string");
-
-    if (refs.some((ref) => !ref.startsWith(expectedPrefix))) {
-        throw new UserFacingError("A verification document does not belong to this listing", 403);
-    }
-}
-
-function assertCompletePrivateVerification(value: unknown) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-        throw new UserFacingError("Verification documents and a signed agreement are required", 400);
-    }
-    const record = value as Record<string, unknown>;
-    const documents = Array.isArray(record.documents) ? record.documents : [];
-    const hasPrivateDocument = documents.some((item) => item
-        && typeof item === "object"
-        && !Array.isArray(item)
-        && typeof (item as Record<string, unknown>).storageRef === "string");
-    const agreement = record.agreementPdf && typeof record.agreementPdf === "object" && !Array.isArray(record.agreementPdf)
-        ? record.agreementPdf as Record<string, unknown>
-        : null;
-    if (!hasPrivateDocument || typeof agreement?.storageRef !== "string") {
-        throw new UserFacingError("Private verification documents and a signed agreement are required", 400);
-    }
-}
-
 function getOperatingWindowHours(value: unknown): number | null {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const hours = value as { start?: unknown; end?: unknown };
@@ -282,7 +169,7 @@ function getOperatingWindowHours(value: unknown): number | null {
 
 export async function assertDefaultAmenitiesExist(value: unknown) {
     const ids = sanitizeStringList(value);
-    if (ids.some((id) => !/^[a-f\d]{24}$/i.test(id))) {
+    if (ids.some((id) => !isObjectId(id))) {
         throw new UserFacingError("One or more selected default amenities are invalid");
     }
     if (ids.length === 0) return ids;
@@ -294,105 +181,6 @@ export async function assertDefaultAmenitiesExist(value: unknown) {
         throw new UserFacingError("One or more selected default amenities no longer exist", 409);
     }
     return ids;
-}
-
-function toJsonCompatible(value: unknown): unknown {
-    if (value == null || typeof value === "string" || typeof value === "boolean") return value;
-    if (typeof value === "number") return Number.isFinite(value) ? value : null;
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === "function" || typeof value === "symbol" || typeof value === "bigint" || typeof value === "undefined") {
-        return undefined;
-    }
-    if (Array.isArray(value)) {
-        return value.map((item) => {
-            const next = toJsonCompatible(item);
-            return typeof next === "undefined" ? null : next;
-        });
-    }
-    if (typeof value === "object") {
-        if (isFileLike(value)) return undefined;
-
-        return Object.entries(value).reduce<Record<string, unknown>>((acc, [key, item]) => {
-            const next = toJsonCompatible(item);
-            if (typeof next !== "undefined") acc[key] = next;
-            return acc;
-        }, {});
-    }
-
-    return undefined;
-}
-
-function toNullableJson(value: unknown): Prisma.InputJsonValue | null {
-    const next = toJsonCompatible(value);
-    return typeof next === "undefined" ? null : next as Prisma.InputJsonValue;
-}
-
-function sanitizeListingJsonFields<T extends Record<string, unknown>>(data: T): T {
-    const sanitized = { ...data };
-
-    for (const key of JSON_FIELD_KEYS) {
-        if (key in sanitized) {
-            sanitized[key as keyof T] = toNullableJson(sanitized[key as keyof T]) as T[keyof T];
-        }
-    }
-
-    return sanitized;
-}
-
-function isJsonEqual(a: unknown, b: unknown): boolean {
-    return JSON.stringify(toJsonCompatible(a)) === JSON.stringify(toJsonCompatible(b));
-}
-
-interface PackageCompare {
-    title: string;
-    description: string | null;
-    originalPrice: number;
-    offeredPrice: number;
-    features: string[];
-    durationHours: number;
-    requiredSetCount: number | null;
-    fixedAddOn: number | null;
-    eligibleSetIds: string[];
-    includedEquipment?: PackageEquipmentRef[];
-    isActive: boolean;
-}
-
-interface SetCompare {
-    name: string;
-    description: string | null;
-    images: string[];
-    price: number;
-    position: number;
-    aesthetics: string[];
-    setFeatures: string[];
-}
-
-function isPackageEqual(a: PackageCompare, b: PackageCompare): boolean {
-    return (
-        a.title === b.title &&
-        a.originalPrice === b.originalPrice &&
-        a.offeredPrice === b.offeredPrice &&
-        a.durationHours === b.durationHours &&
-        a.requiredSetCount === b.requiredSetCount &&
-        a.description === b.description &&
-        a.fixedAddOn === b.fixedAddOn &&
-        a.isActive === b.isActive &&
-        JSON.stringify(a.features) === JSON.stringify(b.features) &&
-        JSON.stringify(a.eligibleSetIds) === JSON.stringify(b.eligibleSetIds) &&
-        JSON.stringify(a.includedEquipment ?? []) === JSON.stringify(b.includedEquipment ?? [])
-    );
-}
-
-function isSetEqual(a: SetCompare, b: SetCompare): boolean {
-    return (
-        a.name === b.name &&
-        a.description === b.description &&
-        a.price === b.price &&
-        a.position === b.position &&
-        JSON.stringify(a.images) === JSON.stringify(b.images) &&
-        JSON.stringify(a.aesthetics) === JSON.stringify(b.aesthetics) &&
-        JSON.stringify(a.setFeatures) === JSON.stringify(b.setFeatures)
-    );
 }
 
 
@@ -482,7 +270,6 @@ export class ListingService {
         const baseCountFilter = hydratableListingFilter({});
 
         const narrowing: Record<string, unknown>[] = [];
-        const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const city = params.city?.trim();
         if (city) {
             narrowing.push({ locationValue: { $regex: `^${escapeRegex(city)}$`, $options: "i" } });
@@ -1060,18 +847,14 @@ export class ListingService {
                 if (toDelete.length > 0) {
                     hasChanges = true;
                     const now = new Date();
-                    const currentIstDate = formatInTimeZone(now, "Asia/Kolkata", "yyyy-MM-dd");
-                    const reservationCandidates = await tx.reservation.findMany({
-                        where: {
-                            listingId,
-                            setIds: { hasSome: toDelete },
-                            startDate: { gte: new Date(`${currentIstDate}T00:00:00.000Z`) },
-                            markedForDeletion: false,
-                        },
-                        select: { startDate: true, endTime: true },
+                    const activeReservations = await findActiveReservations({
+                        listingIds: [listingId],
+                        from: new Date(`${istDateKey(now)}T00:00:00.000Z`),
+                        db: tx,
                     });
-                    const hasFutureReservation = reservationCandidates.some((reservation) => {
-                        const endAt = parseReservationEndTimeForDate(reservation.startDate, reservation.endTime);
+                    const hasFutureReservation = activeReservations.some((reservation) => {
+                        if (!reservation.setIds.some((id) => toDelete.includes(id))) return false;
+                        const endAt = parseReservationEndTimeForDate(new Date(`${reservation.date}T00:00:00.000Z`), reservation.endTime);
                         return !endAt || endAt.getTime() > now.getTime();
                     });
                     if (hasFutureReservation) {
@@ -1119,11 +902,8 @@ export class ListingService {
         });
 
         if (hasChanges && orphanedRefs.length > 0) {
-            void dispatchMediaDeletion({
-                refs: orphanedRefs,
-                ownerId: existingListing.userId,
-                sourceId: listingId,
-            });
+            await runAfterResponse("Listing media cleanup", () =>
+                dispatchMediaDeletion({ refs: orphanedRefs, ownerId: existingListing.userId, sourceId: listingId }));
         }
 
         if (hasChanges) await studioChanged(listingId);
@@ -1147,11 +927,11 @@ export class ListingService {
             let ownerId = fallbackOwnerId;
             const retained = new Set<string>();
 
-            if (listingId && /^[a-f\d]{24}$/i.test(listingId)) {
+            if (listingId && isObjectId(listingId)) {
                 const [listing, sets] = await Promise.all([
                     prisma.listing.findUnique({
                         where: { id: listingId },
-                        select: { userId: true, imageSrc: true, videoSrc: true, addons: true, verifications: true },
+                        select: { userId: true, imageSrc: true, videoSrc: true, addons: true, equipment: true, verifications: true },
                     }),
                     prisma.listingSet.findMany({ where: { listingId }, select: { images: true } }),
                 ]);
@@ -1163,11 +943,8 @@ export class ListingService {
 
             const unreferenced = Array.from(candidates).filter((ref) => !retained.has(ref));
             if (unreferenced.length > 0) {
-                void dispatchMediaDeletion({
-                    refs: unreferenced,
-                    ownerId,
-                    sourceId: listingId,
-                });
+                await runAfterResponse("Unused listing media cleanup", () =>
+                    dispatchMediaDeletion({ refs: unreferenced, ownerId, sourceId: listingId }));
             }
         } catch (error) {
             console.error("[ListingService] Failed to discard unreferenced media", error);
@@ -1191,6 +968,7 @@ export class ListingService {
                 archivedById: userId,
             },
         });
+        await studioChanged(listingId);
     }
 
     static async updateStatus(
@@ -1214,7 +992,7 @@ export class ListingService {
         const updated = await prisma.listing.updateMany({
             where: {
                 id: listingId,
-                OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
+                ...NOT_ARCHIVED,
             },
             data: {
                 status,
@@ -1304,7 +1082,7 @@ export class ListingService {
 
     static async getOwnerListingsPage(userId: string, page: number, pageSize: number): Promise<ListPage<FullListing>> {
         const rows = await prisma.listing.findMany({
-            where: { userId, OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }] },
+            where: { userId, ...NOT_ARCHIVED },
             select: { id: true, status: true, listingType: true, createdAt: true },
         });
         const weightOf = (row: (typeof rows)[number]) =>
@@ -1473,7 +1251,7 @@ export class ListingService {
     }
 
     static async getFavoriteListingsPage(listingIds: string[], page: number, pageSize: number): Promise<ListPage<FullListing>> {
-        const uniqueIds = Array.from(new Set(listingIds.filter((id) => /^[a-f\d]{24}$/i.test(id)))).slice(0, 500);
+        const uniqueIds = Array.from(new Set(listingIds.filter(isObjectId))).slice(0, 500);
         const publicIds = new Set(uniqueIds.length ? await this.getPublicListingIds(uniqueIds) : []);
         return this.hydratePage(uniqueIds.filter((id) => publicIds.has(id)), page, pageSize);
     }

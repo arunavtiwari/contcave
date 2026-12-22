@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { SessionProvider } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -55,7 +54,6 @@ const PropertyClient = ({
         update,
     } = usePropertyEdit(listing, predefinedAddons);
 
-    const [isCalendarConnected, setIsCalendarConnected] = useState(listing.user?.googleCalendarConnected);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
@@ -106,8 +104,7 @@ const PropertyClient = ({
             case "Sync Calendar":
                 return (
                     <SyncCalendarTab
-                        isCalendarConnected={!!isCalendarConnected}
-                        setIsCalendarConnected={setIsCalendarConnected}
+                        isCalendarConnected={!!listing.user?.googleCalendarConnected}
                         operationalDays={initialListing.operationalDays ?? {}}
                         listingId={initialListing.id}
                     />
@@ -135,19 +132,17 @@ const PropertyClient = ({
     };
 
     return (
-        <SessionProvider>
-            <div className="flex flex-col w-full">
-                {renderContent()}
+        <div className="flex flex-col w-full">
+            {renderContent()}
 
-                <DeletePropertyModal
-                    isOpen={isDeleteModalOpen}
-                    onCloseAction={() => setIsDeleteModalOpen(false)}
-                    onConfirmAction={handleDeleteProperty}
-                    propertyName={initialListing.title || ""}
-                    isLoading={isDeleting}
-                />
-            </div>
-        </SessionProvider>
+            <DeletePropertyModal
+                isOpen={isDeleteModalOpen}
+                onCloseAction={() => setIsDeleteModalOpen(false)}
+                onConfirmAction={handleDeleteProperty}
+                propertyName={initialListing.title || ""}
+                isLoading={isDeleting}
+            />
+        </div>
     );
 };
 

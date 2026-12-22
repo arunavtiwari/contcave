@@ -6,12 +6,12 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import { useSession } from 'next-auth/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { getCalendarEventsAction } from "@/app/actions/calendarActions";
 import Modal from '@/components/modals/Modal';
-import { formatISTDate } from '@/lib/utils';
+import { formatISTDate, formatISTTime } from '@/lib/utils';
+import { openWeekdays } from '@/lib/utils/operationalDays';
 
 interface Event {
     id: string;
@@ -41,14 +41,12 @@ interface CalendarProps {
     operationalEnd: string;
     listingId: string;
     googleCalendarConnected?: boolean;
-    onError?: () => void;
 }
 
-export default function Calendar({ operationalStart, operationalEnd, listingId, googleCalendarConnected, onError }: CalendarProps) {
-    const { data: session } = useSession();
+const viewForWidth = () => (window.innerWidth < 768 ? 'listWeek' : 'dayGridMonth');
+
+export default function Calendar({ operationalStart, operationalEnd, listingId, googleCalendarConnected }: CalendarProps) {
     const [events, setEvents] = useState<Event[]>([]);
-    const [isCalendarLoaded, setIsCalendarLoaded] = useState(false);
-    const calendarRef = useRef<FullCalendar>(null);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [modalData, setModalData] = useState({
@@ -59,7 +57,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
         desc: '',
     });
 
-    const [calendarView, setCalendarView] = useState('dayGridMonth');
+    const [calendarView, setCalendarView] = useState(viewForWidth);
 
     const renderEventContent = (eventInfo: EventContentArg) => {
         return (
@@ -77,20 +75,9 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
     };
 
     useEffect(() => {
-        setIsCalendarLoaded(true);
-    }, []);
-
-    useEffect(() => {
-        const updateCalendarView = () => {
-            if (window.innerWidth < 768) {
-                setCalendarView('listWeek');
-            } else {
-                setCalendarView('dayGridMonth');
-            }
-        };
+        const updateCalendarView = () => setCalendarView(viewForWidth());
 
         window.addEventListener('resize', updateCalendarView);
-        updateCalendarView();
         return () => window.removeEventListener('resize', updateCalendarView);
     }, []);
 
@@ -99,37 +86,7 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
             ? { left: 'prev,next', center: 'title', right: '' }
             : { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' };
 
-    const dayToIndex = (day: string) => {
-        const days: { [key: string]: number } = {
-            sun: 0,
-            mon: 1,
-            tue: 2,
-            wed: 3,
-            thu: 4,
-            fri: 5,
-            sat: 6,
-        };
-        return days[day?.toLowerCase()];
-    };
-
-    const businessDays = useMemo(() => {
-        const startIndex = dayToIndex(operationalStart);
-        const endIndex = dayToIndex(operationalEnd);
-        const days: number[] = [];
-        if (startIndex <= endIndex) {
-            for (let i = startIndex; i <= endIndex; i++) {
-                days.push(i);
-            }
-        } else {
-            for (let i = startIndex; i < 7; i++) {
-                days.push(i);
-            }
-            for (let i = 0; i <= endIndex; i++) {
-                days.push(i);
-            }
-        }
-        return days;
-    }, [operationalStart, operationalEnd]);
+    const businessDays = useMemo(() => openWeekdays(operationalStart, operationalEnd), [operationalStart, operationalEnd]);
 
     const fetchEvents = useCallback(async () => {
         if (!googleCalendarConnected) return;
@@ -155,18 +112,12 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
             }
         } catch (error: unknown) {
             console.error('Error fetching events:', error);
-            const err = error as { status?: number; code?: number };
-            if (err.status === 400 || err.code === 400) {
-                if (onError) onError();
-            }
         }
-    }, [listingId, businessDays, googleCalendarConnected, onError]);
+    }, [listingId, businessDays, googleCalendarConnected]);
 
     useEffect(() => {
-        if (session) {
-            fetchEvents();
-        }
-    }, [session, fetchEvents]);
+        void fetchEvents();
+    }, [fetchEvents]);
 
     const handleEventClick = (clickInfo: EventClickArg) => {
         setModalData({
@@ -179,18 +130,9 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
         setModalOpen(true);
     };
 
-    if (!isCalendarLoaded) {
-        return (
-            <div className="flex items-center justify-center h-screen">
-                Loading calendar...
-            </div>
-        );
-    }
-
     return (
         <div className="select-none h-full bg-background rounded-2xl border border-border p-5 max-md:p-4 max-md:[&_.fc-toolbar-title]:text-lg!">
             <FullCalendar
-                ref={calendarRef}
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
                 initialView={calendarView}
                 headerToolbar={headerToolbar}
@@ -247,23 +189,9 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
                                 </p>
                                 <span className="rounded-full">&bull;</span>
                                 <p>
-                                    {modalData.start
-                                        ? new Date(modalData.start).toLocaleTimeString("en-IN", {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                            hour12: true,
-                                            timeZone: "Asia/Kolkata",
-                                        })
-                                        : "N/A"}{" "}
+                                    {modalData.start ? formatISTTime(modalData.start) : "N/A"}{" "}
                                     {" "}
-                                    {modalData.end
-                                        ? new Date(modalData.end).toLocaleTimeString("en-IN", {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                            hour12: true,
-                                            timeZone: "Asia/Kolkata",
-                                        })
-                                        : "N/A"}
+                                    {modalData.end ? formatISTTime(modalData.end) : "N/A"}
                                 </p>
                             </div>
                         </div>

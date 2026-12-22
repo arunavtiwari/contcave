@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListingCardData } from "@/components/listing/ListingCard";
 import { bookingDetailPath } from "@/lib/reservation/links";
 import { getListingHref } from "@/lib/utils/listing-client";
+import type { ListingCardData } from "@/types/listing";
 
 const studio = (overrides: Partial<ListingCardData> = {}): ListingCardData => ({
   id: "abc",

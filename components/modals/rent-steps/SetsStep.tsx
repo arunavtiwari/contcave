@@ -1,7 +1,5 @@
 "use client";
 
-import { FiAlertCircle } from "react-icons/fi";
-
 import SetsEditor from "@/components/inputs/SetsEditor";
 import { SAME_PRICE_OPTIONS, samePriceChoice, SetEditorItem } from "@/components/inputs/SetsEditor";
 import Button from "@/components/ui/Button";
@@ -9,6 +7,8 @@ import FormField from "@/components/ui/FormField";
 import Heading from "@/components/ui/Heading";
 import RadioGroup from "@/components/ui/RadioGroup";
 import { AdditionalSetPricingType } from "@/types/set";
+
+import StepError from "./StepError";
 
 interface SetsStepProps {
   hasSets: boolean;
@@ -83,12 +83,7 @@ const SetsStep: React.FC<SetsStepProps> = ({
         uniformPrice={unifiedSetPrice}
         onUniformPriceChange={(p) => setCustomValue("unifiedSetPrice", p)}
       />
-      {setsError && (
-        <div role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger-text animate-in fade-in-50 slide-in-from-top-0.5">
-          <FiAlertCircle className="size-3.5 shrink-0 stroke-[2.25]" />
-          <span>{setsError}</span>
-        </div>
-      )}
+      <StepError message={setsError} />
     </div>
   );
 };

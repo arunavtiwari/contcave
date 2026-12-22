@@ -24,6 +24,8 @@ type Props = {
   nested?: boolean;
 };
 
+const QUOTE_ERROR = "Couldn't load the refund for this booking";
+
 function policyLine(quote: CancellationQuote) {
   if (quote.pendingApproval) return "The studio hasn't approved this request yet, so the full amount is refunded.";
   if (quote.kind === "STUDIO") return "The customer gets a full refund and the studio isn't paid for this booking.";
@@ -44,11 +46,15 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
 
   useEffect(() => {
     let active = true;
-    loadQuote().then((res) => {
-      if (!active) return;
-      if (res.success && res.data) setQuote(res.data);
-      else setError(res.error || "Couldn't load the refund for this booking");
-    });
+    loadQuote()
+      .then((res) => {
+        if (!active) return;
+        if (res.success && res.data) setQuote(res.data);
+        else setError(res.error || QUOTE_ERROR);
+      })
+      .catch(() => {
+        if (active) setError(QUOTE_ERROR);
+      });
     return () => { active = false; };
   }, [loadQuote]);
 
@@ -63,9 +69,9 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
     const res = await confirm({
       ...(isMisrepresentation && recovery > 0 ? { recoveryAmount: recovery, recoveryReason: recoveryReason.trim() } : {}),
       ...(needsManualRefund ? manualRefundInput(manualRefund) : {}),
-    });
-    if (!res.success) {
-      toast.error(res.error || "Couldn't cancel the booking");
+    }).catch(() => null);
+    if (!res?.success) {
+      toast.error(res?.error || "Couldn't cancel the booking");
       return;
     }
     toast.success("Booking cancelled");

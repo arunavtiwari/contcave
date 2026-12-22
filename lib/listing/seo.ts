@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { minimumBookingMinutes } from "@/lib/booking/dayAvailability";
 import cloudflareImageLoader from "@/lib/cloudflare-image-loader";
+import { citySlug } from "@/lib/listing/cityPaths";
 import { locationState } from "@/lib/listing/utils";
 import { truncateText } from "@/lib/richText";
 import { toHHMM } from "@/lib/scheduling";
@@ -61,6 +62,14 @@ export const withCityAlias = (city: string) => {
   return alias ? `${city} (${alias})` : city;
 };
 
+export const cityNames = (city: string) => {
+  const slug = citySlug(city);
+  const group = Object.entries(CITY_ALIASES)
+    .map(([name, aliases]) => [name, ...aliases])
+    .find((names) => names.some((name) => citySlug(name) === slug));
+  return group ?? [city];
+};
+
 const positive = (value: number | null | undefined) =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 
@@ -91,7 +100,7 @@ function amenityNamesOf(
 
 const mentionsCity = (text: string, city: string) => {
   const haystack = text.toLowerCase();
-  return [city, ...(CITY_ALIASES[city] ?? [])].some((name) => haystack.includes(name.toLowerCase()));
+  return cityNames(city).some((name) => haystack.includes(name.toLowerCase()));
 };
 
 const fromPrice = (listing: ListingBasics) => positive(listing.price) ?? positive(listing.priceRangeMin);

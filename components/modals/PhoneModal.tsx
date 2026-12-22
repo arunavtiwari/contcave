@@ -28,7 +28,7 @@ export default function PhoneModal({
                 Please provide a valid mobile number to continue with your booking.
             </p>
             <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label htmlFor="phone-modal-input" className="text-sm font-medium">
                     Mobile number
                 </label>
                 <div className="flex items-center gap-2">

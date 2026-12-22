@@ -1,23 +1,30 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { signIn } from "next-auth/react";
 import React from "react";
 
-import Calendar from "@/components/property/Calendar";
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
 
+const Calendar = dynamic(() => import("@/components/property/Calendar"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex items-center justify-center h-screen">
+      Loading calendar...
+    </div>
+  ),
+});
+
 interface SyncCalendarTabProps {
   isCalendarConnected: boolean;
-  setIsCalendarConnected: (connected: boolean) => void;
   operationalDays: { start?: string; end?: string };
   listingId: string;
 }
 
 const SyncCalendarTab: React.FC<SyncCalendarTabProps> = ({
   isCalendarConnected,
-  setIsCalendarConnected,
   operationalDays,
   listingId,
 }) => {
@@ -53,7 +60,6 @@ const SyncCalendarTab: React.FC<SyncCalendarTabProps> = ({
         operationalEnd={operationalDays?.end ?? ""}
         listingId={listingId}
         googleCalendarConnected={isCalendarConnected}
-        onError={() => setIsCalendarConnected(false)}
       />
     </div>
   );

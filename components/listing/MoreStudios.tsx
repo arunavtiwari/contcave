@@ -1,6 +1,7 @@
 import Container from "@/components/layout/Container";
-import ListingCard, { type ListingCardData } from "@/components/listing/ListingCard";
+import ListingCard from "@/components/listing/ListingCard";
 import TextLink from "@/components/ui/TextLink";
+import type { ListingCardData } from "@/types/listing";
 import type { SafeUser } from "@/types/user";
 
 type Props = {

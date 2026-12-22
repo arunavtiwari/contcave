@@ -2,17 +2,16 @@ import React, { useState } from 'react';
 import { IoClose } from 'react-icons/io5';
 
 import Button from '@/components/ui/Button';
+import FormField from "@/components/ui/FormField";
 import Input from '@/components/ui/Input';
+import ToggleChip from "@/components/ui/ToggleChip";
+import { toSentenceCase } from "@/lib/strings";
 import type { SafeAmenity } from '@/types/amenity';
 
 export interface AmenitiesData {
   predefined: { [key: number | string]: boolean };
   custom: string[];
 }
-
-import FormField from "@/components/ui/FormField";
-import ToggleChip from "@/components/ui/ToggleChip";
-import { toSentenceCase } from "@/lib/strings";
 
 interface AmenitiesCheckboxProps {
   amenities: SafeAmenity[];
