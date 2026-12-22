@@ -1,8 +1,7 @@
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import { createErrorResponse, handleRouteError } from "@/lib/api-utils";
-import { damageProofContentType } from "@/lib/post-booking/damageClaim";
+import { damageProofDownload } from "@/lib/post-booking/damageProofDownload";
 import prisma from "@/lib/prismadb";
-import { createPrivateDocumentDownloadUrl } from "@/lib/storage/privateDocuments";
 import { can } from "@/lib/user/permissions";
 import { objectIdSchema } from "@/schemas/common";
 
@@ -20,19 +19,8 @@ export async function GET(_request: Request, props: { params: Promise<{ chargeId
       select: { proofDocumentRef: true, reservation: { select: { bookingId: true, listing: { select: { userId: true } } } } },
     });
     const allowed = charge && (charge.reservation.listing.userId === currentUser.id || can(currentUser.role, "documents.view"));
-    const contentType = charge?.proofDocumentRef ? damageProofContentType(charge.proofDocumentRef) : null;
-    if (!allowed || !charge.proofDocumentRef || !contentType) return createErrorResponse("Document not found", 404);
-
-    const extension = charge.proofDocumentRef.split(".").pop();
-    const signedUrl = await createPrivateDocumentDownloadUrl(
-      charge.proofDocumentRef,
-      `damage-proof-${charge.reservation.bookingId}.${extension}`,
-      contentType,
-    );
-    const response = Response.redirect(signedUrl, 302);
-    response.headers.set("Cache-Control", "private, no-store");
-    response.headers.set("Referrer-Policy", "no-referrer");
-    return response;
+    const download = allowed ? await damageProofDownload(charge.proofDocumentRef, charge.reservation.bookingId) : null;
+    return download ?? createErrorResponse("Document not found", 404);
   } catch (error) {
     return handleRouteError(error, "GET damage claim proof");
   }

@@ -730,7 +730,7 @@ export class PostBookingService {
     });
   }
 
-  static async rejectAdditionalChargeByToken(chargeId: string, token: string) {
+  static async rejectAdditionalChargeByToken(chargeId: string, token: string, reason?: string) {
     if (!isObjectId(chargeId) || !PAYMENT_TOKEN_PATTERN.test(token)) {
       throw new UserFacingError("Invalid payment link", 400);
     }
@@ -746,7 +746,7 @@ export class PostBookingService {
     const rejected = await prisma.$transaction(async (tx) => {
       const rejectionUpdate = await tx.additionalCharge.updateMany({
         where: { id: chargeId, status: "PENDING_PAYMENT" },
-        data: { status: "REJECTED", rejectedAt: new Date() },
+        data: { status: "REJECTED", rejectedAt: new Date(), ...(reason ? { rejectedReason: `Customer said: ${reason}` } : {}) },
       });
       if (rejectionUpdate.count !== 1) return false;
       await tx.transaction.updateMany({

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 
 import { createErrorResponse, createSuccessResponse, handleRouteError } from "@/lib/api-utils";
 import { getClientIp } from "@/lib/http/requestMeta";
@@ -7,6 +8,8 @@ import { formatRetryAfterMs, rateLimit } from "@/lib/security/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const rejectChargeSchema = z.object({ reason: z.string().trim().max(500).optional() });
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -29,7 +32,8 @@ export async function POST(req: NextRequest, props: Props) {
       response.headers.set("Retry-After", formatRetryAfterMs(limit.resetAt));
       return response;
     }
-    await PostBookingService.rejectAdditionalChargeByToken(id, token);
+    const { reason } = rejectChargeSchema.parse(await req.json().catch(() => ({})));
+    await PostBookingService.rejectAdditionalChargeByToken(id, token, reason);
     return createSuccessResponse({ ok: true });
   } catch (error) {
     return handleRouteError(error, "POST /api/pay/charge/[id]/reject");

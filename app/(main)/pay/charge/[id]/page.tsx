@@ -37,6 +37,10 @@ export default async function ChargePaymentPage({ params, searchParams }: Props)
       mode={(process.env.CASHFREE_ENV || "SANDBOX").toLowerCase() === "production" ? "production" : "sandbox"}
       status={charge.status}
       lines={items.map((item) => ({ name: item.name, detail: `${item.qty} x ${formatINR(item.unitPrice)}`, amount: item.qty * item.unitPrice }))}
+      claim={charge.type === "DAMAGE" ? {
+        note: charge.note,
+        proofUrl: charge.proofDocumentRef ? `/api/pay/charge/${charge.id}/proof?token=${encodeURIComponent(token)}` : null,
+      } : undefined}
       rejectUrl={`/api/pay/charge/${charge.id}/reject?token=${encodeURIComponent(token)}`}
     />
   );
