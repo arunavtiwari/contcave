@@ -44,7 +44,7 @@ const AboutStory = () => (
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                         transition={{ delay: 0.1 + i * 0.12 }}
-                        className={`group flex items-center gap-4 rounded-2xl p-4 ring-1 ring-transparent transition hover:-translate-y-0.5 hover:shadow-md hover:ring-black/5 bg-muted/60`}
+                        className={`group flex items-center gap-4 rounded-2xl p-4 ring-1 ring-transparent transition hover:-translate-y-0.5 hover:ring-black/5 bg-muted/60`}
                     >
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-foreground text-background transition group-hover:scale-110">
                             <point.icon size={18} aria-hidden="true" />

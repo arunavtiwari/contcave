@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import Container from "@/components/layout/Container";
 import { cn } from "@/lib/utils";
 
-/** Cycles through `length` items every `ms`, unless paused (e.g. reduced motion or user control). */
+/** Cycles through `length` items every `ms`, unless paused. */
 export function useCycle(length: number, ms: number, paused = false) {
     const [index, setIndex] = useState(0);
     useEffect(() => {
@@ -103,8 +103,8 @@ export default function ColorHero({ eyebrow, title, subtitle, children, aside, c
                     )}
                 >
                     <motion.div
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
+                        initial={{ y: 16 }}
+                        animate={{ y: 0 }}
                         transition={{ duration: 0.6 }}
                         className={cn("flex flex-col gap-6", center && "items-center text-center")}
                     >

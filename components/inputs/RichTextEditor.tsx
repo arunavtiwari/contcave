@@ -347,7 +347,7 @@ export default function RichTextEditor({
             <RichTextPlugin
               contentEditable={
                 <ContentEditable className={cn(
-                  "min-h-40 p-4 outline-none text-sm font-normal relative z-10",
+                  "min-h-40 p-4 outline-none text-base sm:text-sm font-normal relative z-10",
                   disabled && "pointer-events-none opacity-60",
                   !hasInitialized && "opacity-0"
                 )}
@@ -357,7 +357,7 @@ export default function RichTextEditor({
               }
               placeholder={
                 (!hasInitialized && value) ? null : (
-                  <div className="pointer-events-none absolute top-4 left-4 text-muted-foreground text-sm z-10">
+                  <div className="pointer-events-none absolute top-4 left-4 text-muted-foreground text-base sm:text-sm z-10">
                     {(!hasInitialized && !value) ? "Loading editor..." : placeholder}
                   </div>
                 )

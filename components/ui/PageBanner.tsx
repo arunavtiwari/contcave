@@ -25,8 +25,8 @@ const PageBanner: React.FC<PageBannerProps> = ({
     return (
         <section className="relative h-[35vh] min-h-75 w-full flex items-center justify-center overflow-hidden">
             <motion.div
-                initial={{ scale: 1.1, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
+                initial={{ scale: 1.1 }}
+                animate={{ scale: 1 }}
                 transition={{ duration: 1.2, ease: "easeOut" }}
                 className="absolute inset-0"
             >
@@ -47,8 +47,8 @@ const PageBanner: React.FC<PageBannerProps> = ({
 
             <Container>
                 <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={{ y: 20 }}
+                    animate={{ y: 0 }}
                     transition={{ duration: 0.6, delay: 0.2 }}
                     className="relative z-10"
                 >

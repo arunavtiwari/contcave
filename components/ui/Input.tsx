@@ -38,7 +38,7 @@ type InputSize = NonNullable<VariantProps<typeof inputVariants>["size"]>;
 export const inputControl = (size: InputSize, hasLeading: boolean) =>
     cn(
         "flex-1 bg-transparent border-none focus:ring-0 focus:outline-none outline-none h-full w-full min-w-0 placeholder:text-muted-foreground/70",
-        size === "xs" ? "text-xs pr-2" : size === "lg" ? "text-base pr-4" : "text-sm pr-3.5",
+        size === "xs" ? "text-base sm:text-xs pr-2" : size === "lg" ? "text-base pr-4" : "text-base sm:text-sm pr-3.5",
         hasLeading ? "pl-2" : size === "xs" ? "pl-2" : size === "lg" ? "pl-4" : "pl-3.5"
     );
 

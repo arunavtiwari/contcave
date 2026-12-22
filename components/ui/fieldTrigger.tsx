@@ -10,8 +10,8 @@ export const fieldTrigger = cva(
     variants: {
       size: {
         xs: "h-8 rounded-lg px-2 text-xs",
-        sm: "h-10 rounded-xl px-3.5 text-sm",
-        md: "h-11 rounded-xl px-3.5 text-sm",
+        sm: "h-10 rounded-xl px-3.5 text-base sm:text-sm",
+        md: "h-11 rounded-xl px-3.5 text-base sm:text-sm",
       },
       error: {
         true: "border-destructive",

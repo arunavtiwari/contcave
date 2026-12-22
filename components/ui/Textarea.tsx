@@ -22,8 +22,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 
         const sizeClasses = {
             compact: "text-base sm:text-sm px-3.5 py-2.5 min-h-11",
-            sm: "text-sm p-3 min-h-[80px]",
-            md: "text-sm p-3.5 min-h-[100px]",
+            sm: "text-base sm:text-sm p-3 min-h-[80px]",
+            md: "text-base sm:text-sm p-3.5 min-h-[100px]",
         };
 
         return (

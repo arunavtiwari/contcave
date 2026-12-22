@@ -77,8 +77,8 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                 <ColorBackdrop />
                 <Container>
                     <motion.div
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
+                        initial={{ y: 16 }}
+                        animate={{ y: 0 }}
                         transition={{ duration: 0.6 }}
                         className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 pt-12 text-center md:pt-20"
                     >
@@ -125,8 +125,8 @@ export default function ArticleShell({ title, category, authors, date, readMinut
 
             <Container>
                 <motion.div
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={{ y: 24 }}
+                    animate={{ y: 0 }}
                     transition={{ duration: 0.7, delay: 0.15 }}
                     className="relative z-10 mx-auto -mt-20 aspect-video max-w-5xl overflow-hidden rounded-3xl border border-border md:-mt-32"
                 >
