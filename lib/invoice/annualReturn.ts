@@ -27,7 +27,7 @@ type Filing = { gstin: string; financialYear: string; filedAt: Date };
 
 const SAVE_ATTEMPTS = 5;
 
-/** When the supplier with this GSTIN filed its GST annual return for `financialYear`, or null if not recorded (plan 15, correction 1). */
+/** When the supplier with this GSTIN filed its GST annual return for `financialYear`, or null if not recorded. */
 export async function getAnnualReturnFiledAt(gstin: string, financialYear: string): Promise<Date | null> {
   const owners = await prisma.user.findMany({
     where: { gstAnnualReturns: { some: { gstin, financialYear } } },

@@ -102,7 +102,7 @@ export async function studioDocumentSeller(
   };
 }
 
-/** Plan 7.3, printed on every customer document issued in a GST studio's name. */
+/** Printed on every customer document issued in a GST studio's name. */
 export function supplierStatement(seller: DocumentSeller) {
   if (seller.type !== "STUDIO") return [];
   return [

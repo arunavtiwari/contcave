@@ -24,7 +24,7 @@ import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
 import { WhatsappService } from "@/lib/whatsapp/service";
 
-import { bookingStartAt, canCancel, type CancellationKind, cancelledStatus, inFreeCancellationWindow, refundShare } from "./cancellationPolicy";
+import { bookingStartAt, canCancel, cancellationFee, type CancellationKind, cancelledStatus, inFreeCancellationWindow, refundShare } from "./cancellationPolicy";
 import {
   type CancelledBookingTask,
   closeCancellation,
@@ -41,14 +41,17 @@ export type CancellationQuote = {
   kind: CancellationKind;
   paid: number;
   refund: number;
+  /** The policy's share of the payment, before any cancellation fee. */
   refundPercent: number;
+  /** Kept by ContCave from an otherwise full refund. */
+  cancellationFee: number;
   /** Booking value before GST: the cap on a misrepresentation recovery. */
   bookingValue: number;
   /** A request the studio hasn't approved yet: always refunded in full. */
   pendingApproval: boolean;
   /** Paid offline: ContCave staff record how the refund was returned instead of a Cashfree refund. */
   manualRefund: boolean;
-  /** Refunded in full because the customer booked less than 24 hours ago. */
+  /** The customer booked less than 24 hours ago. */
   freeWindow: boolean;
   /** Shown to staff: the refund's credit note is past the GST time limit, so it can't carry GST. */
   creditNotePastLimit: boolean;
@@ -90,7 +93,7 @@ function assertActor(booking: Booking, kind: CancellationKind, actor: Cancellati
 
 async function quoteFor(booking: Booking, kind: CancellationKind, actor: CancellationActor, now: Date): Promise<CancellationQuote> {
   const pendingApproval = booking.status === "PENDING_APPROVAL";
-  const empty = { kind, paid: 0, refund: 0, refundPercent: 0, bookingValue: 0, pendingApproval, manualRefund: false, freeWindow: false, creditNotePastLimit: false };
+  const empty = { kind, paid: 0, refund: 0, refundPercent: 0, cancellationFee: 0, bookingValue: 0, pendingApproval, manualRefund: false, freeWindow: false, creditNotePastLimit: false };
   if (!canCancel(booking, kind, { now, staff: actor.staff })) return { ...empty, blockedReason: "This booking can no longer be cancelled here." };
   const startAt = bookingStartAt(booking);
   if (!startAt) return { ...empty, blockedReason: "This booking's schedule is invalid." };
@@ -104,12 +107,15 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
   const times = { confirmedAt: booking.approvedAt ?? booking.createdAt, startAt };
   const share = pendingApproval ? 1 : refundShare(kind, times, now);
   const manualRefund = payments.some((payment) => payment.manual);
+  const paid = round2(payments.reduce((sum, payment) => sum + payment.refundable, 0));
+  const fee = pendingApproval ? 0 : cancellationFee(kind, share, paid, booking.cancellationFeePercent);
   return {
     kind,
     pendingApproval,
     manualRefund,
-    paid: round2(payments.reduce((sum, payment) => sum + payment.refundable, 0)),
-    refund: refundAmountFor(share, payments),
+    paid,
+    refund: round2(refundAmountFor(share, payments) - fee),
+    cancellationFee: fee,
     refundPercent: share * 100,
     freeWindow: kind === "CUSTOMER" && !pendingApproval && inFreeCancellationWindow(times.confirmedAt, startAt, now),
     creditNotePastLimit: actor.staff && share > 0 && await refundsPastCreditNoteLimit(booking.id, payments.map((payment) => payment.id), now),
@@ -118,12 +124,13 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
   };
 }
 
-/** Plan section 4: the studio is paid its share of a kept cancellation fee (30% or 80% of the booking value), with 20% commission. */
+/** The studio is paid its share of a kept cancellation fee (30% or 80% of the booking value), with 20% commission. The fee on a full refund is all commission. True when the studio is owed something. */
 async function schedulePayoutsOfKeptFee(booking: Booking) {
   const kept = await prisma.transaction.findMany({
     where: { reservationId: booking.id, ...bookingPayoutWhere, ...payoutNotClaimedWhere },
     select: payoutTransactionSelect,
   });
+  let studioPaid = false;
   for (const transaction of kept) {
     const fields = await transactionPayoutFields(prisma, {
       reservation: booking,
@@ -133,8 +140,9 @@ async function schedulePayoutsOfKeptFee(booking: Booking) {
     });
     const payoutDueAt = v2PayoutDueAt(fields, booking.listing.user.paymentDetails ? payoutDueAfterCompletion(booking.cancelledAt!) : null);
     await prisma.transaction.update({ where: { id: transaction.id }, data: { ...fields, payoutDueAt } });
+    studioPaid ||= fields.payoutAmountToOwner > 0;
   }
-  return kept.length > 0;
+  return studioPaid;
 }
 
 async function notifyCancellation(booking: Booking, task: CancelledBookingTask, { refund }: OwedRefund, studioPaid: boolean) {
@@ -153,6 +161,7 @@ async function notifyCancellation(booking: Booking, task: CancelledBookingTask, 
       endTime: booking.endTime,
       paid: task.paid,
       refund: task.refund,
+      cancellationFee: task.cancellationFee,
       reason,
       attachments,
     }).then(
@@ -221,7 +230,7 @@ export class CancellationService {
   }
 
   /**
-   * Cancels a confirmed booking under plan section 4: refunds through Cashfree with refund vouchers (or credit notes
+   * Cancels a confirmed booking under the cancellation policy: refunds through Cashfree with refund vouchers (or credit notes
    * once invoiced), a tax invoice for any fee kept, the studio's share of that fee paid out, and for a misrepresented
    * studio the rebooking cost recorded for recovery from its later payouts.
    */
@@ -253,11 +262,12 @@ export class CancellationService {
       staff: params.actor.staff,
       paid: quote.paid,
       refund: quote.refund,
+      cancellationFee: quote.cancellationFee,
       bookingValue: quote.bookingValue,
       recovery: params.kind === "MISREPRESENTATION" && params.recovery && params.recovery.amount > 0 ? params.recovery : null,
       manualRefund: params.manualRefund ? { mode: params.manualRefund.mode, reference: params.manualRefund.reference ?? null } : null,
     };
-    const cancelled = { status: cancelledStatus(quote.refundPercent / 100), cancelledAt: now };
+    const cancelled = { status: cancelledStatus(quote.refund / quote.paid), cancelledAt: now };
     const claimed = await prisma.reservation.updateMany({
       where: { id: booking.id, status: booking.status },
       data: { ...cancelled, ...openCancellation(task, now) },

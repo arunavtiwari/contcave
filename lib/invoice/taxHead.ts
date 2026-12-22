@@ -2,7 +2,7 @@ import { UTGST_STATE_CODES } from "@/constants/gstStateCodes";
 
 export type TaxHead = "CGST_SGST" | "CGST_UTGST" | "IGST";
 
-/** Plan 7.1: intra-state supply (seller state = place of supply) is CGST + SGST, or CGST + UTGST in a UT without a legislature; anything else is IGST. */
+/** Intra-state supply (seller state = place of supply) is CGST + SGST, or CGST + UTGST in a UT without a legislature; anything else is IGST. */
 export function taxHeadFor(sellerStateCode: string, placeOfSupplyStateCode: string): TaxHead {
   if (sellerStateCode !== placeOfSupplyStateCode) return "IGST";
   return UTGST_STATE_CODES.has(placeOfSupplyStateCode) ? "CGST_UTGST" : "CGST_SGST";

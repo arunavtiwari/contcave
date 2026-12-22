@@ -31,7 +31,7 @@ export function billOfSupplyPlaceOfSupply(propertyStateCodes: Array<string | nul
     return codes.length ? codes.map(gstStateLabel).join(", ") : fallback;
 }
 
-/** Customer documents that make a V2 GST-studio booking count on its owner's commission invoice for the month they are issued in (plan 8). */
+/** Customer documents that make a V2 GST-studio booking count on its owner's commission invoice for the month they are issued in. */
 const COMMISSION_EVENT_TYPES: InvoiceDocumentType[] = ["CUSTOMER_STUDIO_TAX_INVOICE", "SUPPLEMENTARY_INVOICE", "CREDIT_NOTE"];
 
 export const v2CommissionBookingWhere = {
@@ -40,7 +40,7 @@ export const v2CommissionBookingWhere = {
     markedForDeletion: false,
 } satisfies Prisma.ReservationWhereInput;
 
-/** Plan 8: a booking counts in the month its final, cancellation-fee or no-show invoice, supplementary invoice or credit note is issued, not when it starts. */
+/** A booking counts in the month its final, cancellation-fee or no-show invoice, supplementary invoice or credit note is issued, not when it starts. */
 export const commissionEventWhere = (period: MonthlyPeriod) => ({
     documentType: { in: COMMISSION_EVENT_TYPES },
     recipientType: "CUSTOMER",

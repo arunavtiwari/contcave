@@ -11,9 +11,11 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { GST_PERCENT } from "@/constants/gst";
 import { isValidGstStateCode } from "@/constants/gstStateCodes";
 import { BUSINESS_INVOICES_BLOCKED_MESSAGE, gstinStateCode, requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
+import { cancellationFee } from "@/lib/reservation/cancellationPolicy";
 import { formatINR } from "@/lib/utils";
 import { businessBillingSchema } from "@/schemas/billing";
 
@@ -412,6 +414,13 @@ export default function BookingSummaryModal({
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           You receive a payment receipt after payment. Your tax invoice is emailed when your booking ends.
+        </p>
+
+        <p className="text-sm leading-relaxed text-foreground" data-testid="cancellation-fee-notice">
+          If you cancel in time for a full refund, a {CANCELLATION_FEE_PERCENT}% cancellation fee ({formatINR(cancellationFee("CUSTOMER", 1, finalTotal, CANCELLATION_FEE_PERCENT))}) is kept.{" "}
+          <Link href="/cancellation" target="_blank" className="font-semibold underline">
+            Cancellation policy
+          </Link>
         </p>
 
         <div className="p-4 bg-muted/50 rounded-xl border border-border/50">

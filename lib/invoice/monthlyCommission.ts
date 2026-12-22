@@ -2,7 +2,7 @@ import { GST_RATE } from "@/constants/gst";
 import { roundMoney, toPaise } from "@/lib/money";
 import { CANCELLATION_COMMISSION, isFeeStatus, keptValues, STANDARD_COMMISSION } from "@/lib/payout/commission";
 
-/** Plan 4: a booking that, by `at`, was marked a no-show or cancelled keeping a fee pays 20% of its booking value. */
+/** A booking that, by `at`, was marked a no-show or cancelled keeping a fee pays 20% of its booking value. */
 export function keptFeeBy(booking: { status: string; cancelledAt: Date | null; noShowAt: Date | null }, at: Date) {
   const feeAt = booking.status === "NO_SHOW" ? booking.noShowAt : booking.cancelledAt;
   return isFeeStatus(booking.status) && Boolean(feeAt) && feeAt!.getTime() <= at.getTime();
@@ -23,7 +23,7 @@ export type CommissionDocumentsAsOf = {
 };
 
 /**
- * Each payment's commission as at the month end, from the documents issued by then (plan 6, 8): 12% of what the customer
+ * Each payment's commission as at the month end, from the documents issued by then: 12% of what the customer
  * kept (paid, less refund vouchers and credit notes), or 20% of the booking value for a booking that kept a fee; nothing
  * once nothing is kept. A credit note spreads over its invoice's payments newest first, as refunds do.
  */
@@ -72,7 +72,7 @@ export type CommissionAdjustments = {
 /**
  * Compares each payment's commission now with what earlier commission invoices billed less earlier commission credit notes.
  * An increase goes on this month's commission invoice; a decrease becomes a commission credit note against the invoices
- * that billed it, newest first and never more than each billed (plan 6, s.34(1)).
+ * that billed it, newest first and never more than each billed (s.34(1)).
  */
 export function commissionAdjustments(targets: CommissionLineValue[], ledger: CommissionLedgerDocument[]): CommissionAdjustments {
   const invoices = ledger.filter((document) => document.kind === "INVOICE")

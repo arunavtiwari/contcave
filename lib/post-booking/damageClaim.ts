@@ -21,7 +21,7 @@ const DECISION_STATUS: Record<DamageClaimDecision, AdditionalChargeStatus> = {
   reject: "REJECTED",
 };
 
-/** Plan 12.7: on a V2 booking a damage charge is only at the actual cost, backed by a bill or quote, and an admin approves it before the customer is asked to pay. */
+/** On a V2 booking a damage charge is only at the actual cost, backed by a bill or quote, and an admin approves it before the customer is asked to pay. */
 export function needsDamageApproval(type: AdditionalChargeType, reservation: { invoiceFlow?: InvoiceFlow | null }) {
   return type === "DAMAGE" && isV2(reservation);
 }

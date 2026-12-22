@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { NextRequest } from "next/server";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { GST_RATE } from "@/constants/gst";
 import { createErrorResponse, createSuccessResponse, handleRouteError } from "@/lib/api-utils";
 import { checkBookingSlot, parseTimeToMinutes } from "@/lib/availability";
@@ -470,6 +471,7 @@ export async function POST(req: NextRequest) {
                     setPackageId: data.setPackageId || null,
                     pax,
                     shootType,
+                    cancellationFeePercent: CANCELLATION_FEE_PERCENT,
                     ...(guest ? { guestCheckout: { accountCreated: guest.accountCreated } } : {}),
                     pricingSnapshot: pricingBreakdown || {
                         durationMinutes,

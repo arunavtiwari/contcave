@@ -32,10 +32,14 @@ const EMAILS: Record<string, { deliver: () => Promise<void>; shows: string[]; at
   pendingOwner: { deliver: () => templates.sendReservationPendingOwner(booking), shows: ["approve or reject"], attached: false },
   requestRefunded: { deliver: () => templates.sendReservationRefundCustomer({ ...booking, attachments: [] }), shows: ["refund document follows in a separate email"], attached: false },
   cancelledCustomer: {
-    deliver: () => templates.sendBookingCancelledCustomer({ ...booking, paid: 2832, refund: 1416, reason: "Plans changed" }),
+    deliver: () => templates.sendBookingCancelledCustomer({ ...booking, paid: 2832, refund: 1416, cancellationFee: 0, reason: "Plans changed" }),
     shows: ["₹1,416", "₹2,832", "Plans changed", "invoice for the amount kept"], attached: true,
   },
-  cancelledNoRefund: { deliver: () => templates.sendBookingCancelledCustomer({ ...booking, paid: 2832, refund: 0, reason: "Late", attachments: [] }), shows: ["no refund is due"], attached: false },
+  cancelledWithFee: {
+    deliver: () => templates.sendBookingCancelledCustomer({ ...booking, paid: 2832, refund: 2766.86, cancellationFee: 65.14, reason: "Plans changed" }),
+    shows: ["₹2,766.86", "Cancellation fee", "₹65.14", "invoice for the amount kept"], attached: true,
+  },
+  cancelledNoRefund: { deliver: () => templates.sendBookingCancelledCustomer({ ...booking, paid: 2832, refund: 0, cancellationFee: 0, reason: "Late", attachments: [] }), shows: ["no refund is due"], attached: false },
   cancelledOwner: { deliver: () => templates.sendBookingCancelledOwner({ ...booking, bookingValue: 2832, reason: "Late", studioPaid: true, timeBlocked: false }), shows: ["Your share of the cancellation charge", "free again"], attached: false },
   cancelledByOwner: { deliver: () => templates.sendBookingCancelledOwner({ ...booking, bookingValue: 2832, reason: "Studio", studioPaid: false, timeBlocked: true }), shows: ["stays blocked"], attached: false },
   unappliedPayment: { deliver: () => templates.sendUnappliedPaymentRefundCustomer({ ...booking, label: "extension", amount: 590 }), shows: ["already closed when your payment of ₹590", "refunding it in full"], attached: false },

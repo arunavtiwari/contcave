@@ -2,7 +2,7 @@ import { getFinancialYear, IST_OFFSET_MS } from "./financialYear";
 
 /**
  * s.34(2) CGST Act: a credit note reduces the supplier's GST only if issued by 30 November after the end of the
- * invoice's financial year, or the supplier's annual return date if that is earlier (plan 15, correction 1).
+ * invoice's financial year, or the supplier's annual return date if that is earlier.
  */
 function creditNoteGstDeadline(invoiceDate: Date, annualReturnFiledAt?: Date | null): Date {
   const endYear = Number(getFinancialYear(invoiceDate).slice(0, 4)) + 1;
@@ -26,7 +26,7 @@ type RecipientReversal = { issuedAt: Date | null; pendingRecipientReversal?: boo
 /** A business recipient still has to reverse its input credit before this credit note reduces the supplier's GST. */
 export const recipientReversalPending = (note: RecipientReversal) => Boolean(note.pendingRecipientReversal) && !note.reversalRecordedAt;
 
-/** When the credit note reduces the supplier's GST (plan 15, correction 2): at issue, or once the recipient's reversal is recorded; null while pending. */
+/** When the credit note reduces the supplier's GST: at issue, or once the recipient's reversal is recorded; null while pending. */
 export function creditNoteTaxReductionDate(note: RecipientReversal): Date | null {
   if (!note.pendingRecipientReversal) return note.issuedAt;
   return note.reversalRecordedAt ?? null;

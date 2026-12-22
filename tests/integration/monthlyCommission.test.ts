@@ -108,7 +108,7 @@ async function monthEnd(ownerId: string, period: { periodStart: Date; periodEnd:
   return documents;
 }
 
-describe("V2 monthly commission documents (plan 8)", () => {
+describe("V2 monthly commission documents", () => {
   it("a cancellation fee is billed at 20% in the month its cancellation invoice is issued, once per owner and month", async () => {
     const { owner, customer, reservation, base } = await gstStudioBooking("cxl-fee", { startsInHours: 48, status: "CONFIRMED" });
     await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } });

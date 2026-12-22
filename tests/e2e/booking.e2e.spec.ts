@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { dateKeyOf } from "@/lib/booking/dayAvailability";
 
 import { createActiveListingFixture, createUserFixture, prisma, waitForReservation } from "../support/db";
@@ -26,6 +27,7 @@ test("a customer pays for a studio and the server refuses duplicate, over-quanti
   const reservation = await waitForReservation({ userId: customerUser.id, listingId: listing.id });
   expect(reservation.status).toBe("CONFIRMED");
   expect(reservation.totalPrice).toBeGreaterThan(0);
+  expect(reservation.cancellationFeePercent).toBe(CANCELLATION_FEE_PERCENT);
   expect(reservation.Transaction[0]?.status).toBe("SUCCESS");
 
   await gotoApp(page, "/dashboard/settings");

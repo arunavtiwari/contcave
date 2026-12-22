@@ -1,10 +1,12 @@
 import { FiAlertTriangle } from "react-icons/fi";
 
 import { DetailLabel } from "@/components/ui/DetailList";
+import { roundMoney } from "@/lib/money";
 import {
   panEntityLabel,
   PAYOUT_MODEL_LABELS,
   type PayoutBreakdown,
+  TDS_CATCH_UP_LABEL,
 } from "@/lib/payout/breakdown";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -103,10 +105,11 @@ export default function PayoutBreakdownTable({ breakdown, v2 = false }: { breakd
           {b.tcs > 0 ? <Row label="TCS 0.5%" value={formatINR(b.tcs)} tone="minus" hint="GST e-commerce TCS" /> : null}
           <Row
             label={b.tds > 0 ? `TDS ${pct(b.tdsRate)}` : "TDS"}
-            value={formatINR(b.tds)}
+            value={formatINR(roundMoney(b.tds - b.tdsCatchUp))}
             tone={b.tds > 0 ? "minus" : undefined}
             hint={b.tdsSection}
           />
+          {b.tdsCatchUp > 0 ? <Row label={TDS_CATCH_UP_LABEL} value={formatINR(b.tdsCatchUp)} tone="minus" /> : null}
           <Row label="Studio receives" value={formatINR(b.payout)} strong />
         </div>
       </div>

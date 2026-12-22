@@ -2,7 +2,7 @@ import { toPaise } from "@/lib/money";
 
 export type RefundablePayment = { id: string; createdAt: Date; refundable: number };
 
-/** Plan section 6: a refund across several payments comes from the newest payment first. */
+/** A refund across several payments comes from the newest payment first. */
 export function allocateRefund(amount: number, payments: RefundablePayment[]): Array<{ id: string; amount: number }> {
   let remaining = toPaise(amount);
   const available = payments.reduce((sum, payment) => sum + Math.max(0, toPaise(payment.refundable)), 0);

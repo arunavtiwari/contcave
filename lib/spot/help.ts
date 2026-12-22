@@ -1,3 +1,4 @@
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { GST_PERCENT } from "@/constants/gst";
 
 export type HelpArticle = {
@@ -13,7 +14,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         id: "cancellation",
         title: "Cancellation and refunds",
         body:
-            "Cancellation is free within 24 hours of the booking being confirmed, if it starts at least 48 hours later. After that, cancel at least 72 hours before the booking for a full refund (100%). Cancel between 24 and 72 hours before for a partial refund (50%). Cancellations within 24 hours of the start and no-shows are not refunded. If the host cancels, declines a request or doesn't reply in time, the refund is always full. Refund percentages apply to the full amount paid, including GST, and no gateway charge is deducted. In exceptional circumstances such as emergencies, ContCave may review a refund request case by case and can ask for documentation. Refunds go back to the original payment method within 5–7 business days; your bank may take longer. To cancel, open My Bookings in your dashboard and use Cancel Booking; you get an email once it is processed.",
+            `Cancel within 24 hours of the booking being confirmed, if it starts at least 48 hours later, or at least 72 hours before the booking, for a full refund less a ${CANCELLATION_FEE_PERCENT}% cancellation fee. Otherwise, cancel between 24 and 72 hours before for a partial refund (50%). Cancellations within 24 hours of the start and no-shows are not refunded. If the host cancels, declines a request or doesn't reply in time, the refund is always full, with no cancellation fee. Refunds are worked out on the full amount paid, including GST, and nothing else is deducted. The fee includes GST, is shown before payment and before cancelling, and gets a tax invoice. In exceptional circumstances such as emergencies, ContCave may review a refund request case by case and can ask for documentation. Refunds go back to the original payment method within 5–7 business days; your bank may take longer. To cancel, open My Bookings in your dashboard and use Cancel Booking; you get an email once it is processed.`,
         path: "/cancellation",
         keywords: ["cancel", "cancellation", "refund", "refunds", "money back", "reschedule", "change date", "postpone", "policy"],
     },

@@ -8,8 +8,7 @@ import prisma from "@/lib/prismadb";
 type Db = Prisma.TransactionClient;
 
 /**
- * The payout line for a recovered rebooking cost (plan 12.8). No GST is charged on it until the CA answers
- * question 6 (plan section 15); this is the one place to add it.
+ * The payout line for a recovered rebooking cost. It is compensation, not a supply, so it carries no GST.
  */
 export function recoveryLine(amount: number) {
   return { label: "Recovery", amount: -amount };

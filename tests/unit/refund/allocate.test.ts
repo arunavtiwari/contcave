@@ -9,7 +9,7 @@ const payments = [
   { id: "service", createdAt: at(2), refundable: 118 },
 ];
 
-describe("allocateRefund (plan section 6)", () => {
+describe("allocateRefund", () => {
   it("takes a refund from the newest payment first", () => {
     expect(allocateRefund(500, payments)).toEqual([{ id: "extension", amount: 500 }]);
     expect(allocateRefund(800, payments)).toEqual([{ id: "extension", amount: 708 }, { id: "service", amount: 92 }]);

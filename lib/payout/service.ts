@@ -65,7 +65,7 @@ const claimSelect = {
 const NOTHING_TO_PAY = "NOTHING_TO_PAY";
 
 /**
- * Claims a payment's payout before any money moves (plan section 9; M1, M2): in one DB transaction it fixes the net
+ * Claims a payment's payout before any money moves (M1, M2): in one DB transaction it fixes the net
  * amount, deducts the owner's outstanding recoveries, adds any commission credits owed (up to what the order can still
  * carry) and marks the payment claimed, so a refund can't take the same money meanwhile and a crash or retry resumes
  * with the same amount and Cashfree idempotency key. A partly refunded V2 payment's payout is recomputed first, so it

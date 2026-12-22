@@ -4,11 +4,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 
+import GstSchemeField from "@/components/inputs/GstSchemeField";
 import { FORM_LABEL_WIDTH, FormActions, FormSection } from "@/components/ui/FormSection";
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
 import Switch from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
+import { gstSchemeProblem } from "@/lib/payout/gstScheme";
 import { TURNOVER_ABOVE_5CR_FIELD } from "@/lib/payout/paymentForm";
 import { paymentDetailsFormSchema, PaymentDetailsFormValues } from "@/schemas/payment";
 import { PaymentProfile } from "@/types/payment";
@@ -40,8 +42,9 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
         register,
         handleSubmit,
         reset,
+        setValue,
         watch,
-        formState: { errors, isDirty },
+        formState: { errors, isDirty, submitCount },
     } = useForm<PaymentDetailsFormValues>({
         resolver: zodResolver(paymentDetailsFormSchema),
         defaultValues: toFormValues(paymentDetails),
@@ -58,6 +61,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
 
     const gstinValue = watch("gstin");
     const hasGst = Boolean(gstinValue && gstinValue.trim().length > 0 && !gstinValue.includes("*"));
+    const isNewGstin = hasGst && gstinValue?.trim().toUpperCase() !== paymentDetails?.gstin?.toUpperCase();
     const field = (name: keyof PaymentDetailsFormValues) => ({
         id: name,
         register: register(name),
@@ -68,7 +72,8 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
         disabled: isSaving,
     });
 
-    const onSubmit = (values: PaymentDetailsFormValues) =>
+    const onSubmit = (values: PaymentDetailsFormValues) => {
+        if (isNewGstin && gstSchemeProblem(values.gstScheme)) return;
         startSaving(async () => {
             const form = new FormData();
             form.append("accountHolderName", values.accountHolderName.trim());
@@ -78,6 +83,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
             form.append("companyName", (values.companyName ?? "").trim());
             form.append("companyAddress", (values.companyAddress ?? "").trim());
             form.append("gstin", (values.gstin ?? "").toUpperCase().trim());
+            if (isNewGstin && values.gstScheme) form.append("gstScheme", values.gstScheme);
             if (!values.gstin?.trim()) form.append("pan", (values.pan ?? "").toUpperCase().trim());
             if (showTurnoverSwitch) form.append(TURNOVER_ABOVE_5CR_FIELD, String(turnoverAbove5Cr));
             try {
@@ -88,6 +94,7 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
                 toast.error(error instanceof Error ? error.message : "Payment details could not be saved");
             }
         });
+    };
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="flex w-full flex-col gap-6">
@@ -103,6 +110,16 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ paymentDetails, onSave,
                 <Input {...field("companyName")} label="Company name" required={hasGst} placeholder="e.g. Acme Studios Pvt Ltd" />
                 <Input {...field("companyAddress")} label="Registered address" required={hasGst} placeholder="e.g. 123 Studio Road, Sector 5, Mumbai" />
                 <Input {...field("gstin")} label="GSTIN" placeholder="e.g. 07AAAAA0000A1Z5" maxLength={15} />
+                {isNewGstin && (
+                    <GstSchemeField
+                        value={watch("gstScheme")}
+                        onChange={(scheme) => setValue("gstScheme", scheme, { shouldDirty: true })}
+                        showMissing={submitCount > 0}
+                        disabled={isSaving}
+                        variant="horizontal"
+                        labelWidth={FORM_LABEL_WIDTH}
+                    />
+                )}
                 {!gstinValue?.trim() && (
                     <Input {...field("pan")} label="PAN" required placeholder="e.g. ABCDE1234F" maxLength={10} autoCapitalize="characters" />
                 )}

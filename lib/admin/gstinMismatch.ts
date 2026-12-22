@@ -23,7 +23,7 @@ export function uncheckedOwnersNotice(unchecked: number): string | null {
 }
 
 /**
- * Plan 14: a GST studio whose GSTIN is from another state than the studio's address is invoiced with IGST and flagged
+ * A GST studio whose GSTIN is from another state than the studio's address is invoiced with IGST and flagged
  * to admin. A studio without a state code is flagged too, since its place of supply can't be set. Read from the GSTIN's
  * public state code, so nothing is decrypted.
  */

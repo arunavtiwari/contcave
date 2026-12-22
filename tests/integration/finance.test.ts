@@ -2,11 +2,13 @@ import crypto from "node:crypto";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { financeRegisterSections } from "@/lib/admin/financeRegister";
 import { creditNoteTargets, issueManualCreditNote, previewManualCreditNote } from "@/lib/admin/manualCreditNote";
 import type { ManualCreditNoteInput } from "@/lib/admin/manualCreditNoteForm";
 import { cfCreateRefund } from "@/lib/cashfree/cashfree";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { transactionPayoutFields } from "@/lib/payout/transactionPayout";
 import { can, rolesWith } from "@/lib/user/permissions";
 import { UserRole } from "@/types/user";
 
@@ -129,7 +131,35 @@ async function issue(invoiceId: string, actorId: string, overrides: Partial<Manu
   return notes;
 }
 
-describe("manual credit notes (plan 11.2)", () => {
+describe("TCS and TDS in the document register", () => {
+  it("reports TCS in the session's month and TDS, with the year's earlier bookings, in the month the booking ended", async () => {
+    const letter = () => String.fromCharCode(65 + crypto.randomInt(26));
+    const pan = `${letter()}${letter()}${letter()}P${letter()}${String(crypto.randomInt(10_000)).padStart(4, "0")}${letter()}`;
+    const gstin = validGstin("29", pan);
+    const { reservation, base } = await invoicedBooking("register");
+    const paidAt = new Date("2026-10-30T06:00:00.000Z");
+    const ended = await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { sellerGstin: gstin, startDate: new Date("2026-10-31T00:00:00.000Z"), completedAt: new Date("2026-11-02T06:00:00.000Z") },
+      include: { listing: { select: { userId: true, propertyStateCode: true } } },
+    });
+    const earlier = await prisma.transaction.create({
+      data: { userId: base.userId, listingId: base.listingId, amount: 708_000, status: "SUCCESS", purpose: "BASE_BOOKING", gstOwnedBy: "STUDIO", baseAmountBeforeGst: 600_000, sellerPan: pan, createdAt: new Date("2026-06-01T06:00:00.000Z") },
+    });
+    trackCreated("transaction", earlier.id);
+    const transaction = await prisma.transaction.update({ where: { id: base.id }, data: { createdAt: paidAt } });
+    const fields = await transactionPayoutFields(prisma, { reservation: ended, transaction, legacyGstOwner: () => "STUDIO" });
+    await prisma.transaction.update({ where: { id: base.id }, data: fields });
+
+    const rows = async (month: string, title: string) => (await financeRegisterSections(month, gstin)).find((section) => section.title.startsWith(title))?.rows;
+    expect((await rows("2026-10", "TCS"))?.map((row) => row.slice(-2))).toEqual([[2400, 12]]);
+    expect(await rows("2026-11", "TCS")).toEqual([]);
+    expect(await rows("2026-10", "TDS")).toEqual([]);
+    expect((await rows("2026-11", "TDS"))?.map((row) => [row[0], ...row.slice(2)])).toEqual([[pan, 2400, 600_000, 602.4, 0]]);
+  });
+});
+
+describe("manual credit notes", () => {
   it("lets finance staff issue credit notes but not manage bookings", () => {
     expect(can(UserRole.FINANCE, "creditNotes.create")).toBe(true);
     expect(can(UserRole.FINANCE, "bookings.manage")).toBe(false);

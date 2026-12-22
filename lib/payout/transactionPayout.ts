@@ -3,12 +3,12 @@ import "server-only";
 import type { InvoiceFlow, Prisma, SellerType } from "@prisma/client";
 
 import { metadataObject } from "@/lib/db/json";
-import { financialYearStart } from "@/lib/invoice/financialYear";
+import { financialYearRange, getFinancialYear } from "@/lib/invoice/financialYear";
 import { isV2 } from "@/lib/invoice/flow";
-import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
+import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 import { commissionForBooking, type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
-import { fyGrossBefore, type FyGrossTransaction, isDamageCharge } from "@/lib/payout/fyGross";
+import { type FyGrossTransaction, fyTdsPosition, isDamageCharge } from "@/lib/payout/fyGross";
 import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner, principalPayoutFields, type RecordedPayout } from "@/lib/payout/ownerPayout";
 import type { GstOwner } from "@/lib/payout/utils";
 
@@ -50,13 +50,13 @@ const fyGrossSelect = {
   metadata: true,
 } as const satisfies Prisma.TransactionSelect;
 
-/** Booking value through ContCave earlier in the financial year for one PAN: V2 payments stamped with it, plus this owner's GST-studio payments from before the PAN was recorded. A payment not yet recorded passes an empty id. */
-export async function panFyGrossBefore(db: Db, pan: string, ownerId: string, current: Pick<FyGrossTransaction, "id" | "createdAt">) {
+/** Booking value through ContCave earlier in the financial year for one PAN, and how much of it has borne no TDS: V2 payments stamped with it, plus this owner's GST-studio payments from before the PAN was recorded. A payment not yet recorded passes an empty id. */
+export async function panFyTdsPosition(db: Db, pan: string, ownerId: string, current: Pick<FyGrossTransaction, "id" | "createdAt">) {
   const rows = await db.transaction.findMany({
     where: {
       status: "SUCCESS",
       purpose: { in: ["BASE_BOOKING", "EXTENSION", "ADDITIONAL_CHARGE"] },
-      createdAt: { gte: financialYearStart(current.createdAt), lte: current.createdAt },
+      createdAt: financialYearRange(getFinancialYear(current.createdAt)),
       OR: [
         { sellerPan: pan },
         {
@@ -68,14 +68,14 @@ export async function panFyGrossBefore(db: Db, pan: string, ownerId: string, cur
     },
     select: fyGrossSelect,
   });
-  return fyGrossBefore(rows, current);
+  return fyTdsPosition(rows, current);
 }
 
 /**
  * The one payout calculation for an online payment. V2 bookings sold by a GST studio pay the
- * net of commission, GST on commission, TCS and TDS (plan section 9, the same breakdown as offline
+ * net of commission, GST on commission, TCS and TDS (the same breakdown as offline
  * bookings) and store that breakdown on the transaction. V2 damage charges are compensation, not a supply:
- * the studio gets all of it with no commission, TCS or TDS (plan 12.7). Legacy bookings and non-GST
+ * the studio gets all of it with no commission, TCS or TDS. Legacy bookings and non-GST
  * studios keep the 88% share. Refunded money is never paid out: commission follows `commission` (12% of what the
  * customer kept, or 20% of the whole booking for partial cancellations and no-shows). V2 bookings use the seller stamped at the first payment, never the
  * owner's current GST profile.
@@ -107,13 +107,15 @@ export async function transactionPayoutFields(db: Db, params: {
 
   if (!reservation.sellerGstin) throw new Error("V2 GST-studio booking has no recorded seller GSTIN");
   const sellerPan = panFromGstin(reservation.sellerGstin);
+  const year = sellerPan ? await panFyTdsPosition(db, sellerPan, reservation.listing.userId, transaction) : { gross: 0, untaxed: 0 };
   const breakdown: PayoutBreakdown = computePayoutBreakdown({
     baseValue: values.keptValue,
     collected: values.kept,
     commissionBase: values.commissionBase,
     studioGstin: reservation.sellerGstin,
     propertyStateCode: reservation.listing.propertyStateCode,
-    fyGrossSoFar: sellerPan ? await panFyGrossBefore(db, sellerPan, reservation.listing.userId, transaction) : 0,
+    fyGrossSoFar: year.gross,
+    fyUntaxedSoFar: year.untaxed,
     commissionPct: commission.pct,
     capAtCollected: true,
   });
@@ -124,12 +126,15 @@ export async function transactionPayoutFields(db: Db, params: {
   };
 }
 
-/** A payout's due date, or none when refunds left the studio nothing to receive (a zero payout is never sent). */
-export const v2PayoutDueAt = (fields: Pick<TransactionPayoutFields, "payoutAmountToOwner">, dueAt: Date | null) =>
-  fields.payoutAmountToOwner > 0 ? dueAt : null;
+/**
+ * A payout's due date, or none when refunds left the studio nothing to receive (a zero payout is never sent). One used up
+ * by TDS on earlier bookings keeps its date, so it is closed on time and its statement shows where the money went.
+ */
+export const v2PayoutDueAt = (fields: Pick<TransactionPayoutFields, "payoutAmountToOwner" | "metadata">, dueAt: Date | null) =>
+  fields.payoutAmountToOwner > 0 || transactionPayoutBreakdown(fields.metadata)?.tdsCatchUp ? dueAt : null;
 
 /**
- * Recomputes a partly refunded payment's payout from what the customer kept (plan section 6), inside the caller's DB
+ * Recomputes a partly refunded payment's payout from what the customer kept, inside the caller's DB
  * transaction: settling a refund and claiming a payout both call it, so a payout is never sent on refunded money.
  * Commission follows the booking's status. Paid-out, fully refunded and unrefunded payments are left
  * as they are. True when the payout was recomputed.

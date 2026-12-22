@@ -21,7 +21,7 @@ function gstStudioPayout(refundedAmount: number, rule = CANCELLATION_COMMISSION,
 
 const nonGstPayout = (refundedAmount: number, rule = CANCELLATION_COMMISSION) => principalPayout(keptValues({ amount: PAID, refundedAmount }, rule), rule);
 
-describe("cancellation payouts on a ₹2,400 booking (plan sections 5.2 and 5.3)", () => {
+describe("cancellation payouts on a ₹2,400 booking", () => {
   it("24–72 hours: the GST studio gets 842.40 from the ₹1,416 kept", () => {
     expect(gstStudioPayout(1416)).toMatchObject({
       collected: 1416,
@@ -102,7 +102,7 @@ describe("ownerShareOf and isFeeStatus", () => {
   });
 });
 
-describe("principalBreakdown (V2 non-GST studio, plan 5.1)", () => {
+describe("principalBreakdown (V2 non-GST studio)", () => {
   const breakdownFor = (refundedAmount: number, rule = STANDARD_COMMISSION) => {
     const values = keptValues({ amount: PAID, refundedAmount }, rule);
     return { values, breakdown: principalBreakdown({ baseValue: values.keptValue, collected: values.kept, commissionBase: values.commissionBase, commissionPct: rule.pct, propertyStateCode: "29" }) };
@@ -114,7 +114,7 @@ describe("principalBreakdown (V2 non-GST studio, plan 5.1)", () => {
     expect(breakdown.payout).toBe(principalPayout(values, STANDARD_COMMISSION));
   });
 
-  it("pays 30% of the booking value on a 24-72 hour cancellation (plan 5.2)", () => {
+  it("pays 30% of the booking value on a 24-72 hour cancellation", () => {
     const { values, breakdown } = breakdownFor(1416, CANCELLATION_COMMISSION);
     expect(breakdown).toMatchObject({ baseValue: 1200, payout: 720, contcaveKeeps: 480 });
     expect(breakdown.payout).toBe(principalPayout(values, CANCELLATION_COMMISSION));

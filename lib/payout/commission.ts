@@ -9,12 +9,12 @@ export type CommissionRule = { pct: number; on: "kept" | "booked" };
 
 export const STANDARD_COMMISSION: CommissionRule = { pct: PLATFORM_COMMISSION_PERCENT / 100, on: "kept" };
 
-/** Plan section 4: partial cancellations and no-shows keep 20% of the booking value. */
+/** Partial cancellations and no-shows keep 20% of the booking value. */
 export const CANCELLATION_COMMISSION: CommissionRule = { pct: 0.2, on: "booked" };
 
 const FEE_STATUSES: readonly string[] = ["NO_SHOW", "CANCELLED", "PARTIALLY_REFUNDED"] satisfies ReservationStatus[];
 
-/** No-shows and cancellations that kept a fee pay 20% commission (plan section 4). */
+/** No-shows and cancellations that kept a fee pay 20% commission. */
 export const isFeeStatus = (status: string) => FEE_STATUSES.includes(status);
 
 /** The commission a booking's payouts pay in this status. */

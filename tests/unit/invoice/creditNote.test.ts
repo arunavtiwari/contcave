@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { creditNoteTaxReductionDate, isFinancialCreditNote, recipientReversalPending, recipientReversalProblem } from "@/lib/invoice/creditNote";
 
-describe("credit-note GST deadline (s.34(2), plan 15 correction 1)", () => {
+describe("credit-note GST deadline (s.34(2))", () => {
   const invoiceDate = new Date("2026-12-05T06:00:00.000Z");
 
   it("allows GST credit notes until 30 November after the invoice's financial year ends, in IST", () => {
@@ -23,7 +23,7 @@ describe("credit-note GST deadline (s.34(2), plan 15 correction 1)", () => {
   });
 });
 
-describe("recipient reversal on business credit notes (s.34(2) proviso, plan 15 correction 2)", () => {
+describe("recipient reversal on business credit notes (s.34(2) proviso)", () => {
   const issuedAt = new Date("2027-01-20T10:00:00.000Z");
   const pending = { issuedAt, pendingRecipientReversal: true, reversalRecordedAt: null };
 

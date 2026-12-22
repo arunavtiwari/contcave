@@ -95,7 +95,7 @@ function breakdownLines(breakdown: PayoutBreakdown): StatementLine[] {
 const isPrincipal = (breakdown: PayoutBreakdown | null) => breakdown?.model === "B_PRINCIPAL";
 
 /**
- * One payout's settlement statement (plan 11.1): booking value and GST, every deduction (commission, GST on commission,
+ * One payout's settlement statement: booking value and GST, every deduction (commission, GST on commission,
  * TCS, TDS from the stored breakdown; ContCave's share for payouts without one), any commission credit and any rebooking-cost recovery.
  * A legacy offline booking shows its breakdown as settled outside ContCave, with no balancing line.
  */

@@ -53,7 +53,7 @@ export function useOfflineBooking() {
       return principalBreakdown({ baseValue: watchPrice, collected: addGst(watchPrice).total, commissionBase: watchPrice, commissionPct: PLATFORM_COMMISSION_PERCENT / 100, propertyStateCode: selectedStudio.propertyStateCode });
     }
     if (selectedStudio.isV2) {
-      return computePayoutBreakdown({ baseValue: watchPrice, studioGstin: selectedStudio.gstin, propertyStateCode: selectedStudio.propertyStateCode, fyGrossSoFar: selectedStudio.ownerFyGrossSoFar });
+      return computePayoutBreakdown({ baseValue: watchPrice, studioGstin: selectedStudio.gstin, propertyStateCode: selectedStudio.propertyStateCode, fyGrossSoFar: selectedStudio.ownerFyGrossSoFar, fyUntaxedSoFar: selectedStudio.ownerFyUntaxedSoFar });
     }
     return computePayoutBreakdown({
       baseValue: watchPrice,

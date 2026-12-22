@@ -19,7 +19,6 @@ import {
     type RegisterDocument,
     registerRow,
     storedTax,
-    type SupplierDeduction,
     supplierReturn,
     supplierSupply,
     tcsByState,
@@ -31,7 +30,8 @@ import { recipientReversalPending } from "@/lib/invoice/creditNote";
 import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
 import { IST_TIME_ZONE } from "@/lib/invoice/financialYear";
 import { decryptOwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
-import { panFromGstin, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
+import { individualTdsOwed, isIndividualPan, panFromGstin, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
+import { panFyTdsPosition } from "@/lib/payout/transactionPayout";
 import { hasValidGST } from "@/lib/payout/utils";
 import prisma from "@/lib/prismadb";
 
@@ -41,7 +41,7 @@ const GSTR1_INVOICE_TYPES = new Set<InvoiceDocumentType>([...CUSTOMER_INVOICE_TY
 
 type InvoiceKind = { documentType: InvoiceDocumentType; recipientType: InvoicePartyType; financialCreditNote: boolean | null };
 
-/** Credit notes say when they carry no GST, are a commission credit to an owner, or wait for a business customer to reverse its credit (plan 15, correction 2). */
+/** Credit notes say when they carry no GST, are a commission credit to an owner, or wait for a business customer to reverse its credit. */
 function invoiceTypeLabel(invoice: InvoiceKind) {
     if (invoice.documentType !== "CREDIT_NOTE") return DOCUMENT_TYPE_LABELS[invoice.documentType];
     const label = invoice.recipientType === "OWNER" ? "Commission credit note" : "Credit note";
@@ -318,7 +318,7 @@ const supplierPaymentSelect = {
     refundedAmount: true,
     metadata: true,
     sellerPan: true,
-    reservation: { select: { sellerGstin: true, sellerLegalName: true, completedAt: true, noShowAt: true, cancelledAt: true } },
+    reservation: { select: { sellerGstin: true, sellerLegalName: true, startDate: true, completedAt: true, noShowAt: true, cancelledAt: true, listing: { select: { userId: true } } } },
 } satisfies Prisma.TransactionSelect;
 
 type SupplierPayment = Prisma.TransactionGetPayload<{ select: typeof supplierPaymentSelect }>;
@@ -338,17 +338,23 @@ function supplierOf(payment: SupplierPayment) {
     };
 }
 
-const supplyDate = (payment: SupplierPayment) => payment.reservation?.completedAt ?? payment.reservation?.noShowAt ?? payment.reservation?.cancelledAt ?? null;
+/** When the supply was made: the session's date, however late the booking was marked complete, or the cancellation that kept a fee. */
+const supplyDate = ({ reservation }: SupplierPayment) => (reservation?.completedAt || reservation?.noShowAt ? reservation.startDate : reservation?.cancelledAt ?? null);
+
+/** When the booking ended and its payout fell due, which is when TDS is deducted. */
+const endedAt = ({ reservation }: SupplierPayment) => reservation?.completedAt ?? reservation?.noShowAt ?? reservation?.cancelledAt ?? null;
 
 const creditNoteTaxable = (note: { taxableValue: number | null; amount: number }) => note.taxableValue ?? note.amount;
 
 /**
- * TCS and TDS on V2 GST-studio payments whose booking ended in the month (plan 9: reported in the month the supply is
- * made). Payments refunded in full before their payout keep nothing, so they carry neither. Credit notes issued in a
- * later month are returns of that month in GSTR-8, so this month's credit notes on earlier supplies are negative here.
+ * TCS and TDS on V2 GST-studio payments whose booking has ended: TCS in the month of the session, when the
+ * supply was made, and TDS in the month the booking ended. Payments refunded in full before their payout keep nothing,
+ * so they carry neither. Credit notes issued in a later month are returns of that month in GSTR-8, so this month's
+ * credit notes on earlier supplies are negative here.
  */
-async function supplierDeductions(period: { start: Date; end: Date }, invoices: InvoiceSource[]): Promise<SupplierDeduction[]> {
-    const ended = { gte: period.start, lte: period.end };
+async function supplierDeductions(period: { start: Date; end: Date }, invoices: InvoiceSource[]) {
+    const inMonth = { gte: period.start, lte: period.end };
+    const isInMonth = (date: Date | null) => Boolean(date && date >= period.start && date <= period.end);
     const studioPayment = { gstOwnedBy: "STUDIO", reservation: { is: { invoiceFlow: "V2" } } } satisfies Prisma.TransactionWhereInput;
     const returnsInMonth = invoices.filter(isCustomerCreditNote);
     const returnedIds = [...new Set(returnsInMonth.flatMap(invoiceCoveredTransactionIds))];
@@ -357,7 +363,7 @@ async function supplierDeductions(period: { start: Date; end: Date }, invoices: 
             where: {
                 gstOwnedBy: "STUDIO",
                 status: { in: ["SUCCESS", "REFUNDED"] },
-                reservation: { is: { invoiceFlow: "V2", OR: [{ completedAt: ended }, { noShowAt: ended }, { cancelledAt: ended }] } },
+                reservation: { is: { invoiceFlow: "V2", OR: [{ startDate: inMonth }, { completedAt: inMonth }, { noShowAt: inMonth }, { cancelledAt: inMonth }] } },
             },
             select: supplierPaymentSelect,
         }),
@@ -376,12 +382,12 @@ async function supplierDeductions(period: { start: Date; end: Date }, invoices: 
         if (id) laterReturns.set(id, (laterReturns.get(id) ?? 0) + creditNoteTaxable(note));
     }
 
-    const supplies = payments.flatMap((payment) => {
+    const supplyOf = (payment: SupplierPayment) => {
         const found = supplierOf(payment);
         if (!found) return [];
         const kept = payment.status !== "REFUNDED" && (payment.refundedAmount ?? 0) < payment.amount;
         return [supplierSupply({ ...found.supplier, breakdown: found.breakdown, kept, laterReturns: laterReturns.get(payment.id) ?? 0 })];
-    });
+    };
     const earlierSupplies = new Map(returnedPayments.flatMap((payment) => {
         const date = supplyDate(payment);
         const found = supplierOf(payment);
@@ -391,7 +397,23 @@ async function supplierDeductions(period: { start: Date; end: Date }, invoices: 
         const found = invoiceCoveredTransactionIds(note).map((id) => earlierSupplies.get(id)).find(Boolean);
         return found ? [supplierReturn(found.supplier, creditNoteTaxable(note), found.breakdown)] : [];
     });
-    return [...supplies, ...returns];
+    const supplies = payments.filter((payment) => isInMonth(supplyDate(payment)));
+    const ended = payments.filter((payment) => isInMonth(endedAt(payment)));
+    return { tcs: [...supplies.flatMap(supplyOf), ...returns], tds: ended.flatMap(supplyOf), owed: await tdsOwedByPan(ended, period.end) };
+}
+
+/** TDS each individual or HUF in the month still owes on the year's bookings up to `at`: nothing under the limit, or once payouts have covered it. */
+async function tdsOwedByPan(payments: SupplierPayment[], at: Date) {
+    const sellers = new Map(payments.flatMap((payment) => {
+        const pan = payment.sellerPan ?? panFromGstin(payment.reservation?.sellerGstin);
+        const ownerId = payment.reservation?.listing.userId;
+        return pan && ownerId && isIndividualPan(pan) ? [[pan, ownerId] as const] : [];
+    }));
+    const owed = await Promise.all([...sellers].map(async ([pan, ownerId]) => {
+        const { gross, untaxed } = await panFyTdsPosition(prisma, pan, ownerId, { id: "", createdAt: at });
+        return [pan, individualTdsOwed(gross, untaxed)] as const;
+    }));
+    return new Map(owed);
 }
 
 const tableRows = <T extends Record<string, unknown>>(rows: T[], keys: Array<keyof T>) => rows.map((row) => keys.map((key) => row[key]));
@@ -400,7 +422,7 @@ const TAX_HEADERS = ["Taxable value", "IGST", "CGST", "SGST/UTGST"];
 const TAX_KEYS = ["taxable", "igst", "cgst", "sgstUtgst"] as const;
 
 /**
- * The month's document register (plan 11, item 4): one row per document, V2 documents from their stored seller and tax,
+ * The month's document register: one row per document, V2 documents from their stored seller and tax,
  * then the GSTR-1 layout (B2B, B2C, table 11 advances, table 14 supplies through ContCave), TCS per state and TDS per
  * PAN. Credit notes waiting for a business customer's reversal count in GSTR-1 in the month it is recorded. Legacy
  * invoices with no stored tax are listed for a manual review instead of the GSTR-1 tables.
@@ -417,7 +439,8 @@ export async function financeRegisterSections(month: string, sellerGstin?: strin
         .map(registerRow)
         .sort((a, b) => a.date.localeCompare(b.date) || a.documentNumber.localeCompare(b.documentNumber));
     const gstr1 = forSeller(invoiceDocuments(taxCountsNow(invoices, released), owners), (document) => document.seller.gstin);
-    const supplierRows = forSeller(deductions, (row) => row.supplierGstin);
+    const tcsRows = forSeller(deductions.tcs, (row) => row.supplierGstin);
+    const tdsRows = forSeller(deductions.tds, (row) => row.supplierGstin);
 
     return [
         { title: "Documents", headers: REGISTER_HEADERS.map(([, label]) => label), rows: tableRows(documents, REGISTER_HEADERS.map(([key]) => key)) },
@@ -449,12 +472,12 @@ export async function financeRegisterSections(month: string, sellerGstin?: strin
         {
             title: "TCS per state (GSTR-8)",
             headers: ["State", "ContCave TCS GSTIN", "Supplier GSTIN", "Supplier", "Net taxable value", "TCS"],
-            rows: tableRows(tcsByState(supplierRows, tcsGstins), ["state", "tcsGstin", "supplierGstin", "supplier", "taxable", "tcs"]),
+            rows: tableRows(tcsByState(tcsRows, tcsGstins), ["state", "tcsGstin", "supplierGstin", "supplier", "taxable", "tcs"]),
         },
         {
             title: "TDS per owner PAN",
-            headers: ["PAN", "Owner", "Gross amount", "TDS"],
-            rows: tableRows(tdsByPan(supplierRows), ["pan", "owner", "gross", "tds"]),
+            headers: ["PAN", "Owner", "Gross amount", "Earlier bookings this year", "TDS", "TDS still to take"],
+            rows: tableRows(tdsByPan(tdsRows, deductions.owed), ["pan", "owner", "gross", "catchUp", "tds", "owed"]),
         },
     ];
 }

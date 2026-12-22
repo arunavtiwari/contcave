@@ -14,6 +14,7 @@ const cancelledBookingSchema = z.object({
   staff: z.boolean(),
   paid: z.number(),
   refund: z.number(),
+  cancellationFee: z.number().default(0),
   bookingValue: z.number(),
   recovery: z.object({ amount: z.number(), reason: z.string() }).nullable(),
   manualRefund: z.object({ mode: z.string(), reference: z.string().nullable() }).nullable(),

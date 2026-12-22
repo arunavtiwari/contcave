@@ -34,7 +34,7 @@ export function legacyPayoutFields(gstOwner: GstOwner, { amount, refundedAmount 
     } satisfies Prisma.TransactionUncheckedUpdateInput;
 }
 
-/** V2 non-GST studios: the studio's share of the kept value, nothing deducted (TDS for non-GST studios waits for the CA). */
+/** V2 non-GST studios: the studio's share of the kept value, nothing deducted (no TDS yet). */
 export function principalPayoutFields(payout: number, keptValue: number, amount: number) {
     return {
         payoutAmountToOwner: payout,

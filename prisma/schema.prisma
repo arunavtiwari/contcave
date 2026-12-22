@@ -482,6 +482,8 @@ model Reservation {
   rejectReason            String?
   /// V2 cancellations of confirmed bookings (customer, studio or misrepresentation).
   cancelledAt             DateTime?
+  /// The cancellation fee the customer was shown before paying, as a percentage of the amount paid; unset on offline bookings and ones made before the fee existed.
+  cancellationFeePercent  Float?
   /// The refund a V2 cancellation still owes after part of it went through; the invoice-retry sweep finishes it, and payouts wait for it.
   cancellationRefundDue   Float?
   /// Set when a booking is cancelled or a request declined, cleared once its refund and every follow-up step are done; the invoice-retry sweep finishes what is still open, and payouts wait for it.
@@ -623,8 +625,10 @@ model PaymentDetails {
   gstinIV           String?
   /// The GSTIN's 2-digit state code (public, not encrypted), written with the GSTIN, so state checks read no ciphertext.
   gstinStateCode    String?
+  /// "REGULAR" once the owner has said the GSTIN isn't under the composition scheme; empty for GSTINs saved before the question existed.
+  gstScheme         String?
   vendorIdIV        String?
-  /// Non-GST owners: PAN collected at onboarding (plan 10), encrypted like the GSTIN. GST owners' PAN is read from the GSTIN.
+  /// Non-GST owners: PAN collected at onboarding, encrypted like the GSTIN. GST owners' PAN is read from the GSTIN.
   pan               String?
   panIV             String?
   /// Keyed blind index of the PAN (HMAC-SHA256), so owners sharing a PAN can be grouped without decrypting.
@@ -934,7 +938,7 @@ model DocumentSequence {
   updatedAt  DateTime           @updatedAt
 }
 
-/// Plan 12.8: the rebooking cost a studio bears for a misrepresented or inaccessible booking, deducted from its later payouts.
+/// The rebooking cost a studio bears for a misrepresented or inaccessible booking, deducted from its later payouts.
 /// What one payout added of one owner commission credit note; the credit note's payoutCreditPaid is the sum of these.
 model PayoutCommissionCredit {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId

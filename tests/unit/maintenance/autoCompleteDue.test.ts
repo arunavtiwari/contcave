@@ -23,7 +23,7 @@ describe("isAutoCompleteDue", () => {
     expect(isAutoCompleteDue(booking, at(500))).toBe(true);
   });
 
-  it("V2: 24 hours after the end (plan sections 3 and 14), checked in or not, and never given up", () => {
+  it("V2: 24 hours after the end, checked in or not, and never given up", () => {
     for (const checkedIn of [false, true]) {
       const booking = { endAt, checkedIn, v2: true };
       expect(isAutoCompleteDue(booking, at(2))).toBe(false);

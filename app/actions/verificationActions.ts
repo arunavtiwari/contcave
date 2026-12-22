@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
 import { UserFacingError } from "@/lib/errors";
+import { GST_SCHEMES, gstSchemeProblem } from "@/lib/payout/gstScheme";
 import { rateLimitRequest } from "@/lib/security/rateLimit";
 import { VerificationService } from "@/lib/verification/service";
 import { addGstinIssue } from "@/schemas/billing";
@@ -30,6 +31,7 @@ const bankVerificationSchema = vendorPayloadSchema.extend({
     bankName: z.string().trim().min(2).max(100),
     companyName: z.string().trim().min(2).max(200).optional(),
     companyAddress: z.string().trim().max(500).optional(),
+    gstScheme: z.enum(GST_SCHEMES).optional(),
 });
 
 async function enforceVerificationLimit(scope: string, limit: number) {
@@ -63,6 +65,8 @@ export const verifyBankAction = createAction(
     bankVerificationSchema,
     { requireAuth: true, allowedRoles: [UserRole.OWNER, UserRole.ADMIN] },
     async (payload, { user }) => {
+        const schemeProblem = payload.gstin ? gstSchemeProblem(payload.gstScheme) : null;
+        if (schemeProblem) throw new UserFacingError(schemeProblem);
         await enforceVerificationLimit(`verify-bank:${user.id}`, 5);
         const vendor = await VerificationService.createVendor(user.id, payload);
         const updatedUser = await VerificationService.updateStep(user.id, {
@@ -73,6 +77,7 @@ export const verifyBankAction = createAction(
             ifscCode: payload.ifsc,
             bankName: payload.bankName,
             gstin: payload.gstin,
+            gstScheme: payload.gstScheme,
             companyName: payload.companyName,
             companyAddress: payload.companyAddress,
         });

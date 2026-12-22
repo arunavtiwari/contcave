@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { fyGrossBefore, type FyGrossTransaction, isDamageCharge } from "@/lib/payout/fyGross";
+import { computePayoutBreakdown } from "@/lib/payout/breakdown";
+import { type FyGrossTransaction, fyTdsPosition, isDamageCharge } from "@/lib/payout/fyGross";
+
+const fyGrossBefore = (...args: Parameters<typeof fyTdsPosition>) => fyTdsPosition(...args).gross;
 
 const txn = (id: string, createdAt: string, amount: number, extra: Partial<FyGrossTransaction> = {}): FyGrossTransaction => ({
     id,
@@ -12,7 +15,7 @@ const txn = (id: string, createdAt: string, amount: number, extra: Partial<FyGro
     ...extra,
 });
 
-describe("fyGrossBefore", () => {
+describe("the year's booking value", () => {
     const current = txn("c", "2026-12-10T10:00:00.000Z", 2832);
 
     it("sums the booking value paid earlier in the year, before GST", () => {
@@ -37,6 +40,31 @@ describe("fyGrossBefore", () => {
 
     it("works out the base value when an older row never recorded it", () => {
         expect(fyGrossBefore([txn("a", "2026-05-01T00:00:00.000Z", 2832, { baseAmountBeforeGst: null })], current)).toBe(2400);
+    });
+});
+
+describe("how much of the year has borne no TDS", () => {
+    const paid = (id: string, createdAt: string, baseValue: number, tds: { tds: number; tdsBase: number }) =>
+        txn(id, createdAt, baseValue * 1.18, {
+            baseAmountBeforeGst: baseValue,
+            metadata: { payoutBreakdown: { ...computePayoutBreakdown({ baseValue, studioGstin: "29ABCPA1234F1ZB", propertyStateCode: "29" }), ...tds } },
+        });
+    const current = txn("c", "2026-12-10T10:00:00.000Z", 2832);
+    const early = paid("a", "2026-05-01T00:00:00.000Z", 400_000, { tds: 0, tdsBase: 0 });
+
+    it("counts earlier payments without TDS, with or without a stored breakdown", () => {
+        expect(fyTdsPosition([early, txn("b", "2026-06-01T00:00:00.000Z", 118_000)], current)).toEqual({ gross: 500_000, untaxed: 500_000 });
+    });
+
+    it("leaves out what an earlier or a later payment already covered", () => {
+        const covering = { tds: 402, tdsBase: 402_000 };
+        expect(fyTdsPosition([early, paid("b", "2026-06-01T00:00:00.000Z", 2000, covering)], current)).toEqual({ gross: 402_000, untaxed: 0 });
+        expect(fyTdsPosition([early, paid("z", "2026-12-20T00:00:00.000Z", 2000, covering)], current)).toEqual({ gross: 400_000, untaxed: 0 });
+    });
+
+    it("carries what a small payout couldn't cover, and ignores a later payment's own TDS", () => {
+        expect(fyTdsPosition([early, paid("b", "2026-06-01T00:00:00.000Z", 2000, { tds: 100, tdsBase: 100_000 })], current).untaxed).toBe(302_000);
+        expect(fyTdsPosition([early, paid("z", "2026-12-20T00:00:00.000Z", 2000, { tds: 2, tdsBase: 2000 })], current).untaxed).toBe(400_000);
     });
 });
 

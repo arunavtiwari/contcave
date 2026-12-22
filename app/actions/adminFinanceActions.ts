@@ -209,7 +209,7 @@ export const issueManualCreditNoteAction = createAction(issueManualCreditNoteSch
     return result;
 });
 
-/** Records that a business customer reversed its input credit on a credit note; its tax reduction counts in the month it is recorded (plan 15, correction 2). */
+/** Records that a business customer reversed its input credit on a credit note; its tax reduction counts in the month it is recorded. */
 export const recordRecipientReversalAction = createAction(
     z.object({ invoiceId: objectIdSchema, reversedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date the customer reversed its credit") }),
     creditNoteRoles,

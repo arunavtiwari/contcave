@@ -19,7 +19,7 @@ function studioShare(txn: { payoutAmountToOwner: number | null; metadata?: unkno
 }
 
 /**
- * Plan 8, ₹20 lakh alert: non-GST owners (no GSTIN on file now) whose studio share of this financial year's payments, damage
+ * ₹20 lakh alert: non-GST owners (no GSTIN on file now) whose studio share of this financial year's payments, damage
  * excluded, reached 80% of the registration threshold for their studio's state. Owners sharing a PAN add up through its blind index, without decrypting.
  * Only the few payments that may hold a breakdown or be damage (offline bookings, additional charges) are read with their metadata.
  */

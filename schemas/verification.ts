@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { GST_SCHEMES, type GstScheme, gstSchemeProblem } from "@/lib/payout/gstScheme";
+
 export const emailVerificationSchema = z.object({
   email: z.string().trim().email("Invalid email format").max(255, "Email is too long"),
 });
@@ -9,11 +11,13 @@ export const emailVerificationCodeSchema = z.object({
 });
 
 function refineGstBusinessDetails(
-  data: { gstNumber?: string; companyName?: string; companyAddress?: string },
+  data: { gstNumber?: string; gstScheme?: GstScheme; companyName?: string; companyAddress?: string },
   ctx: z.RefinementCtx
 ) {
   const hasGst = Boolean(data.gstNumber && data.gstNumber.trim().length > 0);
   if (hasGst) {
+    const schemeProblem = gstSchemeProblem(data.gstScheme);
+    if (schemeProblem) ctx.addIssue({ code: "custom", path: ["gstScheme"], message: schemeProblem });
     if (!data.companyName || data.companyName.trim().length < 2) {
       ctx.addIssue({
         code: "custom",
@@ -40,6 +44,7 @@ export const unifiedVerificationSchema = z.object({
   bankName: z.string().trim().min(2, "Bank name is required").max(100, "Bank name is too long"),
   ifscCode: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC Code format"),
   gstNumber: z.string().trim().toUpperCase().refine((val: string) => val === "" || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(val), "Invalid GSTIN format").optional(),
+  gstScheme: z.enum(GST_SCHEMES).optional(),
   companyName: z.string().trim().max(150, "Company name is too long").optional(),
   companyAddress: z.string().trim().max(500, "Address is too long").optional(),
 }).superRefine(refineGstBusinessDetails);

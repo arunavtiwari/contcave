@@ -688,6 +688,7 @@ export async function sendBookingCancelledCustomer(input: {
     endTime: string;
     paid: number;
     refund: number;
+    cancellationFee: number;
     reason: string;
     attachments: AttachmentInput[];
 }) {
@@ -705,7 +706,10 @@ export async function sendBookingCancelledCustomer(input: {
             startTime: input.startTime,
             endTime: input.endTime,
             totalPrice: input.refund,
-            amountLines: [{ label: "Paid", amount: input.paid }],
+            amountLines: [
+                { label: "Paid", amount: input.paid },
+                ...(input.cancellationFee > 0 ? [{ label: "Cancellation fee", amount: input.cancellationFee }] : []),
+            ],
             amountLabel: "Refund",
             detailsHeading: "Cancellation details",
             nextSteps: [

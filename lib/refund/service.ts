@@ -254,7 +254,7 @@ async function v2DamagePayments(transactionIds: string[]) {
 }
 
 /**
- * Documents succeeded refunds once each (plan section 3): a refund voucher naming the receipt it reverses before the
+ * Documents succeeded refunds once each: a refund voucher naming the receipt it reverses before the
  * payment is invoiced, otherwise one credit note per invoice for the refunds of one refund key documented together. The
  * credit note's key is fixed on those refunds when first issued (`creditNoteBatches`), so a retry finds the same credit
  * note and a refund of the same key settled later gets its own. A failure is recorded on the refund, so
@@ -316,7 +316,7 @@ async function confirmPendingRefunds(where: Prisma.PaymentRefundWhereInput, resu
 
 export class RefundService {
   /**
-   * Refunds part or all of a booking, newest payment first (plan section 6), through Cashfree, or for an offline payment
+   * Refunds part or all of a booking, newest payment first, through Cashfree, or for an offline payment
    * as a manual refund the admin records (no Cashfree call). `transactionIds` limits it to those payments. `refundKey`
    * makes it idempotent: `amount` is the total for the key, so a repeat refunds only what an earlier, partly failed
    * attempt left (from the payments it didn't reach) and a completed request is returned as it was.

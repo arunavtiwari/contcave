@@ -59,8 +59,14 @@ describe("online payout calculation", () => {
 
     await paidTransaction({ customerId: customer.id, listingId: listingB.id, amount: 118_000, daysAgo: 1 });
     const overLimit = await transactionPayoutFields(prisma, { reservation, transaction: current, legacyGstOwner });
-    expect(overLimit).toMatchObject({ payoutAmountToOwner: 2477.76, sellerPan: pan });
-    expect(overLimit.metadata).toMatchObject({ payoutBreakdown: { tds: 2.4, tdsRate: 0.001 } });
+    expect(overLimit).toMatchObject({ payoutAmountToOwner: 1977.76, sellerPan: pan });
+    expect(overLimit.metadata).toMatchObject({ payoutBreakdown: { tds: 502.4, tdsCatchUp: 500, tdsBase: 502_400, tdsRate: 0.001 } });
+
+    await prisma.transaction.update({ where: { id: current.id }, data: { ...overLimit, status: "SUCCESS" } });
+    const again = await transactionPayoutFields(prisma, { reservation, transaction: current, legacyGstOwner });
+    expect(again.payoutAmountToOwner).toBe(1977.76);
+    const next = await paidTransaction({ customerId: customer.id, listingId: listingB.id, amount: 2832, daysAgo: 0, status: "PENDING" });
+    expect(await transactionPayoutFields(prisma, { reservation, transaction: next, legacyGstOwner })).toMatchObject({ payoutAmountToOwner: 2477.76 });
 
     expect(await transactionPayoutFields(prisma, { reservation: { ...reservation, invoiceFlow: "LEGACY" }, transaction: current, legacyGstOwner }))
       .toEqual({ payoutAmountToOwner: 2544, payoutPercentToOwner: 89.83, gstOwnedBy: "STUDIO", baseAmountBeforeGst: 2400 });

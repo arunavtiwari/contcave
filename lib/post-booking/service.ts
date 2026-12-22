@@ -438,7 +438,7 @@ export class PostBookingService {
     });
   }
 
-  /** Plan 12.7: an admin approves a V2 damage claim after checking the studio's bill or quote; only then is the customer sent the payment link. */
+  /** An admin approves a V2 damage claim after checking the studio's bill or quote; only then is the customer sent the payment link. */
   static async approveDamageClaim(chargeId: string, adminId: string) {
     const charge = await prisma.additionalCharge.findUnique({
       where: { id: chargeId },

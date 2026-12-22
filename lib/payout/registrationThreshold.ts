@@ -5,7 +5,7 @@ const REGISTRATION_THRESHOLD = 2_000_000;
 /** ₹10 lakh for suppliers in Manipur (14), Mizoram (15), Nagaland (13) and Tripura (16). */
 const SPECIAL_CATEGORY_THRESHOLD = 1_000_000;
 const SPECIAL_CATEGORY_STATE_CODES = new Set(["13", "14", "15", "16"]);
-/** Plan 8: Finance is warned once payouts reach 80% of the threshold. */
+/** Finance is warned once payouts reach 80% of the threshold. */
 const ALERT_SHARE = 0.8;
 
 /** The registration threshold for a studio state; unknown states use ₹20 lakh. */

@@ -5,7 +5,7 @@ import { registrationThresholdAlerts, registrationThresholdFor } from "@/lib/pay
 const owner = (ownerId: string, fyPayouts: number, stateCodes: Array<string | null> = ["09"], pan: string | null = null) =>
   ({ ownerId, ownerName: `Owner ${ownerId}`, pan, stateCodes, fyPayouts });
 
-describe("₹20 lakh registration alert (plan 8)", () => {
+describe("₹20 lakh registration alert", () => {
   it("uses ₹10 lakh in Manipur, Mizoram, Nagaland and Tripura and ₹20 lakh elsewhere", () => {
     expect(["13", "14", "15", "16"].map(registrationThresholdFor)).toEqual([1_000_000, 1_000_000, 1_000_000, 1_000_000]);
     expect(registrationThresholdFor("09")).toBe(2_000_000);

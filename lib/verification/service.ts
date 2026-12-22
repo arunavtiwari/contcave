@@ -10,6 +10,7 @@ import { UserFacingError } from "@/lib/errors";
 import { getFixieProxyAgent } from "@/lib/fixie-proxy";
 import { runAfterResponse } from "@/lib/http/background";
 import { upsertPaymentDetailsSafe } from "@/lib/payment-details";
+import type { GstScheme } from "@/lib/payout/gstScheme";
 import { normalizePhone } from "@/lib/phone";
 import prisma from "@/lib/prismadb";
 import { UserRole } from "@/types/user";
@@ -456,6 +457,7 @@ export class VerificationService {
                 companyName: companyName || undefined,
                 companyAddress: companyAddress || undefined,
                 gstin: gstin || undefined,
+                gstScheme: data.gstScheme as GstScheme | undefined,
                 cashfreeVendorId: vendorId,
             });
 

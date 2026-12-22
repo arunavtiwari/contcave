@@ -61,7 +61,7 @@ function PreviewDetails({ preview, manualRefund }: { preview: CreditNotePreview;
     );
 }
 
-/** Plan 11.2: a credit note by hand against an issued tax or supplementary invoice, previewed before it is issued. */
+/** A credit note by hand against an issued tax or supplementary invoice, previewed before it is issued. */
 export default function CreditNoteModal({ onClose }: { onClose: () => void }) {
     const router = useRouter();
     const [idempotencyKey] = useState(() => crypto.randomUUID());

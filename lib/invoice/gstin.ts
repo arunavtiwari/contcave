@@ -27,7 +27,7 @@ export function legacyGstinProblem(value: string | null | undefined): Exclude<Gs
   return null;
 }
 
-/** Why a GSTIN is invalid (plan section 10: format, state code from the first two digits, checksum), or null when it is valid. */
+/** Why a GSTIN is invalid (format, state code from the first two digits, checksum), or null when it is valid. */
 export function gstinProblem(value: string | null | undefined): GstinProblem | null {
   const problem = legacyGstinProblem(value);
   if (problem) return problem;

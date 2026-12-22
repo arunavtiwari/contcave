@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import LegalLayout, { LegalClause, LegalSection } from "@/components/legal/LegalLayout";
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
@@ -120,11 +121,11 @@ const TermsAndConditions = () => {
                                     <tbody>
                                         <tr>
                                             <td className="px-4 py-3 border-b border-border/50">Within 24 hours of the booking being confirmed, and at least 48 hours before booking start time</td>
-                                            <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>
+                                            <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund less the cancellation fee</td>
                                         </tr>
                                         <tr>
                                             <td className="px-4 py-3 border-b border-border/50">At least 72 hours before booking start time</td>
-                                            <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>
+                                            <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund less the cancellation fee</td>
                                         </tr>
                                         <tr>
                                             <td className="px-4 py-3 border-b border-border/50">Between 24 and 72 hours before booking start time</td>
@@ -139,8 +140,8 @@ const TermsAndConditions = () => {
                             </div>
                             <LegalClause id="6.2">Cancellations must be made through the Platform. Verbal, email, or off-platform cancellations are not valid.</LegalClause>
                             <LegalClause id="6.3">Refunds, where applicable, will be processed within 5–7 business days to the original payment method.</LegalClause>
-                            <LegalClause id="6.4">Refund percentages apply to the full amount paid, including GST. No service fee or payment gateway charge is deducted from a refund.</LegalClause>
-                            <LegalClause id="6.5">If the Host cancels a confirmed booking, the Client shall receive a full refund regardless of timing.</LegalClause>
+                            <LegalClause id="6.4">Refunds are calculated on the full amount paid, including GST. Where the Client cancels a confirmed booking and would otherwise receive a full refund, the Company retains a cancellation fee of {CANCELLATION_FEE_PERCENT}% of the amount paid, inclusive of GST. The fee is shown before payment and before the cancellation is confirmed, a tax invoice is issued for it, and it applies only to bookings where it was shown before payment. No other fee or charge is deducted from a refund.</LegalClause>
+                            <LegalClause id="6.5">If the Host cancels a confirmed booking, the Client shall receive a full refund regardless of timing, and no cancellation fee applies.</LegalClause>
                             <LegalClause id="6.6">For approval-required listings, the Client receives a full refund if the Host declines the request, if the Host does not respond within 24 hours or before the booking start time (whichever is earlier), or if the Client withdraws the request before it is approved.</LegalClause>
                             <LegalClause id="6.7">If a payment is received after the time slot, extension, or charge it was for is no longer available, it is refunded in full.</LegalClause>
                         </div>

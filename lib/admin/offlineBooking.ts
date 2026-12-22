@@ -14,7 +14,8 @@ import { decryptOwnerGstProfile, decryptOwnerPaymentDetails, ownerGstSelect } fr
 import { voucherKey } from "@/lib/payment-voucher/service";
 import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown, principalBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 import { STANDARD_COMMISSION } from "@/lib/payout/commission";
-import { panFyGrossBefore, transactionPayoutFields } from "@/lib/payout/transactionPayout";
+import { type FyTdsPosition } from "@/lib/payout/fyGross";
+import { panFyTdsPosition, transactionPayoutFields } from "@/lib/payout/transactionPayout";
 import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
 import { addGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
@@ -75,6 +76,8 @@ export interface AdminStudioOption {
   packages: AdminStudioPackageOption[];
   /** Ex-GST value booked through ContCave for this studio's owner so far this FY (TDS thresholds). */
   ownerFyGrossSoFar: number;
+  /** The part of it that has borne no TDS (V2 GST studios), due once an individual owner passes the yearly limit. */
+  ownerFyUntaxedSoFar: number;
   /** A booking created now follows the V2 flow: its payout is computed by the server, not set in the form. */
   isV2: boolean;
 }
@@ -199,7 +202,7 @@ export async function getAdminStudioForOfflineBooking(
 
   const payment = decryptOwnerPaymentDetails(l.user?.paymentDetails as PaymentDetails | null);
   const flowStamp = invoiceFlowStamp({ gstOwnedBy: gstOwnerFor(payment), profile: payment, ownerName: l.user?.name });
-  const ownerFyGrossSoFar = await offlineFyGrossSoFar(l.user?.id || "", flowStamp).catch(() => 0);
+  const ownerFy = await offlineFyPosition(l.user?.id || "", flowStamp).catch(() => ({ gross: 0, untaxed: 0 }));
   const decryptedGstin = payment?.gstin || "";
   const bankIfsc = payment?.ifscCode || "";
   const bankAccountLast4 = payment?.accountNumber ? payment.accountNumber.slice(-4) : "";
@@ -241,7 +244,8 @@ export async function getAdminStudioForOfflineBooking(
       requiredSetCount: pkg.requiredSetCount,
       fixedAddOn: pkg.fixedAddOn,
     })),
-    ownerFyGrossSoFar,
+    ownerFyGrossSoFar: ownerFy.gross,
+    ownerFyUntaxedSoFar: ownerFy.untaxed,
     isV2: isV2(flowStamp),
   };
 }
@@ -252,10 +256,10 @@ type FlowStamp = ReturnType<typeof invoiceFlowStamp>;
 const v2StudioPan = (stamp: FlowStamp) => (isV2(stamp) && stamp.sellerType === "STUDIO" ? panFromGstin(stamp.sellerGstin) : null);
 
 /** Ex-GST value booked before now in the financial year, for the TDS thresholds: per PAN for V2 GST studios (shared with online payouts), per owner otherwise. */
-async function offlineFyGrossSoFar(ownerId: string, stamp: FlowStamp): Promise<number> {
+async function offlineFyPosition(ownerId: string, stamp: FlowStamp): Promise<FyTdsPosition> {
   const pan = v2StudioPan(stamp);
-  if (pan) return panFyGrossBefore(prisma, pan, ownerId, { id: "", createdAt: new Date() });
-  return getOwnerFyGrossSoFar(ownerId);
+  if (pan) return panFyTdsPosition(prisma, pan, ownerId, { id: "", createdAt: new Date() });
+  return { gross: await getOwnerFyGrossSoFar(ownerId), untaxed: 0 };
 }
 
 /**
@@ -296,7 +300,7 @@ async function legacyOfflinePayout(data: CreateAdminOfflineBookingInput, context
     nonGstModel: data.nonGstModel,
     studioPan: data.studioPan,
     studioHasNoPan: data.studioHasNoPan,
-    fyGrossSoFar: await offlineFyGrossSoFar(context.ownerId, context.flowStamp),
+    fyGrossSoFar: (await offlineFyPosition(context.ownerId, context.flowStamp)).gross,
     commissionPct: data.commissionPercent / 100,
     customStudioPrice: data.customStudioPrice,
   });
@@ -311,7 +315,7 @@ async function legacyOfflinePayout(data: CreateAdminOfflineBookingInput, context
 }
 
 /**
- * V2 offline bookings are paid out exactly like online ones (plan sections 6 and 9; `transactionPayoutFields`): a GST
+ * V2 offline bookings are paid out exactly like online ones (`transactionPayoutFields`): a GST
  * studio pays 12% commission, GST on it, TCS and TDS per PAN; a non-GST studio gets its 88% share with no TDS until the
  * CA answers. The admin form's commission, payout model, PAN and custom price are not used. The payout is recorded on
  * the payment and paid by hand once the booking ends (`PayoutService.markPaidManually`), so until then the booking can

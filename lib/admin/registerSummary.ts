@@ -137,7 +137,7 @@ const remainder = (receipt: AdvanceDocument, refunds: AdvanceDocument[]): Advanc
 });
 
 /**
- * GSTR-1 table 11 (plan 11, item 4), each advance net of its own refunds. 11A: advances received in the month and not
+ * GSTR-1 table 11, each advance net of its own refunds. 11A: advances received in the month and not
  * invoiced by its end, less their refunds. 11A refund: refunds in the month of advances reported in an earlier month,
  * reducing that 11A. 11B: advances received in earlier months and invoiced in this month, less every refund of them.
  * Advances received and invoiced in the same month are reported on the invoice only. `refunds` holds every refund of
@@ -181,8 +181,8 @@ export function advanceSummary(params: {
     return [...rows.values()].sort((a, b) => a.table.localeCompare(b.table) || a.sellerGstin.localeCompare(b.sellerGstin) || a.placeOfSupply.localeCompare(b.placeOfSupply));
 }
 
-/** A supplier's TCS and TDS line: `taxable` is its net taxable supplies for GSTR-8, `gross` what TDS was deducted on. */
-export type SupplierDeduction = { supplierGstin: string; supplierStateCode: string; pan: string; supplierName: string; taxable: number; tcs: number; gross: number; tds: number };
+/** A supplier's TCS and TDS line: `taxable` is its net taxable supplies for GSTR-8, `gross` its booking value for TDS, `catchUp` the earlier bookings of the year its TDS also covers. */
+export type SupplierDeduction = { supplierGstin: string; supplierStateCode: string; pan: string; supplierName: string; taxable: number; tcs: number; gross: number; catchUp: number; tds: number };
 
 type SupplierRef = Pick<SupplierDeduction, "supplierGstin" | "supplierStateCode" | "pan" | "supplierName">;
 
@@ -195,19 +195,19 @@ const tcsRate = (breakdown: { baseValue: number; tcs: number }) => (breakdown.ba
  * GSTR-8 nets them in the month they are issued (`supplierReturn`).
  */
 export function supplierSupply(payment: SupplierRef & {
-    breakdown: { baseValue: number; tcs: number; tds: number };
+    breakdown: { baseValue: number; tcs: number; tds: number; tdsBase: number };
     kept: boolean;
     laterReturns: number;
 }): SupplierDeduction {
     const { breakdown, kept, laterReturns, ...supplier } = payment;
     const taxable = roundMoney((kept ? breakdown.baseValue : 0) + laterReturns);
-    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: kept ? breakdown.baseValue : 0, tds: kept ? breakdown.tds : 0 };
+    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: kept ? breakdown.baseValue : 0, catchUp: kept ? Math.max(0, roundMoney(breakdown.tdsBase - breakdown.baseValue)) : 0, tds: kept ? breakdown.tds : 0 };
 }
 
 /** A credit note issued after its supply month: negative taxable value and TCS in the month it is issued; TDS stays as deducted. */
 export function supplierReturn(supplier: SupplierRef, creditNoteTaxable: number, breakdown: { baseValue: number; tcs: number }): SupplierDeduction {
     const taxable = roundMoney(-Math.abs(creditNoteTaxable));
-    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: 0, tds: 0 };
+    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: 0, catchUp: 0, tds: 0 };
 }
 
 /** GSTR-8: TCS collected per state of the supplier's GSTIN, with each supplier's net taxable supplies and ContCave's TCS GSTIN for that state. */
@@ -224,14 +224,15 @@ export function tcsByState(rows: SupplierDeduction[], tcsGstins: Record<string, 
     return [...grouped.values()].sort((a, b) => a.state.localeCompare(b.state) || a.supplierGstin.localeCompare(b.supplierGstin));
 }
 
-/** Income-tax TDS deducted per owner PAN. */
-export function tdsByPan(rows: SupplierDeduction[]) {
-    const grouped = new Map<string, { pan: string; owner: string; gross: number; tds: number }>();
+/** Income-tax TDS deducted per owner PAN; `owed` is what each PAN still owes for the year once it is past the ₹5 lakh limit. */
+export function tdsByPan(rows: SupplierDeduction[], owed: Map<string, number> = new Map()) {
+    const grouped = new Map<string, { pan: string; owner: string; gross: number; catchUp: number; tds: number; owed: number }>();
     for (const row of rows) {
         if (row.gross === 0 && row.tds === 0) continue;
         const key = row.pan || "No PAN";
-        const entry = grouped.get(key) ?? { pan: key, owner: row.supplierName, gross: 0, tds: 0 };
+        const entry = grouped.get(key) ?? { pan: key, owner: row.supplierName, gross: 0, catchUp: 0, tds: 0, owed: owed.get(key) ?? 0 };
         entry.gross = roundMoney(entry.gross + row.gross);
+        entry.catchUp = roundMoney(entry.catchUp + row.catchUp);
         entry.tds = roundMoney(entry.tds + row.tds);
         grouped.set(key, entry);
     }

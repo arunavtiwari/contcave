@@ -4,7 +4,9 @@ import { CashfreeVendorNotFoundError, cfEnsureVendor, cfUpdateVendor } from "@/l
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendBankDetailsChangedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
+import { normalizeGstin } from "@/lib/invoice/gstin";
 import { decryptPaymentDetailsInternal, type PaymentDetailsResponse, upsertPaymentDetailsSafe } from "@/lib/payment-details";
+import { type GstScheme, gstSchemeProblem } from "@/lib/payout/gstScheme";
 import { panBlindIndex } from "@/lib/payout/panIndex";
 import { withoutMaskedFields } from "@/lib/payout/paymentForm";
 import prisma from "@/lib/prismadb";
@@ -54,7 +56,11 @@ export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string,
     const payoutVerificationComplete = Boolean(
         owner.email_verified && owner.phone_verified && owner.aadhaar_verified && owner.bank_verified && owner.email && owner.phone
     );
-    const previous = existing && (validated.accountNumber || validated.ifscCode) ? decryptPaymentDetailsInternal(existing) : null;
+    const previous = existing && (validated.accountNumber || validated.ifscCode || validated.gstin) ? decryptPaymentDetailsInternal(existing) : null;
+    const newGstin = Boolean(validated.gstin) && normalizeGstin(validated.gstin) !== normalizeGstin(previous?.gstin);
+    const schemeProblem = newGstin ? gstSchemeProblem(validated.gstScheme) : null;
+    if (schemeProblem) throw new UserFacingError(schemeProblem);
+
     const bankChanged = Boolean(previous?.cashfreeVendorId) && (
         (Boolean(validated.accountNumber) && validated.accountNumber !== previous?.accountNumber)
         || (Boolean(validated.ifscCode) && validated.ifscCode?.toUpperCase() !== previous?.ifscCode?.toUpperCase())
@@ -72,6 +78,7 @@ export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string,
         companyName: validated.companyName === "" ? null : validated.companyName || undefined,
         companyAddress: validated.companyAddress === "" ? null : validated.companyAddress || undefined,
         gstin: validated.gstin === "" ? null : validated.gstin || undefined,
+        gstScheme: newGstin ? validated.gstScheme : existing?.gstScheme as GstScheme | null | undefined,
         pan: validated.pan === "" ? null : validated.pan || undefined,
     });
     if (!result.success) throw new Error(result.error || "Failed to save payment details");

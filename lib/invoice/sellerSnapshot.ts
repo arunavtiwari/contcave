@@ -13,7 +13,7 @@ export type SellerSnapshot = {
 
 type OwnerSellerProfile = { companyName: string | null; companyAddress: string | null; gstin: string | null } | null;
 
-/** Plan section 2: the seller is fixed at the booking's first payment, so its tax identity is copied onto the booking then. */
+/** The seller is fixed at the booking's first payment, so its tax identity is copied onto the booking then. */
 export function sellerSnapshot(sellerType: SellerType, profile: OwnerSellerProfile, ownerName: string | null | undefined): SellerSnapshot {
   if (sellerType === "ARKANET") {
     return {

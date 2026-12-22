@@ -6,7 +6,7 @@ import { addHours } from "date-fns";
  */
 const UNCHECKED_AUTO_COMPLETE_WINDOW_HOURS = 48;
 
-/** Plan sections 3 and 14: a V2 booking nobody marks complete gets its final invoice 24 hours after the session ends. */
+/** A V2 booking nobody marks complete gets its final invoice 24 hours after the session ends. */
 const V2_FINAL_INVOICE_DELAY_HOURS = 24;
 
 /**

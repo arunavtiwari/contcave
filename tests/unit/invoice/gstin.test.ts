@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { gstinCheckCharacter, gstinProblem, isValidGstin, legacyGstinProblem, normalizeGstin } from "@/lib/invoice/gstin";
 
-describe("GSTIN validation (plan section 10)", () => {
+describe("GSTIN validation", () => {
   it("accepts real GSTINs, including ContCave's own, with spaces or lower case", () => {
     expect(isValidGstin("09ACGFA5238G1ZE")).toBe(true);
     expect(isValidGstin("27AAPFU0939F1ZV")).toBe(true);

@@ -60,6 +60,7 @@ export interface AdminOwnerRow {
   accountNumberMasked: string;
   ifscCode: string;
   gstin: string;
+  gstScheme: string;
   companyName: string;
   companyAddress: string;
   cashfreeVendorId: string;
@@ -404,6 +405,7 @@ export async function getAdminOwnersOperations(params: {
       accountNumberMasked: maskAccountNumber(payment?.accountNumber),
       ifscCode: payment?.ifscCode || "",
       gstin: payment?.gstin || "",
+      gstScheme: payment?.gstScheme || "",
       companyName: payment?.companyName || "",
       companyAddress: payment?.companyAddress || "",
       cashfreeVendorId: payment?.cashfreeVendorId || "",

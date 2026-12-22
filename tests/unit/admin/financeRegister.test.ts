@@ -157,20 +157,20 @@ describe("advanceSummary", () => {
 
 describe("supplier TCS and TDS lines", () => {
     const supplier = { supplierGstin: "29ABCCA1234F1Z5", supplierStateCode: "29", pan: "ABCCA1234F", supplierName: "Studio" };
-    const breakdown = { baseValue: 2400, tcs: 12, tds: 2.4 };
+    const breakdown = { baseValue: 2400, tcs: 12, tds: 2.4, tdsBase: 2400 };
 
     it("carries no TCS or TDS on a payment refunded in full", () => {
         expect(supplierSupply({ ...supplier, breakdown, kept: false, laterReturns: 0 })).toMatchObject({ taxable: 0, tcs: 0, gross: 0, tds: 0 });
     });
 
     it("adds back credit notes issued after the supply month, which net in their own month", () => {
-        expect(supplierSupply({ ...supplier, breakdown: { baseValue: 1200, tcs: 6, tds: 1.2 }, kept: true, laterReturns: 1200 })).toMatchObject({ taxable: 2400, tcs: 12, gross: 1200, tds: 1.2 });
+        expect(supplierSupply({ ...supplier, breakdown: { baseValue: 1200, tcs: 6, tds: 1.2, tdsBase: 1200 }, kept: true, laterReturns: 1200 })).toMatchObject({ taxable: 2400, tcs: 12, gross: 1200, tds: 1.2 });
         expect(supplierReturn(supplier, 1200, breakdown)).toMatchObject({ taxable: -1200, tcs: -6, gross: 0, tds: 0 });
     });
 });
 
 describe("TCS and TDS summaries", () => {
-    const deduction = (gstin: string, taxable: number) => ({ supplierGstin: gstin, supplierStateCode: gstin.slice(0, 2), pan: gstin.slice(2, 12), supplierName: `Studio ${gstin}`, taxable, tcs: taxable * 0.005, gross: taxable, tds: taxable * 0.001 });
+    const deduction = (gstin: string, taxable: number) => ({ supplierGstin: gstin, supplierStateCode: gstin.slice(0, 2), pan: gstin.slice(2, 12), supplierName: `Studio ${gstin}`, taxable, tcs: taxable * 0.005, gross: taxable, catchUp: 0, tds: taxable * 0.001 });
 
     it("adds up TCS per state and supplier GSTIN, and TDS per PAN", () => {
         const rows = [deduction("29ABCCA1234F1Z5", 1000), deduction("29ABCCA1234F1Z5", 2000), deduction("07ABCCB1234F1Z5", 500)];
@@ -179,19 +179,25 @@ describe("TCS and TDS summaries", () => {
             { state: "Karnataka (29)", tcsGstin: "29AAACC1234T1Z5", supplierGstin: "29ABCCA1234F1Z5", supplier: "Studio 29ABCCA1234F1Z5", taxable: 3000, tcs: 15 },
         ]);
         expect(tdsByPan(rows)).toEqual([
-            { pan: "ABCCA1234F", owner: "Studio 29ABCCA1234F1Z5", gross: 3000, tds: 3 },
-            { pan: "ABCCB1234F", owner: "Studio 07ABCCB1234F1Z5", gross: 500, tds: 0.5 },
+            { pan: "ABCCA1234F", owner: "Studio 29ABCCA1234F1Z5", gross: 3000, catchUp: 0, tds: 3, owed: 0 },
+            { pan: "ABCCB1234F", owner: "Studio 07ABCCB1234F1Z5", gross: 500, catchUp: 0, tds: 0.5, owed: 0 },
         ]);
     });
 
     it("leaves fully refunded payments and returns out of TDS, and returns negative in TCS", () => {
         const supplier = { supplierGstin: "29ABCCA1234F1Z5", supplierStateCode: "29", pan: "ABCCA1234F", supplierName: "Studio" };
         const rows = [
-            supplierSupply({ ...supplier, breakdown: { baseValue: 2400, tcs: 12, tds: 2.4 }, kept: false, laterReturns: 0 }),
+            supplierSupply({ ...supplier, breakdown: { baseValue: 2400, tcs: 12, tds: 2.4, tdsBase: 2400 }, kept: false, laterReturns: 0 }),
             supplierReturn(supplier, 1000, { baseValue: 2000, tcs: 10 }),
         ];
         expect(tcsByState(rows)).toEqual([{ state: "Karnataka (29)", tcsGstin: "", supplierGstin: "29ABCCA1234F1Z5", supplier: "Studio", taxable: -1000, tcs: -5 }]);
         expect(tdsByPan(rows)).toEqual([]);
+    });
+
+    it("shows the earlier bookings a payment's TDS also covers, and what the owner still owes", () => {
+        const supplier = { supplierGstin: "29ABCPA1234F1ZB", supplierStateCode: "29", pan: "ABCPA1234F", supplierName: "Studio" };
+        const rows = [supplierSupply({ ...supplier, breakdown: { baseValue: 2000, tcs: 10, tds: 300, tdsBase: 300_000 }, kept: true, laterReturns: 0 })];
+        expect(tdsByPan(rows, new Map([["ABCPA1234F", 200]]))).toEqual([{ pan: "ABCPA1234F", owner: "Studio", gross: 2000, catchUp: 298_000, tds: 300, owed: 200 }]);
     });
 });
 

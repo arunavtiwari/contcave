@@ -1,5 +1,6 @@
 import { expect, Page } from "@playwright/test";
 
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { addDaysToDateKey, istDateKey } from "@/lib/booking/dayAvailability";
 
 import type { QAAccount } from "../../support/db";
@@ -345,6 +346,7 @@ export async function reserveAndPay(page: Page, listingId: string, daysAhead: nu
 
   const summary = page.getByTestId("booking-summary-modal");
   await expect(summary).toBeVisible();
+  await expect(summary.getByTestId("cancellation-fee-notice")).toContainText(`${CANCELLATION_FEE_PERCENT}% cancellation fee`);
   await summary.getByLabel("Number of people").fill("2");
   await pickOption(page, "#customerState", /^Delhi$/, "Delhi");
   await summary.getByRole("checkbox", { name: /i agree to the terms/i }).check();

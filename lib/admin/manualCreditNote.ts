@@ -88,7 +88,7 @@ export type CreditNoteTarget = {
 
 const unpaidOut = <T extends { payoutSplitAt: Date | null }>(payments: T[]) => payments.filter((payment) => !payment.payoutSplitAt);
 
-/** A booking's issued tax and supplementary invoices a credit note can be raised against (plan 11.2: pick the booking, then the invoice). */
+/** A booking's issued tax and supplementary invoices a credit note can be raised against (pick the booking, then the invoice). */
 export async function creditNoteTargets(bookingId: string) {
     const reservation = await prisma.reservation.findUnique({
         where: { bookingId: bookingId.trim() },
@@ -181,7 +181,7 @@ export async function previewManualCreditNote(input: ManualCreditNoteInput): Pro
     };
 }
 
-/** A credit without a refund is recorded against the invoice payment with the most left; the monthly commission documents count it from there (plan 8). */
+/** A credit without a refund is recorded against the invoice payment with the most left; the monthly commission documents count it from there. */
 async function creditWithoutRefund(invoice: LoadedInvoice, total: number, reason: string, { idempotencyKey, sendEmail }: { idempotencyKey: string; sendEmail: boolean }) {
     const payment = (await coveredPayments(invoice)).sort((a, b) => b.remaining - a.remaining)[0];
     if (!payment || total > payment.remaining) {
@@ -191,7 +191,7 @@ async function creditWithoutRefund(invoice: LoadedInvoice, total: number, reason
     return [creditNote.id];
 }
 
-/** Issues a previewed manual credit note (plan 11.2): never editable afterwards, audited, emailed unless skipped. */
+/** Issues a previewed manual credit note: never editable afterwards, audited, emailed unless skipped. */
 export async function issueManualCreditNote(input: ManualCreditNoteInput & { idempotencyKey: string }, actorId: string) {
     const preview = await previewManualCreditNote(input);
     const invoice = await loadInvoice(input.invoiceId);

@@ -160,7 +160,7 @@
     {
       "id": "p-faq3",
       "blockType": "paragraph",
-      "content": "If a client cancels 72 hours or more before the start, or within 24 hours of the booking being confirmed with at least 48 hours to go, they get a full refund and there is no payout. Otherwise, from 24 to 72 hours before the start, they get 50% back and you receive 30% of the booking value. Under 24 hours, or if they don't show up, they get nothing back and you receive 80%. The full terms are in the Studio Partner Hub, so you know exactly how every scenario is handled before you sign up."
+      "content": "If a client cancels 72 hours or more before the start, or within 24 hours of the booking being confirmed with at least 48 hours to go, they get a full refund less a small cancellation fee that ContCave keeps, and there is no payout. Otherwise, from 24 to 72 hours before the start, they get 50% back and you receive 30% of the booking value. Under 24 hours, or if they don't show up, they get nothing back and you receive 80%. The full terms are in the Studio Partner Hub, so you know exactly how every scenario is handled before you sign up."
     },
     {
       "id": "h-faq4",

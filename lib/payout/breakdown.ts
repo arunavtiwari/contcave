@@ -4,10 +4,10 @@
  * can show it live and the server can store the same result with the booking.
  *
  * Models:
- * - A_AGENT        GST studio, the seller to the customer (plan section 2): commission, GST on it, TCS and
- *                  TDS are deducted (plan section 9). Every V2 GST-studio payment, online or offline.
+ * - A_AGENT        GST studio, the seller to the customer: commission, GST on it, TCS and
+ *                  TDS are deducted. Every V2 GST-studio payment, online or offline.
  * - B_PRINCIPAL    non-GST studio; ContCave is the seller and buys the studio's share. V2 bookings use
- *                  `principalBreakdown` (88%, 30% or 80% share, no TDS until the CA answers, plan section 15);
+ *                  `principalBreakdown` (88%, 30% or 80% share, no TDS yet);
  *                  the admin commission, 194C contract TDS and custom studio price here are legacy offline bookings only.
  * - C_PASSTHROUGH  legacy offline what-if only: the studio would bill the customer on a bill of supply, which
  *                  isn't built, so it is never recorded.
@@ -42,6 +42,8 @@ export type PayoutBreakdownInput = {
     studioHasNoPan?: boolean;
     /** Ex-GST value booked through us for this studio owner earlier in the FY. */
     fyGrossSoFar?: number;
+    /** Part of `fyGrossSoFar` that has borne no TDS yet; an individual or HUF past the yearly limit pays it from this payout. */
+    fyUntaxedSoFar?: number;
     commissionPct?: number;
     /** Value the commission is taken on, when it differs from the base value (a cancellation fee keeps 20% of the whole booking). */
     commissionBase?: number;
@@ -73,6 +75,10 @@ export type PayoutBreakdown = {
     tds: number;
     tdsRate: number;
     tdsSection: string;
+    /** Booking value this payment's TDS covers: its own, plus earlier bookings of the year once an individual passes the limit. */
+    tdsBase: number;
+    /** The part of `tds` that is for earlier bookings of the year. */
+    tdsCatchUp: number;
     /** Model B: what we owe the studio before TDS. */
     studioAmount: number | null;
     payout: number;
@@ -102,6 +108,11 @@ export function panFromGstin(gstin: string | null | undefined): string | null {
 function panEntityType(pan: string | null | undefined): string | null {
     return normalizePan(pan)?.charAt(3) ?? null;
 }
+
+export const TDS_CATCH_UP_LABEL = "TDS on earlier bookings this year";
+
+/** Individuals and HUFs have the ₹5 lakh yearly TDS limit; no other kind of owner does. */
+export const isIndividualPan = (pan: string | null | undefined) => ["P", "H"].includes(panEntityType(pan) ?? "");
 
 const ENTITY_LABELS: Record<string, string> = {
     P: "Individual",
@@ -134,14 +145,16 @@ const PASSTHROUGH_BLOCKED_REASON =
 
 /**
  * Booking value an individual or HUF studio bears e-commerce TDS on, given its financial-year total
- * before this booking. Nothing is due while the year stays within ₹5,00,000. Whether crossing the
- * limit makes the earlier amounts taxable too is CA question 4 (plan section 15); until answered,
- * only the booking that crosses the limit and later ones bear TDS.
+ * before this booking. Nothing is due while the year stays within ₹5,00,000. Past it the exemption fails
+ * for the whole year, so `fyUntaxed`, the earlier value that bore no TDS, is due too.
  */
-export function individualTdsBase(fyGrossBefore: number, bookingValue: number): number {
+export function individualTdsBase(fyGrossBefore: number, bookingValue: number, fyUntaxed = 0): number {
     if (fyGrossBefore + bookingValue <= ECOM_TDS_INDIVIDUAL_THRESHOLD) return 0;
-    return bookingValue;
+    return round2(Math.max(0, bookingValue + fyUntaxed));
 }
+
+/** What an individual or HUF past the yearly limit still owes in TDS on booking value that has borne none. */
+export const individualTdsOwed = (fyGross: number, fyUntaxed: number) => round2(individualTdsBase(fyGross, 0, fyUntaxed) * ECOM_TDS_RATE);
 
 function customerAmounts(baseValue: number, paid: number | undefined) {
     if (paid !== undefined) return { collected: round2(paid), customerGst: round2(paid - baseValue) };
@@ -193,6 +206,8 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
     let tds = 0;
     let tdsRate = 0;
     let tdsSection = "";
+    let tdsBase = 0;
+    let tdsCatchUp = 0;
     let studioAmount: number | null = null;
     let collected: number;
     let customerGst: number;
@@ -204,12 +219,14 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
     if (model === "A_AGENT") {
         tcs = round2(BV * ECOM_TCS_RATE);
         tdsSection = "E-commerce TDS §393(1) (erstwhile 194-O)";
-        const individualLike = entityType === "P" || entityType === "H";
-        const tdsBase = individualLike ? individualTdsBase(fyGross, BV) : BV;
-        if (tdsBase === 0) {
+        const individualLike = isIndividualPan(pan);
+        const tdsDueBase = individualLike ? individualTdsBase(fyGross, BV, input.fyUntaxedSoFar) : BV;
+        const overLimit = !individualLike || fyGross + BV > ECOM_TDS_INDIVIDUAL_THRESHOLD;
+        if (!overLimit) {
             notes.push(`No e-commerce TDS: ${panEntityLabel(entityType)} below ₹5,00,000 for the FY (₹${Math.round(fyGross + BV).toLocaleString("en-IN")} incl. this booking).`);
         } else {
             tdsRate = ECOM_TDS_RATE;
+            tdsBase = Math.min(BV, tdsDueBase);
             tds = round2(tdsBase * tdsRate);
         }
         if (!entityType) notes.push("Couldn't read the PAN from the GSTIN; TDS applied at 0.1% without the individual threshold.");
@@ -221,6 +238,16 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
             if (commission !== uncapped && commissionPct > 0) commissionBase = round2(commission / commissionPct);
         }
         payout = round2(collected - commission - commissionGst - tcs - tds);
+        const catchUpDue = round2(round2(tdsDueBase * tdsRate) - tds);
+        if (catchUpDue > 0) {
+            tdsCatchUp = Math.min(catchUpDue, Math.max(0, payout));
+            tds = round2(tds + tdsCatchUp);
+            payout = round2(payout - tdsCatchUp);
+            const left = round2(catchUpDue - tdsCatchUp);
+            tdsBase = left > 0 ? round2(tds / tdsRate) : tdsDueBase;
+            notes.push(`The year passed ₹5,00,000, so TDS on earlier bookings is taken here: ₹${tdsCatchUp.toFixed(2)}.`);
+            if (left > 0) notes.push(`₹${left.toFixed(2)} of TDS is left for the studio's next payout.`);
+        }
         contcaveKeeps = commission;
         gstWeRemit = commissionGst;
         notes.push("Commission GST, TCS and TDS are passed through to the government, not kept.");
@@ -243,6 +270,7 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
             notes.push("PAN not on file: TDS assumed at 2%. Add the studio's PAN to get the right rate (1% for individuals/HUF).");
         }
         tds = round2(studioAmount * tdsRate);
+        tdsBase = tds > 0 ? studioAmount : 0;
 
         payout = round2(studioAmount - tds);
         contcaveKeeps = round2(BV - studioAmount);
@@ -280,6 +308,8 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         tds,
         tdsRate,
         tdsSection,
+        tdsBase,
+        tdsCatchUp,
         studioAmount,
         payout,
         contcaveKeeps,
@@ -291,9 +321,8 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
 }
 
 /**
- * V2 non-GST studio (plan sections 2 and 9): ContCave is the seller and buys the studio's share of the kept value
- * (`principalPayout`: the kept value less commission on `commissionBase`). No TDS until the CA answers question 2
- * (plan section 15).
+ * V2 non-GST studio: ContCave is the seller and buys the studio's share of the kept value
+ * (`principalPayout`: the kept value less commission on `commissionBase`). No TDS is taken yet.
  */
 export function principalBreakdown(input: {
     baseValue: number;
@@ -323,6 +352,8 @@ export function principalBreakdown(input: {
         tds: 0,
         tdsRate: 0,
         tdsSection: "Pending CA confirmation",
+        tdsBase: 0,
+        tdsCatchUp: 0,
         studioAmount,
         payout: studioAmount,
         contcaveKeeps: round2(baseValue - studioAmount),
@@ -342,7 +373,12 @@ export function readPayoutBreakdown(value: unknown): PayoutBreakdown | null {
     const record = value as Record<string, unknown>;
     if (typeof record.model !== "string" || !PAYOUT_MODELS.has(record.model)) return null;
     if (!BREAKDOWN_AMOUNTS.every((key) => typeof record[key] === "number")) return null;
-    return { ...record, notes: Array.isArray(record.notes) ? record.notes : [] } as PayoutBreakdown;
+    return {
+        ...record,
+        tdsBase: record.tdsBase ?? (Number(record.tds) > 0 ? record.studioAmount ?? record.baseValue : 0),
+        tdsCatchUp: record.tdsCatchUp ?? 0,
+        notes: Array.isArray(record.notes) ? record.notes : [],
+    } as PayoutBreakdown;
 }
 
 /** The breakdown stored on a transaction's metadata, if any. */
@@ -365,7 +401,8 @@ export function payoutStatementLines(b: PayoutBreakdown): Array<{ label: string;
         { label: commissionLabel(b), amount: -b.commission },
         { label: "GST on commission", amount: -b.commissionGst },
         { label: "TCS 0.5%", amount: -b.tcs },
-        { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -b.tds },
+        { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -round2(b.tds - b.tdsCatchUp) },
+        ...(b.tdsCatchUp > 0 ? [{ label: TDS_CATCH_UP_LABEL, amount: -b.tdsCatchUp }] : []),
     ];
 }
 

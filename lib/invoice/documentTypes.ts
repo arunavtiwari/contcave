@@ -8,7 +8,7 @@ export const CUSTOMER_DOCUMENT_TYPES: InvoiceDocumentType[] = [...CUSTOMER_INVOI
 
 const legacyBooking = { OR: [{ invoiceFlow: "LEGACY" }, { invoiceFlow: null }, { invoiceFlow: { isSet: false } }] } satisfies Prisma.ReservationWhereInput;
 
-/** Paid payments that go on the customer's tax invoice and the owner's monthly document. V2 damage charges never do: compensation for an actual loss is not a supply (plan section 6). */
+/** Paid payments that go on the customer's tax invoice and the owner's monthly document. V2 damage charges never do: compensation for an actual loss is not a supply. */
 export const invoiceableTransactionWhere = {
   status: "SUCCESS",
   OR: [

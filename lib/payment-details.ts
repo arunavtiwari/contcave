@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PaymentDetails, Prisma } from '@prisma/client';
 
+import type { GstScheme } from "@/lib/payout/gstScheme";
 import { ownerGstinStateCode } from "@/lib/payout/paymentForm";
 import prisma from "@/lib/prismadb";
 import { encryptionService } from "@/lib/security/encryption";
@@ -21,6 +22,7 @@ interface PaymentDetailsData {
     accountNumberIV?: string;
     gstinIV?: string | null;
     gstinStateCode?: string | null;
+    gstScheme?: GstScheme | null;
     ifscCodeIV?: string;
     vendorIdIV?: string;
     encryptionVersion?: string;
@@ -35,6 +37,8 @@ export interface UpsertPaymentDetailsInput {
     companyName?: string | null;
     companyAddress?: string | null;
     gstin?: string | null;
+    /** Saved with a GSTIN and cleared with it. */
+    gstScheme?: GstScheme | null;
     pan?: string | null;
     cashfreeVendorId?: string;
 }
@@ -332,7 +336,7 @@ function encryptOptionalId(value: string | null | undefined): { value: string | 
 
 export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput): Promise<PaymentDetailsResponse> {
     try {
-        const { accountNumber, ifscCode, gstin, pan, cashfreeVendorId, ...rest } = input;
+        const { accountNumber, ifscCode, gstin, gstScheme, pan, cashfreeVendorId, ...rest } = input;
 
         let encryptedAccountNumber = undefined;
         let accountNumberIV = undefined;
@@ -372,7 +376,7 @@ export async function upsertPaymentDetailsSafe(input: UpsertPaymentDetailsInput)
                 accountNumber: encryptedAccountNumber,
                 accountNumberIV: accountNumberIV
             } : {}),
-            ...(encryptedGstin ? { gstin: encryptedGstin.value, gstinIV: encryptedGstin.iv, gstinStateCode: ownerGstinStateCode(gstin) } : {}),
+            ...(encryptedGstin ? { gstin: encryptedGstin.value, gstinIV: encryptedGstin.iv, gstinStateCode: ownerGstinStateCode(gstin), gstScheme: encryptedGstin.value ? gstScheme ?? null : null } : {}),
             ...(encryptedPan ? { pan: encryptedPan.value, panIV: encryptedPan.iv } : {}),
             ...(encryptedVendorId ? {
                 cashfreeVendorId: encryptedVendorId,

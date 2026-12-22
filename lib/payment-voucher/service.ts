@@ -461,7 +461,7 @@ export class PaymentVoucherService {
     return await this.ensureVoucherForTransaction(transactionIdInput, "REFUND_VOUCHER", reason || undefined, refund);
   }
 
-  /** Plan section 6: a paid V2 damage charge gets a damage receipt (no GST) instead of a receipt voucher. */
+  /** A paid V2 damage charge gets a damage receipt (no GST) instead of a receipt voucher. */
   static async sendDamageReceiptForTransaction(transactionIdInput: string): Promise<PaymentVoucher> {
     const { voucher } = await this.ensureVoucherForTransaction(transactionIdInput, "DAMAGE_RECEIPT");
     return await this.retryVoucherEmail(voucher.id);

@@ -495,6 +495,7 @@ export class ReservationService {
                         billingDetailId,
                         billingSnapshot,
                         status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
+                        cancellationFeePercent: md.cancellationFeePercent,
                         ...invoiceFlowStamp(firstPaymentSeller),
                     }
                 });

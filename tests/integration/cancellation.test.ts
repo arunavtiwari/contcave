@@ -47,7 +47,7 @@ function istSlot(at: Date) {
   return { startDate: new Date(`${ist.slice(0, 10)}T00:00:00.000Z`), time: ist.slice(11, 16) };
 }
 
-type Fixture = { sellerType?: "STUDIO" | "ARKANET"; startsInHours: number; status?: "CONFIRMED" | "COMPLETED" | "PENDING_APPROVAL"; businessGstin?: string; bookedHoursAgo?: number };
+type Fixture = { sellerType?: "STUDIO" | "ARKANET"; startsInHours: number; status?: "CONFIRMED" | "COMPLETED" | "PENDING_APPROVAL"; businessGstin?: string; bookedHoursAgo?: number; cancellationFeePercent?: number };
 
 async function booking(name: string, fixture: Fixture) {
   const suffix = `${name}-${Date.now()}`;
@@ -118,6 +118,7 @@ async function booking(name: string, fixture: Fixture) {
       ...(fixture.status === "COMPLETED" ? { completedAt: new Date() } : {}),
       billingSnapshot: fixture.businessGstin ? { companyName: "QA Buyer Pvt Ltd", gstin: fixture.businessGstin, billingAddress: "12 MG Road, Bengaluru, Karnataka" } : undefined,
       invoiceFlow: "V2",
+      cancellationFeePercent: fixture.cancellationFeePercent,
       sellerType,
       ...(sellerType === "STUDIO"
         ? { sellerGstin: STUDIO_GSTIN, sellerLegalName: paymentDetails.companyName, sellerStateCode: "29" }
@@ -156,7 +157,20 @@ const documents = async (reservationId: string) => ({
   slots: await prisma.reservationSlot.count({ where: { reservationId } }),
 });
 
-describe("cancelling confirmed V2 bookings (plan section 4)", () => {
+/** A booking for noon to 2 PM IST tomorrow whose studio marks a no-show an hour in, whatever time the test runs. */
+async function noShowBooking(name: string) {
+  const noon = new Date(`${istSlot(new Date(Date.now() + 24 * HOUR)).startDate.toISOString().slice(0, 10)}T12:00:00+05:30`);
+  const created = await booking(name, { startsInHours: (noon.getTime() - Date.now()) / HOUR });
+  vi.useFakeTimers({ now: noon.getTime() + HOUR, toFake: ["Date"] });
+  try {
+    await ReservationService.markNoShow(created.reservation.id, created.owner.id);
+  } finally {
+    vi.useRealTimers();
+  }
+  return created;
+}
+
+describe("cancelling confirmed V2 bookings", () => {
   it("customer cancels 72+ hours before: full refund on one refund voucher, no invoice, studio paid nothing", async () => {
     const { customer, reservation, base, receipt } = await booking("full", { startsInHours: 100 });
     const quote = await CancellationService.quote(reservation.id, "CUSTOMER", { id: customer.id, staff: false });
@@ -175,6 +189,34 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(refundCalls).toHaveBeenCalledWith(expect.objectContaining({ refund_amount: 2832, refund_id: expect.stringMatching(new RegExp(`^rf_cx[0-9a-f]{10}_${base.id}$`)) }));
     expect(after.reservation.cancellationRefundDue).toBeNull();
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832, payoutDueAt: null });
+  });
+
+  it.each(["STUDIO", "ARKANET"] as const)("customer cancels for a full refund on a booking with the cancellation fee (%s seller): the fee is invoiced and is all ContCave's", async (sellerType) => {
+    const { owner, customer, reservation, base } = await booking(`fee-${sellerType.toLowerCase()}`, { sellerType, startsInHours: 100, cancellationFeePercent: 2.3 });
+    const actor = { id: customer.id, staff: false };
+    expect(await CancellationService.quote(reservation.id, "CUSTOMER", actor)).toMatchObject({ paid: 2832, refund: 2766.86, refundPercent: 100, cancellationFee: 65.14 });
+    expect(await CancellationService.quote(reservation.id, "STUDIO", { id: owner.id, staff: false })).toMatchObject({ refund: 2832, cancellationFee: 0 });
+
+    await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor });
+    const after = await documents(reservation.id);
+    expect(after.reservation).toMatchObject({ status: "PARTIALLY_REFUNDED", refundAmount: 2766.86, cancellationRefundDue: null, cancellationOpenedAt: null });
+    expect(after.refunds).toHaveLength(1);
+    expect(after.refunds[0].amount).toBe(2766.86);
+    expect(after.invoices).toHaveLength(1);
+    expect(after.invoices[0]).toMatchObject({
+      documentType: sellerType === "STUDIO" ? "CUSTOMER_STUDIO_TAX_INVOICE" : "CUSTOMER_ARKANET_TAX_INVOICE",
+      totalAmount: 65.14,
+      amount: 55.2,
+      gstAmount: 9.94,
+    });
+    expect(after.slots).toBe(0);
+    const payment = await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } });
+    expect(payment).toMatchObject({ status: "SUCCESS", refundedAmount: 2766.86, payoutAmountToOwner: 0, payoutDueAt: null });
+
+    const { startDate } = after.reservation;
+    const period = { periodStart: new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1)), periodEnd: new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, 0, 18, 29, 59, 999)) };
+    await InvoiceService.processMonthlyOwnerInvoices({ ...period, sendEmails: false, ownerIds: [owner.id] });
+    expect(await prisma.invoice.count({ where: { userId: owner.id, documentType: "OWNER_MONTHLY_BILL_OF_SUPPLY" } })).toBe(0);
   });
 
   it("customer cancels within 24 hours of booking, 48+ hours before: full refund, studio paid nothing", async () => {
@@ -246,8 +288,7 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
   });
 
   it("no-show keeps everything on the invoice and pays the GST studio 2,251.20 (20% commission)", async () => {
-    const { owner, reservation, base } = await booking("noshow", { startsInHours: -1 });
-    await ReservationService.markNoShow(reservation.id, owner.id);
+    const { reservation, base } = await noShowBooking("noshow");
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ payoutAmountToOwner: 2251.2 });
     expect((await documents(reservation.id)).invoices.map((invoice) => invoice.totalAmount)).toEqual([2832]);
   });
@@ -386,7 +427,7 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
       data: {
         status: "CANCELLED",
         cancelledAt,
-        ...openCancellation({ type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, bookingValue: 2400, recovery: null, manualRefund: null }, cancelledAt),
+        ...openCancellation({ type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, cancellationFee: 0, bookingValue: 2400, recovery: null, manualRefund: null }, cancelledAt),
       },
     });
     expect(await CancellationService.finishCancellations()).toContainEqual({ id: reservation.id, status: "finished" });
@@ -405,7 +446,7 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
   it("a cancellation whose notices were interrupted is told later, once the claim has expired", async () => {
     const { customer, reservation } = await booking("interrupted-notice", { startsInHours: 10 });
     const claimedAt = new Date(Date.now() - 6 * 60 * 1000);
-    const interrupted = { type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, bookingValue: 2400, recovery: null, manualRefund: null } as const;
+    const interrupted = { type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, cancellationFee: 0, bookingValue: 2400, recovery: null, manualRefund: null } as const;
     await prisma.reservation.update({
       where: { id: reservation.id },
       data: { status: "CANCELLED", cancelledAt: claimedAt, ...openCancellation(interrupted, claimedAt), cancellationNoticeClaimedAt: claimedAt },
@@ -460,8 +501,7 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
   });
 
   it("a goodwill refund after a no-show that leaves less than the 20% commission pays the studio nothing and never fails the payout run", async () => {
-    const { owner, customer, reservation, base } = await booking("noshow-goodwill", { startsInHours: -1 });
-    await ReservationService.markNoShow(reservation.id, owner.id);
+    const { customer, reservation, base } = await noShowBooking("noshow-goodwill");
     await CancellationService.refund({ reservationId: reservation.id, amount: 2532, reason: "Studio was locked", actorId: customer.id, idempotencyKey: crypto.randomUUID() });
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ refundedAmount: 2532, payoutAmountToOwner: 0, payoutDueAt: null });
   });

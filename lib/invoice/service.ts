@@ -106,6 +106,25 @@ const monthlyTransactionInclude = {
 
 type MonthlyTransaction = Prisma.TransactionGetPayload<{ include: typeof monthlyTransactionInclude }>;
 
+/**
+ * Offline bookings record the payout as ₹0 / done on the transaction and keep the real figures in the stored payout
+ * breakdown, so that breakdown is used for them.
+ */
+function storedBreakdown(txn: MonthlyTransaction) {
+  const breakdown = (txn.metadata as { payoutBreakdown?: unknown } | null)?.payoutBreakdown as
+    | { commission?: unknown; studioAmount?: unknown; payout?: unknown }
+    | undefined;
+  return breakdown && typeof breakdown.commission === "number" && typeof breakdown.payout === "number"
+    ? {
+      commission: breakdown.commission,
+      studioSupply: typeof breakdown.studioAmount === "number" ? breakdown.studioAmount : breakdown.payout,
+    }
+    : null;
+}
+
+/** What the studio supplied to ContCave on a payment; nothing when only a cancellation fee was kept. */
+const studioSupplyFor = (txn: MonthlyTransaction) => roundMoney(storedBreakdown(txn)?.studioSupply ?? (txn.payoutAmountToOwner || 0));
+
 /** V2 commission invoices and the commission credit notes against them. */
 const v2CommissionDocumentWhere = {
   invoiceFlow: "V2",
@@ -917,7 +936,7 @@ export class InvoiceService {
   }
 
   /**
-   * Plan section 3: money returned after an invoice is a credit note against that invoice, in the same seller's name,
+   * Money returned after an invoice is a credit note against that invoice, in the same seller's name,
    * place of supply and tax split; all credit notes together never exceed the invoice. One credit note per invoice per refund.
    */
   static async issueCreditNote(params: { invoiceId: string; transactionId: string; amount: number; reason: string; refundKey: string; emailSkipped?: boolean }): Promise<Invoice> {
@@ -1195,7 +1214,8 @@ export class InvoiceService {
     documentType: OwnerMonthlyInvoiceType;
     transactions: MonthlyTransaction[];
   }): Promise<MonthlyInvoiceResult | null> {
-    const { owner, documentType, transactions: relevantTxns } = params;
+    const { owner, documentType } = params;
+    const relevantTxns = documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY" ? params.transactions.filter((txn) => studioSupplyFor(txn) > 0) : params.transactions;
     const ownerId = owner.id;
     if (relevantTxns.length === 0) return null;
 
@@ -1217,19 +1237,6 @@ export class InvoiceService {
     const ownerGstinForCommission = documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
       ? assertLegacyGstin(ownerGstin, "Studio owner")
       : ownerGstin || null;
-    // Offline bookings record the payout as ₹0 / done on the transaction and keep the real
-    // figures in the stored payout breakdown, so that breakdown is used for them here.
-    const storedBreakdown = (txn: (typeof relevantTxns)[number]) => {
-      const breakdown = (txn.metadata as { payoutBreakdown?: unknown } | null)?.payoutBreakdown as
-        | { commission?: unknown; studioAmount?: unknown; payout?: unknown }
-        | undefined;
-      return breakdown && typeof breakdown.commission === "number" && typeof breakdown.payout === "number"
-        ? {
-          commission: breakdown.commission,
-          studioSupply: typeof breakdown.studioAmount === "number" ? breakdown.studioAmount : breakdown.payout,
-        }
-        : null;
-    };
     /** A cancellation ContCave staff made on a legacy booking pays 20% commission: what was kept, less the studio's payout. */
     const keptCancellationFee = (txn: (typeof relevantTxns)[number]) => Boolean(txn.reservation?.cancellationTask && txn.payoutAmountToOwner != null);
     const commissionFor = (txn: (typeof relevantTxns)[number]) => {
@@ -1239,8 +1246,6 @@ export class InvoiceService {
       const base = roundMoney(txn.baseAmountBeforeGst || amountBeforeGst(txn.amount));
       return roundMoney(base * (PLATFORM_COMMISSION_PERCENT / 100));
     };
-    const studioSupplyFor = (txn: (typeof relevantTxns)[number]) =>
-      roundMoney(storedBreakdown(txn)?.studioSupply ?? (txn.payoutAmountToOwner || 0));
 
     const commissionAmount = roundMoney(relevantTxns.reduce((sum, txn) => sum + commissionFor(txn), 0));
     const billOfSupplyAmount = roundMoney(relevantTxns.reduce((sum, txn) => sum + studioSupplyFor(txn), 0));
@@ -1394,8 +1399,8 @@ export class InvoiceService {
   }
 
   /**
-   * Plan 8 for V2 GST-studio bookings: the owner's commission invoice for the month (once per owner, month and owner GSTIN),
-   * and a commission credit note for commission billed in an earlier month that has since come down (plan 6). Everything is
+   * For V2 GST-studio bookings: the owner's commission invoice for the month (once per owner, month and owner GSTIN),
+   * and a commission credit note for commission billed in an earlier month that has since come down. Everything is
    * as at the month end: only documents issued by then count, so a later refund lands in a later month and rerunning an old
    * month never picks it up. Returns every V2 commission document of the owner's month, re-rendering any an interrupted run left.
    */

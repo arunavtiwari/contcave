@@ -12,7 +12,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
 import type { ActionResponse } from "@/lib/actions-utils";
 import type { CancellationQuote } from "@/lib/reservation/cancellation";
-import { formatINR } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
 
 /** What staff add to a cancellation: a misrepresentation's rebooking cost, and for an offline payment how the refund was returned. */
 type CancelDetails = { recoveryAmount?: number; recoveryReason?: string; manualRefundMode?: string; manualRefundReference?: string };
@@ -28,11 +28,12 @@ type Props = {
 const QUOTE_ERROR = "Couldn't load the refund for this booking";
 
 function policyLine(quote: CancellationQuote) {
+  const refunded = quote.cancellationFee > 0 ? "the full amount less the cancellation fee is refunded" : "the full amount is refunded";
   if (quote.pendingApproval) return "The studio hasn't approved this request yet, so the full amount is refunded.";
   if (quote.kind === "STUDIO") return "The customer gets a full refund and the studio isn't paid for this booking.";
   if (quote.kind === "MISREPRESENTATION") return "The customer gets a full refund, the studio isn't paid, and any rebooking cost below is recovered from the studio's next payouts.";
-  if (quote.freeWindow) return "Cancelled within 24 hours of booking and at least 48 hours before the start, so the full amount is refunded.";
-  if (quote.refundPercent === 100) return "Cancelled 72 hours or more before the start, so the full amount is refunded.";
+  if (quote.freeWindow) return `Cancelled within 24 hours of booking and at least 48 hours before the start, so ${refunded}.`;
+  if (quote.refundPercent === 100) return `Cancelled 72 hours or more before the start, so ${refunded}.`;
   if (quote.refundPercent > 0) return "Cancelled 24 to 72 hours before the start, so half is refunded.";
   return "Cancelled less than 24 hours before the start, so nothing is refunded.";
 }
@@ -111,8 +112,9 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
         ) : (
           <div className="flex flex-col gap-4">
             <p className="text-base text-foreground">{policyLine(quote)}</p>
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-border p-4">
+            <div className={cn("grid items-end gap-3 rounded-xl border border-border p-4", quote.cancellationFee > 0 ? "grid-cols-3" : "grid-cols-2")}>
               <DetailItem label="Paid" value={formatINR(quote.paid)} />
+              {quote.cancellationFee > 0 && <DetailItem label="Cancellation fee" value={formatINR(quote.cancellationFee)} />}
               <DetailItem label="Refund" value={<span className="font-semibold">{formatINR(quote.refund)}</span>} />
             </div>
             {quote.creditNotePastLimit && <CreditNoteLimitAlert />}

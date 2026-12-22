@@ -131,4 +131,5 @@ export interface ReservationMetadata {
     setPackageId?: string | null;
     pax?: number | null;
     shootType?: string | null;
+    cancellationFeePercent?: number;
 }

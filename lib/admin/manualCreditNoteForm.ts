@@ -5,7 +5,7 @@ import { inclusiveTaxBreakup } from "@/lib/invoice/inclusiveTaxBreakup";
 import { roundMoney } from "@/lib/money";
 import { manualRefundFields } from "@/schemas/reservation";
 
-/** Plan 11.2: why a credit note is issued by hand. */
+/** Why a credit note is issued by hand. */
 export const CREDIT_NOTE_REASONS = {
     goodwill: "Goodwill",
     serviceShortfall: "Service shortfall",

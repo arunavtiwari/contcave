@@ -33,7 +33,7 @@ function financialYears(recorded: string[]) {
     return [...new Set([...recent, ...recorded])].sort().reverse();
 }
 
-/** Plan 15, correction 1: the date each GSTIN filed its annual return ends the credit-note window for that year's invoices. */
+/** The date each GSTIN filed its annual return ends the credit-note window for that year's invoices. */
 export default function AnnualReturnsForm({ ownerId }: { ownerId: string }) {
     const [gstins, setGstins] = useState<string[] | null>(null);
     const [saved, setSaved] = useState<Dates>({});

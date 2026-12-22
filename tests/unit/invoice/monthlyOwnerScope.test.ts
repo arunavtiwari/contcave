@@ -35,7 +35,7 @@ describe("monthly owner scope", () => {
     });
 });
 
-describe("V2 commission month (plan 8)", () => {
+describe("V2 commission month", () => {
     it("counts a booking in the month a customer tax invoice, supplementary invoice or credit note is issued, whatever its start date", () => {
         const october = { periodStart: new Date("2026-09-30T18:30:00.000Z"), periodEnd: new Date("2026-10-31T18:29:59.999Z") };
         expect(commissionEventWhere(october)).toEqual({

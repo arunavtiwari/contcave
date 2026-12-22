@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingStartAt, canCancel, cancelledStatus, refundShare } from "@/lib/reservation/cancellationPolicy";
+import { bookingStartAt, canCancel, cancellationFee, cancelledStatus, refundShare } from "@/lib/reservation/cancellationPolicy";
 
 const HOUR = 60 * 60 * 1000;
 const booking = { invoiceFlow: "V2" as const, status: "CONFIRMED" as const, startDate: new Date("2026-12-10T00:00:00.000Z"), startTime: "11:00 AM" };
@@ -8,7 +8,7 @@ const startAt = bookingStartAt(booking)!;
 const before = (ms: number) => new Date(startAt.getTime() - ms);
 const booked = { confirmedAt: before(500 * HOUR), startAt };
 
-describe("cancellation policy (plan section 4)", () => {
+describe("cancellation policy", () => {
   it("starts the booking at its IST start time", () => {
     expect(startAt.toISOString()).toBe("2026-12-10T05:30:00.000Z");
   });
@@ -40,6 +40,15 @@ describe("cancellation policy (plan section 4)", () => {
   it("refunds everything when the studio cancels or misrepresented itself, whenever it happens", () => {
     expect(refundShare("STUDIO", booked, before(HOUR))).toBe(1);
     expect(refundShare("MISREPRESENTATION", booked, new Date(startAt.getTime() + HOUR))).toBe(1);
+  });
+
+  it("keeps the cancellation fee only from a customer's otherwise full refund, at the booking's own rate", () => {
+    expect(cancellationFee("CUSTOMER", 1, 2832, 2.3)).toBe(65.14);
+    expect(cancellationFee("CUSTOMER", 1, 2832, null)).toBe(0);
+    expect(cancellationFee("CUSTOMER", 0.5, 2832, 2.3)).toBe(0);
+    expect(cancellationFee("CUSTOMER", 0, 2832, 2.3)).toBe(0);
+    expect(cancellationFee("STUDIO", 1, 2832, 2.3)).toBe(0);
+    expect(cancellationFee("MISREPRESENTATION", 1, 2832, 2.3)).toBe(0);
   });
 
   it("ends in REFUNDED, PARTIALLY_REFUNDED or CANCELLED by what was refunded", () => {

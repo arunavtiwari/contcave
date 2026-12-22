@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
+import { GST_SCHEMES } from '@/lib/payout/gstScheme';
 import { addGstinIssue } from '@/schemas/billing';
 
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-/** Studio GSTIN: format, state code and check digit (plan section 10); a masked value means unchanged. */
+/** Studio GSTIN: format, state code and check digit; a masked value means unchanged. */
 const gstinField = z.string().superRefine((value, ctx) => {
     if (!value || value.includes('*')) return;
     addGstinIssue(value, ctx);
@@ -36,6 +37,7 @@ export const paymentDetailsSchema = z.object({
         .optional()
         .nullable(),
     gstin: gstinField.optional().nullable(),
+    gstScheme: z.enum(GST_SCHEMES).optional(),
     pan: panField.optional().nullable(),
 });
 
@@ -65,6 +67,7 @@ export const paymentDetailsFormSchema = z.object({
         .optional()
         .or(z.literal('')),
     gstin: gstinField.optional().or(z.literal('')),
+    gstScheme: z.enum(GST_SCHEMES).optional(),
     pan: panField.optional().or(z.literal('')),
 }).superRefine((data, ctx) => {
     if (!data.gstin?.trim() && !data.pan?.trim()) {

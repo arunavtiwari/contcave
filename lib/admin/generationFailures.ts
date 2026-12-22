@@ -38,7 +38,7 @@ const voucherWithoutPdf = (since: Date) => ({ createdAt: { lt: since }, voucherU
 
 const v2 = { invoiceFlow: "V2", markedForDeletion: { not: true } } satisfies Prisma.ReservationWhereInput;
 
-/** Plan 11: a V2 booking that ended, or was cancelled keeping a fee, with paid supplies and no customer invoice. One still waiting for a recent refund isn't late. */
+/** A V2 booking that ended, or was cancelled keeping a fee, with paid supplies and no customer invoice. One still waiting for a recent refund isn't late. */
 const endedWithoutInvoice = async (before: Date, refundsSince: Date) => ({
     ...v2,
     id: { notIn: await bookingsWithUnfinishedRefunds({ since: refundsSince }) },

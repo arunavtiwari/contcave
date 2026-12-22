@@ -12,6 +12,7 @@ import {
   updateVerificationStepAction,
   verifyBankAction
 } from "@/app/actions/verificationActions";
+import GstSchemeField from "@/components/inputs/GstSchemeField";
 import ImageUpload from "@/components/inputs/ImageUpload";
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
@@ -75,7 +76,7 @@ const VerificationModal: React.FC<Props> = ({
     setValue,
     watch,
     reset,
-    formState: { errors }
+    formState: { errors, submitCount }
   } = useForm<UnifiedVerificationValues>({
     resolver: zodResolver(unifiedVerificationSchema),
     defaultValues: {
@@ -224,7 +225,7 @@ const VerificationModal: React.FC<Props> = ({
       };
       const bankResult = await verifyBankAction({
         ...vendorPayload,
-        ...(gstin ? { gstin } : {}),
+        ...(gstin ? { gstin, gstScheme: data.gstScheme } : {}),
         bankName: data.bankName,
         companyName: data.companyName?.trim() || undefined,
         companyAddress: data.companyAddress?.trim() || undefined,
@@ -464,6 +465,16 @@ const VerificationModal: React.FC<Props> = ({
                   event.target.value = event.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 15);
                 }}
               />
+              {hasGst && (
+                <div className="md:col-span-2">
+                  <GstSchemeField
+                    value={watch("gstScheme")}
+                    onChange={(scheme) => setValue("gstScheme", scheme, { shouldDirty: true })}
+                    showMissing={submitCount > 0}
+                    disabled={isBusy}
+                  />
+                </div>
+              )}
               <div className="md:col-span-2">
                 <Input
                   id="companyName"

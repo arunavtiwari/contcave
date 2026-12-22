@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import LegalLayout, { LegalClause, LegalSection } from "@/components/legal/LegalLayout";
 import EmailShield from "@/components/ui/EmailShield";
+import { CANCELLATION_FEE_PERCENT } from "@/constants/cancellation";
 import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
@@ -32,10 +33,10 @@ const CancellationPolicy = () => {
       <div className="space-y-2">
         <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
           <li>
-            <strong className="text-foreground">Free cancellation (100%)</strong> — Cancellations made within 24 hours of your booking being confirmed, if it starts at least 48 hours later.
+            <strong className="text-foreground">Full refund less the cancellation fee</strong> — Cancellations made within 24 hours of your booking being confirmed, if it starts at least 48 hours later.
           </li>
           <li>
-            <strong className="text-foreground">Full refund (100%)</strong> — Cancellations made at least 72 hours before the scheduled booking.
+            <strong className="text-foreground">Full refund less the cancellation fee</strong> — Cancellations made at least 72 hours before the scheduled booking.
           </li>
           <li>
             <strong className="text-foreground">Partial refund (50%)</strong> — Cancellations made between 24 and 72 hours before the scheduled booking.
@@ -45,7 +46,10 @@ const CancellationPolicy = () => {
           </li>
         </ul>
         <LegalClause>
-          You always get a full refund if the host cancels, declines your request or doesn&apos;t reply in time, or if you withdraw a request before it is approved.
+          The cancellation fee is {CANCELLATION_FEE_PERCENT}% of the amount you paid, GST included. It applies only when you cancel a confirmed booking and would otherwise get a full refund. You see it before you pay and again before you cancel, and you receive a tax invoice for it.
+        </LegalClause>
+        <LegalClause>
+          You always get a full refund with no cancellation fee if the host cancels, declines your request or doesn&apos;t reply in time, or if you withdraw a request before it is approved.
         </LegalClause>
       </div>
 
@@ -73,7 +77,7 @@ const CancellationPolicy = () => {
           Refunds, if applicable, will be processed back to the original payment method within <strong>5–7 business days</strong>. Please note that additional processing time may be required depending on your bank or payment provider.
         </LegalClause>
         <LegalClause>
-          The percentages above apply to the full amount you paid, including GST. We don&apos;t deduct any payment gateway charge.
+          Refunds are worked out on the full amount you paid, including GST. Nothing is deducted from a refund except the cancellation fee above.
         </LegalClause>
       </div>
 

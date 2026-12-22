@@ -18,7 +18,7 @@ import StatCard, { StatGrid } from "@/components/ui/StatCard";
 import { EmptyTable, Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
-import { formatINR, formatISTDate } from "@/lib/utils";
+import { formatINR, formatISTDate, formatStatus } from "@/lib/utils";
 
 const EditOwnerModal = dynamic(() => import("@/components/admin/EditOwnerModal"), { ssr: false });
 const OwnerDetailModal = dynamic(() => import("@/components/admin/owners/OwnerDetailModal"), { ssr: false });
@@ -96,6 +96,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
       "IFSC Code",
       "Company Name",
       "GSTIN",
+      "GST Scheme",
       "Cashfree Vendor ID",
       "Total Bookings",
       "Total Revenue (INR)",
@@ -117,6 +118,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
       o.ifscCode || "Not Set",
       o.companyName || "Not Set",
       o.gstin || "Non-GST",
+      o.gstin ? (o.gstScheme ? formatStatus(o.gstScheme) : "Not asked") : "",
       o.cashfreeVendorId || "Not Registered",
       o.completedBookingsCount,
       o.totalRevenue,

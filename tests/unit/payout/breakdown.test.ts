@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computePayoutBreakdown, individualTdsBase, payoutStatementLines, payoutSummaryText, readPayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
+import { computePayoutBreakdown, individualTdsBase, individualTdsOwed, payoutStatementLines, payoutSummaryText, readPayoutBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 
 const FIRM_GSTIN = "29ABCFA1234F1ZW";
 const INDIVIDUAL_GSTIN = "29ABCPA1234F1ZB";
@@ -9,7 +9,7 @@ const HUF_GSTIN = "29ABCHA1234F1ZS";
 const gstStudio = (studioGstin: string, extra: Partial<Parameters<typeof computePayoutBreakdown>[0]> = {}) =>
     computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin, propertyStateCode: "29", ...extra });
 
-describe("computePayoutBreakdown for a GST studio (plan section 5.1)", () => {
+describe("computePayoutBreakdown for a GST studio", () => {
     it("deducts commission, GST on commission, TCS and TDS from a ₹2,400 booking", () => {
         expect(gstStudio(FIRM_GSTIN)).toMatchObject({
             model: "A_AGENT",
@@ -34,11 +34,37 @@ describe("computePayoutBreakdown for a GST studio (plan section 5.1)", () => {
         expect(gstStudio(INDIVIDUAL_GSTIN, { fyGrossSoFar: 900_000 })).toMatchObject({ tds: 2.4, payout: 2477.76 });
     });
 
+    it("also takes the TDS on that year's earlier bookings once the limit is passed", () => {
+        const b = gstStudio(INDIVIDUAL_GSTIN, { fyGrossSoFar: 497_601, fyUntaxedSoFar: 497_601 });
+        expect(b).toMatchObject({ tds: 500, tdsBase: 500_001, tdsCatchUp: 497.6, payout: 1980.16 });
+        expect(payoutStatementLines(b).slice(-2)).toEqual([{ label: "TDS 0.1%", amount: -2.4 }, { label: "TDS on earlier bookings this year", amount: -497.6 }]);
+        expect(payoutStatementLines(b).reduce((sum, line) => sum + line.amount, 0)).toBeCloseTo(b.payout, 2);
+    });
+
+    it("takes no more than the payout and leaves the rest for the next one", () => {
+        const small = { baseValue: 400, collected: 472 };
+        const b = gstStudio(INDIVIDUAL_GSTIN, { ...small, fyGrossSoFar: 600_000, fyUntaxedSoFar: 600_000 });
+        expect(b).toMatchObject({ commission: 48, commissionGst: 8.64, tcs: 2, tdsCatchUp: 412.96, tds: 413.36, tdsBase: 413_360, payout: 0 });
+        const left = 600_000 + 400 - b.tdsBase;
+        const next = gstStudio(INDIVIDUAL_GSTIN, { fyGrossSoFar: 600_400, fyUntaxedSoFar: left });
+        expect(next).toMatchObject({ tdsCatchUp: 187.04, tdsBase: 2400 + left });
+        expect(b.tds + next.tds).toBeCloseTo((600_400 + 2400) * 0.001, 2);
+    });
+
+    it("gives back what two payouts worked out at the same time both took", () => {
+        expect(gstStudio(INDIVIDUAL_GSTIN, { fyGrossSoFar: 600_000, fyUntaxedSoFar: -1000 })).toMatchObject({ tds: 1.4, tdsBase: 1400, tdsCatchUp: 0 });
+        expect(gstStudio(INDIVIDUAL_GSTIN, { fyGrossSoFar: 600_000, fyUntaxedSoFar: -5000 })).toMatchObject({ tds: 0, tdsBase: 0, tdsCatchUp: 0 });
+    });
+
+    it("never catches up for a firm, which has no limit", () => {
+        expect(gstStudio(FIRM_GSTIN, { fyGrossSoFar: 600_000, fyUntaxedSoFar: 600_000 })).toMatchObject({ tds: 2.4, tdsCatchUp: 0 });
+    });
+
     it("always deducts TDS for a firm or company, whatever the year's total", () => {
         expect(gstStudio(FIRM_GSTIN, { fyGrossSoFar: 0 }).tds).toBe(2.4);
     });
 
-    it("takes a commission percent so partial cancellations and no-shows can keep 20% (plan section 5.3)", () => {
+    it("takes a commission percent so partial cancellations and no-shows can keep 20%", () => {
         expect(gstStudio(FIRM_GSTIN, { commissionPct: 0.2 })).toMatchObject({ commission: 480, commissionGst: 86.4, tcs: 12, tds: 2.4, payout: 2251.2 });
     });
 
@@ -88,12 +114,25 @@ describe("individualTdsBase", () => {
         expect(individualTdsBase(497_601, 2400)).toBe(2400);
         expect(individualTdsBase(600_000, 2400)).toBe(2400);
     });
+
+    it("adds the earlier value that bore no TDS, and says what is still owed", () => {
+        expect(individualTdsBase(600_000, 2400, 100_000)).toBe(102_400);
+        expect(individualTdsOwed(600_000, 100_000)).toBe(100);
+        expect(individualTdsOwed(500_000, 500_000)).toBe(0);
+        expect(individualTdsOwed(600_000, 0)).toBe(0);
+    });
 });
 
 describe("readPayoutBreakdown", () => {
     it("reads a breakdown stored as JSON", () => {
         const b = gstStudio(FIRM_GSTIN);
         expect(readPayoutBreakdown(JSON.parse(JSON.stringify(b)))).toEqual(b);
+    });
+
+    it("reads one stored before the TDS base was kept", () => {
+        const { tdsBase: _base, tdsCatchUp: _catchUp, ...old } = gstStudio(FIRM_GSTIN);
+        expect(readPayoutBreakdown(old)).toMatchObject({ tdsBase: 2400, tdsCatchUp: 0 });
+        expect(readPayoutBreakdown({ ...old, tds: 0 })).toMatchObject({ tdsBase: 0, tdsCatchUp: 0 });
     });
 
     it("reads the breakdown stored on a transaction's metadata", () => {
