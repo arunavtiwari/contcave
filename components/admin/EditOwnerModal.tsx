@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FiCalendar, FiCreditCard, FiUser } from "react-icons/fi";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import {
   updateOwnerPaymentDetailsAction,
 } from "@/app/actions/adminOwnerActions";
 import AnnualReturnsForm from "@/components/admin/AnnualReturnsForm";
+import type { AdminOwnerDetail as OwnerDetail } from "@/components/admin/owners/useOwnerDetail";
 import CitySelect from "@/components/inputs/CitySelect";
 import Modal from "@/components/modals/Modal";
 import PaymentDetails from "@/components/profile/ManagePayments/PaymentDetails";
@@ -21,7 +22,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { paymentFormFields, TURNOVER_ABOVE_5CR_FIELD } from "@/lib/payout/paymentForm";
 import type { PaymentProfile } from "@/types/payment";
 
-type OwnerDetail = NonNullable<Awaited<ReturnType<typeof getAdminOwnerDetailAction>>["data"]>;
 type Contact = { name: string; phone: string; location: string };
 
 const toPaymentProfile = (owner: OwnerDetail): PaymentProfile | null =>
@@ -142,17 +142,29 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
     let cancelled = false;
     setOwner(null);
     setError(null);
-    void getAdminOwnerDetailAction({ ownerId }).then((result) => {
-      if (cancelled) return;
-      if (result.success && result.data) setOwner(result.data);
-      else setError(result.error || "Owner details could not be loaded");
-    });
+    void getAdminOwnerDetailAction({ ownerId })
+      .catch(() => null)
+      .then((result) => {
+        if (cancelled) return;
+        if (result?.success && result.data) setOwner(result.data);
+        else setError(result?.error || "Owner details could not be loaded");
+      });
     return () => {
       cancelled = true;
     };
   }, [ownerId]);
 
-  const refresh = () => router.refresh();
+  const openOwnerId = useRef(ownerId);
+  useEffect(() => {
+    openOwnerId.current = ownerId;
+  }, [ownerId]);
+
+  const refresh = async () => {
+    router.refresh();
+    if (!ownerId) return;
+    const result = await getAdminOwnerDetailAction({ ownerId }).catch(() => null);
+    if (result?.success && result.data && openOwnerId.current === ownerId) setOwner(result.data);
+  };
   const paymentProfile = useMemo(() => (owner ? toPaymentProfile(owner) : null), [owner]);
 
   const savePayout = async (form: FormData, isUpdate: boolean) => {
@@ -165,7 +177,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
       turnoverAbove5Cr,
     });
     if (!result.success) throw new Error(result.error || "Payout details could not be saved");
-    refresh();
+    await refresh();
   };
 
   const body = error ? (
@@ -180,7 +192,7 @@ export default function EditOwnerModal({ ownerId, onClose }: { ownerId: string |
         {owner.paymentDetails?.gstin ? <TabsTrigger value="annualReturns" icon={FiCalendar}>Annual returns</TabsTrigger> : null}
       </TabsList>
       <TabsContent value="contact" className="w-full">
-        <ContactForm key={owner.id} owner={owner} onSaved={refresh} />
+        <ContactForm key={owner.id} owner={owner} onSaved={() => void refresh()} />
       </TabsContent>
       <TabsContent value="payout" className="w-full">
         <PaymentDetails paymentDetails={paymentProfile} onSave={savePayout} showTurnoverSwitch />

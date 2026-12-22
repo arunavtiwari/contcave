@@ -117,7 +117,9 @@ export default function CreditNoteModal({ onClose }: { onClose: () => void }) {
             toast.error(res.error || "Couldn't issue the credit note");
             return;
         }
-        toast.success(`Credit note ${res.data.creditNotes.join(", ")} issued`);
+        toast.success(res.data.refundPending
+            ? "Refund sent. The credit note is issued once the bank confirms it"
+            : `Credit note ${res.data.creditNotes.join(", ")} issued`);
         router.refresh();
         onClose();
     });

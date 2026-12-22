@@ -33,30 +33,39 @@ export default function ListingReviewsModal({
     listing,
     onClose,
 }: {
-    listing: { id: string; title: string } | null;
+    listing: { id: string; title: string };
     onClose: () => void;
 }) {
     const [reviews, setReviews] = useState<ReviewRow[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [form, setForm] = useState(EMPTY_FORM);
     const [submitting, setSubmitting] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!listing) return;
-        setForm(EMPTY_FORM);
-        setLoading(true);
+        let active = true;
         getReviews(listing.id)
-            .then((data) => setReviews((data as ReviewRow[]) || []))
-            .catch(() => toast.error("Couldn't load reviews"))
-            .finally(() => setLoading(false));
-    }, [listing]);
-
-    if (!listing) return null;
+            .then((data) => {
+                if (active) setReviews((data as ReviewRow[]) || []);
+            })
+            .catch(() => {
+                if (active) toast.error("Couldn't load reviews");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [listing.id]);
 
     const refresh = async () => {
-        const data = await getReviews(listing.id);
-        setReviews((data as ReviewRow[]) || []);
+        try {
+            const data = await getReviews(listing.id);
+            setReviews((data as ReviewRow[]) || []);
+        } catch {
+            toast.error("Couldn't load reviews");
+        }
     };
 
     const handleAdd = async () => {
@@ -76,11 +85,11 @@ export default function ListingReviewsModal({
             guestRole: form.guestRole || undefined,
             rating: form.rating,
             comment: form.comment,
-        });
+        }).catch(() => null);
         setSubmitting(false);
 
-        if (!res.success) {
-            toast.error(res.error || "Couldn't add review");
+        if (!res?.success) {
+            toast.error(res?.error || "Couldn't add review");
             return;
         }
 
@@ -91,11 +100,11 @@ export default function ListingReviewsModal({
 
     const handleDelete = async (reviewId: string) => {
         setDeletingId(reviewId);
-        const res = await deleteReviewAction({ reviewId, listingId: listing.id });
+        const res = await deleteReviewAction({ reviewId, listingId: listing.id }).catch(() => null);
         setDeletingId(null);
 
-        if (!res.success) {
-            toast.error(res.error || "Couldn't delete review");
+        if (!res?.success) {
+            toast.error(res?.error || "Couldn't delete review");
             return;
         }
         setReviews((prev) => prev.filter((r) => r.id !== reviewId));
@@ -103,7 +112,7 @@ export default function ListingReviewsModal({
 
     return (
         <Modal
-            isOpen={Boolean(listing)}
+            isOpen
             onCloseAction={onClose}
             title={`Reviews — ${listing.title}`}
             customWidth="max-w-2xl"

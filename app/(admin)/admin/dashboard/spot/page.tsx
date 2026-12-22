@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
+import AdminTableSkeleton from "@/components/admin/AdminTableSkeleton";
 import SpotDashboardClient from "@/components/admin/spot/SpotDashboardClient";
 import SpotTableHeader from "@/components/admin/spot/SpotTableHeader";
-import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { type AdminPageQuery, parseAdminPage } from "@/lib/admin/pagination";
 import { getSpotDashboard } from "@/lib/admin/spotDashboard";
@@ -26,12 +26,7 @@ function SpotSkeleton({ tab }: { tab: SpotTab }) {
       stats={{ count: 4, columns: 4, subtext: true }}
       toolbar={{ tabs: SPOT_TABS.length, controls: ["w-full sm:w-44", "w-32"] }}
     >
-      <Table footer={<TablePagination page={1} pageSize={10} total={0} label="rows" className="pointer-events-none opacity-50" />}>
-        <SpotTableHeader columns={columns} />
-        <TableBody>
-          <TableSkeletonRows rows={10} columns={columns.length} />
-        </TableBody>
-      </Table>
+      <AdminTableSkeleton label="rows" header={<SpotTableHeader columns={columns} />} columns={columns.length} />
     </AdminPageSkeleton>
   );
 }

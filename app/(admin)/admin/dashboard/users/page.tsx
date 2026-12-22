@@ -2,9 +2,9 @@ import { Suspense } from "react";
 
 import { getAdminUsers } from "@/app/actions/adminUserActions";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
+import AdminTableSkeleton from "@/components/admin/AdminTableSkeleton";
 import AdminUsersClient from "@/components/admin/AdminUsersClient";
 import UsersTableHeader, { USER_COLUMNS } from "@/components/admin/UsersTableHeader";
-import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { USER_ROLE_TABS } from "@/lib/admin/userRoles";
 
@@ -19,12 +19,7 @@ type SearchParams = { tab?: string; page?: string; pageSize?: string; q?: string
 function UsersSkeleton() {
   return (
     <AdminPageSkeleton label="Loading users" toolbar={{ tabs: USER_ROLE_TABS.length, controls: ["w-full sm:w-72", "w-28"] }}>
-      <Table footer={<TablePagination page={1} pageSize={20} total={0} label="users" className="pointer-events-none opacity-50" />}>
-        <UsersTableHeader />
-        <TableBody>
-          <TableSkeletonRows rows={10} columns={USER_COLUMNS.length} />
-        </TableBody>
-      </Table>
+      <AdminTableSkeleton label="users" header={<UsersTableHeader />} columns={USER_COLUMNS.length} />
     </AdminPageSkeleton>
   );
 }

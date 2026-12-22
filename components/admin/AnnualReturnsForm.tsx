@@ -14,6 +14,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import { getFinancialYear } from "@/lib/invoice/financialYear";
 
 const YEARS_SHOWN = 4;
+const LOAD_ERROR = "Annual return dates couldn't be loaded";
 
 type Filing = { gstin: string; financialYear: string; filedAt: string | null };
 type Dates = Record<string, string>;
@@ -47,7 +48,7 @@ export default function AnnualReturnsForm({ ownerId }: { ownerId: string }) {
         Promise.all([getOwnerSellerGstinsAction({ ownerId }), getOwnerAnnualReturnDatesAction({ ownerId })]).then(([gstinResult, datesResult]) => {
             if (!active) return;
             if (!gstinResult.success || !gstinResult.data || !datesResult.success || !datesResult.data) {
-                setLoadError(gstinResult.error || datesResult.error || "Annual return dates couldn't be loaded");
+                setLoadError(gstinResult.error || datesResult.error || LOAD_ERROR);
                 return;
             }
             const filings = datesResult.data;
@@ -55,6 +56,8 @@ export default function AnnualReturnsForm({ ownerId }: { ownerId: string }) {
             setRecordedYears(filings.map((filing) => filing.financialYear));
             setSaved(toDates(filings));
             setDates(toDates(filings));
+        }).catch(() => {
+            if (active) setLoadError(LOAD_ERROR);
         });
         return () => {
             active = false;
@@ -66,7 +69,7 @@ export default function AnnualReturnsForm({ ownerId }: { ownerId: string }) {
             <EmptyState
                 size="panel"
                 icon={FiAlertTriangle}
-                title="Annual return dates couldn't be loaded"
+                title={LOAD_ERROR}
                 subtitle={loadError}
                 action={(
                     <Button

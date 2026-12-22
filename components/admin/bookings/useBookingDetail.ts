@@ -15,11 +15,11 @@ export function useBookingDetail() {
     setSelectedBooking(booking);
     setBookingDetail(null);
 
-    const res = await getAdminBookingDetailAction({ reservationId: booking.id });
+    const res = await getAdminBookingDetailAction({ reservationId: booking.id }).catch(() => null);
     if (openBookingIdRef.current !== booking.id) return;
 
-    if (!res.success || !res.data) {
-      toast.error(res.error || "Failed to load booking details");
+    if (!res?.success || !res.data) {
+      toast.error(res?.error || "Failed to load booking details");
       openBookingIdRef.current = null;
       setSelectedBooking(null);
       return;

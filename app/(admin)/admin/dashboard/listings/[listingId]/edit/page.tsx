@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FiArrowLeft } from "react-icons/fi";
 
-import getAddons from "@/app/actions/getAddons";
 import getAmenities from "@/app/actions/getAmenities";
 import getListingById from "@/app/actions/getListingById";
 import PropertyClient from "@/components/property/PropertyClient";
@@ -10,6 +9,7 @@ import { NavTabs } from "@/components/ui/NavTabs";
 import { adminEditListingHref } from "@/constants/adminNav";
 import { MAIN_SIDEBAR_ITEMS } from "@/constants/navigation";
 import { requireAdminPage } from "@/lib/admin/guard";
+import { DEFAULT_ADDONS } from "@/lib/listing/defaultAddons";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +32,9 @@ export default async function AdminEditListingPage({
     await requireAdminPage("listings.manage");
 
     const [{ listingId }, { tab }] = await Promise.all([params, searchParams]);
-    const [listing, amenitiesData, addonsData] = await Promise.all([
+    const [listing, amenitiesData] = await Promise.all([
         getListingById({ listingId }),
         getAmenities(),
-        getAddons(),
     ]);
     if (!listing) notFound();
 
@@ -67,7 +66,7 @@ export default async function AdminEditListingPage({
                 <PropertyClient
                     listing={listing}
                     predefinedAmenities={amenitiesData}
-                    predefinedAddons={addonsData}
+                    predefinedAddons={DEFAULT_ADDONS}
                     afterDeleteHref="/admin/dashboard/listings"
                     tab={activeTab}
                     canEditContcaveNote

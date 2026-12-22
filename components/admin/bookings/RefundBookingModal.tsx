@@ -11,6 +11,8 @@ import Skeleton from "@/components/ui/Skeleton";
 import Textarea from "@/components/ui/Textarea";
 import { formatINR } from "@/lib/utils";
 
+const LOAD_ERROR = "Couldn't load what can be refunded";
+
 type Props = { reservationId: string; onClose: () => void; onRefunded: () => void };
 
 /** A goodwill refund from a booking: a refund voucher before the booking is invoiced, a credit note after. */
@@ -28,7 +30,9 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
     getAdminRefundQuoteAction({ reservationId }).then((res) => {
       if (!active) return;
       if (res.success && res.data) setQuote(res.data);
-      else setError(res.error || "Couldn't load what can be refunded");
+      else setError(res.error || LOAD_ERROR);
+    }).catch(() => {
+      if (active) setError(LOAD_ERROR);
     });
     return () => { active = false; };
   }, [reservationId]);
@@ -36,7 +40,7 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
   const value = Number(amount || 0);
   const blocked = error || quote?.blockedReason;
   const needsManualRefund = Boolean(quote?.manualRefund);
-  const invalid = !quote || value <= 0 || value > quote.refundable || reason.trim().length < 5 || (needsManualRefund && manualRefundInvalid(manualRefund));
+  const invalid = !quote || !Number.isFinite(value) || value <= 0 || value > quote.refundable || reason.trim().length < 5 || (needsManualRefund && manualRefundInvalid(manualRefund));
 
   const submit = () => startTransition(async () => {
     const res = await adminRefundBookingAction({
@@ -50,7 +54,9 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
       toast.error(res.error || "Couldn't issue the refund");
       return;
     }
-    toast.success(res.data.creditNotes > 0 ? "Refund issued with a credit note" : "Refund issued with a refund voucher");
+    toast.success(res.data.pending > 0
+      ? "Refund sent. Its document is issued once the bank confirms it"
+      : res.data.creditNotes > 0 ? "Refund issued with a credit note" : "Refund issued with a refund voucher");
     onRefunded();
   });
 

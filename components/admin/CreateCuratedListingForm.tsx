@@ -54,13 +54,7 @@ const curatedListingSchema = z.object({
 
 type FormValues = z.infer<typeof curatedListingSchema>;
 
-export default function CreateCuratedListingForm({
-  amenities,
-  onSuccess,
-}: {
-  amenities: SafeAmenity[];
-  onSuccess?: () => void;
-}) {
+export default function CreateCuratedListingForm({ amenities }: { amenities: SafeAmenity[] }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [location, setLocation] = useState<LocationDraft | null>(null);
@@ -124,7 +118,6 @@ export default function CreateCuratedListingForm({
       if (result.success) {
         toast.success("Curated listing created and published.");
         router.refresh();
-        onSuccess?.();
       } else {
         toast.error(result.error ?? "Failed to create listing.");
       }

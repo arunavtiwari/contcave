@@ -1,61 +1,27 @@
 "use client";
 
-import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import React, { useOptimistic, useState, useTransition } from "react";
-import {
-  FiActivity,
-  FiAlertCircle,
-  FiBriefcase,
-  FiCalendar,
-  FiCheck,
-  FiDollarSign,
-  FiDownload,
-  FiEdit2,
-  FiExternalLink,
-  FiEye,
-  FiHome,
-  FiShield,
-  FiUsers,
-  FiX,
-} from "react-icons/fi";
+import { type FormEvent, useOptimistic, useState, useTransition } from "react";
+import { FiActivity, FiAlertCircle, FiDollarSign, FiDownload, FiHome, FiShield, FiUsers } from "react-icons/fi";
 
-import {
-  type AdminOwnerRow,
-  type AdminOwnersPageData,
-  type AdminOwnerTab,
-  getAdminOwnerDetailAction,
-} from "@/app/actions/adminOwnerActions";
+import type { AdminOwnersPageData, AdminOwnerTab } from "@/app/actions/adminOwnerActions";
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import AdminPage from "@/components/admin/AdminPage";
 import AdminTabs from "@/components/admin/AdminTabs";
-import EditOwnerModal from "@/components/admin/EditOwnerModal";
-import Modal from "@/components/modals/Modal";
+import OwnerRow from "@/components/admin/owners/OwnerRow";
+import OwnersTableHeader, { OWNER_COLUMN_COUNT } from "@/components/admin/owners/OwnersTableHeader";
+import { useOwnerDetail } from "@/components/admin/owners/useOwnerDetail";
 import Button from "@/components/ui/Button";
-import { DetailItem, DetailSection } from "@/components/ui/DetailList";
-import Pill from "@/components/ui/Pill";
-import RowActions from "@/components/ui/RowActions";
 import SearchInput from "@/components/ui/SearchInput";
-import Skeleton from "@/components/ui/Skeleton";
 import StatCard, { StatGrid } from "@/components/ui/StatCard";
-import {
-  EmptyTable,
-  Table,
-  TableBody,
-  TableCell,
-  TableCellText,
-  TableHead,
-  TableHeader,
-  TablePagination,
-  TableRow,
-  TableSkeletonRows,
-} from "@/components/ui/Table";
-import Tooltip from "@/components/ui/Tooltip";
-import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
-import { listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
+import { EmptyTable, Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCustomCsv } from "@/lib/csv";
-import { cn, formatINR, formatISTDate, formatShortDate, formatStatus } from "@/lib/utils";
+import { formatINR, formatISTDate } from "@/lib/utils";
+
+const EditOwnerModal = dynamic(() => import("@/components/admin/EditOwnerModal"), { ssr: false });
+const OwnerDetailModal = dynamic(() => import("@/components/admin/owners/OwnerDetailModal"), { ssr: false });
 
 interface AdminOwnersClientProps extends AdminOwnersPageData {
   searchQuery: string;
@@ -71,29 +37,6 @@ const OWNER_TABS: Array<{ key: AdminOwnerTab; label: string }> = [
   { key: "gstRegistered", label: "GST registered" },
 ];
 
-function verificationBadge(owner: AdminOwnerRow) {
-  if (owner.isVerified) {
-    return { label: "Verified", variant: "success" as const, stageText: "All KYC Passed" };
-  }
-  if (owner.verificationStage === 3) {
-    return { label: "Bank pending", variant: "warning" as const, stageText: "Stage 3: bank review" };
-  }
-  if (owner.verificationStage === 2) {
-    return { label: "Aadhaar done", variant: "warning" as const, stageText: "Stage 2: Aadhaar verified" };
-  }
-  if (owner.verificationStage === 1) {
-    return { label: "Contact only", variant: "warning" as const, stageText: "Stage 1: contact verified" };
-  }
-  return { label: "Unverified", variant: "secondary" as const, stageText: "Stage 0: KYC incomplete" };
-}
-
-interface OwnerDetailState {
-  isOpen: boolean;
-  isLoading: boolean;
-  data: Awaited<ReturnType<typeof getAdminOwnerDetailAction>>["data"] | null;
-  error: string | null;
-}
-
 function ownersHref(tab: AdminOwnerTab, page: number, pageSize: number, query: string) {
   const params = new URLSearchParams({ tab, page: String(page), pageSize: String(pageSize) });
   if (query.trim()) params.set("q", query.trim());
@@ -106,13 +49,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
   const [search, setSearch] = useState<string>(searchQuery);
   const [isNavigating, startNavTransition] = useTransition();
 
-  const [detailModal, setDetailModal] = useState<OwnerDetailState>({
-    isOpen: false,
-    isLoading: false,
-    data: null,
-    error: null,
-  });
-
+  const { detail, openOwnerDetail, closeOwnerDetail } = useOwnerDetail();
   const [editOwnerId, setEditOwnerId] = useState<string | null>(null);
   const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
   if (searchQuery !== prevSearchQuery) {
@@ -131,7 +68,7 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
       router.push(ownersHref(nextTab, nextPage, nextPageSize, nextSearch), { scroll: false });
     });
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
     navigateTab(optimisticTab, 1, data.pageSize, search);
   };
@@ -139,30 +76,6 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
   const handleSearchClear = () => {
     setSearch("");
     navigateTab(optimisticTab, 1, data.pageSize, "");
-  };
-
-  const openOwnerDetail = async (ownerId: string) => {
-    setDetailModal({ isOpen: true, isLoading: true, data: null, error: null });
-    try {
-      const res = await getAdminOwnerDetailAction({ ownerId });
-      if (!res.success || !res.data) {
-        setDetailModal({
-          isOpen: true,
-          isLoading: false,
-          data: null,
-          error: res.error || "Failed to load owner details",
-        });
-        return;
-      }
-      setDetailModal({ isOpen: true, isLoading: false, data: res.data, error: null });
-    } catch (err) {
-      setDetailModal({
-        isOpen: true,
-        isLoading: false,
-        data: null,
-        error: err instanceof Error ? err.message : "Failed to load owner details",
-      });
-    }
   };
 
   const handleExportCsv = () => {
@@ -278,115 +191,14 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
     >
       {data.owners.length > 0 || isNavigating ? (
         <Table footer={paginationFooter}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Owner</TableHead>
-              <TableHead>Contact</TableHead>
-              <TableHead className="text-center">Verification</TableHead>
-              <TableHead className="text-center">Studios</TableHead>
-              <TableHead className="text-right">Bookings & GMV</TableHead>
-              <TableHead>Joined</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
+          <OwnersTableHeader />
           <TableBody>
             {isNavigating ? (
-              <TableSkeletonRows rows={Math.min(data.pageSize, 10)} columns={7} />
+              <TableSkeletonRows rows={Math.min(data.pageSize, 10)} columns={OWNER_COLUMN_COUNT} />
             ) : (
-              data.owners.map((owner) => {
-                const badge = verificationBadge(owner);
-
-                return (
-                  <TableRow key={owner.id}>
-                    <TableCell>
-                      <TableCellText
-                        primary={owner.name}
-                        secondary={owner.email}
-                        leading={
-                          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-xs font-semibold text-foreground">
-                            {owner.profileImage ? (
-                              <Image
-                                src={owner.profileImage}
-                                alt={owner.name}
-                                fill
-                                className="object-cover"
-                              />
-                            ) : (
-                              owner.name.slice(0, 2).toUpperCase()
-                            )}
-                          </div>
-                        }
-                      />
-                    </TableCell>
-
-                    {/* Contact & Location */}
-                    <TableCell className="whitespace-nowrap">
-                      <div className={cn("text-xs", owner.phone ? "font-medium text-foreground" : "text-muted-foreground")}>{owner.phone || "—"}</div>
-                      {owner.location && <div className="text-xs text-muted-foreground">{owner.location}</div>}
-                    </TableCell>
-
-                    {/* Verification Status — bank, GSTIN and payout specifics live in the detail modal */}
-                    <TableCell className="text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <Tooltip content={badge.stageText}>
-                          <div>
-                            <Pill label={badge.label} variant={badge.variant} size="xs" />
-                          </div>
-                        </Tooltip>
-                        {owner.gstin && (
-                          <Tooltip content={`GSTIN: ${owner.gstin}`}>
-                            <div>
-                              <Pill label="GST" variant="outline" size="xs" />
-                            </div>
-                          </Tooltip>
-                        )}
-                      </div>
-                    </TableCell>
-
-                    {/* Studios Count */}
-                    <TableCell className="text-center whitespace-nowrap">
-                      <Tooltip
-                        content={
-                          owner.listings.length > 0
-                            ? owner.listings.map((l) => l.title).join(", ")
-                            : "No spaces listed yet"
-                        }
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          <span className="font-semibold text-foreground">{owner.listingsCount}</span>
-                          <span className="text-xs text-muted-foreground">
-                            ({owner.activeListingsCount} active)
-                          </span>
-                        </div>
-                      </Tooltip>
-                    </TableCell>
-
-                    {/* Bookings & GMV */}
-                    <TableCell className="text-right whitespace-nowrap">
-                      <div className="font-medium text-foreground">{formatINR(owner.totalRevenue)}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {owner.completedBookingsCount} bookings
-                      </div>
-                    </TableCell>
-
-                    {/* Joined Date */}
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {formatShortDate(owner.createdAt)}
-                    </TableCell>
-
-                    {/* Actions */}
-                    <TableCell className="text-right whitespace-nowrap">
-                      <RowActions
-                        ariaLabel={`Actions for ${owner.name}`}
-                        actions={[
-                          { label: "View", icon: FiEye, onSelect: () => openOwnerDetail(owner.id) },
-                          { label: "Edit", icon: FiEdit2, onSelect: () => setEditOwnerId(owner.id) },
-                        ]}
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })
+              data.owners.map((owner) => (
+                <OwnerRow key={owner.id} owner={owner} onView={openOwnerDetail} onEdit={setEditOwnerId} />
+              ))
             )}
           </TableBody>
         </Table>
@@ -394,350 +206,8 @@ export default function AdminOwnersClient({ searchQuery, ...data }: AdminOwnersC
         <EmptyTable label="No space owners found matching the selected criteria." />
       )}
 
-      <OwnerDetailModal
-        state={detailModal}
-        onClose={() => setDetailModal((prev) => ({ ...prev, isOpen: false }))}
-      />
-      <EditOwnerModal ownerId={editOwnerId} onClose={() => setEditOwnerId(null)}
-      />
+      <OwnerDetailModal state={detail} onClose={closeOwnerDetail} />
+      <EditOwnerModal ownerId={editOwnerId} onClose={() => setEditOwnerId(null)} />
     </AdminPage>
-  );
-}
-
-/** Mirrors the loaded profile exactly, so nothing shifts once the data arrives. */
-function OwnerDetailSkeleton() {
-  return (
-    <div className="space-y-5" aria-label="Loading space owner profile">
-      {/* Profile summary header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-40 rounded-md" />
-            <Skeleton className="h-3 w-56 rounded-md" />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-6 w-24 rounded-full" />
-          <Skeleton className="h-6 w-28 rounded-full" />
-        </div>
-      </div>
-
-      {/* Verification & KYC — four status tiles */}
-      <SkeletonSection titleWidth="w-44">
-        <div className="grid gap-3 sm:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-2 rounded-lg border border-border bg-muted/10 p-2.5">
-              <Skeleton className="h-4 w-4 shrink-0 rounded" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-3 w-16 rounded" />
-                <Skeleton className="h-2.5 w-12 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </SkeletonSection>
-
-      {/* Banking & payout — eight labelled fields */}
-      <SkeletonSection titleWidth="w-40">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="space-y-1.5">
-              <Skeleton className="h-2.5 w-20 rounded" />
-              <Skeleton className="h-4 w-full rounded" />
-            </div>
-          ))}
-        </div>
-      </SkeletonSection>
-
-      {/* Studios & spaces — two cards */}
-      <SkeletonSection titleWidth="w-36">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <div key={i} className="space-y-2 rounded-lg border border-border bg-muted/10 p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <Skeleton className="h-4 w-32 rounded" />
-                <Skeleton className="h-5 w-16 rounded-full" />
-              </div>
-              <Skeleton className="h-3 w-24 rounded" />
-              <Skeleton className="h-3 w-40 rounded" />
-            </div>
-          ))}
-        </div>
-      </SkeletonSection>
-    </div>
-  );
-}
-
-function SkeletonSection({ titleWidth, children }: { titleWidth: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-border bg-background p-4 sm:p-5">
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-6 w-6 rounded-lg" />
-        <Skeleton className={cn("h-4 rounded-md", titleWidth)} />
-      </div>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-function OwnerDetailModal({
-  state,
-  onClose,
-}: {
-  state: OwnerDetailState;
-  onClose: () => void;
-}) {
-  const publicUrl = usePublicSiteUrl();
-
-  const owner = state.data;
-
-  const modalBody = (
-    <div className="space-y-5">
-      {state.isLoading && <OwnerDetailSkeleton />}
-
-      {state.error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-danger-text">
-          <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
-          <span>{state.error}</span>
-        </div>
-      )}
-
-      {!state.isLoading && owner && (
-        <div className="space-y-5">
-          {/* PROFILE SUMMARY HEADER */}
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted font-semibold text-foreground">
-                {owner.profileImage ? (
-                  <Image
-                    src={owner.profileImage}
-                    alt={owner.name}
-                    fill
-                    className="object-cover"
-                  />
-                ) : (
-                  owner.name.slice(0, 2).toUpperCase()
-                )}
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-foreground">{owner.name}</h2>
-                <p className="text-xs text-muted-foreground">{owner.email} | {owner.phone || "No phone"}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill
-                label={owner.isVerified ? "Verified host" : `Stage ${owner.verificationStage}`}
-                variant={owner.isVerified ? "success" : "warning"}
-                size="sm"
-              />
-              {owner.googleCalendarConnected && (
-                <Pill label="Google Calendar" variant="outline" size="sm" />
-              )}
-            </div>
-          </div>
-
-          {/* KYC VERIFICATION BREAKDOWN */}
-          <DetailSection title="Verification & KYC status" icon={FiShield}>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="flex items-center gap-2 rounded-lg border border-border p-2.5 bg-muted/10">
-                {owner.emailVerified ? (
-                  <FiCheck className="text-emerald-500" size={16} />
-                ) : (
-                  <FiX className="text-muted-foreground" size={16} />
-                )}
-                <div>
-                  <div className="text-xs font-medium text-foreground">Email</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {owner.emailVerified ? "Verified" : "Pending"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-lg border border-border p-2.5 bg-muted/10">
-                {owner.phoneVerified ? (
-                  <FiCheck className="text-emerald-500" size={16} />
-                ) : (
-                  <FiX className="text-muted-foreground" size={16} />
-                )}
-                <div>
-                  <div className="text-xs font-medium text-foreground">Phone</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {owner.phoneVerified ? "Verified" : "Pending"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-lg border border-border p-2.5 bg-muted/10">
-                {owner.aadhaarVerified ? (
-                  <FiCheck className="text-emerald-500" size={16} />
-                ) : (
-                  <FiX className="text-muted-foreground" size={16} />
-                )}
-                <div>
-                  <div className="text-xs font-medium text-foreground">Aadhaar KYC</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {owner.aadhaarVerified ? `Last 4: ${owner.aadhaarLast4 || "••••"}` : "Unverified"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 rounded-lg border border-border p-2.5 bg-muted/10">
-                {owner.bankVerified ? (
-                  <FiCheck className="text-emerald-500" size={16} />
-                ) : (
-                  <FiX className="text-muted-foreground" size={16} />
-                )}
-                <div>
-                  <div className="text-xs font-medium text-foreground">Bank account</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {owner.bankVerified ? "Name matched" : "Unverified"}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </DetailSection>
-
-          {/* BANKING & PAYOUT CONFIGURATION */}
-          <DetailSection title="Banking & payout details" icon={FiBriefcase}>
-            {owner.paymentDetails ? (
-              <div className="grid gap-4 sm:grid-cols-3">
-                <DetailItem label="Bank name" value={owner.paymentDetails.bankName} />
-                <DetailItem label="Account holder" value={owner.paymentDetails.accountHolderName} />
-                <DetailItem label="Account number" value={owner.paymentDetails.accountNumberMasked} />
-                <DetailItem label="IFSC code" value={owner.paymentDetails.ifscCode} />
-                <DetailItem label="Company name" value={owner.paymentDetails.companyName} />
-                <DetailItem
-                  label="GSTIN"
-                  value={
-                    owner.paymentDetails.gstin ? (
-                      <span className="font-mono text-xs">{owner.paymentDetails.gstin}</span>
-                    ) : (
-                      "Non-GST"
-                    )
-                  }
-                />
-                <div className="sm:col-span-2">
-                  <DetailItem label="Billing / studio address" value={owner.paymentDetails.companyAddress} />
-                </div>
-                <DetailItem
-                  label="Cashfree vendor ID"
-                  value={
-                    owner.paymentDetails.cashfreeVendorId ? (
-                      <span className="font-mono text-xs text-primary">
-                        {owner.paymentDetails.cashfreeVendorId}
-                      </span>
-                    ) : (
-                      "Not registered"
-                    )
-                  }
-                />
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground italic">
-                No payment or bank details registered for this owner yet.
-              </p>
-            )}
-          </DetailSection>
-
-          {/* SPACES & STUDIOS LIST */}
-          <DetailSection title={`Studios (${owner.listings.length})`} icon={FiHome}>
-            {owner.listings.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {owner.listings.map((listing) => (
-                  <div
-                    key={listing.id}
-                    className="rounded-lg border border-border bg-muted/10 p-3.5 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-sm text-foreground">
-                        {listing.title}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Pill
-                          label={listingStatusLabel(listing.status)}
-                          variant={listingStatusVariant(listing.status)}
-                          size="xs"
-                        />
-                        {listing.active && (
-                          <Pill label="Active" variant="success" size="xs" />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <span>Rate: {formatINR(listing.price)}/hr</span>
-                      {listing.carpetArea && <span>{listing.carpetArea} sq.ft</span>}
-                      <span>{listing.packagesCount} packages</span>
-                    </div>
-
-                    <div className="text-xs text-muted-foreground truncate">
-                      {listing.locationValue}
-                    </div>
-
-                    <div className="pt-1">
-                      <a
-                        href={publicUrl(listing.share.path)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                      >
-                        <span>{listing.share.expiresAt ? "Open preview" : "View public page"}</span>
-                        <FiExternalLink size={12} />
-                      </a>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground italic">No studio spaces listed yet.</p>
-            )}
-          </DetailSection>
-
-          {/* RECENT BOOKINGS BREAKDOWN */}
-          <DetailSection title="Recent bookings on owner spaces" icon={FiCalendar}>
-            {owner.listings.some((l) => l.reservations.length > 0) ? (
-              <div className="space-y-2 max-h-56 overflow-y-auto">
-                {owner.listings.flatMap((l) =>
-                  l.reservations.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex items-center justify-between rounded-lg border border-border p-2.5 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono font-semibold text-foreground">
-                          {r.bookingId}
-                        </span>
-                        <span className="ml-2 text-muted-foreground">({l.title})</span>
-                        <div className="text-[11px] text-muted-foreground">
-                          {formatISTDate(r.startDate)} | {r.startTime} - {r.endTime}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-medium text-foreground">{formatINR(r.totalPrice)}</div>
-                        <Pill label={formatStatus(r.status)} variant="outline" size="xs" />
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground italic">No bookings recorded yet.</p>
-            )}
-          </DetailSection>
-        </div>
-      )}
-    </div>
-  );
-
-  return (
-    <Modal
-      isOpen={state.isOpen}
-      onCloseAction={onClose}
-      title={owner ? owner.name : "Space owner"}
-      customWidth="max-w-4xl"
-      body={modalBody}
-    />
   );
 }

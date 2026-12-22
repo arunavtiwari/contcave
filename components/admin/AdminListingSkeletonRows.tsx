@@ -1,23 +1,19 @@
-import React from "react";
-
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
+import ListingsTableHeader from "@/components/admin/listings/ListingsTableHeader";
+import { type ListingView, NAME_COLUMN_WIDTH } from "@/components/admin/listings/listingsView";
 import Skeleton from "@/components/ui/Skeleton";
 import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
-  TableHeader,
   TablePagination,
   TableRow,
 } from "@/components/ui/Table";
 import { cn } from "@/lib/utils";
 
-export const NAME_COLUMN_WIDTH = "w-56 md:w-80";
-
 const RowActionsSkeleton = () => <Skeleton className="ml-auto size-11 rounded-xl sm:size-9" />;
 
-export function AdminListingSkeletonRows({ count = 6 }: { count?: number }) {
+function AdminListingSkeletonRows({ count = 6 }: { count?: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, idx) => (
@@ -56,7 +52,7 @@ export function AdminListingSkeletonRows({ count = 6 }: { count?: number }) {
   );
 }
 
-export function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
+function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, idx) => (
@@ -87,26 +83,15 @@ export function CuratedListingSkeletonRows({ count = 6 }: { count?: number }) {
   );
 }
 
-const LISTING_COLUMNS = {
-  STANDARD: ["Name", "Host", "Status", "Price", "Submitted", "Actions"],
-  CURATED: ["Name", "City", "Enquiries", "Status", "Outreach status", "Actions"],
-} as const;
-
-type ListingView = keyof typeof LISTING_COLUMNS;
-
-const LISTING_COLUMN_ALIGN: Record<string, string | undefined> = {
-  Status: "text-center",
-  "Outreach status": "text-center",
-  Price: "text-right",
-  Enquiries: "text-right",
-  Actions: "text-right",
+export const LISTING_SKELETON_ROWS: Record<ListingView, typeof AdminListingSkeletonRows> = {
+  STANDARD: AdminListingSkeletonRows,
+  CURATED: CuratedListingSkeletonRows,
 };
 
 const SKELETON_ROWS = 10;
 
 export function AdminListingsPageSkeleton({ view }: { view: ListingView }) {
-  const columns = LISTING_COLUMNS[view];
-  const Rows = view === "CURATED" ? CuratedListingSkeletonRows : AdminListingSkeletonRows;
+  const Rows = LISTING_SKELETON_ROWS[view];
   return (
     <AdminPageSkeleton
       label="Loading listings"
@@ -116,13 +101,7 @@ export function AdminListingsPageSkeleton({ view }: { view: ListingView }) {
       <Table
         footer={<TablePagination page={1} pageSize={SKELETON_ROWS} total={0} label="listings" className="pointer-events-none opacity-50" />}
       >
-        <TableHeader>
-          <TableRow>
-            {columns.map((column) => (
-              <TableHead key={column} className={column === "Name" ? NAME_COLUMN_WIDTH : LISTING_COLUMN_ALIGN[column]}>{column}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
+        <ListingsTableHeader view={view} />
         <TableBody>
           <Rows count={SKELETON_ROWS} />
         </TableBody>

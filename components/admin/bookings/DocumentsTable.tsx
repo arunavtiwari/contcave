@@ -39,7 +39,7 @@ function documentActions(document: AdminDocumentRow, canManage: boolean, onRetry
           { label: "Download PDF", icon: FiDownload, href: `${document.url}?download=1` },
         ]
       : []),
-    ...(canManage && document.problem === "generation" && document.kind !== "refundPending" ? [{ label: "Generate again", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
+    ...(canManage && document.problem === "generation" && document.kind !== "refundPending" ? [{ label: document.kind === "refundRefused" ? "Refund again" : "Generate again", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
     ...(canManage && document.problem !== "generation" && !document.emailSentAt ? [{ label: "Retry email", icon: FiRefreshCw, onSelect: () => onRetry(document) }] : []),
   ];
 }

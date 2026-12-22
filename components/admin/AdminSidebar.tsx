@@ -22,7 +22,7 @@ function Brand({ role }: { role: UserRole }) {
             href={adminHomeFor(role)}
             className="flex items-center rounded-lg border border-transparent transition-opacity hover:opacity-90 focus-visible:border-foreground focus-visible:outline-none"
         >
-            <Image src="/assets/logo.png" alt="Contcave" width={100} height={30} priority className="h-6 w-auto object-contain" />
+            <Image src="/assets/logo.png" alt="Contcave" width={100} height={30} preload className="h-6 w-auto object-contain" />
         </Link>
     );
 }

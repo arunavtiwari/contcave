@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from "react";
-import { FiChevronRight } from "react-icons/fi";
 
 import type { AdminPayoutRow } from "@/app/actions/adminBookingActions";
 import { CompactPill, MutedDash } from "@/components/admin/bookings/shared";
+import ExpandRowButton from "@/components/admin/ExpandRowButton";
 import PayoutBreakdownTable from "@/components/admin/PayoutBreakdownTable";
 import Button from "@/components/ui/Button";
 import {
@@ -47,16 +47,7 @@ function PayoutRow({ payout, canManage, onMarkPaid }: { payout: AdminPayoutRow; 
       >
         <TableCell className="w-12 pr-0">
           {breakdown ? (
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={open}
-              aria-controls={detailsId}
-              aria-label={`${open ? "Hide" : "Show"} payout breakdown for ${payout.bookingId || payout.id}`}
-              className="flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground outline-none focus-visible:border-foreground pointer-coarse:size-11"
-            >
-              <FiChevronRight size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
-            </button>
+            <ExpandRowButton open={open} controls={detailsId} subject={`payout breakdown for ${payout.bookingId || payout.id}`} onToggle={toggle} />
           ) : null}
         </TableCell>
         <TableCell className="font-mono text-xs">{payout.bookingId || payout.id}</TableCell>

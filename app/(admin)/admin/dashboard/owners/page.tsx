@@ -3,15 +3,8 @@ import React, { Suspense } from "react";
 import { type AdminOwnerTab, getAdminOwnersOperations } from "@/app/actions/adminOwnerActions";
 import AdminOwnersClient from "@/components/admin/AdminOwnersClient";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TablePagination,
-  TableRow,
-  TableSkeletonRows,
-} from "@/components/ui/Table";
+import AdminTableSkeleton from "@/components/admin/AdminTableSkeleton";
+import OwnersTableHeader, { OWNER_COLUMN_COUNT } from "@/components/admin/owners/OwnersTableHeader";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { parseAdminPage } from "@/lib/admin/pagination";
 
@@ -36,33 +29,7 @@ function OwnersSkeleton() {
       stats={{ count: 6, columns: 6 }}
       toolbar={{ tabs: 5, controls: ["w-full sm:w-72", "w-32"] }}
     >
-
-      <Table
-        footer={
-          <TablePagination
-            page={1}
-            pageSize={10}
-            total={0}
-            label="owners"
-            className="opacity-50 pointer-events-none"
-          />
-        }
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Owner</TableHead>
-            <TableHead>Contact</TableHead>
-            <TableHead className="text-center">Verification</TableHead>
-            <TableHead className="text-center">Studios</TableHead>
-            <TableHead className="text-right">Bookings & GMV</TableHead>
-            <TableHead>Joined</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableSkeletonRows rows={10} columns={7} />
-        </TableBody>
-      </Table>
+      <AdminTableSkeleton label="owners" header={<OwnersTableHeader />} columns={OWNER_COLUMN_COUNT} />
     </AdminPageSkeleton>
   );
 }

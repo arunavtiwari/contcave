@@ -75,6 +75,7 @@ export function bookingStatus(booking: AdminBookingRow) {
 
 export function documentDelivery(document: { emailSentAt?: string | null; status: string; problem?: "delivery" | "generation"; kind?: string }) {
   if (document.kind === "refundPending") return { label: "Awaiting confirmation", variant: "warning" as const };
+  if (document.kind === "refundRefused") return { label: "Refund refused", variant: "destructive" as const };
   if (document.problem === "generation") return { label: "Not generated", variant: "destructive" as const };
   if (document.emailSentAt) return { label: "Sent", variant: "success" as const };
   if (document.status === "EMAIL_FAILED" || document.status === "DELIVERY_BLOCKED") return { label: "Failed", variant: "destructive" as const };

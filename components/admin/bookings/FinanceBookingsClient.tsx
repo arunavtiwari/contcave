@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FiChevronRight, FiDownload } from "react-icons/fi";
+import { FiDownload } from "react-icons/fi";
 import { toast } from "sonner";
 
 import { type AdminBookingRow, type FinanceOwnerGroup, getFinanceBookingsCsv } from "@/app/actions/adminBookingActions";
@@ -14,6 +14,7 @@ import { FINANCE_MONTH_FILTER_CLASS, FINANCE_OWNER_COLUMNS } from "@/components/
 import FinanceOwnerHeader from "@/components/admin/bookings/FinanceOwnerHeader";
 import { CompactPill } from "@/components/admin/bookings/shared";
 import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
+import ExpandRowButton from "@/components/admin/ExpandRowButton";
 import { downloadRegister } from "@/components/admin/finance/downloadRegister";
 import Button from "@/components/ui/Button";
 import RowActions from "@/components/ui/RowActions";
@@ -23,7 +24,7 @@ import type { BookingDownload } from "@/lib/admin/bookingDownloads";
 import { GST_STATUS_LABELS, type OwnerGstStatus } from "@/lib/admin/financeOwnerGroups";
 import { ADMIN_PAGE_SIZES } from "@/lib/admin/pagination";
 import { downloadCsv } from "@/lib/csv";
-import { cn, formatINR } from "@/lib/utils";
+import { formatINR } from "@/lib/utils";
 
 const BOOKINGS_PATH = "/admin/dashboard/bookings";
 
@@ -66,16 +67,7 @@ function OwnerRows({
         }}
       >
         <TableCell className="w-12 pr-0">
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-expanded={open}
-            aria-controls={detailsId}
-            aria-label={`${open ? "Hide" : "Show"} bookings for ${group.ownerName}`}
-            className="flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground outline-none focus-visible:border-foreground pointer-coarse:size-11"
-          >
-            <FiChevronRight size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-90")} />
-          </button>
+          <ExpandRowButton open={open} controls={detailsId} subject={`bookings for ${group.ownerName}`} onToggle={() => setOpen((value) => !value)} />
         </TableCell>
         <TableCell className="font-medium">{group.ownerName}</TableCell>
         <TableCell className="text-right tabular-nums">{group.studioCount}</TableCell>

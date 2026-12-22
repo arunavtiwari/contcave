@@ -25,6 +25,7 @@ import BookingDetailModal from "@/components/admin/bookings/BookingDetailModal";
 import BookingsTable from "@/components/admin/bookings/BookingsTable";
 import DamageClaimsTable, { type DamageClaimDecision } from "@/components/admin/bookings/DamageClaimsTable";
 import DocumentsTable from "@/components/admin/bookings/DocumentsTable";
+import { toExportRows } from "@/components/admin/bookings/exportRows";
 import PayoutsTable from "@/components/admin/bookings/PayoutsTable";
 import { useBookingDetail } from "@/components/admin/bookings/useBookingDetail";
 import Modal from "@/components/modals/Modal";
@@ -111,7 +112,7 @@ export default function AdminBookingsClient({
         toast.error(res.error || (generate ? "The document couldn't be generated" : "Email retry failed"));
         return;
       }
-      toast.success(generate ? "Document generated" : "Email retry queued");
+      toast.success(document.kind === "refundRefused" ? "Refund sent again" : generate ? "Document generated" : "Email retry queued");
       router.refresh();
     });
   };
@@ -202,7 +203,7 @@ export default function AdminBookingsClient({
             fit
             size="sm"
             outline
-            onClick={() => downloadCsv(`contcave-${tab}.csv`, activeRows)}
+            onClick={() => downloadCsv(`contcave-${tab}.csv`, toExportRows(activeRows))}
             disabled={activeRows.length === 0 || isLoading}
           />
           {canManage && (
@@ -344,14 +345,12 @@ export default function AdminBookingsClient({
         onChanged={canManage ? () => { closeBookingDetail(); router.refresh(); } : undefined}
       />
 
-      <CreateOfflineBookingModal
-        isOpen={isCreateOfflineBookingModalOpen}
-        onClose={() => setIsCreateOfflineBookingModalOpen(false)}
-        onSuccess={() => {
-          setIsCreateOfflineBookingModalOpen(false);
-          router.refresh();
-        }}
-      />
+      {canManage && (
+        <CreateOfflineBookingModal
+          isOpen={isCreateOfflineBookingModalOpen}
+          onClose={() => setIsCreateOfflineBookingModalOpen(false)}
+        />
+      )}
     </AdminPage>
   );
 }

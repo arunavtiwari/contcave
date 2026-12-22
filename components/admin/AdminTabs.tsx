@@ -1,11 +1,9 @@
 import { type NavTabItem, NavTabs } from "@/components/ui/NavTabs";
 
-type AdminTabItem = NavTabItem;
-
-export type AdminTabsProps = {
+type AdminTabsProps = {
   activeId: string;
   ariaLabel: string;
-  items: AdminTabItem[];
+  items: NavTabItem[];
   className?: string;
   onSelect?: (id: string) => void;
 };

@@ -3,8 +3,8 @@ import React, { Suspense } from "react";
 import { getAdminJobLogs } from "@/app/actions/adminJobLogActions";
 import AdminJobLogsClient from "@/components/admin/AdminJobLogsClient";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
+import AdminTableSkeleton from "@/components/admin/AdminTableSkeleton";
 import JobLogsTableHeader, { JOB_LOG_COLUMNS, JOB_LOG_TABLE_CLASS } from "@/components/admin/JobLogsTableHeader";
-import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { parseAdminPage } from "@/lib/admin/pagination";
 
@@ -22,24 +22,7 @@ function JobLogsSkeleton() {
       stats={{ count: 4, columns: 4, subtext: true }}
       toolbar={{ filters: ["w-full sm:w-64", "w-full sm:w-44"], controls: ["w-28", "w-32"] }}
     >
-
-      <Table
-        className={JOB_LOG_TABLE_CLASS}
-        footer={
-          <TablePagination
-            page={1}
-            pageSize={10}
-            total={0}
-            label="logs"
-            className="opacity-50 pointer-events-none"
-          />
-        }
-      >
-        <JobLogsTableHeader />
-        <TableBody>
-          <TableSkeletonRows rows={10} columns={JOB_LOG_COLUMNS.length} />
-        </TableBody>
-      </Table>
+      <AdminTableSkeleton label="logs" header={<JobLogsTableHeader />} columns={JOB_LOG_COLUMNS.length} className={JOB_LOG_TABLE_CLASS} />
     </AdminPageSkeleton>
   );
 }

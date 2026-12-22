@@ -4,10 +4,10 @@ import React, { Suspense } from "react";
 import { getAdminBookingOperations, getFinanceBookingsByOwner } from "@/app/actions/adminBookingActions";
 import AdminBookingsClient from "@/components/admin/AdminBookingsClient";
 import { AdminPageSkeleton } from "@/components/admin/AdminPage";
+import AdminTableSkeleton from "@/components/admin/AdminTableSkeleton";
 import { BOOKING_COLUMNS, BookingsTableHeader } from "@/components/admin/bookings/BookingsTable";
 import FinanceBookingsClient from "@/components/admin/bookings/FinanceBookingsClient";
 import FinanceBookingsSkeleton from "@/components/admin/bookings/FinanceBookingsSkeleton";
-import { Table, TableBody, TablePagination, TableSkeletonRows } from "@/components/ui/Table";
 import { type AdminBookingTab, bookingTabFor, bookingTabsFor, showsBookingDownloads } from "@/lib/admin/bookingTabs";
 import { requireAdminPage } from "@/lib/admin/guard";
 import { type AdminPageQuery, parseAdminPage } from "@/lib/admin/pagination";
@@ -27,22 +27,7 @@ function BookingsSkeleton({ tabCount }: { tabCount: number }) {
       toolbar={{ tabs: tabCount, controls: ["w-32", "w-40"] }}
     >
 
-      <Table
-        footer={
-          <TablePagination
-            page={1}
-            pageSize={10}
-            total={0}
-            label="bookings"
-            className="opacity-50 pointer-events-none"
-          />
-        }
-      >
-        <BookingsTableHeader />
-        <TableBody>
-          <TableSkeletonRows rows={10} columns={BOOKING_COLUMNS.length} />
-        </TableBody>
-      </Table>
+      <AdminTableSkeleton label="bookings" header={<BookingsTableHeader />} columns={BOOKING_COLUMNS.length} />
     </AdminPageSkeleton>
   );
 }
