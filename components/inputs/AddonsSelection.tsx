@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
 import Heading from '@/components/ui/Heading';
 import useUIStore from '@/hooks/useUIStore';
+import { addonImage } from "@/lib/listing/defaultAddons";
 import { cn } from '@/lib/utils';
 import { Addon } from "@/types/addon";
 
@@ -132,7 +133,7 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
                                 <ImageCheckbox
                                     key={addon.name}
                                     addon={addon}
-                                    imageUrl={addon.imageUrl}
+                                    imageUrl={addonImage(addon)}
                                     label={addon.name}
                                     onChange={(item) =>
                                         handleAddonChange(addon.name, item.price, item.qty, item.checked)
@@ -160,7 +161,7 @@ const AddonsSelection: React.FC<AddonsCheckboxProps> = ({
                                 <ImageCheckbox
                                     key={addon.name}
                                     addon={addon}
-                                    imageUrl={addon.imageUrl}
+                                    imageUrl={addonImage(addon)}
                                     label={addon.name}
                                     onChange={(item) =>
                                         handleAddonChange(addon.name, item.price, item.qty, item.checked)

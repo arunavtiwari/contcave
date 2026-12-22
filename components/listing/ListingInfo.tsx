@@ -23,7 +23,6 @@ import Heading from "@/components/ui/Heading";
 import { CANCELLATION_POLICY_SUMMARY } from "@/constants/cancellation";
 import useCities from "@/hooks/useCities";
 import { isLatLng } from "@/lib/geo";
-import { DEFAULT_ADDONS } from "@/lib/listing/defaultAddons";
 import type { EquipmentItem, EquipmentPolicy, ListingAccess } from "@/lib/listing/equipment";
 import type { WholeStudioSuggestion } from "@/lib/pricing";
 import { getPlainTextFromHTML, isRichTextEmpty } from "@/lib/richText";
@@ -202,7 +201,7 @@ function ListingInfo({
 
       {listingAddons.length > 0 && (
         <>
-          <AddonsList addons={listingAddons} onChange={relayAddons} addonList={DEFAULT_ADDONS} />
+          <AddonsList addons={listingAddons} onChange={relayAddons} />
           <Divider />
         </>
       )}

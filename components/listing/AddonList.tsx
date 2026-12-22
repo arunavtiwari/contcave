@@ -6,16 +6,14 @@ import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/Carouse
 import Heading from "@/components/ui/Heading";
 import QuantityStepper from "@/components/ui/QuantityStepper";
 import Tooltip from "@/components/ui/Tooltip";
+import { addonImage } from "@/lib/listing/defaultAddons";
 import { Addon } from "@/types/addon";
 
 /** Phone swipe row: free momentum scrolling, no arrows. */
 const ADDON_CAROUSEL = { align: "start", dragFree: true, containScroll: "trimSnaps" } as const;
 
-type AddonListItem = { name: string; imageUrl?: string };
-
 type AddonItemProps = {
   addon: Addon;
-  imgUrl?: string;
   qty: number;
   onQtyChange: (nextQty: number) => void;
 };
@@ -32,17 +30,17 @@ const toPrice = (v: number | string | undefined) => {
 const addonKey = (addon: Addon) => addon.id || addon.name;
 const sig = (arr: Addon[]) => arr.map(a => `${addonKey(a)}|${toPrice(a.price)}|${a.qty ?? 0}`).sort().join(",");
 
-const AddonItem: React.FC<AddonItemProps> = ({ addon, imgUrl, qty, onQtyChange }) => {
+const AddonItem: React.FC<AddonItemProps> = ({ addon, qty, onQtyChange }) => {
   const configuredQty = Number(addon.qty);
   const maxQty = addon.qty == null || !Number.isFinite(configuredQty)
     ? Infinity
     : Math.max(0, Math.floor(configuredQty));
 
-  const resolvedImg = imgUrl || addon.imageUrl || "";
+  const resolvedImg = addonImage(addon);
 
   return (
     <div className="flex gap-4 items-center bg-muted/30 rounded-lg p-2 border border-border/10">
-      {resolvedImg.trim() ? (
+      {resolvedImg ? (
         <div className="relative h-16 w-16 shrink-0 rounded-lg overflow-hidden bg-muted">
           <Image
             src={resolvedImg}
@@ -91,10 +89,9 @@ const AddonItem: React.FC<AddonItemProps> = ({ addon, imgUrl, qty, onQtyChange }
 type AddonsListProps = {
   addons: Addon[];
   onChange: (selected: Addon[]) => void;
-  addonList?: AddonListItem[];
 };
 
-const AddonsList: React.FC<AddonsListProps> = ({ addons = [], onChange, addonList = [] }) => {
+const AddonsList: React.FC<AddonsListProps> = ({ addons = [], onChange }) => {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const lastSigRef = useRef<string>("");
 
@@ -115,27 +112,20 @@ const AddonsList: React.FC<AddonsListProps> = ({ addons = [], onChange, addonLis
     }
   }, [addons, quantities, onChange]);
 
-  const findImg = useCallback(
-    (name?: string) => addonList.find(i => i.name === name)?.imageUrl,
-    [addonList]
-  );
-
   const handleQtyChange = useCallback((addon: Addon, nextQty: number) => {
     setQuantities(prev => ({ ...prev, [addonKey(addon)]: Math.max(0, nextQty) }));
   }, []);
 
   const renderAddonItem = useCallback((addon: Addon) => {
     const qty = quantities[addonKey(addon)] ?? 0;
-    const imgUrl = findImg(addon.name);
     return (
       <AddonItem
         addon={addon}
-        imgUrl={imgUrl}
         qty={qty}
         onQtyChange={(q) => handleQtyChange(addon, q)}
       />
     );
-  }, [quantities, findImg, handleQtyChange]);
+  }, [quantities, handleQtyChange]);
 
   return (
     <div>
