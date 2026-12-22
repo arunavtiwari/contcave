@@ -162,7 +162,7 @@ and Mumbai in the database it runs against; cases live in
 `ConciergeConversation`, `ConciergeShortlist` and `ConciergeToolCall` collections (`@@map`). All three,
 like `AiUsageEvent` and `AppSetting`, are new on production with this release: there are no earlier
 chats to carry over. Create their indexes with `npm run ensure:indexes -- --execute` (see
-[`docs/DEPLOY.md`](DEPLOY.md)); never run `prisma db push` against production.
+the owner's release document); never run `prisma db push` against production.
 
 The visitor cookie keeps its old name, `cc_concierge_vid` (`VISITOR_COOKIE` in `lib/spot/config.ts`),
 on purpose: visitors who already chatted with the concierge build (staging, previews) keep their

@@ -141,7 +141,6 @@ We use Prisma with MongoDB. Important structures include:
 ## Project Documentation
 
 For architectural deep-dives and specific setups, refer to the documentation:
-* [Production Release](docs/DEPLOY.md) — Release checklist: indexes, data backfills, and what never runs against production.
 * [Storage Architecture](docs/STORAGE_ARCHITECTURE.md) — Presigned upload flow structures and Cloudflare R2 configurations.
 * [Email Templates](docs/EMAIL_TEMPLATES.md) — MailerSend transactional templates.
 * [WhatsApp Templates](docs/WHATSAPP_TEMPLATES.md) — Meta WhatsApp webhook integration message templates.
