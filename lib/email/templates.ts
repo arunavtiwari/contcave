@@ -699,6 +699,7 @@ export async function sendBookingCancelledOwner(input: {
     bookingValue: number;
     reason: string;
     studioPaid: boolean;
+    timeBlocked: boolean;
 }) {
     await sendEmail({
         toEmail: input.toEmail,
@@ -706,7 +707,7 @@ export async function sendBookingCancelledOwner(input: {
         subject: `Booking cancelled: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `Booking ${input.bookingId} at ${input.studioName} is cancelled and the slot is free again. ${input.studioPaid
+            intro: `Booking ${input.bookingId} at ${input.studioName} is cancelled and the slot ${input.timeBlocked ? "stays blocked" : "is free again"}. ${input.studioPaid
                 ? "Your share of the cancellation charge is paid out with your next payouts."
                 : "No payout is due for this booking."}`,
             studioName: input.studioName,
@@ -785,6 +786,48 @@ export async function sendDamageClaimRejectedOwner(toEmail: string, input: {
     });
 }
 
+export async function sendNoShowCustomer(input: {
+    toEmail: string;
+    toName: string;
+    studioName: string;
+    bookingId: string;
+    startDate: string;
+    startTime: string;
+    endTime: string;
+    totalPrice: number;
+}) {
+    await sendEmail({
+        toEmail: input.toEmail,
+        toName: input.toName,
+        subject: `Marked as a no-show: ${input.studioName}`,
+        html: buildReservationEmailHtml({
+            greetingName: input.toName,
+            intro: `${input.studioName} told us nobody came for booking ${input.bookingId}. Under the cancellation policy a no-show is not refunded.`,
+            studioName: input.studioName,
+            startDate: input.startDate,
+            startTime: input.startTime,
+            endTime: input.endTime,
+            totalPrice: input.totalPrice,
+            amountLabel: "Paid",
+            detailsHeading: "Booking details",
+            nextSteps: ["If you were there, reply to this email within 24 hours with a photo or message from the session, and we will check it with the studio."],
+        }),
+    });
+}
+
+export async function sendBankDetailsChangedOwner(input: { toEmail: string; toName: string }) {
+    await sendEmail({
+        toEmail: input.toEmail,
+        toName: input.toName,
+        subject: "Your ContCave payout account was changed",
+        html: buildNoticeEmailHtml(input.toName, [
+            "The bank account for your ContCave payouts was just changed.",
+            "Payouts are paused for 3 days while the new account settles in, then sent to it.",
+            "If you didn't make this change, reset your password and reply to this email right away.",
+        ]),
+    });
+}
+
 export async function sendCuratedOutreachEmail(input: {
     toEmail: string;
     studioName: string;
@@ -840,6 +883,30 @@ export async function sendCuratedOutreachEmail(input: {
         subject: `We've listed ${input.studioName} on ContCave`,
         html,
     });
+}
+
+function buildNoticeEmailHtml(name: string, paragraphs: string[]): string {
+    return `
+  <!DOCTYPE html>
+  <html>
+  <body style="margin:0;padding:0;background:#f9fafb;font-family:Arial,sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center" style="padding:24px 16px;">
+          <table width="100%" style="max-width:480px;background:#ffffff;border-radius:8px;padding:32px;">
+            <tr>
+              <td style="color:#374151;font-size:15px;line-height:1.6;">
+                <img src="${getValidatedBaseUrl()}/assets/logo.png" alt="ContCave" style="height:36px;width:auto;display:block;margin-bottom:24px;" />
+                <p>Hi ${escapeEmailHtml(name)},</p>
+                ${paragraphs.map((text) => `<p>${escapeEmailHtml(text)}</p>`).join("")}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
 }
 
 function getReservationFailedTemplate(

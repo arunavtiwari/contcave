@@ -28,6 +28,7 @@ const RESERVATION_ID = "b".repeat(24);
 const reservation = (fields: Record<string, unknown>) => ({
     id: RESERVATION_ID,
     status: "PENDING_APPROVAL",
+    createdAt: new Date("2026-01-04T00:00:00.000Z"),
     startDate: new Date("2026-01-05T00:00:00.000Z"),
     startTime: "10:00 AM",
     endTime: "12:00 PM",
@@ -45,9 +46,9 @@ beforeEach(() => {
 });
 
 describe("ReservationService", () => {
-    it("refuses to approve a request whose session is already over", async () => {
+    it("refuses to approve a request that has expired", async () => {
         db.reservation.findUnique.mockResolvedValue(reservation({}));
-        await expect(ReservationService.approve(RESERVATION_ID, OWNER_ID)).rejects.toThrow("already passed");
+        await expect(ReservationService.approve(RESERVATION_ID, OWNER_ID)).rejects.toThrow("has expired");
         expect(db.$transaction).not.toHaveBeenCalled();
     });
 

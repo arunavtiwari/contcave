@@ -306,6 +306,18 @@ describe("refund claims (C1, M3, M4)", () => {
     expect(splitCalls.mock.calls.filter(([input]) => input.orderId === base.cfOrderId).map(([input]) => input.split[0].amount)).toEqual([1238.88]);
   });
 
+  it("holds payouts for three days after the owner changes the bank account", async () => {
+    const { reservation, base } = await completedBooking("bank-hold");
+    const { userId } = await prisma.listing.findUniqueOrThrow({ where: { id: reservation.listingId } });
+    const sent = async () => (await PayoutService.processDueSplits()).filter((result) => result.id === base.id);
+    const changedDaysAgo = (days: number) => prisma.paymentDetails.update({ where: { userId }, data: { bankChangedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } });
+
+    await changedDaysAgo(2);
+    expect(await sent()).toEqual([]);
+    await changedDaysAgo(4);
+    expect(await sent()).toEqual([{ id: base.id, ok: true }]);
+  });
+
   it("a payout a refresh recomputes to nothing is marked done with no split, and never fails or retries", async () => {
     const { reservation, base } = await completedBooking("zero-payout");
     await prisma.reservation.update({ where: { id: reservation.id }, data: { status: "NO_SHOW", noShowAt: new Date() } });

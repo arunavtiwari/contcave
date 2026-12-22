@@ -51,6 +51,15 @@ export function applyAddressChoice(current: LocationDraft | null | undefined, pl
     };
 }
 
+/** Whether an edit sends guests somewhere else: another city, another address or another pin. */
+export function movesListing(incoming: unknown, stored: unknown) {
+    const [next, previous] = [storedLatLng(incoming), storedLatLng(stored)];
+    const cityOf = (location: unknown) => (location as { value?: unknown } | null | undefined)?.value;
+    return addressOf(incoming) !== addressOf(stored)
+        || cityOf(incoming) !== cityOf(stored)
+        || (next !== null && previous !== null && !sameLatLng(next, previous));
+}
+
 export function resolveListingLocation(incoming: LocationInput | null, stored?: unknown): ResolvedListingLocation {
     if (!incoming) return { actualLocation: null, locationPoint: null };
 

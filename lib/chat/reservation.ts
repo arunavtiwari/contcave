@@ -69,7 +69,7 @@ export async function getAuthorizedChatReservation(
     counterpartName: viewerIsHost
       ? reservation.user?.name || "Guest"
       : reservation.listing?.title || "Host",
-    counterpartWhatsAppUrl: !readOnly && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
+    counterpartWhatsAppUrl: !readOnly && reservation.status !== "PENDING_APPROVAL" && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
     bookingHref: bookingDetailPath(reservationId, viewerIsHost),
     listing: reservation.listing
       ? {

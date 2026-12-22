@@ -5,6 +5,8 @@ import { studioChanged } from "@/lib/listing/changes";
 import prisma from "@/lib/prismadb";
 import { SafeReview } from "@/types/review";
 
+import { REVIEW_WINDOW_DAYS, reviewableSince } from "./window";
+
 async function refreshListingRating(tx: Prisma.TransactionClient, listingId: string) {
     const aggregate = await tx.review.aggregate({ where: { listingId }, _avg: { rating: true }, _count: { _all: true } });
     await tx.listing.update({
@@ -30,9 +32,12 @@ export class ReviewService {
                 // 1. Ownership & Eligibility Check
                 const reservation = await tx.reservation.findFirst({
                     where: { id: reservationId, listingId, userId, markedForDeletion: false, status: "COMPLETED" },
-                    select: { id: true }
+                    select: { completedAt: true }
                 });
                 if (!reservation) throw new UserFacingError("A completed reservation is required to leave a review", 403);
+                if (!reservation.completedAt || reservation.completedAt < reviewableSince()) {
+                    throw new UserFacingError(`Reviews close ${REVIEW_WINDOW_DAYS} days after the session`, 403);
+                }
 
                 // 2. Duplicate Check
                 const existing = await tx.review.findFirst({

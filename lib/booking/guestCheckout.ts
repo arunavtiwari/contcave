@@ -34,6 +34,11 @@ export async function resolveGuestBuyer(input: GuestBuyerInput): Promise<GuestBu
     let accountCreated = false;
     let user = await prisma.user.findUnique({ where: { email } });
 
+    // Anyone can sign up with someone else's email, so a password whose email was never confirmed may not be the guest's.
+    if (user?.hashedPassword && !user.email_verified) {
+        throw new UserFacingError("This email already has an account. Log in to book, or reset your password if you can't.", 409);
+    }
+
     if (!user) {
         try {
             user = await prisma.user.create({

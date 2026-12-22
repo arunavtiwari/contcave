@@ -133,7 +133,7 @@ const TermsAndConditions = () => {
                                 </table>
                             </div>
                             <LegalClause id="6.2">Cancellations must be made through the Platform. Verbal, email, or off-platform cancellations are not valid.</LegalClause>
-                            <LegalClause id="6.3">Refunds, where applicable, will be processed within 7–10 business days to the original payment method.</LegalClause>
+                            <LegalClause id="6.3">Refunds, where applicable, will be processed within 5–7 business days to the original payment method.</LegalClause>
                             <LegalClause id="6.4">Service fees and payment gateway charges may be non-refundable even where a refund is issued for the booking amount.</LegalClause>
                             <LegalClause id="6.5">If the Host cancels a confirmed booking, the Client shall receive a full refund regardless of timing.</LegalClause>
                         </div>

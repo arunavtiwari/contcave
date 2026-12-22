@@ -8,6 +8,7 @@ import { adminOrigin } from "@/lib/http/adminHost";
 import { runAfterResponse } from "@/lib/http/background";
 import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import db from "@/lib/prismadb";
+import { assertAccountSettled } from "@/lib/reservation/openCommitments";
 import { dispatchMediaDeletion } from "@/lib/storage/mediaDeletion";
 import { isStaff } from "@/lib/user/permissions";
 import { getValidatedBaseUrl } from "@/lib/utils";
@@ -217,6 +218,7 @@ export class UserService {
     static async deleteProfile(email: string) {
         const user = await db.user.findUnique({ where: { email }, select: { id: true } });
         if (!user) throw new UserFacingError("User not found", 404);
+        await assertAccountSettled(user.id);
 
         return await db.$transaction(async (tx) => {
             const deactivatedAt = new Date();

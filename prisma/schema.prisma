@@ -627,6 +627,8 @@ model PaymentDetails {
   panIV             String?
   /// Keyed blind index of the PAN (HMAC-SHA256), so owners sharing a PAN can be grouped without decrypting.
   panHash           String?
+  /// When the bank account last changed; payouts wait `BANK_CHANGE_HOLD_MS` after it.
+  bankChangedAt     DateTime?
   encryptionVersion String?  @default("v1")
   turnoverAbove5Cr  Boolean  @default(false)
   createdAt         DateTime @default(now())
@@ -1140,6 +1142,8 @@ model ListingBlock {
   endTime   String
   setIds    String[] @db.ObjectId
   reason    String?
+  /// Set when the studio cancelled this booking: the host can't open the time again.
+  cancelledReservationId String? @db.ObjectId
   createdAt DateTime @default(now())
 
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)

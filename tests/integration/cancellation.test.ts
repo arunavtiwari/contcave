@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARKANET_VENTURES_GST } from "@/constants/gst";
 import { cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
 import { InvoiceService } from "@/lib/invoice/service";
+import { ListingService } from "@/lib/listing/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { deductRecoveries, releaseRecoveries } from "@/lib/payout/recovery";
 import { CancellationService } from "@/lib/reservation/cancellation";
@@ -237,6 +238,11 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(after.refunds.map((voucher) => voucher.amount)).toEqual([2832]);
     expect(after.invoices).toHaveLength(0);
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", payoutDueAt: null });
+
+    const blocks = await prisma.listingBlock.findMany({ where: { listingId: reservation.listingId } });
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toMatchObject({ cancelledReservationId: reservation.id, startTime: reservation.startTime, endTime: reservation.endTime });
+    await expect(ListingService.deleteBlock(owner.id, reservation.listingId, blocks[0].id)).rejects.toThrow(/stays blocked/);
   });
 
   it("misrepresentation after the invoice: credit note against it (pending reversal for a business), recovery deducted from the next payout", async () => {

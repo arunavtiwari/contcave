@@ -17,6 +17,7 @@ import { refreshPayoutAfterRefund } from "@/lib/payout/transactionPayout";
 import prisma from "@/lib/prismadb";
 import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
+import { DAY_MS } from "@/lib/time";
 import { withTransientRetry } from "@/lib/transient-retry";
 import { WhatsappService } from "@/lib/whatsapp/service";
 
@@ -38,6 +39,9 @@ function toErrorMessage(error: unknown) {
 const UNSET = (field: "payoutSplitAt" | "payoutClaimedAt"): Prisma.TransactionWhereInput => ({ OR: [{ [field]: null }, { [field]: { isSet: false } }] });
 
 /** Not paid out and not being paid out: the condition a refund needs to claim a payment (`lib/refund/service.ts`). */
+/** Time for an owner to report a bank change they didn't make before money goes to the new account. */
+const BANK_CHANGE_HOLD_MS = 3 * DAY_MS;
+
 export const payoutNotClaimedWhere: Prisma.TransactionWhereInput = { AND: [UNSET("payoutSplitAt"), UNSET("payoutClaimedAt")] };
 
 class PayoutClaimLost extends Error {}
@@ -215,13 +219,21 @@ export class PayoutService {
     static async processDueSplits(limit = 200): Promise<Array<{ id: string; ok: boolean; error?: string }>> {
         const now = new Date();
         const splitSafeCreatedAt = new Date(now.getTime() - 2 * 60 * 1000);
+        const bankJustChanged = await prisma.paymentDetails.findMany({
+            where: { bankChangedAt: { gt: new Date(now.getTime() - BANK_CHANGE_HOLD_MS) } },
+            select: { userId: true },
+        });
         const txns = await prisma.transaction.findMany({
             where: {
                 status: "SUCCESS",
                 createdAt: { lte: splitSafeCreatedAt },
                 reservationId: { not: null },
                 reservation: {
-                    is: { markedForDeletion: false, ...payoutReadyBookingWhere },
+                    is: {
+                        markedForDeletion: false,
+                        ...payoutReadyBookingWhere,
+                        listing: { is: { userId: { notIn: bankJustChanged.map((details) => details.userId) } } },
+                    },
                 },
                 cfOrderId: { not: null },
                 payoutDueAt: { not: null, lte: now },

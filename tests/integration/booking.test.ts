@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CUSTOMER_INVOICE_TYPES } from "@/lib/invoice/documentTypes";
 import { PostBookingService } from "@/lib/post-booking/service";
 import { ReservationService } from "@/lib/reservation/service";
+import { parseReservationTimeForDate } from "@/lib/reservation/time";
 import { ReviewReminderService } from "@/lib/review/reminders";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
@@ -545,7 +546,7 @@ describe("booking service payment and payout state", () => {
       include: { Transaction: true },
     });
     expect(expired.status).toBe("CANCELLED");
-    expect(expired.rejectReason).toMatch(/did not respond within 24 hours/i);
+    expect(expired.rejectReason).toMatch(/did not respond in time/i);
     expect(expired.Transaction[0].status).toBe("REFUNDED");
     expect(await prisma.reservationSlot.count({ where: { reservationId } })).toBe(0);
     expect(await prisma.invoice.count({ where: { reservationId } })).toBe(0);
@@ -558,6 +559,32 @@ describe("booking service payment and payout state", () => {
     });
     expect(expiryRefundVoucher?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(expiryRefundVoucher?.status).toBe("EMAIL_SENT");
+  });
+
+  it("ends an unanswered request when its session starts, even inside 24 hours", async () => {
+    const fixture = await createServiceFlowFixture({
+      instantBooking: false,
+      suffix: `start-${Date.now()}`,
+    });
+
+    const result = await ReservationService.createFromTransaction(fixture.transaction.id);
+    const reservationId = result!.reservationId;
+    trackCreated("reservation", reservationId);
+    const { startDate, startTime } = await prisma.reservation.findUniqueOrThrow({ where: { id: reservationId } });
+    const startAt = parseReservationTimeForDate(startDate, startTime)!;
+    await prisma.reservation.update({
+      where: { id: reservationId },
+      data: { createdAt: new Date(startAt.getTime() - 60 * 60 * 1000) },
+    });
+
+    const justBefore = new Date(startAt.getTime() - 60 * 1000);
+    expect(await ReservationService.expirePendingApprovalReservations(justBefore, reservationId)).toEqual([]);
+
+    expect(await ReservationService.expirePendingApprovalReservations(startAt, reservationId))
+      .toContainEqual({ id: reservationId, status: "expired" });
+    const expired = await prisma.reservation.findUniqueOrThrow({ where: { id: reservationId } });
+    expect(expired.status).not.toBe("PENDING_APPROVAL");
+    expect(await prisma.reservationSlot.count({ where: { reservationId } })).toBe(0);
   });
 
   it("historical terminal status makes an otherwise-due legacy booking a no-op", async () => {

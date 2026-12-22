@@ -35,6 +35,7 @@ import { deriveLocality } from "@/lib/listing/locality";
 import { findShootPurpose } from "@/lib/listing/shootPurposes";
 import { loadStudioCards } from "@/lib/listing/studioCards";
 import prisma from "@/lib/prismadb";
+import { assertNoOpenBookings, assertStudioSettled } from "@/lib/reservation/openCommitments";
 import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { isRichTextEmpty } from "@/lib/richText";
 import { generateUniqueSlug, isSlugTaken } from "@/lib/slug";
@@ -73,7 +74,7 @@ import {
     readRawNumber,
     UNLOCATED_SORT,
 } from "./feedQuery";
-import { resolveListingLocation } from "./location";
+import { movesListing, resolveListingLocation } from "./location";
 import { collectListingMediaRefs, ListingMediaSource, orphanedListingMediaRefs } from "./media";
 import { slugHistory } from "./utils";
 
@@ -610,6 +611,7 @@ export class ListingService {
         }
 
         if ("actualLocation" in listingData && !isJsonEqual(listingData.actualLocation, existingListing.actualLocation)) {
+            if (!allowAdmin && movesListing(listingData.actualLocation, existingListing.actualLocation)) await assertNoOpenBookings(listingId);
             const location = resolveListingLocation(
                 listingData.actualLocation as Record<string, unknown> | null,
                 existingListing.actualLocation
@@ -959,6 +961,7 @@ export class ListingService {
         if (!listing) throw new UserFacingError("Listing not found", 404);
         if (listing.userId !== userId && !allowAdmin) throw new UserFacingError("Permission denied", 403);
         if (listing.archivedAt) return;
+        await assertStudioSettled(listingId);
 
         await prisma.listing.update({
             where: { id: listingId },
@@ -1375,6 +1378,10 @@ export class ListingService {
         if (!block) throw new UserFacingError("Block not found", 404);
         if (block.listing.userId !== userId && !allowAdmin) throw new UserFacingError("Permission denied", 403);
         if (block.listingId !== listingId) throw new UserFacingError("Invalid request", 400);
+
+        if (block.cancelledReservationId && !allowAdmin) {
+            throw new UserFacingError("This time stays blocked because you cancelled its booking", 409);
+        }
 
         await prisma.listingBlock.delete({ where: { id: blockId } });
     }

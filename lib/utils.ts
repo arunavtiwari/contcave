@@ -24,7 +24,7 @@ export function generateBookingId(): string {
 /**
  * Returns the base URL of the application.
  */
-export function getBaseUrl(): string {
+function getBaseUrl(): string {
     if (typeof window !== "undefined") {
         return window.location.origin;
     }

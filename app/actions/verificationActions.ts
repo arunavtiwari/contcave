@@ -7,6 +7,7 @@ import { createAction } from "@/lib/actions-utils";
 import { UserFacingError } from "@/lib/errors";
 import { rateLimitRequest } from "@/lib/security/rateLimit";
 import { VerificationService } from "@/lib/verification/service";
+import { addGstinIssue } from "@/schemas/billing";
 import { emailVerificationCodeSchema, emailVerificationSchema } from "@/schemas/verification";
 import { UserRole } from "@/types/user";
 
@@ -17,7 +18,7 @@ const vendorPayloadSchema = z.object({
     account_holder: z.string().trim().min(2).max(100),
     account_number: z.string().trim().regex(/^\d{9,20}$/, "Account number must be 9 to 20 digits"),
     ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code"),
-    gstin: z.string().trim().toUpperCase().regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "Invalid GSTIN").optional(),
+    gstin: z.string().trim().toUpperCase().superRefine((value, ctx) => addGstinIssue(value, ctx)).optional(),
 });
 
 const phoneStepSchema = z.object({

@@ -167,6 +167,7 @@ async function notifyCancellation(booking: Booking, task: CancelledBookingTask, 
       bookingValue: task.bookingValue,
       reason,
       studioPaid,
+      timeBlocked: task.kind === "STUDIO",
     }));
   }
   if (task.kind === "CUSTOMER" && owner.phone) {
@@ -181,6 +182,22 @@ async function notifyCancellation(booking: Booking, task: CancelledBookingTask, 
   for (const result of await Promise.allSettled(tasks)) {
     if (result.status === "rejected") console.error("[CancellationService] Notification failed", result.reason);
   }
+}
+
+/** A studio that cancels can't sell the same time to someone else. */
+async function keepTimeBlocked(booking: Booking) {
+  if (await prisma.listingBlock.count({ where: { cancelledReservationId: booking.id } })) return;
+  await prisma.listingBlock.create({
+    data: {
+      listingId: booking.listingId,
+      date: booking.startDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      setIds: booking.setIds,
+      reason: `Booking ${booking.bookingId} cancelled by the studio`,
+      cancelledReservationId: booking.id,
+    },
+  });
 }
 
 async function writeSystemMessage(reservationId: string, text: string) {
@@ -264,6 +281,7 @@ export class CancellationService {
 
     const keepsFee = booking.status !== "REFUNDED";
     const studioPaid = keepsFee && await schedulePayoutsOfKeptFee(booking);
+    if (task.kind === "STUDIO") await keepTimeBlocked(booking);
     await prisma.reservationSlot.deleteMany({ where: { reservationId: booking.id } });
     if (task.recovery) {
       await recordStudioRecovery({ ownerId: booking.listing.userId, reservationId: booking.id, ...task.recovery, createdById: task.actorId });

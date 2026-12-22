@@ -4,7 +4,7 @@ import { dateKeyOf } from "@/lib/booking/dayAvailability";
 
 import { createActiveListingFixture, createUserFixture, prisma, waitForReservation } from "../support/db";
 import { expect, test } from "./support/test";
-import { istDateKeyAhead, loginViaUi, reserveAndPay } from "./support/ui";
+import { gotoApp, istDateKeyAhead, loginViaUi, reserveAndPay } from "./support/ui";
 
 function postPayment(page: Page, data: Record<string, unknown>) {
   return page.request.post("/api/payments/cashfree/process", {
@@ -27,6 +27,11 @@ test("a customer pays for a studio and the server refuses duplicate, over-quanti
   expect(reservation.status).toBe("CONFIRMED");
   expect(reservation.totalPrice).toBeGreaterThan(0);
   expect(reservation.Transaction[0]?.status).toBe("SUCCESS");
+
+  await gotoApp(page, "/dashboard/settings");
+  await page.getByRole("button", { name: "Deactivate account" }).click();
+  await page.getByRole("button", { name: "Yes, deactivate my account" }).click();
+  await expect(page.getByText("You can't deactivate your account yet: there is 1 open booking.")).toBeVisible({ timeout: 30_000 });
 
   const duplicate = await postPayment(page, {
     listingId: listing.id,

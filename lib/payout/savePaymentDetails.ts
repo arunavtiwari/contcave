@@ -1,6 +1,8 @@
 import "server-only";
 
 import { CashfreeVendorNotFoundError, cfEnsureVendor, cfUpdateVendor } from "@/lib/cashfree/cashfree";
+import { deliverableEmail } from "@/lib/email/placeholder";
+import { sendBankDetailsChangedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
 import { decryptPaymentDetailsInternal, type PaymentDetailsResponse, upsertPaymentDetailsSafe } from "@/lib/payment-details";
 import { panBlindIndex } from "@/lib/payout/panIndex";
@@ -30,16 +32,36 @@ async function saveVendorId(ownerId: string, vendorId: string) {
     });
 }
 
+async function tellOwnerBankChanged(owner: PayoutOwner) {
+    const toEmail = deliverableEmail(owner.email);
+    if (!toEmail) return;
+    await sendBankDetailsChangedOwner({ toEmail, toName: owner.name || "there" }).catch((error) => {
+        console.error("[PaymentDetails] Bank change email failed:", error);
+    });
+}
+
 /**
  * Validates, encrypts and saves an owner's payout details, then keeps their Cashfree vendor in step.
  * Used by the owner's own form and by admins editing an owner, so both follow the same rules.
  */
 export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string, string>): Promise<SavedPaymentDetails> {
-    const existing = await prisma.paymentDetails.findUnique({ where: { userId: owner.id }, select: { id: true, gstin: true, pan: true } });
+    const existing = await prisma.paymentDetails.findUnique({ where: { userId: owner.id } });
     const validated = (existing ? paymentDetailsUpdateSchema : paymentDetailsSchema).parse(withoutMaskedFields(raw));
     const hasGstin = validated.gstin === undefined ? Boolean(existing?.gstin) : Boolean(validated.gstin?.trim());
     const hasPan = validated.pan === undefined ? Boolean(existing?.pan) : Boolean(validated.pan?.trim());
     if (!hasGstin && !hasPan) throw new UserFacingError("PAN is required when there is no GSTIN");
+
+    const payoutVerificationComplete = Boolean(
+        owner.email_verified && owner.phone_verified && owner.aadhaar_verified && owner.bank_verified && owner.email && owner.phone
+    );
+    const previous = existing && (validated.accountNumber || validated.ifscCode) ? decryptPaymentDetailsInternal(existing) : null;
+    const bankChanged = Boolean(previous?.cashfreeVendorId) && (
+        (Boolean(validated.accountNumber) && validated.accountNumber !== previous?.accountNumber)
+        || (Boolean(validated.ifscCode) && validated.ifscCode?.toUpperCase() !== previous?.ifscCode?.toUpperCase())
+    );
+    if (bankChanged && !payoutVerificationComplete) {
+        throw new UserFacingError("Finish verifying the email, phone and identity on this account before changing the bank account.");
+    }
 
     const result = await upsertPaymentDetailsSafe({
         userId: owner.id,
@@ -57,10 +79,11 @@ export async function savePaymentDetails(owner: PayoutOwner, raw: Record<string,
         const pan = validated.pan?.trim();
         await prisma.paymentDetails.update({ where: { userId: owner.id }, data: { panHash: pan ? panBlindIndex(pan) : null } });
     }
+    if (bankChanged) {
+        await prisma.paymentDetails.update({ where: { userId: owner.id }, data: { bankChangedAt: new Date() } });
+        await tellOwnerBankChanged(owner);
+    }
 
-    const payoutVerificationComplete = Boolean(
-        owner.email_verified && owner.phone_verified && owner.aadhaar_verified && owner.bank_verified && owner.email && owner.phone
-    );
     if (!payoutVerificationComplete) {
         return {
             data: result.data,

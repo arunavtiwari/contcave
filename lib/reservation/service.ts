@@ -10,6 +10,7 @@ import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import {
     type GuestEmailAccess,
+    sendNoShowCustomer,
     sendReservationCancelledOwner,
     sendReservationConfirmationCustomer,
     sendReservationConfirmationOwner,
@@ -39,7 +40,9 @@ import { closeCancellation, notifyCancellationOnce, openCancellation, type OwedR
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
 import { formatReservationDate, parseReservationEndTimeForDate, parseReservationTimeForDate } from "@/lib/reservation/time";
+import { reviewableSince } from "@/lib/review/window";
 import { asEndOfDayMinutes } from "@/lib/scheduling";
+import { DAY_MS } from "@/lib/time";
 import { UserService } from "@/lib/user/service";
 import { generateBookingId, getValidatedBaseUrl } from "@/lib/utils";
 import { WhatsappService } from "@/lib/whatsapp/service";
@@ -170,6 +173,13 @@ function getListingLocationLink(listing: FullReservationPayload["listing"]) {
 
 function toNotificationError(error: unknown) {
     return error instanceof Error ? error.message : String(error);
+}
+
+/** An unanswered request ends 24 hours after it was made, or when its session starts if that is sooner. */
+export function requestExpiresAt(request: { createdAt: Date; startDate: Date; startTime: string }) {
+    const deadline = new Date(request.createdAt.getTime() + DAY_MS);
+    const startAt = parseReservationTimeForDate(request.startDate, request.startTime);
+    return startAt && startAt < deadline ? startAt : deadline;
 }
 
 function bookingReminderAt(startDate: Date) {
@@ -553,13 +563,13 @@ export class ReservationService {
             if (result.created) {
                 const createdReservation = await prisma.reservation.findUnique({
                     where: { id: result.reservationId },
-                    select: { createdAt: true, startDate: true, status: true },
+                    select: { createdAt: true, startDate: true, startTime: true, status: true },
                 });
                 if (createdReservation) {
                     if (createdReservation.status === "PENDING_APPROVAL") {
                         await scheduleQstashJob(
                             { job: "pending-approval-expiry", reservationId: result.reservationId },
-                            new Date(createdReservation.createdAt.getTime() + 24 * 60 * 60 * 1000),
+                            requestExpiresAt(createdReservation),
                         );
                     } else if (createdReservation.status === "CONFIRMED") {
                         await scheduleQstashJob(
@@ -878,8 +888,8 @@ export class ReservationService {
         if (this.currentStatus(resv) !== "PENDING_APPROVAL") {
             throw new UserFacingError("Only pending reservations can be approved");
         }
-        if (hasSessionEnded(resv)) {
-            throw new UserFacingError("This booking's time has already passed, so it can no longer be approved", 409);
+        if (requestExpiresAt(resv) <= new Date()) {
+            throw new UserFacingError("This request has expired, so it can no longer be approved. The customer is refunded in full.", 409);
         }
 
         const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
@@ -1107,6 +1117,19 @@ export class ReservationService {
         });
         await this.issueBookingEndInvoices(reservationId);
         await this.writeSystemMessage(reservationId, "Host marked this session as a no-show.");
+        const customerEmail = deliverableEmail(resv.user.email);
+        if (customerEmail) {
+            await sendNoShowCustomer({
+                toEmail: customerEmail,
+                toName: resv.user.name || "there",
+                studioName: resv.listing.title,
+                bookingId: resv.bookingId,
+                startDate: formatReservationDate(resv.startDate),
+                startTime: resv.startTime,
+                endTime: resv.endTime,
+                totalPrice: Number(resv.totalPrice),
+            }).catch((error) => console.error("[ReservationService] No-show email failed", error));
+        }
     }
 
     static async updateStatus(
@@ -1479,21 +1502,23 @@ export class ReservationService {
         reference = new Date(),
         onlyReservationId?: string,
     ): Promise<Array<{ id: string; status: string; error?: string }>> {
-        const cutoff = new Date(reference.getTime() - 24 * 60 * 60 * 1000);
-        const reason = "Auto-rejected: host did not respond within 24 hours";
-        const reservations = await prisma.reservation.findMany({
+        const reason = "Auto-rejected: host did not respond in time";
+        const candidates = await prisma.reservation.findMany({
             where: {
                 ...(onlyReservationId ? { id: onlyReservationId } : {}),
                 status: "PENDING_APPROVAL",
-                createdAt: {
-                    lte: cutoff,
-                },
+                OR: [
+                    { createdAt: { lte: new Date(reference.getTime() - DAY_MS) } },
+                    { startDate: { lte: new Date(reference.getTime() + DAY_MS) } },
+                ],
                 markedForDeletion: false,
                 Transaction: { some: { status: "SUCCESS" } },
             },
             include: fullReservationInclude,
-            take: 50,
+            orderBy: { startDate: "asc" },
+            take: 100,
         });
+        const reservations = candidates.filter((request) => requestExpiresAt(request) <= reference);
 
         const results: Array<{ id: string; status: string; error?: string }> = [];
         for (const reservation of reservations) {
@@ -1501,7 +1526,7 @@ export class ReservationService {
                 const withdrawn = await this.withdrawRequest(reservation, {
                     outcome: "DECLINED",
                     rejectReason: reason,
-                    refundNote: "Refunded: host did not respond within 24 hours",
+                    refundNote: "Refunded: host did not respond in time",
                     refundKey: "rf_timeout",
                 });
                 results.push({ id: reservation.id, status: withdrawn ? "expired" : "skipped" });
@@ -1755,6 +1780,7 @@ export class ReservationService {
                 userId,
                 status: "COMPLETED",
                 markedForDeletion: false,
+                completedAt: { gte: reviewableSince() },
                 Review: { none: { userId } },
             },
             orderBy: { completedAt: 'desc' },
