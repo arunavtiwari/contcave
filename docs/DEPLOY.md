@@ -8,7 +8,7 @@ dry run that prints the target database first; check that it names production be
 
 ## Checklist for the `sam` release
 
-Run in this order. Steps 1 and 2 go before the deploy, 4 to 6 after it.
+Run in this order. Steps 1 and 2 go before the deploy, 4 to 7 after it.
 
 1. **Indexes, dry run.** `npm run ensure:indexes` lists every index in `scripts/lib/indexes.mjs` that
    the database lacks. New in this release: the `ConciergeConversation`, `ConciergeShortlist` and
@@ -32,6 +32,10 @@ Run in this order. Steps 1 and 2 go before the deploy, 4 to 6 after it.
 6. **Extra-hour rates.** Bookable listings created before `extraHourPrice` existed get their hourly
    price as a starting rate: `node scripts/backfill-extra-hour-price.mjs`, then with `--execute`.
    Not yet run on production; delete the script once it has been.
+
+7. **ContCave's own account.** Creating curated studios in the listing wizard and editing any studio now
+   needs the Admin role instead of a fixed email address. Give ContCave's own account the Admin role on
+   the admin Users page.
 
 The listing geo index (`locationPoint_2dsphere`) is deliberately not in `ensure-indexes`: production
 already has it. If a new database logs "unable to find index" for `$geoNear`, create it once with

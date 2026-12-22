@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useSession } from "next-auth/react";
 import React, {
   useCallback,
   useEffect,
@@ -79,13 +78,11 @@ export default function RentWizard({
   predefinedAddons = [],
 }: RentModalProps) {
   const uiStore = useUIStore();
-  const { data: session } = useSession();
   const needsVerification = !!currentUser && currentUser.role !== "ADMIN" && !currentUser.is_verified;
 
-  const userEmail = (currentUser?.email || session?.user?.email || "").toLowerCase().trim();
-  const isContcave = userEmail === "contcave@gmail.com";
+  const canCurate = currentUser?.role === "ADMIN";
 
-  const [step, setStep] = useState(isContcave ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
+  const [step, setStep] = useState(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -167,13 +164,13 @@ export default function RentWizard({
     hasSets: Boolean(hasSets),
   }), [carpetArea, operationalDays, operationalHours, minimumBookingHours, maximumPax, instantBooking, type, venueTypes, aesthetics, setFeatures, hasSets]);
 
-  const [prevContcave, setPrevContcave] = useState(isContcave);
-  if (prevContcave !== isContcave) {
-    setPrevContcave(isContcave);
-    if (!isContcave) {
+  const [prevCanCurate, setPrevCanCurate] = useState(canCurate);
+  if (prevCanCurate !== canCurate) {
+    setPrevCanCurate(canCurate);
+    if (!canCurate) {
       setValue("listingType", "STANDARD");
     }
-    setStep(isContcave ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
+    setStep(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
   }
 
   const [categoryError, setCategoryError] = useState<string>("");
@@ -198,8 +195,8 @@ export default function RentWizard({
   );
 
   const activeSteps = useMemo(
-    () => getActiveSteps(Boolean(hasSets), listingType, isContcave),
-    [hasSets, listingType, isContcave]
+    () => getActiveSteps(Boolean(hasSets), listingType, canCurate),
+    [hasSets, listingType, canCurate]
   );
 
   const currentStepIndex = activeSteps.indexOf(step);
@@ -782,8 +779,8 @@ export default function RentWizard({
     setIsSubmitting(false);
 
     reset(rentFormDefaults());
-    setStep(isContcave ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
-  }, [reset, isContcave]);
+    setStep(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
+  }, [reset, canCurate]);
 
   useEffect(() => {
     if (!uiStore.modals.rent && !isSubmitting && !showSuccessModal) {

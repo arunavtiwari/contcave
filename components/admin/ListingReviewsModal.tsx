@@ -40,7 +40,8 @@ export default function ListingReviewsModal({
     const [loading, setLoading] = useState(true);
     const [form, setForm] = useState(EMPTY_FORM);
     const [submitting, setSubmitting] = useState(false);
-    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [toDelete, setToDelete] = useState<ReviewRow | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -98,19 +99,24 @@ export default function ListingReviewsModal({
         await refresh();
     };
 
-    const handleDelete = async (reviewId: string) => {
-        setDeletingId(reviewId);
+    const handleDelete = async () => {
+        if (!toDelete) return;
+        const reviewId = toDelete.id;
+        setIsDeleting(true);
         const res = await deleteReviewAction({ reviewId, listingId: listing.id }).catch(() => null);
-        setDeletingId(null);
+        setIsDeleting(false);
 
         if (!res?.success) {
             toast.error(res?.error || "Couldn't delete review");
             return;
         }
         setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+        setToDelete(null);
+        toast.success("Review deleted");
     };
 
     return (
+        <>
         <Modal
             isOpen
             onCloseAction={onClose}
@@ -204,8 +210,7 @@ export default function ListingReviewsModal({
                                         <Button
                                             variant="ghost"
                                             icon={FiTrash2}
-                                            onClick={() => handleDelete(rv.id)}
-                                            disabled={deletingId === rv.id}
+                                            onClick={() => setToDelete(rv)}
                                             aria-label="Delete review"
                                             className="shrink-0 text-muted-foreground hover:text-destructive"
                                         />
@@ -217,5 +222,24 @@ export default function ListingReviewsModal({
                 </div>
             }
         />
+        <Modal
+            isOpen={toDelete !== null}
+            onCloseAction={() => setToDelete(null)}
+            onSubmitAction={handleDelete}
+            title="Delete review"
+            actionLabel="Delete review"
+            primaryActionVariant="destructive"
+            secondaryActionAction={() => setToDelete(null)}
+            secondaryActionLabel="Cancel"
+            disabled={isDeleting}
+            isLoading={isDeleting}
+            customHeight="h-fit"
+            body={
+                <p className="text-sm text-muted-foreground">
+                    {`The review by ${toDelete?.guestName || toDelete?.user?.name || "Guest"} will be removed from ${listing.title} and its rating. This can't be undone.`}
+                </p>
+            }
+        />
+        </>
     );
 }

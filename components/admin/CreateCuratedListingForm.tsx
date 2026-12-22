@@ -117,7 +117,7 @@ export default function CreateCuratedListingForm({ amenities }: { amenities: Saf
 
       if (result.success) {
         toast.success("Curated listing created and published.");
-        router.refresh();
+        router.push("/admin/dashboard/listings");
       } else {
         toast.error(result.error ?? "Failed to create listing.");
       }

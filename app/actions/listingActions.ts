@@ -93,8 +93,6 @@ function maskReference(value: string | null | undefined, visible = 4) {
     return `${"•".repeat(Math.min(6, value.length - visible))}${value.slice(-visible)}`;
 }
 
-const isContcaveAccount = (email?: string | null) => email?.toLowerCase().trim() === "contcave@gmail.com";
-
 async function canManageListingCalendar(listingId: string, user: { id: string; role: UserRole }) {
     const listing = await prisma.listing.findUnique({
         where: { id: listingId },
@@ -436,20 +434,16 @@ export async function getDayStatusAction(listingId: string, date: string) {
 
 export const createListingAction = createAction(
     listingSchema,
-    { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
+    { requireAuth: true, allowedRoles: ["OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = isContcaveAccount(user.email);
-        if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
-            throw new UserFacingError("You must be an approved owner or administrator to create a listing", 403);
-        }
         const enforcedData = {
             ...data,
-            listingType: isContcave
+            listingType: user.role === "ADMIN"
                 ? (data.listingType === "CURATED" ? ("CURATED" as const) : ("STANDARD" as const))
                 : ("STANDARD" as const),
         };
 
-        const listing = await ListingService.createListing(user.id, enforcedData, isContcave || user.role === "ADMIN");
+        const listing = await ListingService.createListing(user.id, enforcedData, user.role === "ADMIN");
         revalidatePath("/properties");
         revalidatePath("/dashboard/properties");
         return listing;
@@ -483,15 +477,10 @@ const listingUpdateActionSchema = z.object({ id: objectIdSchema }).passthrough()
 
 export const updateListingAction = createAction(
     listingUpdateActionSchema,
-    { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
+    { requireAuth: true, allowedRoles: ["OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = isContcaveAccount(user.email);
-        if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
-            throw new UserFacingError("You must be an approved owner or administrator to update a listing", 403);
-        }
-
         const { id, ...updateData } = data;
-        const listing = await ListingService.updateListing(user.id, id, updateData, isContcave || user.role === "ADMIN");
+        const listing = await ListingService.updateListing(user.id, id, updateData, user.role === "ADMIN");
 
         revalidatePath(`/studio/${id}`);
         revalidatePath("/properties");
@@ -503,14 +492,9 @@ export const updateListingAction = createAction(
 
 export const deleteListingAction = createAction(
     deleteListingSchema,
-    { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
+    { requireAuth: true, allowedRoles: ["OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = isContcaveAccount(user.email);
-        if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
-            throw new UserFacingError("You must be an approved owner or administrator to delete a listing", 403);
-        }
-
-        await ListingService.deleteListing(user.id, data.listingId, isContcave || user.role === "ADMIN");
+        await ListingService.deleteListing(user.id, data.listingId, user.role === "ADMIN");
         revalidatePath("/properties");
         revalidatePath("/dashboard/properties");
         return { success: true };
@@ -636,6 +620,11 @@ export const createCuratedListingAction = createAction(
     async (data, { user }) => {
         const locationValue = listingLocationValue(data.actualLocation);
         const location = resolveListingLocation(data.actualLocation);
+        const alreadyListed = await prisma.listing.findFirst({
+            where: { listingType: "CURATED", title: data.title, locationValue, ...NOT_ARCHIVED },
+            select: { id: true },
+        });
+        if (alreadyListed) throw new UserFacingError(`${data.title} is already listed in ${locationValue}.`, 409);
         const listing = await prisma.listing.create({
             data: {
                 title: data.title,
