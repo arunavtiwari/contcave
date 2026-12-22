@@ -10,6 +10,7 @@ import { FIXTURE_TODAY,QUERY_FIXTURES, type QueryFixture } from "./queries.fixtu
 const TARGET = 0.9;
 const HEADLINE_FIELDS = ["city", "dates", "crew", "budget"] as const;
 const AI_LIMIT = Number(process.env.SEARCH_EVAL_AI_LIMIT || 20);
+const AI_CONCURRENCY = 5;
 
 type FieldScore = { correct: number; total: number; misses: string[] };
 
@@ -76,18 +77,23 @@ describe("query parser evaluation", () => {
     it.skipIf(!claudeConfigured())("scores the Claude reader", async () => {
         const results: { fixture: QueryFixture; parsed: ParsedQuery }[] = [];
         const latencies: number[] = [];
-        let fallbacks = 0;
-        for (const fixture of QUERY_FIXTURES.slice(0, AI_LIMIT)) {
-            const text = prepareQueryText(fixture.text);
-            const startedAt = Date.now();
-            const parsed = await parseQueryWithAi(text, FIXTURE_TODAY).catch(() => {
-                fallbacks += 1;
-                return parseQueryRules(text, FIXTURE_TODAY);
-            });
-            latencies.push(Date.now() - startedAt);
-            results.push({ fixture, parsed });
-        }
-        const label = `Claude reader on ${results.length} queries (${latencySummary(latencies)}; ${fallbacks} fell back to rules)`;
+        const failures: string[] = [];
+        const queue = QUERY_FIXTURES.slice(0, AI_LIMIT);
+        const readNext = async () => {
+            for (let fixture = queue.shift(); fixture; fixture = queue.shift()) {
+                const text = prepareQueryText(fixture.text);
+                const startedAt = Date.now();
+                const parsed = await parseQueryWithAi(text, FIXTURE_TODAY).catch((error: unknown) => {
+                    failures.push(`${error instanceof Error ? error.message : String(error)} (${Date.now() - startedAt} ms)`);
+                    return parseQueryRules(text, FIXTURE_TODAY);
+                });
+                latencies.push(Date.now() - startedAt);
+                results.push({ fixture, parsed });
+            }
+        };
+        await Promise.all(Array.from({ length: AI_CONCURRENCY }, readNext));
+        if (failures.length) process.stdout.write(`\nFell back to rules:\n  ${failures.join("\n  ")}\n`);
+        const label = `Claude reader on ${results.length} queries (${latencySummary(latencies)}; ${failures.length} fell back to rules)`;
         const headline = report(label, evaluate(results));
         expect(headline).toBeGreaterThan(0);
     });

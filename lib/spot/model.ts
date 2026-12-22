@@ -5,6 +5,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { CLAUDE_MODEL, claudeClient } from "@/lib/ai/claude";
 import { recordAiUsage, tokenUsageOf } from "@/lib/ai/usage";
 
+type ThinkingBlock = Anthropic.ThinkingBlock | Anthropic.RedactedThinkingBlock;
+
 type ToolCall = { id: string; name: string; arguments: string };
 
 type StoredToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
@@ -12,7 +14,7 @@ type StoredToolCall = { id: string; type: "function"; function: { name: string; 
 export type ChatMessage =
     | { role: "system"; content: string }
     | { role: "user"; content: string }
-    | { role: "assistant"; content: string; tool_calls?: StoredToolCall[] }
+    | { role: "assistant"; content: string; tool_calls?: StoredToolCall[]; thinking?: ThinkingBlock[] }
     | { role: "tool"; tool_call_id: string; content: string; is_error?: boolean };
 
 export type ToolSpec = {
@@ -23,6 +25,7 @@ export type ToolSpec = {
 };
 
 export type ChatResult = {
+    thinking: ThinkingBlock[];
     text: string;
     toolCalls: ToolCall[];
     stopReason: Anthropic.StopReason | null;
@@ -59,7 +62,8 @@ export function toClaudeMessages(messages: ChatMessage[]): { system: string; mes
             continue;
         }
         if (message.role === "assistant") {
-            const blocks: Anthropic.ContentBlockParam[] = message.content ? [{ type: "text", text: message.content }] : [];
+            const blocks: Anthropic.ContentBlockParam[] = [...(message.thinking ?? [])];
+            if (message.content.trim()) blocks.push({ type: "text", text: message.content });
             for (const call of message.tool_calls ?? []) {
                 if (TOOL_USE_ID.test(call.id)) blocks.push({ type: "tool_use", id: call.id, name: call.function.name, input: parseArgs(call.function.arguments) });
             }
@@ -97,7 +101,7 @@ export async function chatStream(options: RequestOptions): Promise<ChatResult> {
         {
             model: CLAUDE_MODEL,
             max_tokens: options.maxTokens,
-            system,
+            ...(system ? { system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] } : {}),
             messages,
             cache_control: { type: "ephemeral" },
             output_config: { effort: "low" },
@@ -118,11 +122,14 @@ export async function chatStream(options: RequestOptions): Promise<ChatResult> {
         const toolCalls = message.content
             .filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use")
             .map((block) => ({ id: block.id, name: block.name, arguments: JSON.stringify(block.input) }));
+        const thinking = message.content.filter(
+            (block): block is ThinkingBlock => block.type === "thinking" || block.type === "redacted_thinking"
+        );
         const text = message.content
             .filter((block): block is Anthropic.TextBlock => block.type === "text")
             .map((block) => block.text)
             .join("");
-        return { text, toolCalls, stopReason: message.stop_reason };
+        return { thinking, text, toolCalls, stopReason: message.stop_reason };
     } finally {
         if (billed) await recordAiUsage({ feature: "spot.chat", model: CLAUDE_MODEL, usage: tokenUsageOf(billed), conversationId: options.conversationId });
     }

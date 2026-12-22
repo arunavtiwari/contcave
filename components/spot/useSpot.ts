@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
+import { readNdjson } from "@/lib/ai/ndjson";
 import type { SpotBrief, SpotCard, SpotEvent, TranscriptMessage } from "@/lib/spot/types";
 
 export type PendingReply = {
@@ -51,7 +52,7 @@ export function useSpot() {
             const json = (await response.json()) as {
                 data?: { conversation: { id: string; messages: TranscriptMessage[]; brief: SpotBrief; handedOff: boolean } | null };
             };
-            const conversation = json.data?.conversation;
+            const conversation = startNewRef.current ? null : json.data?.conversation;
             if (conversation && !conversationIdRef.current) conversationIdRef.current = conversation.id;
             setState((current) =>
                 current.messages.length > 0 || !conversation
@@ -65,7 +66,8 @@ export function useSpot() {
                           handedOff: conversation.handedOff,
                       }
             );
-        } catch {
+        } catch (error) {
+            console.warn("[spot] restoring the conversation failed", error);
             setState((current) => ({ ...current, restored: true }));
         }
     }, []);
@@ -112,7 +114,6 @@ export function useSpot() {
             const controller = new AbortController();
             abortRef.current = controller;
             const startNew = startNewRef.current;
-            startNewRef.current = false;
             const conversationId = startNew ? null : conversationIdRef.current;
             const outgoing: TranscriptMessage = { id: localId(), role: "user", text, cards: [], at: new Date().toISOString() };
 
@@ -135,40 +136,27 @@ export function useSpot() {
 
                 if (!response.ok || !response.body) {
                     const failure = (await response.json().catch(() => null)) as { error?: string } | null;
+                    if (controller.signal.aborted) return;
                     apply({ type: "error", message: failure?.error ?? "I couldn't reach the server. Please try again." });
                     if (response.status === 401) setState((current) => ({ ...current, signInRequired: true }));
                     return;
                 }
 
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
                 let finished = false;
-                for (;;) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    let newline = buffer.indexOf("\n");
-                    while (newline >= 0) {
-                        const line = buffer.slice(0, newline).trim();
-                        buffer = buffer.slice(newline + 1);
-                        newline = buffer.indexOf("\n");
-                        if (!line) continue;
-                        try {
-                            const event = JSON.parse(line) as SpotEvent;
-                            if (event.type === "done" || event.type === "error") finished = true;
-                            apply(event);
-                        } catch {
-                        }
-                    }
+                for await (const event of readNdjson<SpotEvent>(response.body)) {
+                    if (controller.signal.aborted) return;
+                    if (event.type === "start") startNewRef.current = false;
+                    if (event.type === "done" || event.type === "error") finished = true;
+                    apply(event);
                 }
                 if (!finished) apply({ type: "error", message: "The reply was interrupted. Please try again." });
             } catch (error) {
-                if ((error as Error).name !== "AbortError") {
+                if (!controller.signal.aborted) {
+                    console.error("[spot] sending the message failed", error);
                     apply({ type: "error", message: "I couldn't reach the server. Check your connection and try again." });
                 }
             } finally {
-                abortRef.current = null;
+                if (abortRef.current === controller) abortRef.current = null;
             }
         },
         [apply]

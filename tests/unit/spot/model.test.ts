@@ -89,6 +89,21 @@ describe("toClaudeMessages", () => {
     });
 });
 
+describe("thinking", () => {
+    it("goes back ahead of the text and tool calls it led to", () => {
+        const thinking = [{ type: "thinking" as const, thinking: "", signature: "sig" }];
+        const { messages } = toClaudeMessages([
+            { role: "user", content: "x" },
+            { role: "assistant", content: "Looking.", thinking, tool_calls: [call("a1", "get_studio", {})] },
+        ]);
+        expect(messages[1].content).toEqual([
+            ...thinking,
+            { type: "text", text: "Looking." },
+            { type: "tool_use", id: "a1", name: "get_studio", input: {} },
+        ]);
+    });
+});
+
 describe("chatStream", () => {
     it("keeps waiting on a silent reply until the turn's signal ends it", async () => {
         stream.mockImplementation((_params: unknown, { signal }: { signal: AbortSignal }) => ({

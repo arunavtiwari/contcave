@@ -17,7 +17,7 @@ import {
 import { checkReply, collectDates, collectNumbers, escapePromptText, MaskedStream } from "./guardrails";
 import { searchHelp } from "./help";
 import { windowHistory } from "./history";
-import { chatStream } from "./model";
+import { type ChatMessage, chatStream } from "./model";
 import { spotSystemPrompt } from "./prompts";
 import { type ConversationState, logToolCall, saveTurn } from "./store";
 import { runTool, TOOL_DEFINITIONS, TOOL_STATUS, type ToolContext } from "./tools";
@@ -93,6 +93,12 @@ function suggestionsFor(cards: SpotCard[], state: ConversationState): string[] {
     return [];
 }
 
+function withoutThinking(message: ChatMessage): ChatMessage {
+    if (message.role !== "assistant" || !message.thinking) return message;
+    const { thinking: _thinking, ...rest } = message;
+    return rest;
+}
+
 type Conversation = {
     input: TurnInput;
     ctx: ToolContext;
@@ -104,20 +110,21 @@ type Conversation = {
 async function converse({ input, ctx, masked, show, onHandoff }: Conversation): Promise<string | null> {
     const { state, emit } = input;
     const system = spotSystemPrompt({ host: input.user?.isHost });
+    const windowStart = state.history.length - windowHistory(state.history, SPOT_HISTORY_COST_CAP_CHARS).length;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         if (ctx.signal.aborted) return null;
         const result = await chatStream({
             conversationId: state.id,
             maxTokens: SPOT_MAX_TOKENS,
-            messages: [{ role: "system", content: system }, ...windowHistory(state.history, SPOT_HISTORY_COST_CAP_CHARS)],
+            messages: [{ role: "system", content: system }, ...state.history.slice(windowStart)],
             tools: TOOL_DEFINITIONS,
             signal: ctx.signal,
             onText: show,
         });
 
         if (result.stopReason === "refusal") return null;
-        const calls = result.stopReason === "max_tokens" ? [] : result.toolCalls;
+        const calls = result.stopReason === "tool_use" ? result.toolCalls : [];
 
         if (calls.length === 0) {
             if (result.stopReason === "max_tokens" && !result.text.trim()) return null;
@@ -128,6 +135,7 @@ async function converse({ input, ctx, masked, show, onHandoff }: Conversation): 
         state.history.push({
             role: "assistant",
             content: result.text,
+            ...(result.thinking.length ? { thinking: result.thinking } : {}),
             tool_calls: calls.map((call) => ({ id: call.id, type: "function" as const, function: { name: call.name, arguments: call.arguments } })),
         });
 
@@ -236,6 +244,8 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
         }
         if (message.role === "user") break;
     }
+
+    state.history = state.history.map(withoutThinking);
 
     const assistantMessage: TranscriptMessage = { id: randomUUID(), role: "assistant", text: checked.text, cards, at: new Date().toISOString() };
     state.transcript.push(userMessage, assistantMessage);

@@ -5,8 +5,8 @@ import { getBooleanSetting, SPOT_ENABLED_SETTING } from "@/lib/settings/appSetti
 
 export const SPOT_TURN_MS = 50_000;
 
-export const SPOT_MAX_TOKENS = 1_500;
-export const PLANNER_MAX_TOKENS = 3_000;
+export const SPOT_MAX_TOKENS = 4_000;
+export const PLANNER_MAX_TOKENS = 6_000;
 export const PLANNER_TIMEOUT_MS = 30_000;
 
 export const SPOT_HISTORY_COST_CAP_CHARS = 60_000;

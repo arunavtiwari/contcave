@@ -27,7 +27,8 @@ vi.mock("@/lib/spot/config", () => ({
 
 const FALLBACK = "I couldn't pull that together just now.";
 
-const reply = (text: string, stopReason: ChatResult["stopReason"] = "end_turn", toolCalls: ChatResult["toolCalls"] = []): ChatResult => ({
+const reply = (text: string, stopReason: ChatResult["stopReason"] = "end_turn", toolCalls: ChatResult["toolCalls"] = [], thinking: ChatResult["thinking"] = []): ChatResult => ({
+    thinking,
     text,
     toolCalls,
     stopReason,
@@ -121,6 +122,24 @@ describe("runTurn", () => {
         const { done } = await turn("find me a studio");
         expect(done?.message.text).toContain(FALLBACK);
         expect(saveTurn).toHaveBeenCalledOnce();
+    });
+
+    it("sends the turn's thinking back with tool results, and leaves it out of the saved history", async () => {
+        const thinking: ChatResult["thinking"] = [{ type: "thinking", thinking: "", signature: "sig" }];
+        chatStream
+            .mockResolvedValueOnce(reply("", "tool_use", [{ id: "t1", name: "search_studios", arguments: "{}" }], thinking))
+            .mockResolvedValueOnce(reply("Here you go."));
+        runTool.mockResolvedValue({ ok: true, result: {}, ms: 1 });
+        const { state } = await turn("find me a studio");
+        const secondRequest = chatStream.mock.calls[1][0].messages;
+        expect(secondRequest.find((message: { role: string }) => message.role === "assistant")).toMatchObject({ thinking });
+        expect(state.history.some((message) => "thinking" in message)).toBe(false);
+    });
+
+    it("runs tools only when Claude stopped to use them", async () => {
+        chatStream.mockResolvedValue(reply("Let me look.", "end_turn", [{ id: "t1", name: "search_studios", arguments: "{}" }]));
+        await turn("find me a studio");
+        expect(runTool).not.toHaveBeenCalled();
     });
 
     it("records failed tools as errors for the model", async () => {

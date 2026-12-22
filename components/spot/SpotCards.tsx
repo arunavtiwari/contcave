@@ -18,6 +18,7 @@ import Checkbox from "@/components/ui/Checkbox";
 import Pill from "@/components/ui/Pill";
 import ScrollRow from "@/components/ui/ScrollRow";
 import WhatsAppLinkButton from "@/components/ui/WhatsAppLinkButton";
+import { GST_PERCENT } from "@/constants/gst";
 import useCities from "@/hooks/useCities";
 import type { SpotCard, StudioPick } from "@/lib/spot/types";
 import { pluralize } from "@/lib/strings";
@@ -200,7 +201,7 @@ function QuoteCard({ card }: { card: CardOf<"quote"> }) {
                 {card.lines.map((line) => (
                     <AmountRow key={line.label} label={line.label} amount={line.amount} />
                 ))}
-                <AmountRow label="GST (18%)" amount={card.gst} />
+                <AmountRow label={`GST (${GST_PERCENT}%)`} amount={card.gst} />
                 <AmountRow label="Total" amount={card.total} total />
             </dl>
             {card.note && <p className="text-sm text-muted-foreground">{card.note}</p>}

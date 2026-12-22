@@ -91,10 +91,15 @@ const unique = <T>(values: T[]) => Array.from(new Set(values));
 
 const isListField = (key: string): key is ListField => key in LIST_LIMITS;
 
+export const matchLabels = (labels: readonly string[], values: string[]) =>
+    values.map((value) => labels.find((label) => label.toLowerCase() === value.toLowerCase()) ?? value);
+
+const enumOptions = (schema: unknown) => (schema instanceof z.ZodEnum ? (schema.options as string[]) : []);
+
 function sanitizeField(key: string, value: unknown): { valid: boolean; value: unknown } {
     const field = parsedQuerySchema.shape[key as keyof typeof parsedQuerySchema.shape];
     if (field instanceof z.ZodArray && isListField(key)) {
-        const items = Array.isArray(value) ? value : [];
+        const items = Array.isArray(value) ? matchLabels(enumOptions(field.element), value.filter((item) => typeof item === "string")) : [];
         const valid = unique(items.filter((item) => field.element.safeParse(item).success)).slice(0, LIST_LIMITS[key]);
         return { valid: true, value: valid };
     }

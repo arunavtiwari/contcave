@@ -1,3 +1,5 @@
+import { GST_PERCENT } from "@/constants/gst";
+
 export type HelpArticle = {
     id: string;
     title: string;
@@ -35,7 +37,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         id: "payment-gst",
         title: "Payment and GST",
         body:
-            "Payment is made online on ContCave at checkout. GST of 18% is added to the booking amount and shown before you pay, and a GST invoice is issued for the booking. Paying a studio directly, outside ContCave, is not covered by ContCave's cancellation and refund terms.",
+            `Payment is made online on ContCave at checkout. GST of ${GST_PERCENT}% is added to the booking amount and shown before you pay, and a GST invoice is issued for the booking. Paying a studio directly, outside ContCave, is not covered by ContCave's cancellation and refund terms.`,
         path: null,
         keywords: ["pay", "payment", "gst", "tax", "invoice", "bill", "upi", "card", "advance", "deposit", "cash"],
     },

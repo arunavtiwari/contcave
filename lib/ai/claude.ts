@@ -44,7 +44,7 @@ const lenientFormat = (schema: z.ZodType): AutoParseableOutputFormat<unknown> =>
     jsonSchemaOutputFormat(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as ObjectJsonSchema);
 
 async function requestJson<Parsed>(request: JsonRequest<z.ZodType>, format: AutoParseableOutputFormat<Parsed>): Promise<Parsed> {
-    const response = await claudeClient().messages.parse(
+    const response = await claudeClient().messages.create(
         {
             model: CLAUDE_MODEL,
             max_tokens: request.maxTokens,
@@ -56,8 +56,9 @@ async function requestJson<Parsed>(request: JsonRequest<z.ZodType>, format: Auto
     );
     await recordAiUsage({ feature: request.feature, model: CLAUDE_MODEL, usage: tokenUsageOf(response.usage), conversationId: request.conversationId });
     if (response.stop_reason === "refusal") throw new AiUnavailableError(`Claude ${request.label}: request declined`);
-    if (response.parsed_output == null) throw new Error(`Claude ${request.label}: no structured output (stop: ${response.stop_reason})`);
-    return response.parsed_output as Parsed;
+    const text = response.content.find((block) => block.type === "text")?.text;
+    if (response.stop_reason !== "end_turn" || !text) throw new Error(`Claude ${request.label}: no complete output (stop: ${response.stop_reason})`);
+    return format.parse(text);
 }
 
 export const generateClaudeObject = <Schema extends z.ZodType>(request: JsonRequest<Schema>): Promise<z.output<Schema>> =>
