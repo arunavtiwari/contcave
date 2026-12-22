@@ -3,11 +3,9 @@ import "server-only";
 import { gstStateLabel } from "@/constants/gstStateCodes";
 import { creditNoteReasonText, manualCreditNoteAmounts,type ManualCreditNoteInput } from "@/lib/admin/manualCreditNoteForm";
 import { UserFacingError } from "@/lib/errors";
-import { getAnnualReturnFiledAt } from "@/lib/invoice/annualReturn";
-import { isFinancialCreditNote } from "@/lib/invoice/creditNote";
+import { isPastCreditNoteLimit } from "@/lib/invoice/creditNoteSeller";
 import { customerBilling } from "@/lib/invoice/customerSnapshot";
 import { CUSTOMER_INVOICE_TYPES, invoiceCoveredTransactionIds } from "@/lib/invoice/documentTypes";
-import { getFinancialYear } from "@/lib/invoice/financialYear";
 import { isV2 } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
 import { isIntraState, taxHeadFor } from "@/lib/invoice/taxHead";
@@ -54,11 +52,8 @@ async function creditedTotal(invoiceId: string) {
 
 /** The same deadline test `issueCreditNote` applies: after it, the credit note carries no GST. */
 async function isFinancialNow(invoice: LoadedInvoice) {
-    const invoiceDate = invoice.issuedAt ?? invoice.createdAt;
-    const annualReturn = invoice.reservation.sellerType === "STUDIO"
-        ? await getAnnualReturnFiledAt(invoice.sellerGstin ?? invoice.reservation.sellerGstin ?? "", getFinancialYear(invoiceDate))
-        : null;
-    return isFinancialCreditNote(invoiceDate, new Date(), annualReturn);
+    const { sellerType, sellerGstin } = invoice.reservation;
+    return await isPastCreditNoteLimit(invoice, { type: sellerType ?? "ARKANET", gstin: invoice.sellerGstin ?? sellerGstin ?? "" }, new Date());
 }
 
 /** The invoice's payments with what each has left: paid, less refunds and earlier manual credits without a refund. */

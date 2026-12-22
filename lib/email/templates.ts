@@ -643,6 +643,36 @@ export async function sendReservationRefundCustomer(input: {
     });
 }
 
+/** An extension or charge was paid after it was cancelled or expired. Its refund voucher follows in its own email. */
+export async function sendUnappliedPaymentRefundCustomer(input: {
+    toEmail: string;
+    toName?: string | null;
+    label: string;
+    studioName: string;
+    startDate: string;
+    startTime: string;
+    endTime: string;
+    amount: number;
+}) {
+    await sendEmail({
+        toEmail: input.toEmail,
+        toName: input.toName || "",
+        subject: `Your ContCave payment is being refunded: ${input.studioName}`,
+        html: buildReservationEmailHtml({
+            greetingName: input.toName || "there",
+            intro: `The ${input.label} at ${input.studioName} was already closed when your payment of ${formatInr(input.amount)} arrived, so we are refunding it in full to your original payment method.`,
+            studioName: input.studioName,
+            startDate: input.startDate,
+            startTime: input.startTime,
+            endTime: input.endTime,
+            totalPrice: input.amount,
+            amountLabel: "Refund",
+            detailsHeading: "Booking details",
+            nextSteps: ["Your booking itself has not changed.", "Refunds usually reach you within 5 to 7 business days, depending on your bank."],
+        }),
+    });
+}
+
 /** The voucher exists only once the bank confirms the refund. */
 function refundDocumentNote(attachments?: AttachmentInput[]) {
     return attachments?.length ? "the refund voucher is attached for your records" : "the refund document follows in a separate email";

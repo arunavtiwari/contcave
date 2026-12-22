@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import CreditNoteLimitAlert from "@/components/admin/bookings/CreditNoteLimitAlert";
 import ManualRefundFields, { EMPTY_MANUAL_REFUND, manualRefundInput, manualRefundInvalid } from "@/components/admin/bookings/ManualRefundFields";
 import Modal from "@/components/modals/Modal";
 import { DetailItem } from "@/components/ui/DetailList";
@@ -30,6 +31,7 @@ function policyLine(quote: CancellationQuote) {
   if (quote.pendingApproval) return "The studio hasn't approved this request yet, so the full amount is refunded.";
   if (quote.kind === "STUDIO") return "The customer gets a full refund and the studio isn't paid for this booking.";
   if (quote.kind === "MISREPRESENTATION") return "The customer gets a full refund, the studio isn't paid, and any rebooking cost below is recovered from the studio's next payouts.";
+  if (quote.freeWindow) return "Cancelled within 24 hours of booking and at least 48 hours before the start, so the full amount is refunded.";
   if (quote.refundPercent === 100) return "Cancelled 72 hours or more before the start, so the full amount is refunded.";
   if (quote.refundPercent > 0) return "Cancelled 24 to 72 hours before the start, so half is refunded.";
   return "Cancelled less than 24 hours before the start, so nothing is refunded.";
@@ -113,6 +115,7 @@ export default function CancelBookingModal({ onClose, onCancelled, loadQuote, co
               <DetailItem label="Paid" value={formatINR(quote.paid)} />
               <DetailItem label="Refund" value={<span className="font-semibold">{formatINR(quote.refund)}</span>} />
             </div>
+            {quote.creditNotePastLimit && <CreditNoteLimitAlert />}
             {isMisrepresentation && (
               <>
                 <Input

@@ -4,6 +4,7 @@ import type { Invoice, PaymentRefund, PaymentVoucher, Prisma } from "@prisma/cli
 
 import { type CashfreeRefundState, cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
 import { UserFacingError } from "@/lib/errors";
+import { isV2DamagePayment } from "@/lib/invoice/damageReceipt";
 import { InvoiceService } from "@/lib/invoice/service";
 import { roundMoney as round2 } from "@/lib/money";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -33,14 +34,16 @@ const MANUAL_REFUND_NEEDED_MESSAGE = "This booking was paid offline. Record how 
 
 const refundablePaymentSelect = { id: true, createdAt: true, amount: true, refundedAmount: true, cfOrderId: true, purpose: true, metadata: true } as const;
 
-async function bookingPayments(reservationId: string) {
+/** Payments named one by one are checked on their own: they can be damage charges, and payouts of the booking's other payments don't hold them up. */
+async function bookingPayments(reservationId: string, transactionIds?: string[]) {
+  const named = transactionIds ? { id: { in: transactionIds } } : {};
   const [payments, paidOut] = await Promise.all([
-    prisma.transaction.findMany({ where: { reservationId, status: "SUCCESS" }, select: refundablePaymentSelect }),
-    prisma.transaction.findFirst({ where: { reservationId, OR: [{ payoutSplitAt: { not: null } }, { payoutClaimedAt: { not: null } }] }, select: { id: true } }),
+    prisma.transaction.findMany({ where: { reservationId, status: "SUCCESS", ...named }, select: refundablePaymentSelect }),
+    prisma.transaction.findFirst({ where: { reservationId, ...named, OR: [{ payoutSplitAt: { not: null } }, { payoutClaimedAt: { not: null } }] }, select: { id: true } }),
   ]);
   if (paidOut) throw new UserFacingError(PAYOUT_SENT_MESSAGE, 409);
   return payments
-    .filter((payment) => !isDamageCharge(payment))
+    .filter((payment) => transactionIds || !isDamageCharge(payment))
     .map((payment) => ({ ...payment, refundable: round2(payment.amount - (payment.refundedAmount ?? 0)) }));
 }
 
@@ -241,8 +244,14 @@ async function creditRefunds(invoiceId: string, batch: CreditNoteBatch<PaymentRe
     });
 }
 
-/** Legacy invoices are never credited; the legacy flows send their own refund notices. */
-const isLegacyInvoiced = (refund: PaymentRefund, invoice: unknown, v2Bookings: Set<string>) => Boolean(invoice) && !v2Bookings.has(refund.reservationId);
+/** Payments of V2 damage charges: no GST was charged on them, so returning one needs no refund voucher. */
+async function v2DamagePayments(transactionIds: string[]) {
+  const payments = await prisma.transaction.findMany({
+    where: { id: { in: transactionIds }, purpose: "ADDITIONAL_CHARGE" },
+    select: { id: true, purpose: true, metadata: true, reservation: { select: { invoiceFlow: true } } },
+  });
+  return new Set(payments.filter((payment) => isV2DamagePayment(payment.reservation, payment)).map((payment) => payment.id));
+}
 
 /**
  * Documents succeeded refunds once each (plan section 3): a refund voucher naming the receipt it reverses before the
@@ -254,16 +263,13 @@ const isLegacyInvoiced = (refund: PaymentRefund, invoice: unknown, v2Bookings: S
 async function documentRefunds(refunds: PaymentRefund[], result: RefundResult) {
   if (refunds.length === 0) return;
   const creditedByInvoice = new Map<string, PaymentRefund[]>();
-  const v2Bookings = new Set((await prisma.reservation.findMany({
-    where: { id: { in: [...new Set(refunds.map((refund) => refund.reservationId))] }, invoiceFlow: "V2" },
-    select: { id: true },
-  })).map((reservation) => reservation.id));
+  const damagePayments = await v2DamagePayments(refunds.map((refund) => refund.transactionId));
   for (const refund of refunds) {
-    const invoice = await InvoiceService.findCustomerInvoiceCovering(refund.transactionId);
-    if (isLegacyInvoiced(refund, invoice, v2Bookings)) {
+    if (damagePayments.has(refund.transactionId)) {
       await markDocumented([refund.id]);
       continue;
     }
+    const invoice = await InvoiceService.findCustomerInvoiceCovering(refund.transactionId);
     if (invoice) {
       creditedByInvoice.set(invoice.id, [...(creditedByInvoice.get(invoice.id) ?? []), refund]);
       continue;
@@ -342,8 +348,7 @@ export class RefundService {
     }
 
     const alreadyRefunded = new Set(made.map((refund) => refund.transactionId));
-    const payments = (await bookingPayments(params.reservationId)).filter((payment) =>
-      !alreadyRefunded.has(payment.id) && (!params.transactionIds || params.transactionIds.includes(payment.id)));
+    const payments = (await bookingPayments(params.reservationId, params.transactionIds)).filter((payment) => !alreadyRefunded.has(payment.id));
     const available = payments.filter((payment) => payment.refundable > 0);
     const refundable = round2(available.reduce((sum, payment) => sum + payment.refundable, 0));
     const amount = shortfall ?? refundable;

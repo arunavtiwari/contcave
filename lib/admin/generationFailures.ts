@@ -51,11 +51,15 @@ const endedWithoutInvoice = async (before: Date, refundsSince: Date) => ({
     invoices: { none: { documentType: { in: CUSTOMER_INVOICE_TYPES } } },
 }) satisfies Prisma.ReservationWhereInput;
 
-/** A paid V2 payment with no receipt voucher (or damage receipt for a damage charge). */
+/** A paid V2 payment with no receipt voucher (or damage receipt for a damage charge). A damage payment that came after its charge was closed was refunded and needs none. */
 const paidWithoutVoucher = (before: Date) => ({
     status: { in: ["SUCCESS", "REFUNDED"] },
     createdAt: { lt: before },
     reservation: { is: v2 },
+    OR: [
+        { purpose: { not: "ADDITIONAL_CHARGE" } },
+        { additionalCharge: { is: { OR: [{ type: "SERVICE" }, { status: { not: "PAYMENT_REVIEW_REQUIRED" } }] } } },
+    ],
     paymentVouchers: { none: { voucherType: { in: ["RECEIPT_VOUCHER", "DAMAGE_RECEIPT"] } } },
 }) satisfies Prisma.TransactionWhereInput;
 

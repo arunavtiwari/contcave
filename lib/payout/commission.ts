@@ -1,4 +1,4 @@
-import type { ReservationStatus } from "@prisma/client";
+import type { InvoiceFlow, ReservationStatus } from "@prisma/client";
 
 import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import { roundMoney as round2 } from "@/lib/money";
@@ -19,6 +19,10 @@ export const isFeeStatus = (status: string) => FEE_STATUSES.includes(status);
 
 /** The commission a booking's payouts pay in this status. */
 export const commissionForStatus = (status: ReservationStatus) => (isFeeStatus(status) ? CANCELLATION_COMMISSION : STANDARD_COMMISSION);
+
+/** As `commissionForStatus`, but no-shows on legacy bookings keep the 12% they have always paid. */
+export const commissionForBooking = (booking: { status: ReservationStatus; invoiceFlow?: InvoiceFlow | null }) =>
+  (booking.status === "NO_SHOW" && booking.invoiceFlow !== "V2" ? STANDARD_COMMISSION : commissionForStatus(booking.status));
 
 /** The owner's share of a payment at its recorded payout percent (88% when none is recorded), to the paisa. */
 export const ownerShareOf = (txn: { amount: number; payoutPercentToOwner?: number | null }) => round2(txn.amount * ((txn.payoutPercentToOwner ?? 88) / 100));

@@ -37,7 +37,6 @@ const clientTransactionSelect = {
           locationValue: true,
           category: true,
           venueTypes: true,
-          instantBooking: true,
         },
       },
     },

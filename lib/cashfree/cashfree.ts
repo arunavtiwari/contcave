@@ -400,11 +400,26 @@ export async function cfFetchOrder(orderId: string) {
     }
 }
 
+/** Closes an unpaid order so it can't be paid any more. False when Cashfree couldn't close it, for example because a payment is already going through. */
+export async function cfTerminateOrder(orderId: string): Promise<boolean> {
+    try {
+        await axios.patch(`${cfBaseURL()}/orders/${encodeURIComponent(orderId.trim())}`, { order_status: "TERMINATED" }, {
+            headers: cfPgHeaders(),
+            httpsAgent: getFixieProxyAgent(),
+            timeout: 10000,
+        });
+        return true;
+    } catch (error: unknown) {
+        console.warn("[Cashfree TerminateOrder] Order still open", { orderId, error: error instanceof Error ? error.message : String(error) });
+        return false;
+    }
+}
+
 export function cfMapStatus(s?: string) {
     const v = String(s || "").toUpperCase();
     if (v === "PAID" || v === "SUCCESS" || v === "CAPTURED") return "SUCCESS";
     if (v === "FAILED") return "FAILED";
-    if (v === "CANCELLED" || v === "USER_DROPPED") return "CANCELLED";
+    if (v === "CANCELLED" || v === "USER_DROPPED" || v === "TERMINATED") return "CANCELLED";
     if (v === "EXPIRED") return "EXPIRED";
     return "PENDING";
 }

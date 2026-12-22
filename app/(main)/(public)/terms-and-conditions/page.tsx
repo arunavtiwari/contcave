@@ -29,7 +29,7 @@ const TermsAndConditions = () => {
   eyebrow="Legal"
   title="Terms & conditions"
   summary="The rules for booking and listing studios on ContCave."
-  dates={["Effective 1 April 2026", "Last updated 21 April 2026"]}
+  dates={["Effective 1 April 2026", "Last updated 22 December 2026"]}
 >
 
                         {/* Preamble */}
@@ -74,7 +74,7 @@ const TermsAndConditions = () => {
                         {/* 4. Bookings */}
                         <LegalSection number={4} title="Bookings" />
                         <div className="space-y-2">
-                            <LegalClause id="4.1">All bookings are made through the Platform and are subject to availability and confirmation by the Host (for approval-required listings) or automatic confirmation (for instant booking listings).</LegalClause>
+                            <LegalClause id="4.1">All bookings are made through the Platform and are subject to availability and confirmation by the Host (for approval-required listings) or automatic confirmation (for instant booking listings). Bookings that start within 24 hours always need the Host&apos;s approval. If the Host declines or does not respond in time, the Client receives a full refund.</LegalClause>
                             <LegalClause id="4.2">By making a booking, the Client agrees to:</LegalClause>
                             <SubList items={[
                                 "Pay the full booking amount, including applicable GST, at the time of booking;",
@@ -117,6 +117,10 @@ const TermsAndConditions = () => {
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <tr>
+                                            <td className="px-4 py-3 border-b border-border/50">Within 24 hours of the booking being confirmed, and at least 48 hours before booking start time</td>
+                                            <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>
+                                        </tr>
                                         <tr>
                                             <td className="px-4 py-3 border-b border-border/50">More than 72 hours before booking start time</td>
                                             <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>

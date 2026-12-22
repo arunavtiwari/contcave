@@ -2,9 +2,9 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 
-import { PLATFORM_COMMISSION_PERCENT } from "@/constants/gst";
 import type { OwnerGstProfile } from "@/lib/payment-details";
 import type { PayoutBreakdown } from "@/lib/payout/breakdown";
+import { type CommissionRule, STANDARD_COMMISSION } from "@/lib/payout/commission";
 import { type GstOwner, gstOwnerFor } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 
@@ -19,11 +19,13 @@ export function payoutGstOwner(recorded: RecordedPayout | null, gstProfile: Owne
 
 const percentOf = (part: number, total: number) => Number(((part / total) * 100).toFixed(2));
 
-/** Legacy (pre-V2) bookings only: 88% of the base value, plus the GST when the studio owned it; nothing else is deducted. V2 bookings use `principalPayoutFields` or `gstStudioPayoutFields`. */
-export function legacyPayoutFields(gstOwner: GstOwner, amount: number) {
-    const baseAmount = amountBeforeGst(amount);
-    const studioShareOfBase = baseAmount - baseAmount * (PLATFORM_COMMISSION_PERCENT / 100);
-    const payout = gstOwner === "STUDIO" ? studioShareOfBase + (amount - baseAmount) : studioShareOfBase;
+/** Legacy (pre-V2) bookings only: what the customer kept paying for less commission, plus its GST when the studio owned it; nothing else is deducted. V2 bookings use `principalPayoutFields` or `gstStudioPayoutFields`. */
+export function legacyPayoutFields(gstOwner: GstOwner, { amount, refundedAmount }: { amount: number; refundedAmount?: number | null }, commission: CommissionRule = STANDARD_COMMISSION) {
+    const kept = amount - (refundedAmount ?? 0);
+    const baseAmount = amountBeforeGst(kept);
+    const commissionAmount = (commission.on === "booked" ? amountBeforeGst(amount) : baseAmount) * commission.pct;
+    const studioShareOfBase = Math.max(0, baseAmount - commissionAmount);
+    const payout = gstOwner === "STUDIO" ? studioShareOfBase + (kept - baseAmount) : studioShareOfBase;
     return {
         payoutAmountToOwner: Number(payout.toFixed(2)),
         payoutPercentToOwner: percentOf(payout, amount),

@@ -261,7 +261,7 @@ const OtherListingDetails: React.FC<Props> = ({ onChange, data, optional = false
             <div className="border border-border rounded-xl p-4 bg-neutral-50/50">
                 <Switch
                     label="Instant booking"
-                    description="Allow customers to book without waiting for approval"
+                    description="Customers book without waiting for approval. You still approve bookings that start within 24 hours"
                     variant="horizontal"
                     checked={details.instantBooking}
                     onChange={(checked) => handleInputChange("instantBooking", !!checked)}

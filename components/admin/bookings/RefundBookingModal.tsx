@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { adminRefundBookingAction, getAdminRefundQuoteAction } from "@/app/actions/adminBookingActions";
+import CreditNoteLimitAlert from "@/components/admin/bookings/CreditNoteLimitAlert";
 import ManualRefundFields, { EMPTY_MANUAL_REFUND, manualRefundInput, manualRefundInvalid } from "@/components/admin/bookings/ManualRefundFields";
 import Modal from "@/components/modals/Modal";
 import Input from "@/components/ui/Input";
@@ -17,7 +18,7 @@ type Props = { reservationId: string; onClose: () => void; onRefunded: () => voi
 
 /** A goodwill refund from a booking: a refund voucher before the booking is invoiced, a credit note after. */
 export default function RefundBookingModal({ reservationId, onClose, onRefunded }: Props) {
-  const [quote, setQuote] = useState<{ refundable: number; manualRefund: boolean; blockedReason: string | null } | null>(null);
+  const [quote, setQuote] = useState<{ refundable: number; manualRefund: boolean; creditNotePastLimit: boolean; blockedReason: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -89,6 +90,7 @@ export default function RefundBookingModal({ reservationId, onClose, onRefunded 
             <p className="text-base text-foreground">
               The refund comes from the newest payment first. Payments already invoiced get a credit note, the rest a refund voucher.
             </p>
+            {quote.creditNotePastLimit && <CreditNoteLimitAlert />}
             <Input
               id="refund-amount"
               label="Refund amount, GST included"

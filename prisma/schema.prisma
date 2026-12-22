@@ -473,6 +473,8 @@ model Reservation {
   checkedInAt             DateTime?
   completedAt             DateTime?
   noShowAt                DateTime?
+  /// When the host approved the request; unset on instant bookings, which are confirmed when created.
+  approvedAt              DateTime?
   refundAmount            Float?
   refundRecordedAt        DateTime?
   refundNote              String?

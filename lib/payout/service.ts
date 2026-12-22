@@ -28,9 +28,9 @@ function payoutAmountOf(txn: { id: string; amount: number; payoutAmountToOwner: 
     return payout;
 }
 
-/** A V2 payment whose refunds left the studio nothing: there is nothing to send, and it is never retried. */
-const nothingToPay = (txn: { payoutAmountToOwner: number | null; reservation: Parameters<typeof isV2>[0] }) =>
-    txn.payoutAmountToOwner === 0 && isV2(txn.reservation);
+/** A payment whose refunds left the studio nothing: there is nothing to send, and it is never retried. */
+const nothingToPay = (txn: { payoutAmountToOwner: number | null; refundedAmount: number | null; reservation: Parameters<typeof isV2>[0] }) =>
+    txn.payoutAmountToOwner === 0 && (isV2(txn.reservation) || Boolean(txn.refundedAmount));
 
 function toErrorMessage(error: unknown) {
     return error instanceof Error ? error.message : String(error);

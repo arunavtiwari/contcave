@@ -20,7 +20,7 @@ const CancellationPolicy = () => {
       eyebrow="Cancellations"
       title="Cancellation policy"
       summary="When you can cancel, what you get back, and how refunds reach you."
-      dates={["Last updated 20 January 2026"]}
+      dates={["Last updated 22 December 2026"]}
     >
       <div className="space-y-3 rounded-2xl bg-muted/60 p-6">
         <p className="text-muted-foreground text-sm leading-relaxed">
@@ -31,6 +31,9 @@ const CancellationPolicy = () => {
       <LegalSection number={1} title="Cancellation timeframes" />
       <div className="space-y-2">
         <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
+          <li>
+            <strong className="text-foreground">Free cancellation (100%)</strong> — Cancellations made within 24 hours of your booking being confirmed, if it starts at least 48 hours later.
+          </li>
           <li>
             <strong className="text-foreground">Full refund (100%)</strong> — Cancellations made at least 72 hours before the scheduled booking.
           </li>

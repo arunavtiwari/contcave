@@ -10,7 +10,6 @@ export interface BookingCheckoutPayload {
   endTime: string;
   totalPrice: number;
   selectedAddons: SelectedAddon[];
-  instantBooking: boolean;
   billingDetailId?: string | null;
   pax: number;
   shootType?: string;

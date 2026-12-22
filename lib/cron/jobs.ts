@@ -9,6 +9,7 @@ import { sendBookingReminderForReservation, sendBookingReminders } from "@/lib/m
 import { runDueSplits } from "@/lib/maintenance/payoutSplits";
 import { autoCompleteEndedReservations, expireAdditionalCharges, expireExtensionRequests, sendExtensionNudges } from "@/lib/maintenance/postBooking";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { refundUnappliedPayments } from "@/lib/post-booking/unappliedPayment";
 import { RefundService } from "@/lib/refund/service";
 import { finishUnbookedRefunds } from "@/lib/refund/unbooked";
 import { CancellationService } from "@/lib/reservation/cancellation";
@@ -58,6 +59,7 @@ async function retryInvoiceWork() {
   return await runEveryStep([
     ["refunds", () => RefundService.documentPendingRefunds(100)],
     ["unbookedRefunds", () => finishUnbookedRefunds(50)],
+    ["unappliedRefunds", () => refundUnappliedPayments(50)],
     ["cancellations", () => CancellationService.finishCancellations(50)],
     ["issued", () => InvoiceService.issueMissingBookingEndInvoices(100)],
     ["retried", () => InvoiceService.retryPendingInvoiceEmails(100)],

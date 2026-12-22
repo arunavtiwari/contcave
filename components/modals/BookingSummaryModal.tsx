@@ -65,6 +65,8 @@ type BookingSummaryModalProps = {
   gstDetails: GSTDetails;
   setGstDetailsAction: (v: GSTDetails) => void;
   contcaveNote?: string | null;
+  /** Why the studio has to approve this booking; null when it is confirmed at once. */
+  approval?: "ALWAYS" | "SHORT_NOTICE" | null;
   /** Signed-in customer's account name, prefilled as the invoice name. */
   accountName?: string | null;
   /** The studio's owner is over ₹5 crore turnover: business (GSTIN) invoices are refused. */
@@ -83,6 +85,7 @@ export default function BookingSummaryModal({
   gstDetails,
   setGstDetailsAction,
   contcaveNote,
+  approval = null,
   maximumPax,
   isGuest = false,
   onLoginAction,
@@ -211,6 +214,17 @@ export default function BookingSummaryModal({
           <AlertTitle>Note from ContCave</AlertTitle>
           <AlertDescription>
             <p className="whitespace-pre-line">{contcaveNote}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+      {approval && (
+        <Alert variant="info" role="note" data-testid="booking-summary-approval">
+          <AlertTitle>The studio needs to approve this booking</AlertTitle>
+          <AlertDescription>
+            <p>
+              {approval === "SHORT_NOTICE" && "Bookings that start within 24 hours need the studio's approval. "}
+              You pay now, and get a full refund if the studio declines or doesn&apos;t reply in time.
+            </p>
           </AlertDescription>
         </Alert>
       )}

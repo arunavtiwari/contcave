@@ -25,8 +25,8 @@ import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
-import { getAnnualReturnFiledAt } from "./annualReturn";
 import { FINANCIAL_CREDIT_NOTE_NOTE, isFinancialCreditNote, RECIPIENT_REVERSAL_NOTE, recipientReversalProblem } from "./creditNote";
+import { creditNoteInvoiceInclude, creditNoteSeller, isPastCreditNoteLimit } from "./creditNoteSeller";
 import { customerBilling, customerParty, v2CustomerParty } from "./customerSnapshot";
 import { formatDocumentNumber } from "./documentNumber";
 import { CUSTOMER_INVOICE_TYPES, invoiceableTransactionWhere, invoiceCoveredTransactionIds, paymentLineLabel } from "./documentTypes";
@@ -81,16 +81,6 @@ const customerInvoiceTransactionInclude = {
 } satisfies Prisma.TransactionInclude;
 
 type CustomerInvoiceTransaction = Prisma.TransactionGetPayload<{ include: typeof customerInvoiceTransactionInclude }>;
-
-const creditNoteInvoiceInclude = {
-  user: true,
-  reservation: {
-    include: {
-      billingDetail: true,
-      listing: { include: { user: { select: { phone: true, email: true } } } },
-    },
-  },
-} satisfies Prisma.InvoiceInclude;
 
 type CustomerInvoiceBatch = { transactions: CustomerInvoiceTransaction[]; isFinal: boolean };
 
@@ -769,7 +759,7 @@ export class InvoiceService {
       ? "SUPPLEMENTARY_INVOICE"
       : studioHasGst ? "CUSTOMER_STUDIO_TAX_INVOICE" : "CUSTOMER_ARKANET_TAX_INVOICE";
     const issuedAt = existing?.issuedAt ?? new Date();
-    const cancellationCharge = Boolean(v2Seller && isFinal && reservation.cancelledAt && reservation.cancelledAt <= issuedAt);
+    const cancellationCharge = Boolean(isFinal && reservation.cancelledAt && reservation.cancelledAt <= issuedAt);
     const financialYear = getFinancialYear(issuedAt);
     const totalAmount = roundMoney(
       transactions.length === 1 ? invoicedAmount(first) || reservation.totalPrice : transactions.reduce((sum, txn) => sum + invoicedAmount(txn), 0)
@@ -927,13 +917,13 @@ export class InvoiceService {
   }
 
   /**
-   * Plan section 3: money returned after a V2 invoice is a credit note against that invoice, in the same seller's name,
+   * Plan section 3: money returned after an invoice is a credit note against that invoice, in the same seller's name,
    * place of supply and tax split; all credit notes together never exceed the invoice. One credit note per invoice per refund.
    */
   static async issueCreditNote(params: { invoiceId: string; transactionId: string; amount: number; reason: string; refundKey: string; emailSkipped?: boolean }): Promise<Invoice> {
     const invoice = await prisma.invoice.findUnique({ where: { id: assertObjectId(params.invoiceId, "invoiceId") }, include: creditNoteInvoiceInclude });
-    if (!invoice?.reservation || !CUSTOMER_INVOICE_TYPES.includes(invoice.documentType) || !isV2(invoice.reservation)) {
-      throw new Error("Credit notes are issued only against invoices of V2 bookings");
+    if (!invoice?.reservation || !CUSTOMER_INVOICE_TYPES.includes(invoice.documentType)) {
+      throw new Error("Credit notes are issued only against a booking's customer invoices");
     }
     const idempotencyKey = `credit-note:${invoice.id}:${params.refundKey}`;
     const existing = await prisma.invoice.findFirst({ where: { idempotencyKey } });
@@ -949,13 +939,11 @@ export class InvoiceService {
     }
 
     const { reservation } = invoice;
-    const seller = await resolveDocumentSeller(reservation, reservation.listing.user, reservation.listing.locationValue);
+    const seller = await creditNoteSeller(invoice);
     const placeOfSupplyStateCode = invoice.placeOfSupplyStateCode ?? assertPropertyStateCode(reservation.listing.propertyStateCode);
     const gst = gstDocumentContext(seller, placeOfSupplyStateCode);
     const issuedAt = new Date();
-    const invoiceDate = invoice.issuedAt ?? invoice.createdAt;
-    const annualReturnFiledAt = seller.type === "STUDIO" ? await getAnnualReturnFiledAt(seller.gstin, getFinancialYear(invoiceDate)) : null;
-    const financial = isFinancialCreditNote(invoiceDate, issuedAt, annualReturnFiledAt);
+    const financial = await isPastCreditNoteLimit(invoice, seller, issuedAt);
     const tax = financial ? zeroTaxBreakup(amount) : inclusiveTaxFor(amount, gst.taxHead);
     const financialYear = getFinancialYear(issuedAt);
     const lineItems = [applyTaxToLineItem({
@@ -1020,7 +1008,7 @@ export class InvoiceService {
     const linked = creditNote.linkedInvoiceId ? await prisma.invoice.findUnique({ where: { id: creditNote.linkedInvoiceId } }) : null;
     const { reservation } = creditNote;
     if (!reservation || !linked || !creditNote.placeOfSupplyStateCode) throw new Error("Credit note is missing its booking or invoice");
-    const seller = await resolveDocumentSeller(reservation, reservation.listing.user, reservation.listing.locationValue);
+    const seller = await creditNoteSeller(creditNote);
     const gst = gstDocumentContext(seller, creditNote.placeOfSupplyStateCode);
     const tax = (creditNote.totals as { taxBreakup?: InvoiceTaxBreakup } | null)?.taxBreakup ?? zeroTaxBreakup(creditNote.totalAmount);
     const pdfData: InvoicePDFData = {
@@ -1242,9 +1230,12 @@ export class InvoiceService {
         }
         : null;
     };
+    /** A cancellation ContCave staff made on a legacy booking pays 20% commission: what was kept, less the studio's payout. */
+    const keptCancellationFee = (txn: (typeof relevantTxns)[number]) => Boolean(txn.reservation?.cancellationTask && txn.payoutAmountToOwner != null);
     const commissionFor = (txn: (typeof relevantTxns)[number]) => {
       const stored = storedBreakdown(txn);
       if (stored) return roundMoney(stored.commission);
+      if (keptCancellationFee(txn)) return roundMoney(txn.amount - (txn.refundedAmount ?? 0) - (txn.payoutAmountToOwner ?? 0));
       const base = roundMoney(txn.baseAmountBeforeGst || amountBeforeGst(txn.amount));
       return roundMoney(base * (PLATFORM_COMMISSION_PERCENT / 100));
     };
@@ -1311,7 +1302,7 @@ export class InvoiceService {
       notes: documentType === "OWNER_MONTHLY_COMMISSION_INVOICE"
         ? [
           "Consolidated invoice for platform commission on bookings facilitated during the billing period.",
-          `Commission is ${PLATFORM_COMMISSION_PERCENT}% of base booking value. GST applies on the commission amount.`,
+          `Commission is ${PLATFORM_COMMISSION_PERCENT}% of base booking value${relevantTxns.some(keptCancellationFee) ? `, or ${CANCELLATION_COMMISSION.pct * 100}% for cancelled bookings` : ""}. GST applies on the commission amount.`,
           "This month-end invoice formalises the platform commission for the billing period.",
           "Computer-generated invoice. Subject to Delhi jurisdiction.",
         ]
@@ -1772,10 +1763,11 @@ export class InvoiceService {
         ...(reservationId ? { id: reservationId } : {}),
         OR: [
           // A booking's invoice waits for its refunds, which can take longer than the window.
-          { invoiceFlow: "V2", status: { in: ["COMPLETED", "NO_SHOW", "CANCELLED", "PARTIALLY_REFUNDED"] }, id: { in: refunded.map((refund) => refund.reservationId) } },
+          { status: { in: ["COMPLETED", "NO_SHOW", "CANCELLED", "PARTIALLY_REFUNDED"] }, id: { in: refunded.map((refund) => refund.reservationId) } },
           { status: "COMPLETED", completedAt: { gte: since } },
           { status: "NO_SHOW", noShowAt: { gte: since } },
-          { invoiceFlow: "V2", status: { in: ["CANCELLED", "PARTIALLY_REFUNDED"] }, cancelledAt: { gte: since } },
+          // Legacy bookings were cancelled outside the app before staff could do it here; those are not invoiced now.
+          { status: { in: ["CANCELLED", "PARTIALLY_REFUNDED"] }, cancelledAt: { gte: since }, OR: [{ invoiceFlow: "V2" }, { cancellationNotifiedAt: { not: null } }] },
         ],
         Transaction: { some: invoiceableTransactionWhere },
       },

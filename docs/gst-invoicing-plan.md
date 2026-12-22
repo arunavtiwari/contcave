@@ -56,6 +56,7 @@ Today the code issues a tax invoice **and** a receipt voucher at payment. That s
 
 | Case | Customer refund | Studio gets | ContCave keeps | Documents |
 |---|---|---|---|---|
+| Customer cancels within 24 hrs of confirmation, 48+ hrs before the start | 100% | 0 | 0 | Refund voucher(s); no invoice |
 | Customer cancels 72+ hrs before | 100% | 0 | 0 | Refund voucher(s); no invoice |
 | Customer cancels 24–72 hrs before | 50% | 30% of booking value | 20% | Refund voucher for the 50% + tax invoice for the 50% kept, issued at cancellation |
 | Customer cancels under 24 hrs / no-show | 0 | 80% | 20% | Tax invoice for the full amount, issued at cancellation or when marked no-show |

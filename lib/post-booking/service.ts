@@ -12,20 +12,19 @@ import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendDamageClaimRejectedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
 import { hasInvoiceRecipient, withInvoiceRecipient } from "@/lib/invoice/customerSnapshot";
-import { isV2DamagePayment } from "@/lib/invoice/damageReceipt";
 import { isV2 } from "@/lib/invoice/flow";
-import { InvoiceService } from "@/lib/invoice/service";
 import { autoCompleteDueAt } from "@/lib/maintenance/autoCompleteDue";
 import { decryptOwnerGstProfile } from "@/lib/payment-details";
-import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { type PayoutReservation, type PayoutTransaction, transactionPayoutFields } from "@/lib/payout/transactionPayout";
 import { gstOwnerFor } from "@/lib/payout/utils";
 import { chargeLinkOpenedAt, damageClaimDecisionStatus, isDamageProofRef, needsDamageApproval } from "@/lib/post-booking/damageClaim";
+import { sendPaymentDocument } from "@/lib/post-booking/paymentDocuments";
+import { closePaymentOrders, returnUnappliedPayment } from "@/lib/post-booking/unappliedPayment";
 import { extraHourRate } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { reservationSlotRows } from "@/lib/reservation/slots";
-import { canCreatePostBookingCharge, extensionClosedReason, isInvoiceEligible } from "@/lib/reservation/status";
+import { canCreatePostBookingCharge, extensionClosedReason } from "@/lib/reservation/status";
 import { formatReservationDate, parseReservationEndTimeForDate } from "@/lib/reservation/time";
 import { asEndOfDayMinutes } from "@/lib/scheduling";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -147,36 +146,6 @@ function isUniqueConstraintError(error: unknown) {
     "code" in error &&
     (error as { code?: string }).code === "P2002"
   );
-}
-
-async function paymentDocumentTarget(txnId: string) {
-  const txn = await prisma.transaction.findUnique({
-    where: { id: txnId },
-    select: { purpose: true, metadata: true, reservation: { select: { status: true, cancelledAt: true, invoiceFlow: true } } },
-  });
-  if (!txn?.reservation) throw new Error("Payment has no reservation");
-  return { reservation: txn.reservation, isV2Damage: isV2DamagePayment(txn.reservation, txn) };
-}
-
-/** A receipt for money received; a V2 damage charge gets its damage receipt (no GST) instead of a receipt voucher. */
-async function sendReceiptDocument(txnId: string, isV2Damage: boolean) {
-  if (isV2Damage) await PaymentVoucherService.sendDamageReceiptForTransaction(txnId);
-  else await PaymentVoucherService.sendReceiptForTransaction(txnId);
-}
-
-async function sendPaymentDocument(txnId: string) {
-  const { reservation, isV2Damage } = await paymentDocumentTarget(txnId);
-  if (!isV2Damage && isInvoiceEligible(reservation)) {
-    await InvoiceService.sendCustomerInvoice(txnId);
-    return;
-  }
-  await sendReceiptDocument(txnId, isV2Damage);
-}
-
-async function sendReviewReceipt(txnId: string) {
-  await paymentDocumentTarget(txnId).then(({ isV2Damage }) => sendReceiptDocument(txnId, isV2Damage)).catch((error) => {
-    console.error("[PostBookingService] Receipt for payment under review failed:", error);
-  });
 }
 
 export class PostBookingService {
@@ -666,6 +635,7 @@ export class PostBookingService {
       return true;
     });
     if (!cancelled) throw new UserFacingError("The extension status changed while it was being cancelled. Please refresh and try again.", 409);
+    await closePaymentOrders({ extensionRequestId: extensionId });
   }
 
   static async cancelAdditionalCharge(chargeId: string, ownerId: string, allowAdmin = false) {
@@ -690,6 +660,7 @@ export class PostBookingService {
       return true;
     });
     if (!cancelled) throw new UserFacingError("The charge status changed while it was being cancelled. Please refresh and try again.", 409);
+    await closePaymentOrders({ additionalChargeId: chargeId });
   }
 
   static async updateAdditionalCharge(params: {
@@ -757,62 +728,7 @@ export class PostBookingService {
       return true;
     });
     if (!rejected) throw new UserFacingError("The charge status changed while it was being rejected. Please refresh and try again.", 409);
-  }
-
-  private static async markExtensionPaymentReview(params: {
-    extensionId: string;
-    reservationId: string;
-    txnId: string;
-    cfPaymentId?: string;
-    reason: string;
-  }) {
-    const markedForReview = await prisma.$transaction(async (tx) => {
-      const extensionUpdate = await tx.extensionRequest.updateMany({
-        where: { id: params.extensionId, status: { not: "PAID" } },
-        data: {
-          status: "PAYMENT_REVIEW_REQUIRED",
-          cfPaymentId: params.cfPaymentId,
-          paidAt: new Date(),
-          failureReason: params.reason,
-        },
-      });
-      if (extensionUpdate.count !== 1) return false;
-      await tx.transaction.update({
-        where: { id: params.txnId },
-        data: { status: "SUCCESS", cfPaymentId: params.cfPaymentId, payoutDueAt: null },
-      });
-      await writeSystemMessage(params.reservationId, "Extension payment needs admin review before it can be applied.", tx);
-      return true;
-    });
-    if (markedForReview) await sendReviewReceipt(params.txnId);
-  }
-
-  private static async markChargePaymentReview(params: {
-    chargeId: string;
-    reservationId: string;
-    txnId: string;
-    cfPaymentId?: string;
-    reason: string;
-  }) {
-    const markedForReview = await prisma.$transaction(async (tx) => {
-      const chargeUpdate = await tx.additionalCharge.updateMany({
-        where: { id: params.chargeId, status: { not: "PAID" } },
-        data: {
-          status: "PAYMENT_REVIEW_REQUIRED",
-          cfPaymentId: params.cfPaymentId,
-          paidAt: new Date(),
-          failureReason: params.reason,
-        },
-      });
-      if (chargeUpdate.count !== 1) return false;
-      await tx.transaction.update({
-        where: { id: params.txnId },
-        data: { status: "SUCCESS", cfPaymentId: params.cfPaymentId, payoutDueAt: null },
-      });
-      await writeSystemMessage(params.reservationId, `Charge payment needs admin review: ${params.reason}`, tx);
-      return true;
-    });
-    if (markedForReview) await sendReviewReceipt(params.txnId);
+    await closePaymentOrders({ additionalChargeId: chargeId });
   }
 
   static async markExtensionPaymentFailed(txnId: string, reason = "Payment failed", cfPaymentId?: string) {
@@ -837,7 +753,7 @@ export class PostBookingService {
         await writeSystemMessage(reservationId, "The extension payment did not complete.", tx);
       }
     });
-
+    await closePaymentOrders({ extensionRequestId });
   }
 
   static async markAdditionalChargePaymentFailed(txnId: string, reason = "Payment failed", cfPaymentId?: string) {
@@ -862,6 +778,7 @@ export class PostBookingService {
         await writeSystemMessage(reservationId, "The additional payment did not complete.", tx);
       }
     });
+    await closePaymentOrders({ additionalChargeId });
   }
 
   static async applyExtensionPayment(txnId: string, cfPaymentId?: string) {
@@ -893,8 +810,8 @@ export class PostBookingService {
       return;
     }
     if (extension.status !== "PENDING_PAYMENT") {
-      await this.markExtensionPaymentReview({
-        extensionId: extension.id,
+      await returnUnappliedPayment({
+        request: { extensionId: extension.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,
@@ -913,8 +830,8 @@ export class PostBookingService {
     });
 
     if (slotProblem || reservation.status !== "CHECKED_IN") {
-      await this.markExtensionPaymentReview({
-        extensionId: extension.id,
+      await returnUnappliedPayment({
+        request: { extensionId: extension.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,
@@ -980,8 +897,8 @@ export class PostBookingService {
       if (!isUniqueConstraintError(error) && !message.includes("session end time changed")) throw error;
       const latest = await prisma.extensionRequest.findUnique({ where: { id: extension.id }, select: { status: true } });
       if (latest?.status === "PAID") return;
-      await this.markExtensionPaymentReview({
-        extensionId: extension.id,
+      await returnUnappliedPayment({
+        request: { extensionId: extension.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,
@@ -1031,8 +948,8 @@ export class PostBookingService {
       return;
     }
     if (charge.status !== "PENDING_PAYMENT") {
-      await this.markChargePaymentReview({
-        chargeId: charge.id,
+      await returnUnappliedPayment({
+        request: { chargeId: charge.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,
@@ -1042,8 +959,8 @@ export class PostBookingService {
     }
 
     if (chargeLinkOpenedAt(charge).getTime() + ADDITIONAL_CHARGE_EXPIRY_MS <= Date.now()) {
-      await this.markChargePaymentReview({
-        chargeId: charge.id,
+      await returnUnappliedPayment({
+        request: { chargeId: charge.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,
@@ -1053,8 +970,8 @@ export class PostBookingService {
     }
 
     if (reservation.status !== "CHECKED_IN" && reservation.status !== "COMPLETED") {
-      await this.markChargePaymentReview({
-        chargeId: charge.id,
+      await returnUnappliedPayment({
+        request: { chargeId: charge.id },
         reservationId: reservation.id,
         txnId: txn.id,
         cfPaymentId,

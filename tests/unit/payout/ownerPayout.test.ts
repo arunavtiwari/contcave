@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { computePayoutBreakdown } from "@/lib/payout/breakdown";
+import { CANCELLATION_COMMISSION } from "@/lib/payout/commission";
 import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner } from "@/lib/payout/ownerPayout";
 
 const registered = { companyName: "Studio LLP", gstin: "07ABCDE1234F1Z2", companyAddress: null };
@@ -23,8 +24,18 @@ describe("payoutGstOwner", () => {
 
 describe("legacyPayoutFields", () => {
     it("pays the GST to the studio only when the studio owns it", () => {
-        expect(legacyPayoutFields("STUDIO", 1180)).toMatchObject({ gstOwnedBy: "STUDIO", baseAmountBeforeGst: 1000, payoutAmountToOwner: 1060 });
-        expect(legacyPayoutFields("ARKANET", 1180)).toMatchObject({ gstOwnedBy: "ARKANET", baseAmountBeforeGst: 1000, payoutAmountToOwner: 880 });
+        expect(legacyPayoutFields("STUDIO", { amount: 1180 })).toMatchObject({ gstOwnedBy: "STUDIO", baseAmountBeforeGst: 1000, payoutAmountToOwner: 1060 });
+        expect(legacyPayoutFields("ARKANET", { amount: 1180 })).toMatchObject({ gstOwnedBy: "ARKANET", baseAmountBeforeGst: 1000, payoutAmountToOwner: 880 });
+    });
+
+    it("pays 30% of the booking value when half is refunded, plus the kept GST when the studio owns it", () => {
+        const halfRefunded = { amount: 1180, refundedAmount: 590 };
+        expect(legacyPayoutFields("ARKANET", halfRefunded, CANCELLATION_COMMISSION).payoutAmountToOwner).toBe(300);
+        expect(legacyPayoutFields("STUDIO", halfRefunded, CANCELLATION_COMMISSION).payoutAmountToOwner).toBe(390);
+    });
+
+    it("pays nothing once everything is refunded", () => {
+        expect(legacyPayoutFields("STUDIO", { amount: 1180, refundedAmount: 1180 }, CANCELLATION_COMMISSION).payoutAmountToOwner).toBe(0);
     });
 });
 

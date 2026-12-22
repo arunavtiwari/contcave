@@ -14,7 +14,7 @@ const CANCEL_LABELS: Record<CancellationKind, string> = {
   MISREPRESENTATION: "Misrepresented or inaccessible",
 };
 
-/** ContCave's cancellations and goodwill refunds for a V2 booking (plan section 4). */
+/** ContCave's cancellations and goodwill refunds for a booking (plan section 4). */
 export default function CancelOrRefund({ reservationId, detail, onChanged }: { reservationId: string; detail: AdminBookingDetail; onChanged: () => void }) {
   const [cancelKind, setCancelKind] = useState<CancellationKind | null>(null);
   const [isRefundOpen, setRefundOpen] = useState(false);

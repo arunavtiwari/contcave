@@ -39,7 +39,6 @@ interface SerializedListing {
   actualLocation?: unknown;
   category?: string | null;
   venueTypes?: string[] | null;
-  instantBooking?: boolean | null;
 }
 
 interface SerializedReservation {
@@ -99,7 +98,7 @@ export default function CashfreeReturnStatusClient({
       bookingId: reservation.bookingId,
       totalPaid: reservation.totalPrice,
       gstRate: GST_RATE,
-      bookingType: (listing?.instantBooking ?? reservation.status === "CONFIRMED") ? "instant" : "approval",
+      bookingType: reservation.status === "CONFIRMED" ? "instant" : "approval",
       studio: {
         id: listing?.id || listingId,
         name: listing?.title || "Studio",

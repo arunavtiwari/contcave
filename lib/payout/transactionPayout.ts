@@ -6,7 +6,7 @@ import { metadataObject } from "@/lib/db/json";
 import { financialYearStart } from "@/lib/invoice/financialYear";
 import { isV2 } from "@/lib/invoice/flow";
 import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
-import { commissionForStatus, type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
+import { commissionForBooking, type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { fyGrossBefore, type FyGrossTransaction, isDamageCharge } from "@/lib/payout/fyGross";
 import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner, principalPayoutFields, type RecordedPayout } from "@/lib/payout/ownerPayout";
@@ -34,6 +34,12 @@ export const payoutTransactionSelect = {
   payoutAmountToOwner: true,
   refundedAmount: true,
 } as const satisfies Prisma.TransactionSelect;
+
+/** The payments a finished booking pays the studio for. An extension paid after it was closed is refunded, never paid out. */
+export const bookingPayoutWhere = {
+  status: "SUCCESS",
+  OR: [{ purpose: "BASE_BOOKING" }, { purpose: "EXTENSION", extensionRequest: { is: { status: "PAID" } } }],
+} satisfies Prisma.TransactionWhereInput;
 
 const fyGrossSelect = {
   id: true,
@@ -90,7 +96,7 @@ export async function transactionPayoutFields(db: Db, params: {
   commission?: CommissionRule;
 }): Promise<TransactionPayoutFields> {
   const { reservation, transaction } = params;
-  if (!isV2(reservation)) return legacyPayoutFields(params.legacyGstOwner(), transaction.amount);
+  if (!isV2(reservation)) return legacyPayoutFields(params.legacyGstOwner(), transaction, params.commission);
   const sellerType = reservation.sellerType ?? params.legacyGstOwner();
   if (isDamageCharge(transaction)) {
     return { payoutAmountToOwner: transaction.amount, payoutPercentToOwner: 100, gstOwnedBy: sellerType, baseAmountBeforeGst: transaction.amount };
@@ -118,19 +124,19 @@ export async function transactionPayoutFields(db: Db, params: {
   };
 }
 
-/** A V2 payout's due date, or none when refunds left the studio nothing to receive (a zero payout is never sent). */
+/** A payout's due date, or none when refunds left the studio nothing to receive (a zero payout is never sent). */
 export const v2PayoutDueAt = (fields: Pick<TransactionPayoutFields, "payoutAmountToOwner">, dueAt: Date | null) =>
   fields.payoutAmountToOwner > 0 ? dueAt : null;
 
 /**
- * Recomputes a partly refunded V2 payment's payout from what the customer kept (plan section 6), inside the caller's DB
+ * Recomputes a partly refunded payment's payout from what the customer kept (plan section 6), inside the caller's DB
  * transaction: settling a refund and claiming a payout both call it, so a payout is never sent on refunded money.
- * Commission follows the booking's status. Legacy bookings, paid-out, fully refunded and unrefunded payments are left
+ * Commission follows the booking's status. Paid-out, fully refunded and unrefunded payments are left
  * as they are. True when the payout was recomputed.
  */
 export async function refreshPayoutAfterRefund(db: Db, transactionId: string): Promise<boolean> {
   const transaction = await unpaidPayout(db, transactionId);
-  if (!transaction || !isV2(transaction.reservation) || !transaction.refundedAmount) return false;
+  if (!transaction || !transaction.refundedAmount) return false;
   await recomputePayout(db, transaction, transaction.payoutDueAt);
   return true;
 }
@@ -169,7 +175,7 @@ async function recomputePayout(db: Db, transaction: NonNullable<Awaited<ReturnTy
     reservation: transaction.reservation,
     transaction,
     legacyGstOwner: () => payoutGstOwner(transaction, null),
-    commission: commissionForStatus(transaction.reservation.status),
+    commission: commissionForBooking(transaction.reservation),
   });
   await db.transaction.update({ where: { id: transaction.id }, data: { ...fields, payoutDueAt: v2PayoutDueAt(fields, dueAt) } });
 }

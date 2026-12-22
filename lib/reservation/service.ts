@@ -5,6 +5,7 @@ import { bookingDownloads } from "@/lib/admin/bookingDownloads";
 import { checkBookingSlot, findActiveReservations, parseTimeToMinutes } from "@/lib/availability";
 import { addDaysToDateKey, BOOKING_HORIZON_DAYS, istDateKey } from "@/lib/booking/dayAvailability";
 import { guestBookingUrl, readGuestCheckoutMeta } from "@/lib/booking/guestAccess";
+import { confirmsInstantly } from "@/lib/booking/instantBooking";
 import { ensureCalendarEventForUser } from "@/lib/calendar/createEvent";
 import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
@@ -27,10 +28,10 @@ import { autoCompleteDueAt } from "@/lib/maintenance/autoCompleteDue";
 import { roundMoney } from "@/lib/money";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
-import { CANCELLATION_COMMISSION, type CommissionRule } from "@/lib/payout/commission";
+import { commissionForBooking, type CommissionRule } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { payoutGstOwner } from "@/lib/payout/ownerPayout";
-import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
+import { bookingPayoutWhere, type PayoutTransaction, payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
 import { gstOwnerFor } from "@/lib/payout/utils";
 import { damageClaimStatusLabel } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
@@ -394,7 +395,6 @@ export class ReservationService {
                     return {
                         reservationId: txn.reservationId,
                         bookingId: txn.bookingId || "",
-                        isInstant: !!txn.listing.instantBooking,
                         created: false,
                     };
                 }
@@ -495,7 +495,7 @@ export class ReservationService {
                         pricingSnapshot,
                         billingDetailId,
                         billingSnapshot,
-                        status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
+                        status: confirmsInstantly(txn.listing.instantBooking, startAt, txn.createdAt) ? "CONFIRMED" : "PENDING_APPROVAL",
                         ...invoiceFlowStamp(firstPaymentSeller),
                     }
                 });
@@ -533,7 +533,6 @@ export class ReservationService {
                 return {
                     reservationId: reservation.id,
                     bookingId,
-                    isInstant: !!txn.listing.instantBooking,
                     created: true,
                 };
             }, { maxWait: 10_000, timeout: 30_000 });
@@ -656,7 +655,7 @@ export class ReservationService {
         const location = getListingLocation(listing);
         const locationLink = getListingLocationLink(listing);
         const addons = formatSelectedAddons(md.selectedAddons);
-        const isInstant = resv.status === "CONFIRMED" || listing.instantBooking === true;
+        const isInstant = resv.status === "CONFIRMED";
         const customerEmail = deliverableEmail(resv.user.email);
         const ownerEmail = listing.user.email;
         const customerPhone = resv.user.phone;
@@ -753,7 +752,7 @@ export class ReservationService {
 
                 if (claim.count > 0) {
                     try {
-                        if (listing.instantBooking) {
+                        if (isInstant) {
                             await WhatsappService.sendBookingConfirmedCustomer(customerPhone, {
                                 customerName: resv.user.name || "Customer",
                                 listingTitle: studioName,
@@ -897,7 +896,7 @@ export class ReservationService {
         await prisma.$transaction(async (tx) => {
             const update = await tx.reservation.updateMany({
                 where: { id: reservationId, status: this.currentStatus(resv) },
-                data: { status: "CONFIRMED", rejectReason: null },
+                data: { status: "CONFIRMED", approvedAt: new Date(), rejectReason: null },
             });
             if (update.count !== 1) throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
 
@@ -1039,9 +1038,7 @@ export class ReservationService {
             const payoutTransactions = await tx.transaction.findMany({
                 where: {
                     reservationId,
-                    status: "SUCCESS",
-                    purpose: { in: ["BASE_BOOKING", "EXTENSION"] },
-                    OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }],
+                    AND: [bookingPayoutWhere, { OR: [{ payoutDoneAt: null }, { payoutDoneAt: { isSet: false } }] }],
                 },
                 select: payoutTransactionSelect,
             });
@@ -1110,7 +1107,7 @@ export class ReservationService {
                 select: payoutTransactionSelect,
             });
             for (const transaction of transactions) {
-                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: noShowAt, commission: CANCELLATION_COMMISSION });
+                const payoutData = await bookingPayoutData(tx, { reservation: resv, gstProfile, transaction, completedAt: noShowAt, commission: commissionForBooking({ ...resv, status: "NO_SHOW" }) });
                 await tx.transaction.update({ where: { id: transaction.id }, data: payoutData });
             }
             await tx.reservationSlot.deleteMany({ where: { reservationId } });

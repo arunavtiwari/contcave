@@ -8,6 +8,8 @@ import { InvoiceService } from "@/lib/invoice/service";
 import { ListingService } from "@/lib/listing/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { deductRecoveries, releaseRecoveries } from "@/lib/payout/recovery";
+import { PostBookingService } from "@/lib/post-booking/service";
+import { refundUnappliedPayments } from "@/lib/post-booking/unappliedPayment";
 import { CancellationService } from "@/lib/reservation/cancellation";
 import { openCancellation } from "@/lib/reservation/cancellationTask";
 import { ReservationService } from "@/lib/reservation/service";
@@ -15,6 +17,7 @@ import { TransactionService } from "@/lib/transaction/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { validGstin } from "../support/gstin";
+import { asLegacyBooking } from "../support/legacy";
 import { trackCreated } from "../support/run-state";
 
 const refundCalls = vi.mocked(cfCreateRefund);
@@ -44,7 +47,7 @@ function istSlot(at: Date) {
   return { startDate: new Date(`${ist.slice(0, 10)}T00:00:00.000Z`), time: ist.slice(11, 16) };
 }
 
-type Fixture = { sellerType?: "STUDIO" | "ARKANET"; startsInHours: number; status?: "CONFIRMED" | "COMPLETED" | "PENDING_APPROVAL"; businessGstin?: string };
+type Fixture = { sellerType?: "STUDIO" | "ARKANET"; startsInHours: number; status?: "CONFIRMED" | "COMPLETED" | "PENDING_APPROVAL"; businessGstin?: string; bookedHoursAgo?: number };
 
 async function booking(name: string, fixture: Fixture) {
   const suffix = `${name}-${Date.now()}`;
@@ -111,6 +114,7 @@ async function booking(name: string, fixture: Fixture) {
       endTime: end.time,
       totalPrice: 2832,
       status: fixture.status ?? "CONFIRMED",
+      createdAt: new Date(Date.now() - (fixture.bookedHoursAgo ?? 0) * HOUR),
       ...(fixture.status === "COMPLETED" ? { completedAt: new Date() } : {}),
       billingSnapshot: fixture.businessGstin ? { companyName: "QA Buyer Pvt Ltd", gstin: fixture.businessGstin, billingAddress: "12 MG Road, Bengaluru, Karnataka" } : undefined,
       invoiceFlow: "V2",
@@ -171,6 +175,25 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(refundCalls).toHaveBeenCalledWith(expect.objectContaining({ refund_amount: 2832, refund_id: expect.stringMatching(new RegExp(`^rf_cx[0-9a-f]{10}_${base.id}$`)) }));
     expect(after.reservation.cancellationRefundDue).toBeNull();
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832, payoutDueAt: null });
+  });
+
+  it("customer cancels within 24 hours of booking, 48+ hours before: full refund, studio paid nothing", async () => {
+    const { customer, reservation, base } = await booking("free-window", { startsInHours: 60, bookedHoursAgo: 23 });
+    const actor = { id: customer.id, staff: false };
+    expect(await CancellationService.quote(reservation.id, "CUSTOMER", actor)).toMatchObject({ refund: 2832, refundPercent: 100, freeWindow: true });
+    await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor });
+    const after = await documents(reservation.id);
+    expect(after.reservation.status).toBe("REFUNDED");
+    expect(after.invoices).toHaveLength(0);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", payoutDueAt: null });
+  });
+
+  it("the free window runs from the host's approval, and ends 24 hours after it", async () => {
+    const { customer, reservation } = await booking("free-window-approved", { startsInHours: 60, bookedHoursAgo: 30 });
+    const actor = { id: customer.id, staff: false };
+    expect(await CancellationService.quote(reservation.id, "CUSTOMER", actor)).toMatchObject({ refundPercent: 50, freeWindow: false });
+    await prisma.reservation.update({ where: { id: reservation.id }, data: { approvedAt: new Date(Date.now() - 10 * HOUR) } });
+    expect(await CancellationService.quote(reservation.id, "CUSTOMER", actor)).toMatchObject({ refundPercent: 100, freeWindow: true });
   });
 
   it("customer cancels 24–72 hours before at a GST studio: 50% refund voucher, cancellation invoice for the rest, payout 842.40", async () => {
@@ -494,5 +517,93 @@ describe("supplementary invoices and goodwill refunds", () => {
     await InvoiceService.issueBookingEndInvoices(reservation.id);
     const [invoice] = await prisma.invoice.findMany({ where: { reservationId: reservation.id } });
     expect(invoice).toMatchObject({ totalAmount: 1534, taxableValue: 1300 });
+  });
+});
+
+describe("older bookings, cancelled and refunded by staff", () => {
+  /** The payout fields a legacy payment always has, so its recorded GST status counts. */
+  async function legacyBooking(name: string, fixture: Fixture) {
+    const created = await booking(name, fixture);
+    await prisma.transaction.update({ where: { id: created.base.id }, data: { payoutAmountToOwner: 1 } });
+    await asLegacyBooking(created.reservation.id);
+    return { ...created, staff: { id: created.owner.id, staff: true } };
+  }
+
+  it("only staff can cancel one: half refunded, the rest invoiced, the studio paid its share of the fee", async () => {
+    const { customer, reservation, base, staff } = await legacyBooking("legacy-half", { startsInHours: 30 });
+    await expect(CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).rejects.toThrow(/can no longer be cancelled/);
+
+    await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: staff });
+    const after = await documents(reservation.id);
+    expect(after.reservation).toMatchObject({ status: "PARTIALLY_REFUNDED", refundAmount: 1416 });
+    expect(after.refunds.map((voucher) => voucher.amount)).toEqual([1416]);
+    expect(after.invoices).toHaveLength(1);
+    expect(after.invoices[0]).toMatchObject({ documentType: "CUSTOMER_STUDIO_TAX_INVOICE", totalAmount: 1416 });
+    const paid = await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } });
+    expect(paid).toMatchObject({ refundedAmount: 1416, payoutAmountToOwner: 936 });
+    expect(paid.payoutDueAt).toBeInstanceOf(Date);
+  });
+
+  it("a refund after the invoice gets a credit note, with a warning and no GST once the deadline has passed", async () => {
+    const { reservation, staff } = await legacyBooking("legacy-credit-note", { status: "COMPLETED", startsInHours: -5 });
+    await InvoiceService.issueBookingEndInvoices(reservation.id);
+    const refund = (amount: number) => CancellationService.refund({ reservationId: reservation.id, amount, reason: "Air conditioning failed", actorId: staff.id, idempotencyKey: crypto.randomUUID() });
+    expect(await CancellationService.refundQuote(reservation.id)).toMatchObject({ refundable: 2832, creditNotePastLimit: false, blockedReason: null });
+    await refund(1180);
+
+    await prisma.invoice.updateMany({ where: { reservationId: reservation.id, documentType: "CUSTOMER_STUDIO_TAX_INVOICE" }, data: { issuedAt: new Date("2024-05-10T00:00:00.000Z") } });
+    expect(await CancellationService.refundQuote(reservation.id)).toMatchObject({ refundable: 1652, creditNotePastLimit: true });
+    expect(await CancellationService.quote(reservation.id, "MISREPRESENTATION", staff)).toMatchObject({ creditNotePastLimit: true });
+    await refund(118);
+
+    const creditNotes = await prisma.invoice.findMany({ where: { reservationId: reservation.id, documentType: "CREDIT_NOTE" }, orderBy: { totalAmount: "desc" } });
+    expect(creditNotes).toMatchObject([
+      { totalAmount: 1180, taxableValue: 1000, gstAmount: 180, sellerGstin: STUDIO_GSTIN, financialCreditNote: false },
+      { totalAmount: 118, gstAmount: 0, sellerGstin: STUDIO_GSTIN, financialCreditNote: true },
+    ]);
+  });
+});
+
+describe("payments for an extension or charge that was already closed", () => {
+  async function latePayment(name: string, purpose: "EXTENSION" | "ADDITIONAL_CHARGE") {
+    const fixture = await booking(name, { startsInHours: 100 });
+    const { customer, reservation } = fixture;
+    const request = purpose === "EXTENSION"
+      ? { extensionRequestId: (await prisma.extensionRequest.create({ data: { reservationId: reservation.id, durationMinutes: 60, oldEndTime: "1:00 PM", requestedEndTime: "2:00 PM", extraAmount: 590, status: "CANCELLED", expiresAt: new Date() } })).id }
+      : { additionalChargeId: (await prisma.additionalCharge.create({ data: { reservationId: reservation.id, type: "SERVICE", items: [{ name: "Lights", qty: 1, unitPrice: 590 }], totalAmount: 590, status: "CANCELLED" } })).id };
+    const payment = await prisma.transaction.create({
+      data: {
+        userId: customer.id, listingId: reservation.listingId, reservationId: reservation.id, bookingId: reservation.bookingId, ...request,
+        amount: 590, status: "CANCELLED", purpose, cfOrderId: `qa_late_${name}_${reservation.id}`, gstOwnedBy: "STUDIO", metadata: { type: "SERVICE" },
+      },
+    });
+    trackCreated("transaction", payment.id);
+    return { ...fixture, payment };
+  }
+  const state = (id: string) => prisma.transaction.findUniqueOrThrow({ where: { id }, include: { extensionRequest: true, additionalCharge: true } });
+
+  it("refunds a late extension payment in full, once, and leaves the booking alone", async () => {
+    const { reservation, base, payment } = await latePayment("ext", "EXTENSION");
+    await PostBookingService.applyExtensionPayment(payment.id);
+    await PostBookingService.applyExtensionPayment(payment.id);
+
+    expect(await state(payment.id)).toMatchObject({ status: "REFUNDED", refundedAmount: 590, payoutDueAt: null, extensionRequest: { status: "PAYMENT_REVIEW_REQUIRED" } });
+    expect(refundCalls.mock.calls.map(([input]) => input.refund_amount)).toEqual([590]);
+    const after = await documents(reservation.id);
+    expect(after.reservation).toMatchObject({ status: "CONFIRMED", endTime: reservation.endTime });
+    expect(after.refunds.map((voucher) => [voucher.amount, voucher.status])).toEqual([[590, "EMAIL_SENT"]]);
+    expect(await state(base.id)).toMatchObject({ status: "SUCCESS" });
+    await prisma.extensionRequest.deleteMany({ where: { reservationId: reservation.id } });
+  });
+
+  it("a late charge payment whose refund failed is refunded by the sweep", async () => {
+    const { reservation, payment } = await latePayment("charge", "ADDITIONAL_CHARGE");
+    refundCalls.mockResolvedValueOnce("FAILED");
+    await PostBookingService.applyAdditionalChargePayment(payment.id);
+    expect(await state(payment.id)).toMatchObject({ status: "SUCCESS", refundedAmount: null, additionalCharge: { status: "PAYMENT_REVIEW_REQUIRED" } });
+
+    await refundUnappliedPayments();
+    expect(await state(payment.id)).toMatchObject({ status: "REFUNDED", refundedAmount: 590 });
+    await prisma.additionalCharge.deleteMany({ where: { reservationId: reservation.id } });
   });
 });

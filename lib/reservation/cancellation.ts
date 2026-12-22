@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendBookingCancelledCustomer, sendBookingCancelledOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
-import { isV2 } from "@/lib/invoice/flow";
+import { refundsPastCreditNoteLimit } from "@/lib/invoice/creditNoteSeller";
 import { InvoiceService } from "@/lib/invoice/service";
 import { roundMoney as round2 } from "@/lib/money";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
@@ -14,7 +14,7 @@ import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { payoutGstOwner } from "@/lib/payout/ownerPayout";
 import { recordStudioRecovery } from "@/lib/payout/recovery";
 import { payoutNotClaimedWhere } from "@/lib/payout/service";
-import { payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
+import { bookingPayoutWhere, payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { refundAmountFor } from "@/lib/refund/allocate";
@@ -24,7 +24,7 @@ import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
 import { WhatsappService } from "@/lib/whatsapp/service";
 
-import { bookingStartAt, canCancel, type CancellationKind, cancelledStatus, refundShare } from "./cancellationPolicy";
+import { bookingStartAt, canCancel, type CancellationKind, cancelledStatus, inFreeCancellationWindow, refundShare } from "./cancellationPolicy";
 import {
   type CancelledBookingTask,
   closeCancellation,
@@ -48,6 +48,10 @@ export type CancellationQuote = {
   pendingApproval: boolean;
   /** Paid offline: ContCave staff record how the refund was returned instead of a Cashfree refund. */
   manualRefund: boolean;
+  /** Refunded in full because the customer booked less than 24 hours ago. */
+  freeWindow: boolean;
+  /** Shown to staff: the refund's credit note is past the GST time limit, so it can't carry GST. */
+  creditNotePastLimit: boolean;
   blockedReason: string | null;
 };
 
@@ -86,8 +90,8 @@ function assertActor(booking: Booking, kind: CancellationKind, actor: Cancellati
 
 async function quoteFor(booking: Booking, kind: CancellationKind, actor: CancellationActor, now: Date): Promise<CancellationQuote> {
   const pendingApproval = booking.status === "PENDING_APPROVAL";
-  const empty = { kind, paid: 0, refund: 0, refundPercent: 0, bookingValue: 0, pendingApproval, manualRefund: false };
-  if (!canCancel(booking, kind, now)) return { ...empty, blockedReason: "This booking can no longer be cancelled here." };
+  const empty = { kind, paid: 0, refund: 0, refundPercent: 0, bookingValue: 0, pendingApproval, manualRefund: false, freeWindow: false, creditNotePastLimit: false };
+  if (!canCancel(booking, kind, { now, staff: actor.staff })) return { ...empty, blockedReason: "This booking can no longer be cancelled here." };
   const startAt = bookingStartAt(booking);
   if (!startAt) return { ...empty, blockedReason: "This booking's schedule is invalid." };
   let payments: Awaited<ReturnType<typeof refundablePayments>>;
@@ -97,7 +101,8 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
     if (error instanceof UserFacingError) return { ...empty, blockedReason: error.message };
     throw error;
   }
-  const share = pendingApproval ? 1 : refundShare(kind, startAt, now);
+  const times = { confirmedAt: booking.approvedAt ?? booking.createdAt, startAt };
+  const share = pendingApproval ? 1 : refundShare(kind, times, now);
   const manualRefund = payments.some((payment) => payment.manual);
   return {
     kind,
@@ -106,6 +111,8 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
     paid: round2(payments.reduce((sum, payment) => sum + payment.refundable, 0)),
     refund: refundAmountFor(share, payments),
     refundPercent: share * 100,
+    freeWindow: kind === "CUSTOMER" && !pendingApproval && inFreeCancellationWindow(times.confirmedAt, startAt, now),
+    creditNotePastLimit: actor.staff && share > 0 && await refundsPastCreditNoteLimit(booking.id, payments.map((payment) => payment.id), now),
     bookingValue: round2(payments.reduce((sum, payment) => sum + amountBeforeGst(payment.amount), 0)),
     blockedReason: payments.length === 0 ? "Nothing was paid for this booking." : manualRefund && !actor.staff ? OFFLINE_CANCEL_MESSAGE : null,
   };
@@ -114,7 +121,7 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
 /** Plan section 4: the studio is paid its share of a kept cancellation fee (30% or 80% of the booking value), with 20% commission. */
 async function schedulePayoutsOfKeptFee(booking: Booking) {
   const kept = await prisma.transaction.findMany({
-    where: { reservationId: booking.id, status: "SUCCESS", purpose: { in: ["BASE_BOOKING", "EXTENSION"] }, ...payoutNotClaimedWhere },
+    where: { reservationId: booking.id, ...bookingPayoutWhere, ...payoutNotClaimedWhere },
     select: payoutTransactionSelect,
   });
   for (const transaction of kept) {
@@ -214,7 +221,7 @@ export class CancellationService {
   }
 
   /**
-   * Cancels a confirmed V2 booking under plan section 4: refunds through Cashfree with refund vouchers (or credit notes
+   * Cancels a confirmed booking under plan section 4: refunds through Cashfree with refund vouchers (or credit notes
    * once invoiced), a tax invoice for any fee kept, the studio's share of that fee paid out, and for a misrepresented
    * studio the rebooking cost recorded for recovery from its later payouts.
    */
@@ -316,16 +323,15 @@ export class CancellationService {
     });
   }
 
-  /** What ContCave can still refund on a V2 booking, newest payment first, and whether that refund is a credit note (the payment is invoiced). */
+  /** What ContCave can still refund on a booking, newest payment first, and whether its credit note would be past the GST time limit. */
   static async refundQuote(reservationId: string) {
-    const booking = await loadBooking(reservationId);
-    if (!isV2(booking)) return { refundable: 0, manualRefund: false, blockedReason: "Refunds here are only for bookings on the new invoicing flow." };
+    await loadBooking(reservationId);
     try {
       const payments = await refundablePayments(reservationId);
       const refundable = round2(payments.reduce((sum, payment) => sum + payment.refundable, 0));
-      return { refundable, manualRefund: payments.some((payment) => payment.manual), blockedReason: refundable > 0 ? null : "Nothing is left to refund on this booking." };
+      return { refundable, manualRefund: payments.some((payment) => payment.manual), creditNotePastLimit: await refundsPastCreditNoteLimit(reservationId, payments.map((payment) => payment.id)), blockedReason: refundable > 0 ? null : "Nothing is left to refund on this booking." };
     } catch (error) {
-      if (error instanceof UserFacingError) return { refundable: 0, manualRefund: false, blockedReason: error.message };
+      if (error instanceof UserFacingError) return { refundable: 0, manualRefund: false, creditNotePastLimit: false, blockedReason: error.message };
       throw error;
     }
   }
@@ -409,7 +415,6 @@ export class CancellationService {
     manualRefund?: ManualRefundDetails;
   }) {
     const booking = await loadBooking(params.reservationId);
-    if (!isV2(booking)) throw new UserFacingError("Refunds here are only for bookings on the new invoicing flow.");
     const refund = await RefundService.refund({
       reservationId: booking.id,
       amount: params.amount,

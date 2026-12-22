@@ -76,10 +76,19 @@ export async function resolveDocumentSeller(
   if (seller.type === "ARKANET") {
     return { ...contcaveDocumentSeller(), gstin, legalName: seller.legalName, stateCode: seller.stateCode };
   }
+  return await studioDocumentSeller({ ...seller, gstin }, owner, studioAddress);
+}
+
+/** A GST studio selling in its own legal name and GSTIN. */
+export async function studioDocumentSeller(
+  seller: { gstin: string; legalName: string; stateCode: string; address: string | null },
+  owner: StudioContact,
+  studioAddress: string,
+): Promise<DocumentSeller> {
   return {
-    ...(await sellerSeriesForGstin(gstin)),
-    type: seller.type,
-    gstin,
+    ...(await sellerSeriesForGstin(seller.gstin)),
+    type: "STUDIO",
+    gstin: seller.gstin,
     legalName: seller.legalName,
     stateCode: seller.stateCode,
     party: {
@@ -88,7 +97,7 @@ export async function resolveDocumentSeller(
       address: seller.address || studioAddress,
       phone: owner.phone,
       email: owner.email,
-      gstin,
+      gstin: seller.gstin,
     },
   };
 }

@@ -116,7 +116,6 @@ export type SafeReservation = Omit<
 export type ReservationResult = {
     reservationId: string;
     bookingId: string;
-    isInstant: boolean;
     created?: boolean;
 };
 

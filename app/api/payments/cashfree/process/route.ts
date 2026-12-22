@@ -464,7 +464,6 @@ export async function POST(req: NextRequest) {
                     startTime: data.startTime,
                     endTime: data.endTime,
                     selectedAddons: persistedAddons,
-                    instantBooking: !!listing.instantBooking,
                     billingDetailId: billingRecord?.id || null,
                     billingSnapshot,
                     setIds: selectedSetIds,
