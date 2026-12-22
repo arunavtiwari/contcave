@@ -36,6 +36,16 @@ export default defineConfig({
             {
                 extends: true,
                 test: {
+                    name: "sandbox",
+                    include: ["tests/sandbox/**/*.test.ts"],
+                    env: localEnv as Record<string, string>,
+                    testTimeout: INTEGRATION_TIMEOUT_MS,
+                    hookTimeout: INTEGRATION_TIMEOUT_MS,
+                },
+            },
+            {
+                extends: true,
+                test: {
                     name: "eval",
                     include: ["tests/eval/**/*.eval.ts"],
                     env: localEnv as Record<string, string>,

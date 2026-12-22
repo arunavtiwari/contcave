@@ -10,6 +10,7 @@ How the **ContCave** test suite is split and run. Nothing below runs as part of 
 |---|---|---|---|---|
 | Unit | `npm run test:unit` | `tests/unit/` | nothing | Pure logic: pricing, availability, permissions, search, schemas, preview links |
 | Integration | `npm run test:integration` | `tests/integration/` | the guarded E2E test database | Services that move money or bookings: reservation lifecycle and refunds, invoices, listing rules and moderation, studio feed queries |
+| Sandbox | `npm run test:sandbox` | `tests/sandbox/` | `CASHFREE_ENV=SANDBOX`, Cashfree test keys and `FIXIE_URL` in `.env` | Real test-mode orders, payments and refunds through our Cashfree client |
 | Smoke | `npm run test:e2e` | `tests/e2e/` | a running app plus the E2E test database | Critical browser flows: paid booking, listing create and edit, admin staff and finance access |
 
 A test that needs neither a database nor a browser belongs in unit. A test that needs the database but no browser belongs in integration. Keep the smoke layer to the few flows that guard money or access.
@@ -25,6 +26,10 @@ Integration and smoke tests share the support code in `tests/support/`:
 - `env.ts` refuses to run unless `E2E_ALLOW_STAGING_WRITES=true`, the database name in `E2E_DATABASE_URL` equals `E2E_EXPECTED_DATABASE_NAME`, and `E2E_BASE_URL` is not production. It also refuses when `NODE_ENV` or `VERCEL_ENV` is `production`, or when the database host equals `PRODUCTION_DATABASE_HOST`. `npm run db:seed` (staff test logins) goes through the same guard.
 - `run-state.ts` records every created record under a `qa-e2e-...` run id; `run.ts` cleans the run up afterwards and recovers runs abandoned more than six hours ago. Cleanup refuses any id outside that namespace.
 - `db.ts` builds fixtures (`createUserFixture`, `createActiveListingFixture`, ...) that track themselves.
+
+Sandbox runs refuse to start unless Cashfree is in sandbox mode with a `TEST` key. They pay with Cashfree's published test UPI ID, touch no database and message nobody.
+
+WhatsApp and email have no sandbox, so unit tests check the exact message handed to each provider without sending it. Storage has no separate test bucket, so `tests/unit/storage/objectStore.test.ts` runs the real S3 client against a local stand-in.
 
 Integration runs force every external effect off (email, WhatsApp, R2 uploads, Cashfree refunds, QStash), and run their files one at a time.
 
@@ -70,6 +75,7 @@ To enable this verification inside the E2E staging environment:
 ```bash
 npm run test:unit
 npm run test:integration
+npm run test:sandbox
 npm run test:e2e
 npx playwright test tests/e2e/booking.e2e.spec.ts
 npx playwright test --ui
