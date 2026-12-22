@@ -1,14 +1,14 @@
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prismadb";
 
-interface NormalizedItem {
+type MaintenanceItem = {
   id: string;
   status: string;
   ok?: boolean;
   error?: string;
-  [key: string]: unknown;
-}
+  source?: string;
+};
 
 export interface MaintenanceExecutionSummary {
   success: boolean;
@@ -18,160 +18,116 @@ export interface MaintenanceExecutionSummary {
   itemsModified: number;
   summary: string;
   durationMs: number;
-  details?: unknown;
+  details?: MaintenanceItem[];
   error?: string;
 }
 
-function normalizeItems(rawResult: unknown): NormalizedItem[] {
-  if (!rawResult || typeof rawResult !== "object") return [];
+const ITEM_ID_FIELDS = ["id", "invoiceId", "reservationId", "chargeId", "extensionId"] as const;
+const UNCHANGED_STATUSES = new Set(["skipped", "already_sent"]);
 
-  // Single item result (e.g. { id, status } or { reservationId, status })
-  if (!Array.isArray(rawResult)) {
-    const obj = rawResult as Record<string, unknown>;
-    
-    // Check if it's a composite object containing arrays (e.g. post-booking-fast: { nudges, extensions, charges, ... })
-    const arrayKeys = Object.keys(obj).filter((key) => Array.isArray(obj[key]));
-    if (arrayKeys.length > 0) {
-      const combined: NormalizedItem[] = [];
-      for (const key of arrayKeys) {
-        const arr = obj[key] as unknown[];
-        for (const item of arr) {
-          if (item && typeof item === "object") {
-            const itemObj = item as Record<string, unknown>;
-            combined.push({
-              id: String(itemObj.id || itemObj.invoiceId || itemObj.reservationId || itemObj.chargeId || itemObj.extensionId || "unknown"),
-              status: String(itemObj.status || (typeof itemObj.ok === "boolean" ? (itemObj.ok ? "sent" : "failed") : "processed")),
-              ok: typeof itemObj.ok === "boolean" ? itemObj.ok : undefined,
-              error: itemObj.error ? String(itemObj.error) : undefined,
-              source: key,
-            });
-          }
-        }
-      }
-      return combined;
-    }
+const SUMMARIES = new Map<string, (count: number) => string>([
+  ["auto-complete", (count) => `Auto-completed ${count} booking(s)`],
+  ["post-booking-complete", (count) => `Auto-completed ${count} booking(s)`],
+  ["pending-approval-expiry", (count) => `Auto-cancelled ${count} expired pending approval booking(s)`],
+  ["extension-expiry", (count) => `Expired ${count} pending extension request(s)`],
+  ["additional-charge-expiry", (count) => `Expired ${count} pending additional charge(s)`],
+  ["booking-reminder", (count) => `Sent ${count} booking reminder(s) via WhatsApp`],
+  ["booking-reminders", (count) => `Sent ${count} booking reminder(s) via WhatsApp`],
+  ["review-reminder", (count) => `Sent ${count} review reminder email(s)`],
+  ["payout-splits", (count) => `Processed ${count} payout split(s) via Cashfree`],
+  ["invoice-retry", (count) => `Retried ${count} pending invoice email(s)`],
+  ["month-end-invoices", (count) => `Generated ${count} month-end owner invoice(s)`],
+  ["post-booking-fast", (count) => `Executed fast maintenance: modified ${count} item(s)`],
+]);
 
-    if ("id" in obj || "reservationId" in obj || "invoiceId" in obj || "status" in obj) {
-      return [{
-        id: String(obj.id || obj.reservationId || obj.invoiceId || "unknown"),
-        status: String(obj.status || (typeof obj.ok === "boolean" ? (obj.ok ? "sent" : "failed") : "processed")),
-        ok: typeof obj.ok === "boolean" ? obj.ok : undefined,
-        error: obj.error ? String(obj.error) : undefined,
-      }];
-    }
-    return [];
-  }
+function toItem(value: unknown, source?: string): MaintenanceItem {
+  if (!value || typeof value !== "object") return { id: "unknown", status: String(value), ...(source ? { source } : {}) };
 
-  return rawResult.map((item) => {
-    if (!item || typeof item !== "object") {
-      return { id: "unknown", status: String(item) };
-    }
-    const itemObj = item as Record<string, unknown>;
-    return {
-      id: String(itemObj.id || itemObj.invoiceId || itemObj.reservationId || itemObj.chargeId || itemObj.extensionId || "unknown"),
-      status: String(itemObj.status || (typeof itemObj.ok === "boolean" ? (itemObj.ok ? "sent" : "failed") : "processed")),
-      ok: typeof itemObj.ok === "boolean" ? itemObj.ok : undefined,
-      error: itemObj.error ? String(itemObj.error) : undefined,
-    };
-  });
+  const record = value as Record<string, unknown>;
+  const ok = typeof record.ok === "boolean" ? record.ok : undefined;
+  const statusFromOk = ok === undefined ? "processed" : ok ? "sent" : "failed";
+  const idField = ITEM_ID_FIELDS.find((field) => record[field]);
+  return {
+    id: idField ? String(record[idField]) : "unknown",
+    status: String(record.status || statusFromOk),
+    ...(ok === undefined ? {} : { ok }),
+    ...(record.error ? { error: String(record.error) } : {}),
+    ...(source ? { source } : {}),
+  };
 }
 
-function generateHumanSummary(jobName: string, itemsModified: number, totalProcessed: number, error?: string): string {
-  if (error) return `Error during ${jobName}: ${error}`;
-  if (itemsModified === 0) {
-    return totalProcessed === 0 ? "0 records due - skipped" : `Processed ${totalProcessed} record(s) - all skipped`;
-  }
+function toItems(result: unknown): MaintenanceItem[] {
+  if (!result || typeof result !== "object") return [];
+  if (Array.isArray(result)) return result.map((item) => toItem(item));
 
-  switch (jobName) {
-    case "auto-complete":
-    case "post-booking-complete":
-      return `Auto-completed ${itemsModified} booking(s)`;
-    case "pending-approval-expiry":
-      return `Auto-cancelled ${itemsModified} expired pending approval booking(s)`;
-    case "extension-expiry":
-      return `Expired ${itemsModified} pending extension request(s)`;
-    case "additional-charge-expiry":
-      return `Expired ${itemsModified} pending additional charge(s)`;
-    case "booking-reminder":
-    case "booking-reminders":
-      return `Sent ${itemsModified} booking reminder(s) via WhatsApp`;
-    case "review-reminder":
-      return `Sent ${itemsModified} review reminder email(s)`;
-    case "payout-splits":
-      return `Processed ${itemsModified} payout split(s) via Cashfree`;
-    case "invoice-retry":
-      return `Retried ${itemsModified} pending invoice email(s)`;
-    case "month-end-invoices":
-      return `Generated ${itemsModified} month-end owner invoice(s)`;
-    case "post-booking-fast":
-      return `Executed fast maintenance: modified ${itemsModified} item(s)`;
-    case "media-deletion-queue":
-      return `Released queued media for ${itemsModified} owner(s) from storage`;
-    default:
-      return `Modified ${itemsModified} record(s) for ${jobName}`;
-  }
+  const groups = Object.entries(result).filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]));
+  if (groups.length > 0) return groups.flatMap(([source, items]) => items.map((item) => toItem(item, source)));
+
+  const isSingleItem = "status" in result || ITEM_ID_FIELDS.some((field) => field in result);
+  return isSingleItem ? [toItem(result)] : [];
+}
+
+const hasFailed = (item: MaintenanceItem) => item.ok === false || item.status.toLowerCase() === "failed";
+const wasModified = (item: MaintenanceItem) => !hasFailed(item) && !UNCHANGED_STATUSES.has(item.status.toLowerCase());
+
+function describeError(executionError: unknown, failed: MaintenanceItem[]): string | undefined {
+  if (executionError) return executionError instanceof Error ? executionError.message : String(executionError);
+  if (failed.length === 0) return undefined;
+  const reason = failed.find((item) => item.error)?.error;
+  return `${failed.length} item(s) failed${reason ? `: ${reason}` : ""}`;
+}
+
+function describeRun(job: string, processed: number, modified: number, error?: string): string {
+  const outcome = SUMMARIES.get(job)?.(modified) ?? `Modified ${modified} record(s) for ${job}`;
+  if (error) return modified > 0 ? `${outcome}; ${error}` : `Error during ${job}: ${error}`;
+  if (modified > 0) return outcome;
+  return processed === 0 ? "0 records due - skipped" : `Processed ${processed} record(s) - all skipped`;
 }
 
 export async function processAndRecordMaintenanceJob(
-  jobName: string,
+  job: string,
   startTime: number,
-  rawResult: unknown,
+  result: unknown,
   executionError?: unknown
 ): Promise<MaintenanceExecutionSummary> {
+  const items = toItems(result);
+  const failed = items.filter(hasFailed);
+  const itemsModified = items.filter(wasModified).length;
+  const notableItems = items.filter((item) => hasFailed(item) || wasModified(item));
+  const error = describeError(executionError, failed);
   const durationMs = Math.max(1, Date.now() - startTime);
-  const items = normalizeItems(rawResult);
+  const summary = describeRun(job, items.length, itemsModified, error);
 
-  const errorString = executionError
-    ? (executionError instanceof Error ? executionError.message : String(executionError))
-    : undefined;
-
-  // Items are considered modified if their status is not 'skipped'
-  const modifiedItems = items.filter((item) => {
-    const s = item.status.toLowerCase();
-    return s !== "skipped" && s !== "already_sent";
-  });
-
-  const hasFailures = Boolean(errorString) || items.some((item) => item.ok === false || item.status.toLowerCase() === "failed");
-  const itemsModified = modifiedItems.length;
-  const itemsProcessed = items.length;
-
-  const summary = generateHumanSummary(jobName, itemsModified, itemsProcessed, errorString);
-
-  // Status computation
-  let status: "SUCCESS" | "FAILED" | "PARTIAL" = "SUCCESS";
-  if (hasFailures) {
-    status = itemsModified > 0 ? "PARTIAL" : "FAILED";
-  }
-
-  // Selective persistence: Only write to MongoDB if items were modified or if a failure occurred
-  if (itemsModified > 0 || hasFailures) {
+  if (itemsModified > 0 || error) {
+    const status = !error ? "SUCCESS" : itemsModified > 0 ? "PARTIAL" : "FAILED";
+    const details = notableItems.length > 0 ? notableItems : [{ error: error ?? null }];
     try {
       await prisma.maintenanceJobLog.create({
         data: {
-          jobName,
+          jobName: job,
           status,
-          itemsProcessed,
+          itemsProcessed: items.length,
           itemsModified,
           summary,
-          details: (modifiedItems.length > 0 ? modifiedItems : (errorString ? [{ error: errorString }] : [])) as unknown as Prisma.InputJsonValue,
-          error: errorString || null,
+          details: details satisfies Prisma.InputJsonValue,
+          error: error ?? null,
           durationMs,
         },
       });
-    } catch (dbError) {
-      console.error("[MaintenanceLogger] Failed to write job log to database:", dbError);
+    } catch (logError) {
+      console.error("[MaintenanceLogger] Failed to write job log to database:", logError);
     }
   }
 
   return {
-    success: !hasFailures,
-    job: jobName,
+    success: !error,
+    job,
     actionTaken: itemsModified > 0,
-    itemsProcessed,
+    itemsProcessed: items.length,
     itemsModified,
     summary,
     durationMs,
-    details: modifiedItems.length > 0 ? modifiedItems : undefined,
-    error: errorString,
+    details: notableItems.length > 0 ? notableItems : undefined,
+    error,
   };
 }

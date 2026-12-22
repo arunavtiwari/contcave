@@ -1,6 +1,5 @@
 "use client";
 
-import { Cashfree, load } from "@cashfreepayments/cashfree-js";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -12,11 +11,7 @@ import Textarea from "@/components/ui/Textarea";
 import { formatINR, formatStatus } from "@/lib/utils";
 import { invoiceRecipientSchema } from "@/schemas/reservation";
 
-let cashfreePromise: Promise<Cashfree | null> | null = null;
-function getCashfree(mode: "sandbox" | "production") {
-  if (!cashfreePromise) cashfreePromise = load({ mode });
-  return cashfreePromise;
-}
+import { openCashfreeCheckout } from "./cashfreeCheckout";
 
 type PaymentLine = {
   name: string;
@@ -84,9 +79,7 @@ export default function PostBookingPaymentClient({
         setLoading(false);
         return;
       }
-      const cf = await getCashfree(mode);
-      if (!cf) throw new Error("Unable to initialize payment gateway");
-      await cf.checkout({ paymentSessionId: sessionId, redirectTarget: "_self" });
+      await openCashfreeCheckout({ paymentSessionId: sessionId, mode });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be started");
       setLoading(false);

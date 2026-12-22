@@ -207,7 +207,7 @@ async function renderDamageReceipt(data: VoucherPdfData, seller: DocumentSeller,
 }
 
 /** One refund from one payment: several partial refunds of a payment each get their own voucher, idempotent per Cashfree refund id. */
-export type VoucherRefund = { refundId: string; amount: number };
+export type VoucherRefund = { refundId: string; amount: number; emailSkipped?: boolean };
 
 function storedRefund(metadata: Prisma.JsonValue | null | undefined, amount: number): VoucherRefund | null {
   const refundId = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata.refundId : null;
@@ -390,7 +390,7 @@ async function renderAndStore(voucher: PaymentVoucher, pdfBuffer: Buffer): Promi
         voucherUrl,
         generatedAt: voucher.generatedAt || new Date(),
         storedAt: new Date(),
-        status: "EMAIL_PENDING",
+        status: voucher.emailSkipped ? "STORED" : "EMAIL_PENDING",
       },
     });
     await auditVoucher(stored, "PAYMENT_VOUCHER_STORED", {
@@ -534,6 +534,7 @@ export class PaymentVoucherService {
             sequence: allocated.sequence,
             idempotencyKey,
             status: "GENERATED",
+            emailSkipped: refund?.emailSkipped ?? false,
             metadata: {
               bookingId: booking.bookingId,
               cfOrderId: transaction.cfOrderId,
@@ -549,7 +550,7 @@ export class PaymentVoucherService {
     const voucherPdf = {
       voucherNumber: voucher.voucherNumber,
       voucherType,
-      issuedAt,
+      issuedAt: voucher.issuedAt ?? issuedAt,
       bookingId: booking.bookingId,
       customerName: transaction.user.name || deliverableEmail(transaction.user.email) || "Customer",
       studioName: booking.studioName,
@@ -643,6 +644,7 @@ export class PaymentVoucherService {
     if (!voucher.voucherUrl) {
       if (!voucher.transactionId) throw new Error("Receipt/refund PDF is not stored and cannot be regenerated");
       await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType, undefined, storedRefund(voucher.metadata, voucher.amount) ?? undefined);
+      if (voucher.emailSkipped) return await prisma.paymentVoucher.findUniqueOrThrow({ where: { id: voucher.id } });
       return await this.retryVoucherEmail(voucher.id);
     }
     if (!deliverableEmail(voucher.user.email)) {

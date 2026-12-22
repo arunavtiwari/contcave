@@ -187,12 +187,12 @@ export async function previewManualCreditNote(input: ManualCreditNoteInput): Pro
 }
 
 /** A credit without a refund is recorded against the invoice payment with the most left; the monthly commission documents count it from there (plan 8). */
-async function creditWithoutRefund(invoice: LoadedInvoice, total: number, reason: string, idempotencyKey: string) {
+async function creditWithoutRefund(invoice: LoadedInvoice, total: number, reason: string, { idempotencyKey, sendEmail }: { idempotencyKey: string; sendEmail: boolean }) {
     const payment = (await coveredPayments(invoice)).sort((a, b) => b.remaining - a.remaining)[0];
     if (!payment || total > payment.remaining) {
         throw new UserFacingError("A credit without a refund must fit within one of the invoice's payments; split it into smaller credit notes");
     }
-    const creditNote = await InvoiceService.issueCreditNote({ invoiceId: invoice.id, transactionId: payment.id, amount: total, reason, refundKey: `${MANUAL_KEY}${idempotencyKey}` });
+    const creditNote = await InvoiceService.issueCreditNote({ invoiceId: invoice.id, transactionId: payment.id, amount: total, reason, refundKey: `${MANUAL_KEY}${idempotencyKey}`, emailSkipped: !sendEmail });
     return [creditNote.id];
 }
 
@@ -202,8 +202,8 @@ export async function issueManualCreditNote(input: ManualCreditNoteInput & { ide
     const invoice = await loadInvoice(input.invoiceId);
     const reason = creditNoteReasonText(input);
 
-    const creditNoteIds = input.refund
-        ? (await CancellationService.refund({
+    const refund = input.refund
+        ? await CancellationService.refund({
               reservationId: invoice.reservation.id,
               amount: preview.total,
               reason,
@@ -212,9 +212,11 @@ export async function issueManualCreditNote(input: ManualCreditNoteInput & { ide
               email: input.sendEmail,
               idempotencyKey: input.idempotencyKey,
               manualRefund: manualRefundFrom(input),
-          })).creditNoteIds
-        : await creditWithoutRefund(invoice, preview.total, reason, input.idempotencyKey);
-    if (creditNoteIds.length === 0) throw new UserFacingError("The refund went through but its credit note couldn't be issued; it is listed under Failures");
+          })
+        : null;
+    const refundPending = Boolean(refund && refund.pending > 0);
+    const creditNoteIds = refund?.creditNoteIds ?? await creditWithoutRefund(invoice, preview.total, reason, input);
+    if (creditNoteIds.length === 0 && !refundPending) throw new UserFacingError("The refund went through but its credit note couldn't be issued; it is listed under Failures");
 
     if (input.sendEmail && !input.refund) {
         await Promise.allSettled(creditNoteIds.map((id: string) => InvoiceService.sendInvoiceEmail(id)));
@@ -240,5 +242,5 @@ export async function issueManualCreditNote(input: ManualCreditNoteInput & { ide
             financial: preview.financial,
         },
     })));
-    return { creditNotes: issued.map((creditNote) => creditNote.invoiceNumber) };
+    return { creditNotes: issued.map((creditNote) => creditNote.invoiceNumber), refundPending };
 }

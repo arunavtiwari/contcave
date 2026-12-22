@@ -19,6 +19,7 @@ import { CANCELLATION_COMMISSION } from "@/lib/payout/commission";
 import type { GstOwner } from "@/lib/payout/utils";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
+import { bookingsWithUnfinishedRefunds } from "@/lib/refund/unfinished";
 import { isInvoiceEligible, settledReservationWhere } from "@/lib/reservation/status";
 import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from "@/lib/storage/privateDocuments";
 import { withTransientRetry } from "@/lib/transient-retry";
@@ -625,6 +626,22 @@ async function auditInvoice(invoice: Invoice, action: string, metadata: Prisma.I
   });
 }
 
+/** The figures an invoice was issued with, so printing it again after a refund or a price change shows the same document. */
+function asIssued(pdfData: InvoicePDFData, invoice: Invoice): InvoicePDFData {
+  const { taxBreakup } = (invoice.totals ?? {}) as { taxBreakup?: InvoiceTaxBreakup };
+  return {
+    ...pdfData,
+    documentType: invoice.documentType,
+    invoiceNumber: invoice.invoiceNumber,
+    invoiceDate: invoice.issuedAt ?? invoice.createdAt,
+    amount: invoice.amount,
+    gstAmount: invoice.gstAmount ?? pdfData.gstAmount,
+    totalAmount: invoice.totalAmount,
+    lineItems: (invoice.lineItems as unknown as InvoiceLineItem[] | null) ?? pdfData.lineItems,
+    taxBreakup: taxBreakup ?? pdfData.taxBreakup,
+  };
+}
+
 async function renderAndStore(invoice: Invoice, pdfData: InvoicePDFData): Promise<{ invoice: Invoice; attachment: AttachmentInput }> {
   assertNoForbiddenInvoiceText(pdfData);
   const pdfBlob = await generateInvoicePDFBlob(pdfData);
@@ -645,7 +662,7 @@ async function renderAndStore(invoice: Invoice, pdfData: InvoicePDFData): Promis
         id: invoice.id,
         OR: [{ emailSentAt: null }, { emailSentAt: { isSet: false } }],
       },
-      data: { status: "EMAIL_PENDING" },
+      data: { status: invoice.emailSkipped ? "STORED" : "EMAIL_PENDING" },
     });
     const stored = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
     await auditInvoice(stored, "INVOICE_STORED", { invoiceNumber: stored.invoiceNumber });
@@ -663,6 +680,12 @@ async function renderAndStore(invoice: Invoice, pdfData: InvoicePDFData): Promis
     throw error;
   }
 }
+
+/**
+ * A refund counts on the invoice only once it is final and has its refund voucher: until then the invoice waits (the
+ * sweep issues it), so a refund is never both left out of the invoice and credited against it.
+ */
+const hasUnfinishedRefunds = async (reservationId: string) => (await bookingsWithUnfinishedRefunds({ reservationId })).length > 0;
 
 export class InvoiceService {
   static async ensureCustomerInvoiceForTransaction(transactionIdInput: string): Promise<MonthlyInvoiceResult> {
@@ -683,7 +706,7 @@ export class InvoiceService {
     if (issued?.ok) return issued.issued;
     const covering = await this.findCustomerInvoiceCovering(transactionId);
     if (covering) return await this.ensureCustomerInvoiceForTransaction(transactionId);
-    throw new Error(outcomes.find((outcome) => !outcome.ok)?.error ?? "Customer invoice was not issued");
+    throw new Error(outcomes.find((outcome) => !outcome.ok)?.error ?? "The customer invoice waits for this booking's refund to finish");
   }
 
   static async findCustomerInvoiceCovering(transactionId: string) {
@@ -708,7 +731,7 @@ export class InvoiceService {
       ]);
       const covered = new Set(invoices.flatMap(invoiceCoveredTransactionIds));
       const uncovered = transactions.filter((txn) => !covered.has(txn.id));
-      if (uncovered.length === 0) return [];
+      if (uncovered.length === 0 || await hasUnfinishedRefunds(reservationId)) return [];
 
       const batches: CustomerInvoiceBatch[] = covered.size === 0
         ? [{ transactions: uncovered, isFinal: true }]
@@ -729,6 +752,7 @@ export class InvoiceService {
 
   private static async issueCustomerInvoice(batch: CustomerInvoiceBatch, idempotencyKey: string): Promise<MonthlyInvoiceResult> {
     const { transactions, isFinal } = batch;
+    const existing = await prisma.invoice.findFirst({ where: { idempotencyKey } });
     const [first] = transactions;
     if (!first.reservation) throw new Error("Reservation not found");
     const reservation = first.reservation;
@@ -739,18 +763,18 @@ export class InvoiceService {
     const location = actualLocationLabel(listing.actualLocation);
     const v2Seller = isV2(reservation) ? await resolveDocumentSeller(reservation, owner, location || listing.locationValue) : null;
     const studioHasGst = (v2Seller ? v2Seller.type : recordedGstOwner(transactions)) === "STUDIO";
-    const propertyStateCode = assertPropertyStateCode(listing.propertyStateCode);
+    const propertyStateCode = assertPropertyStateCode(existing?.placeOfSupplyStateCode ?? listing.propertyStateCode);
     const supplementary = Boolean(v2Seller) && !isFinal;
     const documentType: InvoiceDocumentType = supplementary
       ? "SUPPLEMENTARY_INVOICE"
       : studioHasGst ? "CUSTOMER_STUDIO_TAX_INVOICE" : "CUSTOMER_ARKANET_TAX_INVOICE";
-    const cancellationCharge = Boolean(v2Seller && isFinal && reservation.cancelledAt);
-    const issuedAt = new Date();
+    const issuedAt = existing?.issuedAt ?? new Date();
+    const cancellationCharge = Boolean(v2Seller && isFinal && reservation.cancelledAt && reservation.cancelledAt <= issuedAt);
     const financialYear = getFinancialYear(issuedAt);
     const totalAmount = roundMoney(
       transactions.length === 1 ? invoicedAmount(first) || reservation.totalPrice : transactions.reduce((sum, txn) => sum + invoicedAmount(txn), 0)
     );
-    const gst =v2Seller ? gstDocumentContext(v2Seller, propertyStateCode) : null;
+    const gst = v2Seller ? gstDocumentContext(v2Seller, propertyStateCode) : null;
 
     const legacyStudioSeller = studioHasGst && !v2Seller;
     const studioPayment = legacyStudioSeller ? decryptOwnerGstProfile(owner.paymentDetails) : null;
@@ -898,16 +922,15 @@ export class InvoiceService {
       },
     });
 
-    pdfData.invoiceNumber = invoice.invoiceNumber;
-    await auditInvoice(invoice, "INVOICE_GENERATED", { invoiceNumber: invoice.invoiceNumber, documentType });
-    return await renderAndStore(invoice, pdfData);
+    if (!existing) await auditInvoice(invoice, "INVOICE_GENERATED", { invoiceNumber: invoice.invoiceNumber, documentType });
+    return await renderAndStore(invoice, asIssued(pdfData, invoice));
   }
 
   /**
    * Plan section 3: money returned after a V2 invoice is a credit note against that invoice, in the same seller's name,
    * place of supply and tax split; all credit notes together never exceed the invoice. One credit note per invoice per refund.
    */
-  static async issueCreditNote(params: { invoiceId: string; transactionId: string; amount: number; reason: string; refundKey: string }): Promise<Invoice> {
+  static async issueCreditNote(params: { invoiceId: string; transactionId: string; amount: number; reason: string; refundKey: string; emailSkipped?: boolean }): Promise<Invoice> {
     const invoice = await prisma.invoice.findUnique({ where: { id: assertObjectId(params.invoiceId, "invoiceId") }, include: creditNoteInvoiceInclude });
     if (!invoice?.reservation || !CUSTOMER_INVOICE_TYPES.includes(invoice.documentType) || !isV2(invoice.reservation)) {
       throw new Error("Credit notes are issued only against invoices of V2 bookings");
@@ -981,6 +1004,7 @@ export class InvoiceService {
             totals: { amount: tax.taxableValue, gstAmount: tax.totalTax, totalAmount: amount, taxBreakup: tax } as unknown as Prisma.InputJsonObject,
             linkedInvoiceId: invoice.id,
             financialCreditNote: financial,
+            emailSkipped: params.emailSkipped ?? false,
             pendingRecipientReversal: !financial && Boolean(customerBilling(reservation)),
           },
         });
@@ -1029,7 +1053,6 @@ export class InvoiceService {
     return (await renderAndStore(creditNote, pdfData)).invoice;
   }
 
-  /** Records that a credit note's business recipient reversed its input credit, so the register counts its tax reduction from that date. */
   /**
    * Records a business customer's input-credit reversal on a credit note in one guarded write. It counts in GSTR-1 for the
    * month it is recorded (`reversalRecordedAt`), so a backdated customer date never changes a month already filed; the
@@ -1344,9 +1367,8 @@ export class InvoiceService {
       },
     });
 
-    pdfData.invoiceNumber = invoice.invoiceNumber;
     await auditInvoice(invoice, "INVOICE_GENERATED", { invoiceNumber: invoice.invoiceNumber, documentType });
-    const stored = await renderAndStore(invoice, pdfData);
+    const stored = await renderAndStore(invoice, asIssued(pdfData, invoice));
 
     if (!owner.email) {
       const blocked = await prisma.invoice.update({
@@ -1696,6 +1718,7 @@ export class InvoiceService {
 
       if (invoice.documentType === "CREDIT_NOTE") {
         await this.renderCreditNote(invoice.id);
+        if (invoice.emailSkipped) return await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
         return await this.retryFailedInvoiceEmail(invoice.id);
       }
 
@@ -1743,10 +1766,13 @@ export class InvoiceService {
 
   static async issueMissingBookingEndInvoices(limit = 500, reservationId?: string) {
     const since = new Date(Date.now() - BOOKING_END_INVOICE_SWEEP_DAYS * 24 * 60 * 60 * 1000);
+    const refunded = await prisma.paymentRefund.findMany({ where: { OR: [{ documentedAt: { gte: since } }, { status: "FAILED", updatedAt: { gte: since } }], ...(reservationId ? { reservationId } : {}) }, select: { reservationId: true } });
     const reservations = await prisma.reservation.findMany({
       where: {
         ...(reservationId ? { id: reservationId } : {}),
         OR: [
+          // A booking's invoice waits for its refunds, which can take longer than the window.
+          { invoiceFlow: "V2", status: { in: ["COMPLETED", "NO_SHOW", "CANCELLED", "PARTIALLY_REFUNDED"] }, id: { in: refunded.map((refund) => refund.reservationId) } },
           { status: "COMPLETED", completedAt: { gte: since } },
           { status: "NO_SHOW", noShowAt: { gte: since } },
           { invoiceFlow: "V2", status: { in: ["CANCELLED", "PARTIALLY_REFUNDED"] }, cancelledAt: { gte: since } },

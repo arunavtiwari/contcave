@@ -13,17 +13,28 @@ import { CANCELLATION_COMMISSION } from "@/lib/payout/commission";
 import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { payoutGstOwner } from "@/lib/payout/ownerPayout";
 import { recordStudioRecovery } from "@/lib/payout/recovery";
+import { payoutNotClaimedWhere } from "@/lib/payout/service";
 import { payoutTransactionSelect, transactionPayoutFields, v2PayoutDueAt } from "@/lib/payout/transactionPayout";
 import { amountBeforeGst } from "@/lib/pricing";
 import prisma from "@/lib/prismadb";
 import { refundAmountFor } from "@/lib/refund/allocate";
-import { refundablePayments, type RefundResult, RefundService } from "@/lib/refund/service";
+import { refundablePayments, RefundService } from "@/lib/refund/service";
 import { ReservationService } from "@/lib/reservation/service";
 import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
 import { WhatsappService } from "@/lib/whatsapp/service";
 
 import { bookingStartAt, canCancel, type CancellationKind, cancelledStatus, refundShare } from "./cancellationPolicy";
+import {
+  type CancelledBookingTask,
+  closeCancellation,
+  notifyCancellationOnce,
+  openCancellation,
+  type OwedRefund,
+  parseCancellationTask,
+  payOwedRefund,
+  undoneCancellation,
+} from "./cancellationTask";
 import { cancellationRefundKey, cancellationSettledBefore, goodwillRefundKey } from "./refundKeys";
 
 export type CancellationQuote = {
@@ -43,7 +54,7 @@ export type CancellationQuote = {
 /** How staff returned an offline payment's refund (bank transfer, cash, UPI) and its reference. */
 export type ManualRefundDetails = { mode: string; reference?: string | null };
 
-const OFFLINE_CANCEL_MESSAGE ="This booking was paid offline, so ContCave cancels it. Contact ContCave support.";
+const OFFLINE_CANCEL_MESSAGE = "This booking was paid offline, so ContCave cancels it. Contact ContCave support.";
 
 /** Who is acting: the booking's customer, its studio owner, or ContCave staff. */
 export type CancellationActor = { id: string; staff: boolean };
@@ -101,9 +112,9 @@ async function quoteFor(booking: Booking, kind: CancellationKind, actor: Cancell
 }
 
 /** Plan section 4: the studio is paid its share of a kept cancellation fee (30% or 80% of the booking value), with 20% commission. */
-async function schedulePayoutsOfKeptFee(booking: Booking, cancelledAt: Date) {
+async function schedulePayoutsOfKeptFee(booking: Booking) {
   const kept = await prisma.transaction.findMany({
-    where: { reservationId: booking.id, status: "SUCCESS", purpose: { in: ["BASE_BOOKING", "EXTENSION"] } },
+    where: { reservationId: booking.id, status: "SUCCESS", purpose: { in: ["BASE_BOOKING", "EXTENSION"] }, ...payoutNotClaimedWhere },
     select: payoutTransactionSelect,
   });
   for (const transaction of kept) {
@@ -113,15 +124,15 @@ async function schedulePayoutsOfKeptFee(booking: Booking, cancelledAt: Date) {
       legacyGstOwner: () => payoutGstOwner(transaction, null),
       commission: CANCELLATION_COMMISSION,
     });
-    const payoutDueAt = v2PayoutDueAt(fields, booking.listing.user.paymentDetails ? payoutDueAfterCompletion(cancelledAt) : null);
+    const payoutDueAt = v2PayoutDueAt(fields, booking.listing.user.paymentDetails ? payoutDueAfterCompletion(booking.cancelledAt!) : null);
     await prisma.transaction.update({ where: { id: transaction.id }, data: { ...fields, payoutDueAt } });
   }
   return kept.length > 0;
 }
 
-async function notifyCancellation(booking: Booking, quote: CancellationQuote, refund: RefundResult, studioPaid: boolean) {
+async function notifyCancellation(booking: Booking, task: CancelledBookingTask, { refund }: OwedRefund, studioPaid: boolean) {
   const date = formatReservationDate(booking.startDate);
-  const reason = REASONS[quote.kind];
+  const reason = REASONS[task.kind];
   const customerEmail = deliverableEmail(booking.user.email);
   const tasks: Array<Promise<unknown>> = [];
   if (customerEmail) {
@@ -133,8 +144,8 @@ async function notifyCancellation(booking: Booking, quote: CancellationQuote, re
       startDate: date,
       startTime: booking.startTime,
       endTime: booking.endTime,
-      paid: quote.paid,
-      refund: refund.refunded,
+      paid: task.paid,
+      refund: task.refund,
       reason,
       attachments,
     }).then(
@@ -153,12 +164,12 @@ async function notifyCancellation(booking: Booking, quote: CancellationQuote, re
       startDate: date,
       startTime: booking.startTime,
       endTime: booking.endTime,
-      bookingValue: quote.bookingValue,
+      bookingValue: task.bookingValue,
       reason,
       studioPaid,
     }));
   }
-  if (quote.kind === "CUSTOMER" && owner.phone) {
+  if (task.kind === "CUSTOMER" && owner.phone) {
     tasks.push(WhatsappService.sendBookingCancelledHost(owner.phone, {
       hostName: owner.name || "Host",
       customerName: booking.user.name || "Customer",
@@ -211,65 +222,80 @@ export class CancellationService {
       throw new UserFacingError(`The recovery can't be more than the booking value of ${quote.bookingValue.toFixed(2)}.`);
     }
 
-    const status = cancelledStatus(quote.refundPercent / 100);
+    const task: CancelledBookingTask = {
+      type: "BOOKING",
+      kind: params.kind,
+      actorId: params.actor.id,
+      staff: params.actor.staff,
+      paid: quote.paid,
+      refund: quote.refund,
+      bookingValue: quote.bookingValue,
+      recovery: params.kind === "MISREPRESENTATION" && params.recovery && params.recovery.amount > 0 ? params.recovery : null,
+      manualRefund: params.manualRefund ? { mode: params.manualRefund.mode, reference: params.manualRefund.reference ?? null } : null,
+    };
+    const cancelled = { status: cancelledStatus(quote.refundPercent / 100), cancelledAt: now };
     const claimed = await prisma.reservation.updateMany({
       where: { id: booking.id, status: booking.status },
-      data: { status, cancelledAt: now, cancellationRefundDue: quote.refund > 0 ? quote.refund : null },
+      data: { ...cancelled, ...openCancellation(task, now) },
     });
     if (claimed.count !== 1) throw new UserFacingError("This booking changed while it was being cancelled. Refresh and try again.", 409);
 
-    const reason = REASONS[params.kind];
-    let refund: RefundResult = { refunded: 0, vouchers: [], creditNotes: [] };
-    if (quote.refund > 0) {
-      const refundKey = cancellationRefundKey(booking.id, now);
-      try {
-        refund = await RefundService.refund({
-          reservationId: booking.id,
-          amount: quote.refund,
-          note: reason,
-          refundKey,
-          manual: params.manualRefund ? { ...params.manualRefund, recordedById: params.actor.id } : undefined,
-        });
-        await prisma.reservation.update({ where: { id: booking.id }, data: { cancellationRefundDue: null } });
-      } catch (error) {
-        const moved = await prisma.paymentRefund.findMany({ where: { reservationId: booking.id, refundKey, status: { in: ["SUCCEEDED", "PENDING"] } }, select: { amount: true, status: true } });
-        if (moved.length === 0) {
-          await prisma.reservation.updateMany({ where: { id: booking.id, status }, data: { status: booking.status, cancelledAt: null, cancellationRefundDue: null } });
-          throw error;
-        }
-        // Money already went back, so the cancellation stands; `finishCancellationRefunds` refunds the rest under the same key.
-        console.error("[CancellationService] Cancellation refund incomplete; the invoice-retry sweep finishes it", { reservationId: booking.id, error });
-        refund = { ...refund, refunded: round2(moved.filter((item) => item.status === "SUCCEEDED").reduce((sum, item) => sum + item.amount, 0)) };
-      }
-    }
+    const { refund } = await this.complete({ ...booking, ...cancelled }, task, () => prisma.reservation.updateMany({
+      where: { id: booking.id, status: cancelled.status },
+      data: { status: booking.status, cancelledAt: null, ...undoneCancellation },
+    }));
+    return { status: cancelled.status, refund: round2(refund.refunded + refund.pending) };
+  }
 
-    const studioPaid = status !== "REFUNDED" && await schedulePayoutsOfKeptFee(booking, now);
+  /**
+   * Everything a claimed cancellation still has to do. Each step is safe to repeat, so the request that made the
+   * cancellation and the sweep that finishes an interrupted one run the same code; the customer and studio are told once.
+   */
+  private static async complete(booking: Booking, task: CancelledBookingTask, undo?: () => Promise<unknown>): Promise<OwedRefund> {
+    const reason = REASONS[task.kind];
+    const owed = await payOwedRefund({
+      reservationId: booking.id,
+      amount: task.refund,
+      note: reason,
+      refundKey: cancellationRefundKey(booking.id, booking.cancelledAt!),
+      manual: task.manualRefund ? { ...task.manualRefund, recordedById: task.actorId } : undefined,
+      undo,
+    });
+
+    const keepsFee = booking.status !== "REFUNDED";
+    const studioPaid = keepsFee && await schedulePayoutsOfKeptFee(booking);
     await prisma.reservationSlot.deleteMany({ where: { reservationId: booking.id } });
-    if (params.kind === "MISREPRESENTATION" && params.recovery && params.recovery.amount > 0) {
-      await recordStudioRecovery({ ownerId: booking.listing.userId, reservationId: booking.id, amount: params.recovery.amount, reason: params.recovery.reason, createdById: params.actor.id });
+    if (task.recovery) {
+      await recordStudioRecovery({ ownerId: booking.listing.userId, reservationId: booking.id, ...task.recovery, createdById: task.actorId });
     }
-    if (status !== "REFUNDED") {
+    if (keepsFee) {
       await InvoiceService.issueBookingEndInvoices(booking.id).catch((error) => console.error("[CancellationService] Cancellation invoice failed", error));
     }
-    if (params.actor.staff) {
-      await auditService.log({
-        userId: params.actor.id,
-        action: "BOOKING_CANCELLED",
-        resource: "Reservation",
-        resourceId: booking.id,
-        metadata: {
-          kind: params.kind,
-          refund: refund.refunded,
-          recovery: params.recovery?.amount ?? 0,
-          recoveryReason: params.recovery?.reason ?? null,
-          manualRefundMode: params.manualRefund?.mode ?? null,
-          manualRefundReference: params.manualRefund?.reference ?? null,
-        },
-      });
-    }
-    await writeSystemMessage(booking.id, `${reason}. ${refund.refunded > 0 ? `Refund of Rs. ${refund.refunded.toFixed(2)} issued.` : "No refund is due."}`);
-    await notifyCancellation(booking, quote, refund, studioPaid);
-    return { status, refund: refund.refunded };
+    const told = await notifyCancellationOnce(booking.id, async () => {
+      if (task.staff) await this.audit(booking.id, task, owed);
+      await writeSystemMessage(booking.id, `${reason}. ${task.refund > 0 ? `Refund of Rs. ${task.refund.toFixed(2)} issued.` : "No refund is due."}`);
+      await notifyCancellation(booking, task, owed, studioPaid);
+    });
+    if (owed.settled && told) await closeCancellation(booking.id);
+    return owed;
+  }
+
+  private static async audit(reservationId: string, task: CancelledBookingTask, { refund }: OwedRefund) {
+    await auditService.log({
+      userId: task.actorId,
+      action: "BOOKING_CANCELLED",
+      resource: "Reservation",
+      resourceId: reservationId,
+      metadata: {
+        kind: task.kind,
+        refund: refund.refunded,
+        refundPending: refund.pending,
+        recovery: task.recovery?.amount ?? 0,
+        recoveryReason: task.recovery?.reason ?? null,
+        manualRefundMode: task.manualRefund?.mode ?? null,
+        manualRefundReference: task.manualRefund?.reference ?? null,
+      },
+    });
   }
 
   /** What ContCave can still refund on a V2 booking, newest payment first, and whether that refund is a credit note (the payment is invoiced). */
@@ -287,33 +313,66 @@ export class CancellationService {
   }
 
   /**
-   * Finishes cancellation refunds that only partly went through (Cashfree refused or hadn't confirmed one payment's
-   * refund), under the cancellation's own refund key so nothing is refunded twice: a pending refund is reconciled first,
-   * and a payment whose refund failed is retried under a fresh refund id. Cancellations still being made (cancelled in
+   * Finishes cancellations and declined requests that were interrupted, or whose refund Cashfree refused or hasn't
+   * processed yet, under the cancellation's own refund key so nothing is refunded twice. Ones still being made (opened in
    * the last `CANCELLATION_SETTLE_MS`) are left to the request making them. The booking's payouts wait until then
    * (`PayoutService`). Run by the invoice-retry sweep.
    */
-  static async finishCancellationRefunds(limit = 50, now = new Date()) {
+  static async finishCancellations(limit = 50, now = new Date()) {
+    const settledBefore = cancellationSettledBefore(now);
     const bookings = await prisma.reservation.findMany({
-      where: { cancellationRefundDue: { gt: 0 }, cancelledAt: { not: null, lte: cancellationSettledBefore(now) } },
-      select: { id: true, cancelledAt: true, cancellationRefundDue: true },
-      orderBy: { cancelledAt: "asc" },
+      where: {
+        OR: [
+          { cancellationOpenedAt: { not: null, lte: settledBefore } },
+          { cancellationRefundDue: { gt: 0 }, cancelledAt: { not: null, lte: settledBefore } },
+        ],
+      },
+      include: bookingInclude,
+      orderBy: { updatedAt: "asc" },
       take: limit,
     });
-    const results: Array<{ id: string; ok: boolean; error?: string }> = [];
+    const results: Array<{ id: string; status: "finished" | "skipped" | "failed"; error?: string }> = [];
     for (const booking of bookings) {
-      const refundKey = cancellationRefundKey(booking.id, booking.cancelledAt!);
       try {
-        const earlier = await prisma.paymentRefund.findFirst({ where: { reservationId: booking.id, refundKey }, select: { note: true } });
-        await RefundService.refund({ reservationId: booking.id, amount: booking.cancellationRefundDue!, note: earlier?.note ?? "Booking cancelled", refundKey });
-        await prisma.reservation.update({ where: { id: booking.id }, data: { cancellationRefundDue: null } });
-        results.push({ id: booking.id, ok: true });
+        const { settled, error } = await this.finish(booking);
+        if (error) throw error;
+        if (!settled) await this.checkLater(booking.id);
+        results.push({ id: booking.id, status: settled ? "finished" : "skipped" });
       } catch (error) {
-        console.error("[CancellationService] Cancellation refund still incomplete", { reservationId: booking.id, error });
-        results.push({ id: booking.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+        console.error("[CancellationService] Cancellation still incomplete", { reservationId: booking.id, error });
+        await this.checkLater(booking.id);
+        results.push({ id: booking.id, status: "failed", error: error instanceof Error ? error.message : String(error) });
       }
     }
     return results;
+  }
+
+  /** The sweep takes the least recently updated first, so one that is still waiting goes behind the others. */
+  private static async checkLater(reservationId: string) {
+    await prisma.reservation.update({ where: { id: reservationId }, data: { updatedAt: new Date() } });
+  }
+
+  /** Cancellations made before their task was recorded only have a refund left to finish. */
+  private static async finish(booking: Booking): Promise<OwedRefund> {
+    const task = parseCancellationTask(booking.cancellationTask);
+    if (task?.type === "REQUEST") return await ReservationService.finishWithdrawal(booking.id, task);
+    if (!booking.cancelledAt) throw new Error("The cancelled booking has no cancellation time");
+    if (task) return await this.complete(booking, task);
+    const refundKey = cancellationRefundKey(booking.id, booking.cancelledAt);
+    const earlier = await prisma.paymentRefund.findFirst({ where: { reservationId: booking.id, refundKey }, select: { note: true } });
+    return await payOwedRefund({ reservationId: booking.id, amount: booking.cancellationRefundDue ?? 0, note: earlier?.note ?? "Booking cancelled", refundKey });
+  }
+
+  /** Staff send a refund again that Cashfree refused after accepting it. */
+  static async resendRefusedRefund(paymentRefundId: string, actorId: string) {
+    const refund = await RefundService.resendRefused(paymentRefundId);
+    await auditService.log({
+      userId: actorId,
+      action: "BOOKING_REFUND_RESENT",
+      resource: "PaymentRefund",
+      resourceId: paymentRefundId,
+      metadata: { amount: refund.refunded, pending: refund.pending },
+    });
   }
 
   /**
@@ -340,6 +399,7 @@ export class CancellationService {
       refundKey: goodwillRefundKey(params.idempotencyKey),
       transactionIds: params.transactionIds,
       manual: params.manualRefund ? { ...params.manualRefund, recordedById: params.actorId } : undefined,
+      email: params.email,
     });
 
     await auditService.log({
@@ -347,7 +407,7 @@ export class CancellationService {
       action: "BOOKING_REFUNDED",
       resource: "Reservation",
       resourceId: booking.id,
-      metadata: { amount: refund.refunded, reason: params.reason },
+      metadata: { amount: refund.refunded, pending: refund.pending, reason: params.reason },
     });
     const emails = params.email === false ? [] : [
       ...refund.vouchers.map(({ voucher }) => PaymentVoucherService.retryVoucherEmail(voucher.id)),
@@ -358,6 +418,7 @@ export class CancellationService {
     }
     return {
       refund: refund.refunded,
+      pending: refund.pending,
       creditNotes: refund.creditNotes.length,
       vouchers: refund.vouchers.length,
       creditNoteIds: refund.creditNotes.map((creditNote) => creditNote.id),

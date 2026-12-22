@@ -8,6 +8,10 @@ export const ACTIVE_RESERVATION_STATUSES: ReservationStatus[] = [
   "CHECKED_IN",
 ];
 
+const CANCELLED_RESERVATION_STATUSES: ReservationStatus[] = ["CANCELLED", "PARTIALLY_REFUNDED", "REFUNDED"];
+
+export const isCancelledStatus = (status: ReservationStatus) => CANCELLED_RESERVATION_STATUSES.includes(status);
+
 const PAYOUT_ELIGIBLE_RESERVATION_STATUSES: ReservationStatus[] = [
   "COMPLETED",
   "NO_SHOW",

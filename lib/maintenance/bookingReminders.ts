@@ -1,39 +1,59 @@
+import type { Prisma } from "@prisma/client";
 import { addDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
 import prisma from "@/lib/prismadb";
-import { ReservationService } from "@/lib/reservation/service";
 import { WhatsappService } from "@/lib/whatsapp/service";
 
-export async function sendBookingReminderForReservation(reservationId: string) {
-    const reservation = await prisma.reservation.findFirst({
-        where: {
-            id: reservationId,
-            status: "CONFIRMED",
-            reminderSent: false,
-            markedForDeletion: false,
-        },
-        include: { user: true, listing: true },
-    });
-    if (!reservation) return { id: reservationId, status: "skipped" } as const;
-    if (!reservation.user.phone) return { id: reservationId, status: "skipped" } as const;
+type ReminderResult = { id: string; status: "sent" | "skipped" | "failed"; error?: string };
 
-    await WhatsappService.sendBookingReminderCustomer(reservation.user.phone, {
-        customerName: reservation.user.name || "Customer",
-        listingTitle: reservation.listing.title,
-        startTime: `${reservation.startTime} to ${reservation.endTime}`,
-        idempotencyKey: `reminder_${reservation.id}`,
+const REMINDER_DUE = { status: "CONFIRMED", reminderSent: false, markedForDeletion: false } satisfies Prisma.ReservationWhereInput;
+const REMINDER_SELECT = {
+    id: true,
+    startTime: true,
+    endTime: true,
+    user: { select: { name: true, phone: true } },
+    listing: { select: { title: true } },
+} satisfies Prisma.ReservationSelect;
+
+type ReminderReservation = Prisma.ReservationGetPayload<{ select: typeof REMINDER_SELECT }>;
+
+async function sendReminder({ id, startTime, endTime, user, listing }: ReminderReservation): Promise<ReminderResult> {
+    if (!user?.phone) return { id, status: "skipped" };
+
+    await WhatsappService.sendBookingReminderCustomer(user.phone, {
+        customerName: user.name || "Customer",
+        listingTitle: listing.title,
+        startTime: endTime ? `${startTime} to ${endTime}` : startTime,
+        idempotencyKey: `reminder_${id}`,
     });
-    await prisma.reservation.updateMany({ where: { id: reservation.id, reminderSent: false }, data: { reminderSent: true } });
-    return { id: reservation.id, status: "sent" } as const;
+    await prisma.reservation.updateMany({ where: { id, reminderSent: false }, data: { reminderSent: true } });
+    return { id, status: "sent" };
 }
 
-export async function sendBookingReminders() {
-    const tomorrowStr = formatInTimeZone(addDays(new Date(), 1), "Asia/Kolkata", "yyyy-MM-dd");
-    const start = new Date(`${tomorrowStr}T00:00:00.000Z`);
-    const end = new Date(`${tomorrowStr}T23:59:59.999Z`);
+export async function sendBookingReminderForReservation(reservationId: string): Promise<ReminderResult> {
+    const reservation = await prisma.reservation.findFirst({ where: { id: reservationId, ...REMINDER_DUE }, select: REMINDER_SELECT });
+    return reservation ? await sendReminder(reservation) : { id: reservationId, status: "skipped" };
+}
 
-    console.warn('[Maintenance] Running booking reminders (IST-aligned)', { tomorrowStr });
+export async function sendBookingReminders(): Promise<ReminderResult[]> {
+    const tomorrow = formatInTimeZone(addDays(new Date(), 1), "Asia/Kolkata", "yyyy-MM-dd");
+    const reservations = await prisma.reservation.findMany({
+        where: {
+            ...REMINDER_DUE,
+            startDate: { gte: new Date(`${tomorrow}T00:00:00.000Z`), lte: new Date(`${tomorrow}T23:59:59.999Z`) },
+            Transaction: { some: { status: "SUCCESS" } },
+        },
+        select: REMINDER_SELECT,
+    });
 
-    return await ReservationService.sendReminders(start, end);
+    const results: ReminderResult[] = [];
+    for (const reservation of reservations) {
+        results.push(await sendReminder(reservation).catch((error: unknown) => ({
+            id: reservation.id,
+            status: "failed" as const,
+            error: error instanceof Error ? error.message : "WhatsApp failed",
+        })));
+    }
+    return results;
 }

@@ -1,6 +1,7 @@
 import { Prisma, TransactionStatus } from "@prisma/client";
 
 import prisma from "@/lib/prismadb";
+import { isCancelledStatus } from "@/lib/reservation/status";
 
 export class TransactionService {
     static async updateStatus(params: {
@@ -76,6 +77,13 @@ export class TransactionService {
             },
             orderBy: { createdAt: "desc" },
         });
+    }
+
+    /** Its booking was cancelled, so the customer can pay for the same slot again. A payment not yet turned into a booking is still in progress. */
+    static async isForCancelledBooking({ reservationId }: { reservationId: string | null }) {
+        if (!reservationId) return false;
+        const booking = await prisma.reservation.findUnique({ where: { id: reservationId }, select: { status: true } });
+        return !booking || isCancelledStatus(booking.status);
     }
 
     static async findByOrderId(orderId: string) {

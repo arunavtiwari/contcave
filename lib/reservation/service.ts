@@ -3,9 +3,9 @@ import crypto from "crypto";
 
 import { bookingDownloads } from "@/lib/admin/bookingDownloads";
 import { checkBookingSlot, findActiveReservations, parseTimeToMinutes } from "@/lib/availability";
+import { addDaysToDateKey, BOOKING_HORIZON_DAYS, istDateKey } from "@/lib/booking/dayAvailability";
 import { guestBookingUrl, readGuestCheckoutMeta } from "@/lib/booking/guestAccess";
 import { ensureCalendarEventForUser } from "@/lib/calendar/createEvent";
-import { cfCreateRefund } from "@/lib/cashfree/cashfree";
 import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import {
@@ -23,6 +23,7 @@ import { CUSTOMER_DOCUMENT_TYPES } from "@/lib/invoice/documentTypes";
 import { invoiceFlowStamp, isV2, v2SellerGstinProblem } from "@/lib/invoice/flow";
 import { InvoiceService } from "@/lib/invoice/service";
 import { autoCompleteDueAt } from "@/lib/maintenance/autoCompleteDue";
+import { roundMoney } from "@/lib/money";
 import { decryptOwnerGstProfile, type OwnerGstProfile } from "@/lib/payment-details";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { CANCELLATION_COMMISSION, type CommissionRule } from "@/lib/payout/commission";
@@ -32,7 +33,9 @@ import { type PayoutTransaction, payoutTransactionSelect, transactionPayoutField
 import { gstOwnerFor } from "@/lib/payout/utils";
 import { damageClaimStatusLabel } from "@/lib/post-booking/damageClaim";
 import prisma from "@/lib/prismadb";
-import { RefundService } from "@/lib/refund/service";
+import { refundablePayments } from "@/lib/refund/service";
+import { refundUnbookedPayment, UNBOOKED_REFUND_NOTE } from "@/lib/refund/unbooked";
+import { closeCancellation, notifyCancellationOnce, openCancellation, type OwedRefund, payOwedRefund, undoneCancellation, type WithdrawnRequestTask } from "@/lib/reservation/cancellationTask";
 import { isReservationSlotUniqueConflict, reservationSlotRows } from "@/lib/reservation/slots";
 import { hasSessionEnded } from "@/lib/reservation/status";
 import { formatReservationDate, parseReservationEndTimeForDate, parseReservationTimeForDate } from "@/lib/reservation/time";
@@ -99,6 +102,14 @@ class ReservationSlotConflictError extends Error {
         super(message);
         this.name = "ReservationSlotConflictError";
     }
+}
+
+function bookingHorizonRange() {
+    const today = istDateKey(new Date());
+    return {
+        rangeStart: new Date(`${today}T00:00:00.000Z`),
+        rangeEnd: new Date(`${addDaysToDateKey(today, BOOKING_HORIZON_DAYS + 1)}T00:00:00.000Z`),
+    };
 }
 
 function normalizeListingAddons(value: Prisma.JsonValue | null): Addon[] {
@@ -231,14 +242,26 @@ async function markDocumentDeliveryBlocked(document: DocumentAttachment | undefi
     });
 }
 
-async function issueSlotConflictVouchers(txnId: string): Promise<DocumentAttachment[]> {
+/** The refund voucher waits until the refund is confirmed; the invoice-retry sweep then issues and emails it. */
+async function issueSlotConflictVouchers(txnId: string, refundConfirmed: boolean): Promise<DocumentAttachment[]> {
     try {
         const receipt = await PaymentVoucherService.ensureReceiptVoucherForTransaction(txnId);
-        const refund = await PaymentVoucherService.ensureRefundVoucherForTransaction(txnId, "Refunded: slot was reserved by another booking");
-        return [receipt, refund].map(({ voucher, attachment }) => ({ id: voucher.id, emailSentAt: voucher.emailSentAt, attachment }));
+        const refund = refundConfirmed ? [await PaymentVoucherService.ensureRefundVoucherForTransaction(txnId, UNBOOKED_REFUND_NOTE)] : [];
+        return [receipt, ...refund].map(({ voucher, attachment }) => ({ id: voucher.id, emailSentAt: voucher.emailSentAt, attachment }));
     } catch (error) {
         console.error("[ReservationService] Slot-conflict vouchers failed:", toNotificationError(error));
         return [];
+    }
+}
+
+async function refundVoucherDocument(transactionId: string | undefined, note: string): Promise<DocumentAttachment | undefined> {
+    if (!transactionId) return undefined;
+    try {
+        const { voucher, attachment } = await PaymentVoucherService.ensureRefundVoucherForTransaction(transactionId, note);
+        return { id: voucher.id, emailSentAt: voucher.emailSentAt, attachment };
+    } catch (error) {
+        console.error("[ReservationService] Refund voucher generation failed:", toNotificationError(error));
+        return undefined;
     }
 }
 
@@ -288,9 +311,41 @@ async function guestEmailAccessFor(
 const GUEST_SET_PASSWORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class ReservationService {
-    private static async refundSuccessfulReservationTransactions(reservationId: string, note: string, refundKey: string) {
-        await RefundService.refund({ reservationId, amount: "ALL", note, refundKey });
+    /**
+     * Ends a request the studio never approved: claims it, refunds everything paid and frees the slot. False when it
+     * was already answered. A refund Cashfree refuses before any money moved puts the request back and throws.
+     */
+    private static async withdrawRequest(resv: Pick<FullReservationPayload, "id" | "rejectReason">, withdrawal: Omit<WithdrawnRequestTask, "type" | "refund">): Promise<boolean> {
+        const payments = await refundablePayments(resv.id);
+        const task: WithdrawnRequestTask = { type: "REQUEST", ...withdrawal, refund: roundMoney(payments.reduce((sum, payment) => sum + payment.refundable, 0)) };
+        const claimed = await prisma.reservation.updateMany({
+            where: { id: resv.id, status: "PENDING_APPROVAL" },
+            data: {
+                status: "CANCELLED",
+                ...(task.rejectReason ? { rejectReason: task.rejectReason } : {}),
+                ...openCancellation(task, new Date()),
+            },
+        });
+        if (claimed.count !== 1) return false;
+        await this.finishWithdrawal(resv.id, task, () => prisma.reservation.updateMany({
+            where: { id: resv.id, status: "CANCELLED" },
+            data: { status: "PENDING_APPROVAL", rejectReason: resv.rejectReason || null, ...undoneCancellation },
+        }));
+        return true;
     }
+
+    /** The steps after a request is withdrawn, each safe to repeat; the sweep runs them again for one that was interrupted. */
+    static async finishWithdrawal(reservationId: string, task: WithdrawnRequestTask, undo?: () => Promise<unknown>): Promise<OwedRefund> {
+        const owed = await payOwedRefund({ reservationId, amount: task.refund, note: task.refundNote, refundKey: task.refundKey, undo });
+        await prisma.reservationSlot.deleteMany({ where: { reservationId } });
+        await this.clearOpenPayouts(reservationId);
+        const told = await notifyCancellationOnce(reservationId, async () => {
+            await this.triggerStatusNotifications(await this.getFullReservationOrThrow(reservationId), task.outcome, task.rejectReason ?? undefined, !owed.settled);
+        });
+        if (owed.settled && told) await closeCancellation(reservationId);
+        return owed;
+    }
+
     private static async assertNoConfiguredPayoutSplit(reservationId: string) {
         const txn = await prisma.transaction.findFirst({
             where: {
@@ -476,31 +531,13 @@ export class ReservationService {
             if (error instanceof ReservationSlotConflictError || isReservationSlotUniqueConflict(error)) {
                 const txn = await prisma.transaction.findUnique({ where: { id: txnId } });
                 if (txn?.cfOrderId && (txn.status === "PENDING" || (txn.status === "SUCCESS" && !txn.reservationId))) {
-                    try {
-                        await cfCreateRefund({
-                            order_id: txn.cfOrderId,
-                            refund_amount: txn.amount,
-                            refund_id: `rf_auto_${txnId}`,
-                            refund_note: "Conflict resolution",
+                    const refund = await refundUnbookedPayment(txn);
+                    if (refund) {
+                        const vouchers = await issueSlotConflictVouchers(txnId, refund.confirmed);
+                        await this.handleFailedPayment(txnId, vouchers).catch((notifyError) => {
+                            console.error("[ReservationService] Failed to notify customer after slot conflict:", notifyError);
                         });
-                    } catch (refundError) {
-                        const message = toNotificationError(refundError);
-                        if (!/already|duplicate|exist/i.test(message)) {
-                            await prisma.transaction.update({
-                                where: { id: txnId },
-                                data: { description: "Slot conflict detected; automatic refund is pending retry" },
-                            }).catch(() => undefined);
-                            throw refundError;
-                        }
                     }
-                    await prisma.transaction.update({
-                        where: { id: txnId },
-                        data: { status: "REFUNDED", description: "Refunded: slot was reserved by another booking" },
-                    });
-                    const vouchers = await issueSlotConflictVouchers(txnId);
-                    await this.handleFailedPayment(txnId, vouchers).catch((notifyError) => {
-                        console.error("[ReservationService] Failed to notify customer after slot conflict:", notifyError);
-                    });
                 } else if (txn && !txn.cfOrderId) {
                     await prisma.transaction.update({
                         where: { id: txnId },
@@ -567,19 +604,17 @@ export class ReservationService {
                 include: fullReservationInclude,
             });
 
-            if (!fullResv) return;
+            if (!fullResv || (fullResv.status !== "CONFIRMED" && fullResv.status !== "PENDING_APPROVAL")) return;
 
             const txn = fullResv.Transaction.find((item) => item.id === txnId) || fullResv.Transaction[0];
             let document: DocumentAttachment | undefined;
             try {
-                if (fullResv.status === "CONFIRMED" || fullResv.status === "PENDING_APPROVAL") {
-                    const voucherRes = await PaymentVoucherService.ensureReceiptVoucherForTransaction(txnId);
-                    document = {
-                        id: voucherRes.voucher.id,
-                        emailSentAt: voucherRes.voucher.emailSentAt,
-                        attachment: voucherRes.attachment,
-                    };
-                }
+                const voucherRes = await PaymentVoucherService.ensureReceiptVoucherForTransaction(txnId);
+                document = {
+                    id: voucherRes.voucher.id,
+                    emailSentAt: voucherRes.voucher.emailSentAt,
+                    attachment: voucherRes.attachment,
+                };
             } catch (error) {
                 console.error("[ReservationService] Booking document generation failed:", error);
             }
@@ -843,6 +878,9 @@ export class ReservationService {
         if (this.currentStatus(resv) !== "PENDING_APPROVAL") {
             throw new UserFacingError("Only pending reservations can be approved");
         }
+        if (hasSessionEnded(resv)) {
+            throw new UserFacingError("This booking's time has already passed, so it can no longer be approved", 409);
+        }
 
         const gstProfile = decryptOwnerGstProfile(resv.listing.user.paymentDetails);
 
@@ -886,42 +924,13 @@ export class ReservationService {
 
         await this.assertNoConfiguredPayoutSplit(reservationId);
 
-        const current = this.currentStatus(resv);
-        const update = await prisma.reservation.updateMany({
-            where: { id: reservationId, status: current },
-            data: {
-                status: "CANCELLED",
-                rejectReason: rejectionReason,
-            }
+        const withdrawn = await this.withdrawRequest(resv, {
+            outcome: "DECLINED",
+            rejectReason: rejectionReason,
+            refundNote: `Refunded: host rejected booking - ${rejectionReason}`.slice(0, 500),
+            refundKey: "rf_reject",
         });
-
-        if (update.count !== 1) {
-            throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
-        }
-
-        try {
-            const refundDescription = `Refunded: host rejected booking - ${rejectionReason}`
-                .trim()
-                .slice(0, 500);
-            await this.refundSuccessfulReservationTransactions(
-                reservationId,
-                refundDescription,
-                "rf_reject"
-            );
-        } catch (error) {
-            await prisma.reservation.updateMany({
-                where: { id: reservationId, status: "CANCELLED" },
-                data: {
-                    status: current,
-                    rejectReason: resv.rejectReason || null,
-                },
-            });
-            throw error;
-        }
-
-        await prisma.reservationSlot.deleteMany({ where: { reservationId } });
-        await this.clearOpenPayouts(reservationId);
-        await this.triggerStatusNotifications(resv, "DECLINED", rejectionReason);
+        if (!withdrawn) throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
     }
 
     static async cancel(reservationId: string, userId: string): Promise<void> {
@@ -934,39 +943,13 @@ export class ReservationService {
 
         await this.assertNoConfiguredPayoutSplit(reservationId);
 
-        const current = this.currentStatus(resv);
-        const update = await prisma.reservation.updateMany({
-            where: { id: reservationId, status: current },
-            data: {
-                status: "CANCELLED",
-            },
+        const withdrawn = await this.withdrawRequest(resv, {
+            outcome: "CANCELLED",
+            rejectReason: null,
+            refundNote: "Refunded: customer cancelled before host approval",
+            refundKey: "rf_cancel",
         });
-
-        if (update.count !== 1) {
-            throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
-        }
-
-        try {
-            const refundDescription = `Refunded: customer cancelled before host approval`,
-                refundDescriptionClean = refundDescription;
-            await this.refundSuccessfulReservationTransactions(
-                reservationId,
-                refundDescriptionClean,
-                "rf_cancel"
-            );
-        } catch (error) {
-            await prisma.reservation.updateMany({
-                where: { id: reservationId, status: "CANCELLED" },
-                data: {
-                    status: current,
-                },
-            });
-            throw error;
-        }
-
-        await prisma.reservationSlot.deleteMany({ where: { reservationId } });
-        await this.clearOpenPayouts(reservationId);
-        await this.triggerStatusNotifications(resv, "CANCELLED");
+        if (!withdrawn) throw new UserFacingError("Reservation status changed while processing. Please refresh and try again.", 409);
     }
 
     static async checkIn(reservationId: string, userId: string, options: { now?: Date; allowAdmin?: boolean } = {}): Promise<void> {
@@ -1141,7 +1124,8 @@ export class ReservationService {
     private static async triggerStatusNotifications(
         resv: FullReservationPayload,
         event: "APPROVED" | "DECLINED" | "CANCELLED",
-        reason?: string
+        reason?: string,
+        refundPending = false,
     ) {
         const txn = resv.Transaction[0];
         const dateStr = formatReservationDate(resv.startDate);
@@ -1217,22 +1201,7 @@ export class ReservationService {
                 }));
             }
         } else if (event === "DECLINED") {
-            let refundDocument: DocumentAttachment | undefined;
-            if (txn?.id) {
-                try {
-                    const voucherRes = await PaymentVoucherService.ensureRefundVoucherForTransaction(
-                        txn.id,
-                        reason ? `Refunded: host rejected booking - ${reason}` : "Refunded: host rejected booking"
-                    );
-                    refundDocument = {
-                        id: voucherRes.voucher.id,
-                        emailSentAt: voucherRes.voucher.emailSentAt,
-                        attachment: voucherRes.attachment,
-                    };
-                } catch (error) {
-                    console.error("[ReservationService] Rejection refund voucher generation failed:", toNotificationError(error));
-                }
-            }
+            const refundDocument = await refundVoucherDocument(refundPending ? undefined : txn?.id, reason ? `Refunded: host rejected booking - ${reason}` : "Refunded: host rejected booking");
 
             if (txn?.id && customerEmail) {
                 notificationTasks.push(runNotification("customer rejection email", async () => {
@@ -1244,7 +1213,7 @@ export class ReservationService {
 
                     if (claim.count > 0 || shouldSendForDocument) {
                         try {
-                            const attachment = requireDocumentAttachment(refundDocument, "Refund voucher");
+                            const attachments = refundPending ? [] : [requireDocumentAttachment(refundDocument, "Refund voucher")];
                             await sendReservationRejectedCustomer({
                                 toEmail: customerEmail,
                                 toName: resv.user.name || "Valued Customer",
@@ -1254,7 +1223,7 @@ export class ReservationService {
                                 endTime: resv.endTime,
                                 totalPrice: resv.totalPrice,
                                 rejectReason: reason,
-                                attachments: [attachment],
+                                attachments,
                             });
                             await markDocumentEmailSent(refundDocument);
                         } catch (error) {
@@ -1295,29 +1264,14 @@ export class ReservationService {
                 }));
             }
         } else if (event === "CANCELLED") {
-            let refundDocument: DocumentAttachment | undefined;
-            if (txn?.id) {
-                try {
-                    const voucherRes = await PaymentVoucherService.ensureRefundVoucherForTransaction(
-                        txn.id,
-                        "Refunded: customer cancelled before host approval"
-                    );
-                    refundDocument = {
-                        id: voucherRes.voucher.id,
-                        emailSentAt: voucherRes.voucher.emailSentAt,
-                        attachment: voucherRes.attachment,
-                    };
-                } catch (error) {
-                    console.error("[ReservationService] Cancellation refund voucher generation failed:", toNotificationError(error));
-                }
-            }
+            const refundDocument = await refundVoucherDocument(refundPending ? undefined : txn?.id, "Refunded: customer cancelled before host approval");
 
             if (txn?.id && customerEmail) {
                 notificationTasks.push(runNotification("customer cancellation refund email", async () => {
                     const shouldSendForDocument = Boolean(refundDocument && !refundDocument.emailSentAt);
-                    if (!shouldSendForDocument) return;
+                    if (!shouldSendForDocument && !refundPending) return;
                     try {
-                        const attachment = requireDocumentAttachment(refundDocument, "Refund voucher");
+                        const attachments = refundPending ? [] : [requireDocumentAttachment(refundDocument, "Refund voucher")];
                         await sendReservationRefundCustomer({
                             toEmail: customerEmail,
                             toName: resv.user.name || "Valued Customer",
@@ -1327,7 +1281,7 @@ export class ReservationService {
                             endTime: resv.endTime,
                             totalPrice: resv.totalPrice,
                             reason: "Customer cancelled before host approval",
-                            attachments: [attachment],
+                            attachments,
                         });
                         await markDocumentEmailSent(refundDocument);
                     } catch (error) {
@@ -1521,46 +1475,6 @@ export class ReservationService {
         });
     }
 
-    static async sendReminders(
-        rangeStart: Date,
-        rangeEnd: Date,
-    ): Promise<Array<{ id: string; status: string; error?: string }>> {
-        const reservations = await prisma.reservation.findMany({
-            where: {
-                startDate: { gte: rangeStart, lte: rangeEnd },
-                reminderSent: false,
-                status: "CONFIRMED",
-                markedForDeletion: false,
-                Transaction: { some: { status: "SUCCESS" } }
-            },
-            include: { user: true, listing: true }
-        });
-
-        const results: Array<{ id: string; status: string; error?: string }> = [];
-        for (const res of reservations) {
-            if (res.user?.phone) {
-                try {
-                    await WhatsappService.sendBookingReminderCustomer(res.user.phone, {
-                        customerName: res.user.name || "Customer",
-                        listingTitle: res.listing.title,
-                        startTime: res.endTime ? `${res.startTime} to ${res.endTime}` : res.startTime,
-                        idempotencyKey: `reminder_${res.id}`,
-                    });
-
-                    await prisma.reservation.update({
-                        where: { id: res.id },
-                        data: { reminderSent: true }
-                    });
-                    results.push({ id: res.id, status: "sent" });
-                } catch (error) {
-                    const message = error instanceof Error ? error.message : "WhatsApp failed";
-                    results.push({ id: res.id, status: "failed", error: message });
-                }
-            }
-        }
-        return results;
-    }
-
     static async expirePendingApprovalReservations(
         reference = new Date(),
         onlyReservationId?: string,
@@ -1584,57 +1498,13 @@ export class ReservationService {
         const results: Array<{ id: string; status: string; error?: string }> = [];
         for (const reservation of reservations) {
             try {
-                const claim = await prisma.reservation.updateMany({
-                    where: {
-                        id: reservation.id,
-                        status: "PENDING_APPROVAL",
-                    },
-                    data: {
-                        status: "CANCELLED",
-                        rejectReason: reason,
-                    },
+                const withdrawn = await this.withdrawRequest(reservation, {
+                    outcome: "DECLINED",
+                    rejectReason: reason,
+                    refundNote: "Refunded: host did not respond within 24 hours",
+                    refundKey: "rf_timeout",
                 });
-                if (claim.count !== 1) {
-                    results.push({ id: reservation.id, status: "skipped" });
-                    continue;
-                }
-
-                try {
-                    await this.refundSuccessfulReservationTransactions(
-                        reservation.id,
-                        "Refunded: host did not respond within 24 hours",
-                        "rf_timeout"
-                    );
-                } catch (error) {
-                    await prisma.reservation.updateMany({
-                        where: { id: reservation.id, status: "CANCELLED", rejectReason: reason },
-                        data: {
-                            status: "PENDING_APPROVAL",
-                            rejectReason: reservation.rejectReason || null,
-                        },
-                    });
-                    throw error;
-                }
-                await prisma.reservationSlot.deleteMany({ where: { reservationId: reservation.id } });
-                await prisma.transaction.updateMany({
-                    where: {
-                        reservationId: reservation.id,
-                        OR: [
-                            { payoutDoneAt: null },
-                            { payoutDoneAt: { isSet: false } },
-                        ],
-                    },
-                    data: { payoutDueAt: null },
-                });
-
-                const refreshed = await prisma.reservation.findUnique({
-                    where: { id: reservation.id },
-                    include: fullReservationInclude,
-                });
-                if (refreshed) {
-                    await this.triggerStatusNotifications(refreshed, "DECLINED", reason);
-                }
-                results.push({ id: reservation.id, status: "expired" });
+                results.push({ id: reservation.id, status: withdrawn ? "expired" : "skipped" });
             } catch (error) {
                 results.push({
                     id: reservation.id,
@@ -1718,9 +1588,7 @@ export class ReservationService {
     }
 
     static async getPublicReservationSlots(listingId: string): Promise<PublicReservationSlot[]> {
-        const indiaDate = new Date(Date.now() + (5 * 60 + 30) * 60_000).toISOString().slice(0, 10);
-        const rangeStart = new Date(`${indiaDate}T00:00:00.000Z`);
-        const rangeEnd = new Date(rangeStart.getTime() + 91 * 24 * 60 * 60_000);
+        const { rangeStart, rangeEnd } = bookingHorizonRange();
         const [listing, reservations] = await Promise.all([
             prisma.listing.findFirst({ where: { id: listingId, active: true, status: "VERIFIED" }, select: { id: true } }),
             findActiveReservations({ listingIds: [listingId], from: rangeStart, to: rangeEnd }),
@@ -1731,9 +1599,7 @@ export class ReservationService {
     }
 
     static async getPublicDayStatuses(listingId: string): Promise<PublicDayStatus[]> {
-        const indiaDate = new Date(Date.now() + (5 * 60 + 30) * 60_000).toISOString().slice(0, 10);
-        const rangeStart = new Date(`${indiaDate}T00:00:00.000Z`);
-        const rangeEnd = new Date(rangeStart.getTime() + 91 * 24 * 60 * 60_000);
+        const { rangeStart, rangeEnd } = bookingHorizonRange();
         const statuses = await prisma.dayStatus.findMany({
             where: {
                 listingId,
@@ -1774,6 +1640,10 @@ export class ReservationService {
             lastMessageText: _lastMessageText,
             lastMessageAt: _lastMessageAt,
             updatedAt: _updatedAt,
+            cancellationOpenedAt: _cancellationOpenedAt,
+            cancellationTask: _cancellationTask,
+            cancellationNoticeClaimedAt: _cancellationNoticeClaimedAt,
+            cancellationNotifiedAt: _cancellationNotifiedAt,
             extensionRequests,
             additionalCharges,
             invoices,

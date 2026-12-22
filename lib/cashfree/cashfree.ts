@@ -416,7 +416,7 @@ export async function cfCreateRefund(params: {
     refund_amount: number;
     refund_id: string;
     refund_note?: string;
-}) {
+}): Promise<CashfreeRefundState> {
     const orderId = params.order_id.trim();
     const refundId = params.refund_id.trim();
     if (!orderId) throw new Error("Order ID is required");
@@ -425,14 +425,7 @@ export async function cfCreateRefund(params: {
         throw new Error("Refund amount must be greater than zero");
     }
 
-    if (isE2eEffectDisabled("E2E_DISABLE_CASHFREE_REFUND")) {
-        return {
-            refund_id: params.refund_id,
-            order_id: params.order_id,
-            refund_amount: params.refund_amount,
-            status: "SIMULATED",
-        };
-    }
+    if (isE2eEffectDisabled("E2E_DISABLE_CASHFREE_REFUND")) return "SUCCESS";
 
     const url = `${cfBaseURL()}/orders/${encodeURIComponent(orderId)}/refunds`;
     const httpsAgent = getFixieProxyAgent();
@@ -448,7 +441,7 @@ export async function cfCreateRefund(params: {
             timeout: 30000
         });
 
-        return res.data;
+        return cfRefundState(res.data?.refund_status);
     } catch (error: unknown) {
         let errorMessage = "Refund failed";
         let status = 500;
@@ -479,16 +472,21 @@ class CashfreeRefundError extends Error {
 
 export type CashfreeRefundState = "SUCCESS" | "PENDING" | "FAILED" | "MISSING";
 
+/** Cashfree's refund_status: only SUCCESS means the money went back; PENDING, PENDING_APPROVAL and ONHOLD can still end either way. */
+export function cfRefundState(status: unknown): CashfreeRefundState {
+    const value = String(status || "").toUpperCase();
+    if (value === "SUCCESS") return "SUCCESS";
+    if (value === "CANCELLED" || value === "FAILED" || value === "REJECTED") return "FAILED";
+    return "PENDING";
+}
+
 /** Where one refund of an order stands at Cashfree; MISSING when Cashfree has no refund with that id. Throws when Cashfree can't be asked. */
 export async function cfFetchRefund(orderId: string, refundId: string): Promise<CashfreeRefundState> {
     if (isE2eEffectDisabled("E2E_DISABLE_CASHFREE_REFUND")) return "SUCCESS";
     const url = `${cfBaseURL()}/orders/${encodeURIComponent(orderId.trim())}/refunds/${encodeURIComponent(refundId.trim())}`;
     try {
         const res = await axios.get(url, { headers: cfPgHeaders(), httpsAgent: getFixieProxyAgent(), timeout: 10000 });
-        const status = String(res.data?.refund_status || "").toUpperCase();
-        if (status === "SUCCESS") return "SUCCESS";
-        if (status === "CANCELLED" || status === "FAILED") return "FAILED";
-        return "PENDING";
+        return cfRefundState(res.data?.refund_status);
     } catch (error: unknown) {
         if (axios.isAxiosError(error) && error.response?.status === 404) return "MISSING";
         throw new Error(`Cashfree refund status unavailable: ${error instanceof Error ? error.message : String(error)}`);

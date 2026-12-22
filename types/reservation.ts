@@ -54,6 +54,10 @@ export type SafeReservation = Omit<
     | "lastMessageText"
     | "lastMessageAt"
     | "updatedAt"
+    | "cancellationOpenedAt"
+    | "cancellationTask"
+    | "cancellationNoticeClaimedAt"
+    | "cancellationNotifiedAt"
 > & {
     createdAt: string;
     startDate: string;

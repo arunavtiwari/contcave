@@ -175,6 +175,7 @@ model User {
   hashedPassword              String?
   resetToken                  String?
   resetTokenExpiry            DateTime?
+  passwordChangedAt           DateTime?
   emailVerificationCodeHash   String?
   emailVerificationCodeExpiry DateTime?
   createdAt                   DateTime                 @default(now())
@@ -481,6 +482,14 @@ model Reservation {
   cancelledAt             DateTime?
   /// The refund a V2 cancellation still owes after part of it went through; the invoice-retry sweep finishes it, and payouts wait for it.
   cancellationRefundDue   Float?
+  /// Set when a booking is cancelled or a request declined, cleared once its refund and every follow-up step are done; the invoice-retry sweep finishes what is still open, and payouts wait for it.
+  cancellationOpenedAt    DateTime?
+  /// What the cancellation still has to do (see lib/reservation/cancellationTask.ts), so the sweep can finish an interrupted one.
+  cancellationTask        Json?
+  /// Claimed by the run that is telling the customer and the studio; an unfinished claim expires, so an interrupted notice is sent later.
+  cancellationNoticeClaimedAt DateTime?
+  /// Set once the customer and the studio have been told.
+  cancellationNotifiedAt  DateTime?
   invoiceFlow             InvoiceFlow?
   sellerType              SellerType?
   sellerGstin             String?
@@ -697,6 +706,7 @@ model Transaction {
   baseAmountBeforeGst Float? // Amount before GST (for calculation clarity)
   sellerPan           String? // V2 GST-studio payments: the seller's PAN, for its financial-year TDS total
   refundedAmount      Float? // Total refunded to the customer from this payment
+  pendingRefundId     String? // Automatic refund of a payment that never became a booking, until Cashfree confirms it
 
   // -------- Common ----------
   customerPhone String?
@@ -721,6 +731,8 @@ model Transaction {
   @@index([payoutDueAt])
   @@index([payoutSplitAt])
   @@index([createdAt])
+  @@index([cfOrderId])
+  @@index([cfTxnRef])
 }
 
 model ExtensionRequest {
@@ -830,6 +842,8 @@ model Invoice {
   status                   InvoiceStatus       @default(STORED)
   emailError               String?
   retryCount               Int                 @default(0)
+  /// Staff chose not to email it, so it is stored without queueing a delivery.
+  emailSkipped             Boolean?
   lineItems                Json?
   totals                   Json?
   sellerGstin              String?
@@ -963,6 +977,12 @@ model PaymentRefund {
   documentError   String?
   /// The credit note's idempotency key, fixed from the refunds first documented together, so a retry finds the same credit note.
   creditNoteKey   String?
+  /// Staff chose not to email the customer its refund voucher or credit note.
+  emailSkipped    Boolean?
+  /// When the sweep last asked Cashfree about it; the longest unchecked go first.
+  checkedAt       DateTime?
+  /// Cashfree refused it after accepting it, so staff have to send it again; cleared once the payment is refunded again.
+  refusedAt       DateTime?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
@@ -1027,6 +1047,8 @@ model PaymentVoucher {
   status                 PaymentVoucherStatus @default(GENERATED)
   emailError             String?
   retryCount             Int                  @default(0)
+  /// Staff chose not to email it, so it is stored without queueing a delivery.
+  emailSkipped           Boolean?
   metadata               Json?
   sellerGstin            String?
   sellerLegalName        String?

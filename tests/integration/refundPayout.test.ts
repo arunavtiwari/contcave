@@ -2,9 +2,11 @@ import crypto from "node:crypto";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { findGenerationFailures } from "@/lib/admin/generationFailures";
 import { createOfflineBooking } from "@/lib/admin/offlineBooking";
 import { cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
 import { createOrderSplit } from "@/lib/cashfree/easySplit";
+import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { recordStudioRecovery } from "@/lib/payout/recovery";
 import { PayoutService } from "@/lib/payout/service";
@@ -181,6 +183,83 @@ describe("refund claims (C1, M3, M4)", () => {
     expect((await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).refundAmount).toBeNull();
   });
 
+  it("a refund Cashfree holds isn't paid out or documented, lets other refunds through, and is undone when refused", async () => {
+    const { customer, reservation, base } = await completedBooking("held");
+    const idempotencyKey = crypto.randomUUID();
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    expect(await goodwill(reservation.id, customer.id, 500, idempotencyKey)).toMatchObject({ refund: 0, pending: 500, vouchers: 0 });
+    expect(await goodwill(reservation.id, customer.id, 500, idempotencyKey)).toMatchObject({ refund: 0, pending: 500 });
+    expect(refundCalls).toHaveBeenCalledTimes(1);
+    expect(await prisma.paymentVoucher.count({ where: { transactionId: base.id, voucherType: "REFUND_VOUCHER" } })).toBe(0);
+    await PayoutService.processDueSplits();
+    expect(splitCalls.mock.calls.filter(([input]) => input.orderId === base.cfOrderId)).toHaveLength(0);
+
+    expect(await goodwill(reservation.id, customer.id, 300)).toMatchObject({ refund: 300, pending: 0 });
+    refundStatus.mockResolvedValue("FAILED");
+    await RefundService.documentPendingRefunds();
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: 300 });
+    expect((await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).refundAmount).toBe(300);
+  });
+
+  it("a refund refused after it was accepted is listed for staff, who send it again once", async () => {
+    const { customer, reservation, base } = await completedBooking("refused-later");
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    await goodwill(reservation.id, customer.id, 500);
+    refundStatus.mockResolvedValue("FAILED");
+    await RefundService.documentPendingRefunds();
+    const listed = async () => (await findGenerationFailures(200)).filter((failure) => failure.bookingId === reservation.bookingId && failure.kind === "refundRefused");
+    const [refused] = await listed();
+    expect(refused).toMatchObject({ amount: 500 });
+    refundCalls.mockRejectedValueOnce(refusal());
+    await expect(CancellationService.resendRefusedRefund(refused.id, customer.id)).rejects.toThrow(/amount is invalid/);
+    expect(await listed()).toMatchObject([{ id: refused.id }]);
+    await CancellationService.resendRefusedRefund(refused.id, customer.id);
+    expect(await listed()).toEqual([]);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ refundedAmount: 500 });
+    await expect(CancellationService.resendRefusedRefund(refused.id, customer.id)).rejects.toThrow(/already sent again/);
+  });
+
+  it("a full refund refused after its booking ended gives the studio its payout back", async () => {
+    const { customer, reservation, base } = await completedBooking("refused-after-end");
+    await prisma.transaction.update({ where: { id: base.id }, data: { payoutDueAt: null, payoutAmountToOwner: null } });
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    await goodwill(reservation.id, customer.id, 2832);
+    refundStatus.mockResolvedValue("FAILED");
+    await RefundService.documentPendingRefunds();
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: null, payoutAmountToOwner: 2477.76, payoutDueAt: expect.any(Date) });
+  });
+
+  it("a completed booking's invoice waits for its refund without counting as failed, and is issued however long that takes", async () => {
+    const { customer, reservation } = await completedBooking("late-refund");
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    await goodwill(reservation.id, customer.id, 500);
+    const failed = async () => (await findGenerationFailures(200)).filter((failure) => failure.kind === "booking" && failure.id === reservation.id);
+    expect(await failed()).toEqual([]);
+    await prisma.reservation.update({ where: { id: reservation.id }, data: { completedAt: new Date(Date.now() - 20 * 24 * HOUR) } });
+    expect(await InvoiceService.issueMissingBookingEndInvoices(5, reservation.id)).toEqual([]);
+    refundStatus.mockResolvedValue("SUCCESS");
+    await RefundService.documentPendingRefunds();
+    await InvoiceService.issueMissingBookingEndInvoices(5, reservation.id);
+    expect(await prisma.invoice.findMany({ where: { reservationId: reservation.id } })).toMatchObject([{ totalAmount: 2332 }]);
+  });
+
+  it("a refund Cashfree answers as refused is released and reported", async () => {
+    const { customer, reservation, base } = await completedBooking("answered-refused");
+    refundCalls.mockResolvedValueOnce("FAILED");
+    await expect(goodwill(reservation.id, customer.id, 500)).rejects.toThrow(/refused this refund/);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: null });
+  });
+
+  it("a refund staff chose not to email never queues its document for delivery", async () => {
+    const { customer, reservation, base } = await completedBooking("no-email");
+    await CancellationService.refund({ reservationId: reservation.id, amount: 500, reason: "Air conditioning failed", actorId: customer.id, idempotencyKey: crypto.randomUUID(), email: false });
+    expect(await prisma.paymentVoucher.findFirstOrThrow({ where: { transactionId: base.id, voucherType: "REFUND_VOUCHER" } })).toMatchObject({ status: "STORED", emailSentAt: null });
+  });
+
   it("a timed-out refund keeps its claim, is reconciled with Cashfree and is never sent twice", async () => {
     const { customer, reservation, base } = await completedBooking("timeout");
     const idempotencyKey = crypto.randomUUID();
@@ -249,7 +328,7 @@ describe("refund claims (C1, M3, M4)", () => {
     });
     trackCreated("transaction", charge.id);
     const idempotencyKey = crypto.randomUUID();
-    refundCalls.mockImplementationOnce(async (input) => ({ ...input, status: "SUCCESS" })).mockRejectedValueOnce(refusal());
+    refundCalls.mockImplementationOnce(async () => "SUCCESS").mockRejectedValueOnce(refusal());
     await expect(goodwill(reservation.id, customer.id, 900, idempotencyKey)).rejects.toThrow(/refund amount is invalid/);
 
     expect(await goodwill(reservation.id, customer.id, 900, idempotencyKey)).toMatchObject({ refund: 900 });

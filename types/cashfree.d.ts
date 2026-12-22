@@ -15,6 +15,10 @@ declare module '@cashfreepayments/cashfree-js' {
         redirectTarget?: '_self' | '_blank' | '_modal';
     }
 
+    export interface CashfreeCheckoutResult {
+        error?: { message?: string };
+    }
+
     export interface CashfreeLoadOptions {
         mode: 'sandbox' | 'production';
     }
@@ -22,7 +26,7 @@ declare module '@cashfreepayments/cashfree-js' {
     export interface Cashfree {
         initialise(options: CashfreeInitOptions): Promise<void>;
         pay(options: CashfreePaymentOptions): Promise<void>;
-        checkout(options: CashfreeCheckoutOptions): Promise<void>;
+        checkout(options: CashfreeCheckoutOptions): Promise<CashfreeCheckoutResult | undefined>;
     }
 
     export function load(options: CashfreeLoadOptions): Promise<Cashfree>;

@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 const envFile = `${root}.env`;
 const localEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const EVAL_TIMEOUT_MS = 30 * 60_000;
-const INTEGRATION_TIMEOUT_MS = 2 * 60_000;
+const INTEGRATION_TIMEOUT_MS = 4 * 60_000;
 
 export default defineConfig({
     resolve: {

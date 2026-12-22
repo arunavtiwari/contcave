@@ -7,6 +7,7 @@ import { financialYearStart } from "@/lib/invoice/financialYear";
 import { isV2 } from "@/lib/invoice/flow";
 import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown } from "@/lib/payout/breakdown";
 import { commissionForStatus, type CommissionRule, keptValues, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
+import { payoutDueAfterCompletion } from "@/lib/payout/dueDate";
 import { fyGrossBefore, type FyGrossTransaction, isDamageCharge } from "@/lib/payout/fyGross";
 import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner, principalPayoutFields, type RecordedPayout } from "@/lib/payout/ownerPayout";
 import type { GstOwner } from "@/lib/payout/utils";
@@ -128,6 +129,25 @@ export const v2PayoutDueAt = (fields: Pick<TransactionPayoutFields, "payoutAmoun
  * as they are. True when the payout was recomputed.
  */
 export async function refreshPayoutAfterRefund(db: Db, transactionId: string): Promise<boolean> {
+  const transaction = await unpaidPayout(db, transactionId);
+  if (!transaction || !isV2(transaction.reservation) || !transaction.refundedAmount) return false;
+  await recomputePayout(db, transaction, transaction.payoutDueAt);
+  return true;
+}
+
+/**
+ * A refund counted as made when its booking ended, then the bank refused it: the payout left out the money that never
+ * went back, or was never scheduled. Works it out again, due as if the refund had not been tried.
+ */
+export async function restorePayoutAfterRefusedRefund(db: Db, transactionId: string) {
+  const transaction = await unpaidPayout(db, transactionId);
+  const booking = transaction?.reservation;
+  const endedAt = booking?.status === "COMPLETED" ? booking.completedAt : booking?.status === "NO_SHOW" ? booking.noShowAt : null;
+  if (!transaction || !endedAt || (transaction.purpose !== "BASE_BOOKING" && transaction.purpose !== "EXTENSION")) return;
+  await recomputePayout(db, transaction, transaction.payoutDueAt ?? payoutDueAfterCompletion(endedAt));
+}
+
+async function unpaidPayout(db: Db, transactionId: string) {
   const transaction = await db.transaction.findUnique({
     where: { id: transactionId },
     select: {
@@ -135,16 +155,21 @@ export async function refreshPayoutAfterRefund(db: Db, transactionId: string): P
       status: true,
       payoutDoneAt: true,
       payoutDueAt: true,
-      reservation: { select: { status: true, invoiceFlow: true, sellerType: true, sellerGstin: true, listing: { select: { userId: true, propertyStateCode: true } } } },
+      reservation: {
+        select: { status: true, completedAt: true, noShowAt: true, invoiceFlow: true, sellerType: true, sellerGstin: true, listing: { select: { userId: true, propertyStateCode: true } } },
+      },
     },
   });
-  if (!transaction?.reservation || !isV2(transaction.reservation) || transaction.status !== "SUCCESS" || transaction.payoutDoneAt || !transaction.refundedAmount) return false;
+  if (!transaction?.reservation || transaction.status !== "SUCCESS" || transaction.payoutDoneAt) return null;
+  return { ...transaction, reservation: transaction.reservation };
+}
+
+async function recomputePayout(db: Db, transaction: NonNullable<Awaited<ReturnType<typeof unpaidPayout>>>, dueAt: Date | null) {
   const fields = await transactionPayoutFields(db, {
     reservation: transaction.reservation,
     transaction,
     legacyGstOwner: () => payoutGstOwner(transaction, null),
     commission: commissionForStatus(transaction.reservation.status),
   });
-  await db.transaction.update({ where: { id: transactionId }, data: { ...fields, payoutDueAt: v2PayoutDueAt(fields, transaction.payoutDueAt) } });
-  return true;
+  await db.transaction.update({ where: { id: transaction.id }, data: { ...fields, payoutDueAt: v2PayoutDueAt(fields, dueAt) } });
 }

@@ -1,11 +1,12 @@
 import type { InvoiceFlow, ReservationStatus } from "@prisma/client";
 
+import { HOUR_MS } from "@/lib/time";
+
 import { parseReservationTimeForDate } from "./time";
 
 /** Who ends a confirmed booking: the customer (policy refund), the studio (full refund), or ContCave for a misrepresented or inaccessible studio (full refund plus recovery). */
 export type CancellationKind = "CUSTOMER" | "STUDIO" | "MISREPRESENTATION";
 
-const HOUR_MS = 60 * 60 * 1000;
 const FULL_REFUND_HOURS = 72;
 const HALF_REFUND_HOURS = 24;
 

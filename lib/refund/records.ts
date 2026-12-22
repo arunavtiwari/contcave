@@ -6,6 +6,9 @@ export const refundsMissingDocumentsWhere: Prisma.PaymentRefundWhereInput = {
   OR: [{ documentedAt: null }, { documentedAt: { isSet: false } }],
 };
 
+/** Refunds Cashfree refused after accepting them, which nobody was told about; staff send them again from the Failures list. */
+export const refundsRefusedWhere: Prisma.PaymentRefundWhereInput = { status: "FAILED", refusedAt: { not: null } };
+
 /** Refunds sent to Cashfree whose outcome is still unknown (timeout or network failure); the sweep reconciles them. */
 export const refundsAwaitingConfirmationWhere: Prisma.PaymentRefundWhereInput = { status: "PENDING", method: "CASHFREE" };
 
@@ -61,5 +64,5 @@ export function refundCallOutcome(error: unknown): "rejected" | "exists" | "unkn
   return rejected ? "rejected" : "unknown";
 }
 
-/** How long after its last attempt a refund Cashfree has never heard of is treated as never created. */
+/** How long after it was sent a refund Cashfree has never heard of is treated as never created. */
 export const MISSING_REFUND_GRACE_MS = 15 * 60 * 1000;

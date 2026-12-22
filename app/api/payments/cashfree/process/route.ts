@@ -433,7 +433,7 @@ export async function POST(req: NextRequest) {
         if (existingTxn?.status === "PENDING" && existingTxn.createdAt >= paymentSessionCutoff) {
             return createErrorResponse("Payment initialization is already in progress. Please wait a moment and try again.", 409);
         }
-        if (existingTxn?.status === "SUCCESS") {
+        if (existingTxn?.status === "SUCCESS" && !await TransactionService.isForCancelledBooking(existingTxn)) {
             return createErrorResponse("This booking payment has already been completed.", 409);
         }
         if (existingTxn?.status === "PENDING") {

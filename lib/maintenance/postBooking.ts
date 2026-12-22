@@ -4,7 +4,11 @@ import { PostBookingService } from "@/lib/post-booking/service";
 import prisma from "@/lib/prismadb";
 import { ReservationService } from "@/lib/reservation/service";
 import { parseReservationEndTimeForDate } from "@/lib/reservation/time";
+import { DAY_MS } from "@/lib/time";
 import { getValidatedBaseUrl } from "@/lib/utils";
+import { WhatsappService } from "@/lib/whatsapp/service";
+
+const NUDGE_LOOKBACK_MS = 2 * DAY_MS;
 
 export async function expireExtensionRequests(limit = 200, extensionId?: string) {
   return await PostBookingService.expireExtensionRequests(limit, extensionId);
@@ -72,11 +76,16 @@ export async function sendExtensionNudges(limit = 200) {
         { OR: [{ extensionNudgeSentAt: null }, { extensionNudgeSentAt: { isSet: false } }] },
       ],
       markedForDeletion: false,
+      startDate: { gte: new Date(now.getTime() - NUDGE_LOOKBACK_MS) },
     },
-    include: {
-      user: true,
-      listing: { include: { user: true } },
+    select: {
+      id: true,
+      startDate: true,
+      endTime: true,
+      user: { select: { name: true } },
+      listing: { select: { user: { select: { name: true, phone: true } } } },
     },
+    orderBy: { startDate: "asc" },
     take: limit,
   });
 
@@ -95,7 +104,6 @@ export async function sendExtensionNudges(limit = 200) {
     }
 
     try {
-      const { WhatsappService } = await import("@/lib/whatsapp/service");
       if (!reservation.listing.user.phone) {
         await prisma.reservation.update({
           where: { id: reservation.id },

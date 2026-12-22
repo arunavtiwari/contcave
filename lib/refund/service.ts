@@ -2,14 +2,14 @@ import "server-only";
 
 import type { Invoice, PaymentRefund, PaymentVoucher, Prisma } from "@prisma/client";
 
-import { cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
+import { type CashfreeRefundState, cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
 import { UserFacingError } from "@/lib/errors";
 import { InvoiceService } from "@/lib/invoice/service";
 import { roundMoney as round2 } from "@/lib/money";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { isDamageCharge } from "@/lib/payout/fyGross";
 import { payoutNotClaimedWhere } from "@/lib/payout/service";
-import { refreshPayoutAfterRefund } from "@/lib/payout/transactionPayout";
+import { refreshPayoutAfterRefund, restorePayoutAfterRefusedRefund } from "@/lib/payout/transactionPayout";
 import prisma from "@/lib/prismadb";
 import { withTransientRetry } from "@/lib/transient-retry";
 
@@ -21,13 +21,14 @@ import {
   nextRefundAttempt,
   refundCallOutcome,
   refundIdFor,
-  refundsAwaitingConfirmationWhere,
   refundsMissingDocumentsWhere,
+  refundsRefusedWhere,
 } from "./records";
 
 const PAYOUT_SENT_MESSAGE = "The studio has already been paid for this booking, so it can't be refunded here. Contact ContCave support.";
 const CHANGED_MESSAGE = "This booking changed while the refund was being made. Refresh and try again.";
 const UNCONFIRMED_MESSAGE = "A refund on this booking was sent to the bank but isn't confirmed yet. It is checked again automatically; try again in a few minutes.";
+const REFUSED_MESSAGE = "The bank refused this refund, so no money was returned. Try again, or contact ContCave support.";
 const MANUAL_REFUND_NEEDED_MESSAGE = "This booking was paid offline. Record how the money was returned to the customer to refund it.";
 
 const refundablePaymentSelect = { id: true, createdAt: true, amount: true, refundedAmount: true, cfOrderId: true, purpose: true, metadata: true } as const;
@@ -55,7 +56,7 @@ export async function refundablePayments(reservationId: string): Promise<Array<R
 /** How the money of an offline (manual-payout) payment was returned, recorded by the admin instead of a Cashfree refund. */
 export type ManualRefund = { mode: string; reference?: string | null; recordedById: string };
 
-type RefundRecordInput = { refundKey: string; reservationId: string; note: string; manual?: ManualRefund };
+type RefundRecordInput = { refundKey: string; reservationId: string; note: string; manual?: ManualRefund; emailSkipped: boolean };
 
 /**
  * Claims the refund on the payment and records it in one DB transaction, before Cashfree is asked: two refunds can never
@@ -79,6 +80,7 @@ async function claimRefund(payment: BookingPayment, amount: number, input: Refun
     manualMode: input.manual?.mode.trim() || null,
     manualReference: input.manual?.reference?.trim() || null,
     recordedById: input.manual?.recordedById ?? null,
+    emailSkipped: input.emailSkipped,
   };
   return await withTransientRetry(() => prisma.$transaction(async (tx) => {
     const claimed = await tx.transaction.updateMany({
@@ -94,9 +96,9 @@ async function claimRefund(payment: BookingPayment, amount: number, input: Refun
 }
 
 /** Moves a pending refund to its outcome; false when another run already settled or released it, so only one run records it. */
-async function finishRefund(refund: PaymentRefund, status: "SUCCEEDED" | "FAILED", payment: (tx: Prisma.TransactionClient) => Promise<void>) {
+async function finishRefund(refund: PaymentRefund, outcome: { status: "SUCCEEDED" | "FAILED"; refusedAt?: Date }, payment: (tx: Prisma.TransactionClient) => Promise<void>) {
   return await withTransientRetry(() => prisma.$transaction(async (tx) => {
-    const moved = await tx.paymentRefund.updateMany({ where: { id: refund.id, status: "PENDING" }, data: { status } });
+    const moved = await tx.paymentRefund.updateMany({ where: { id: refund.id, status: "PENDING" }, data: outcome });
     if (moved.count !== 1) return false;
     await payment(tx);
     return true;
@@ -107,53 +109,67 @@ async function finishRefund(refund: PaymentRefund, status: "SUCCEEDED" | "FAILED
  * The refund went through: the record is final, a payment refunded in full has nothing left to pay out (C1), and a
  * partly refunded one has its payout recomputed in the same DB transaction, whichever run settles it.
  */
-const settleRefund = (refund: PaymentRefund) => finishRefund(refund, "SUCCEEDED", async (tx) => {
+const settleRefund = (refund: PaymentRefund) => finishRefund(refund, { status: "SUCCEEDED" }, async (tx) => {
   const payment = await tx.transaction.findUniqueOrThrow({ where: { id: refund.transactionId }, select: { amount: true, refundedAmount: true } });
   const fullyRefunded = (payment.refundedAmount ?? 0) + 0.005 >= payment.amount;
   await tx.transaction.update({ where: { id: refund.transactionId }, data: { description: refund.note, ...(fullyRefunded ? { payoutDueAt: null } : {}) } });
   if (!fullyRefunded) await refreshPayoutAfterRefund(tx, refund.transactionId);
 });
 
-/** The refund definitely didn't happen: the claimed amount goes back to the payment, whose status and payout are as before the claim. */
-const releaseRefund = (refund: PaymentRefund) => finishRefund(refund, "FAILED", async (tx) => {
+/**
+ * The refund definitely didn't happen: the claimed amount goes back to the payment, whose status and payout are as before
+ * the claim. `refusedAt` marks one refused after the request that made it had ended, so staff are told; the booking may
+ * have ended meanwhile, so its payout is worked out again without the refund.
+ */
+const releaseRefund = (refund: PaymentRefund, refusedAt?: Date) => finishRefund(refund, { status: "FAILED", refusedAt }, async (tx) => {
   const payment = await tx.transaction.findUniqueOrThrow({ where: { id: refund.transactionId }, select: { refundedAmount: true } });
   const refundedAmount = round2((payment.refundedAmount ?? 0) - refund.amount);
   await tx.transaction.update({ where: { id: refund.transactionId }, data: { refundedAmount: refundedAmount > 0 ? refundedAmount : null, status: "SUCCESS" } });
+  if (refusedAt) await restorePayoutAfterRefusedRefund(tx, refund.transactionId);
 });
 
-type Reconciled = { status: PaymentRefund["status"]; settledHere: boolean };
+/** Its refund key now has a refund on this payment again, so the refused one needs nothing more. */
+async function clearRefusal(refundKey: string, transactionIds: string[]) {
+  await prisma.paymentRefund.updateMany({ where: { refundKey, transactionId: { in: transactionIds }, ...refundsRefusedWhere }, data: { refusedAt: null } });
+}
+
+/** `accepted`: Cashfree has the refund but hasn't finished it, so it needs no resend and other refunds can go ahead. */
+type Reconciled = { status: PaymentRefund["status"]; settledHere: boolean; accepted?: boolean };
 
 /**
  * Settles a refund whose outcome was unknown (M3): an offline refund the admin recorded is final; a Cashfree refund is
- * looked up there. Accepted or processed refunds succeed; cancelled ones, and ones Cashfree still has no record of after
- * a grace period, are released. Anything else stays pending.
+ * looked up there. Only a processed refund succeeds; refused ones, and ones Cashfree still has no record of after a
+ * grace period, are released. Anything else stays pending, so its documents wait until the money has gone back.
+ * `late`: the request that made the refund is over, so a refusal is listed for staff instead of thrown.
  */
-async function reconcileRefund(refund: PaymentRefund, now = new Date()): Promise<Reconciled> {
+async function reconcileRefund(refund: PaymentRefund, options: { late: boolean }): Promise<Reconciled> {
+  const now = new Date();
   if (refund.status !== "PENDING") return { status: refund.status, settledHere: false };
   if (refund.method === "MANUAL") return { status: "SUCCEEDED", settledHere: await settleRefund(refund) };
   const payment = await prisma.transaction.findUnique({ where: { id: refund.transactionId }, select: { cfOrderId: true } });
   if (!payment?.cfOrderId) return { status: "PENDING", settledHere: false };
-  let state: Awaited<ReturnType<typeof cfFetchRefund>>;
+  let state: CashfreeRefundState;
   try {
     state = await cfFetchRefund(payment.cfOrderId, refund.refundId);
   } catch (error) {
     console.warn("[RefundService] Refund status unavailable", { refundId: refund.refundId, error });
     return { status: "PENDING", settledHere: false };
   }
-  if (state === "SUCCESS" || state === "PENDING") return { status: "SUCCEEDED", settledHere: await settleRefund(refund) };
-  if (state === "FAILED" || now.getTime() - refund.updatedAt.getTime() > MISSING_REFUND_GRACE_MS) {
-    await releaseRefund(refund);
+  if (state === "SUCCESS") return { status: "SUCCEEDED", settledHere: await settleRefund(refund) };
+  if (state === "PENDING") return { status: "PENDING", settledHere: false, accepted: true };
+  if (state === "FAILED" || now.getTime() - refund.createdAt.getTime() > MISSING_REFUND_GRACE_MS) {
+    await releaseRefund(refund, options.late ? now : undefined);
     return { status: "FAILED", settledHere: false };
   }
   return { status: "PENDING", settledHere: false };
 }
 
-/** Sends one claimed refund to Cashfree (or records an offline one) and settles it; an unknown outcome keeps the claim (M3). True when this call settled it. */
-async function executeRefund(refund: PaymentRefund, cfOrderId: string | null): Promise<boolean> {
-  if (refund.method === "MANUAL") return await settleRefund(refund);
+/** Sends one claimed refund to Cashfree (or records an offline one) and settles it once Cashfree has processed it; an unknown outcome keeps the claim (M3). */
+async function executeRefund(refund: PaymentRefund, cfOrderId: string | null): Promise<Reconciled> {
+  if (refund.method === "MANUAL") return { status: "SUCCEEDED", settledHere: await settleRefund(refund) };
+  let state: CashfreeRefundState;
   try {
-    await cfCreateRefund({ order_id: cfOrderId!, refund_amount: refund.amount, refund_id: refund.refundId, refund_note: refund.note });
-    return await settleRefund(refund);
+    state = await cfCreateRefund({ order_id: cfOrderId!, refund_amount: refund.amount, refund_id: refund.refundId, refund_note: refund.note });
   } catch (error) {
     const outcome = refundCallOutcome(error);
     if (outcome === "rejected") {
@@ -161,20 +177,28 @@ async function executeRefund(refund: PaymentRefund, cfOrderId: string | null): P
       throw error;
     }
     console.warn("[RefundService] Refund outcome unknown; reconciling with Cashfree", { refundId: refund.refundId, outcome, error });
-    const reconciled = await reconcileRefund(refund);
-    if (reconciled.status === "SUCCEEDED") return reconciled.settledHere;
+    const reconciled = await reconcileRefund(refund, { late: false });
+    if (reconciled.status === "SUCCEEDED" || reconciled.accepted) return reconciled;
     if (reconciled.status === "FAILED") throw error;
     throw new UserFacingError(UNCONFIRMED_MESSAGE, 409);
   }
+  if (state === "SUCCESS") return { status: "SUCCEEDED", settledHere: await settleRefund(refund) };
+  if (state === "FAILED") {
+    await releaseRefund(refund);
+    throw new UserFacingError(REFUSED_MESSAGE, 409);
+  }
+  return { status: "PENDING", settledHere: false, accepted: true };
 }
 
 export type RefundResult = {
   refunded: number;
+  /** Accepted by Cashfree but not processed yet; the sweep settles and documents it. */
+  pending: number;
   vouchers: Array<{ voucher: PaymentVoucher; attachment?: { filename: string; content: string } }>;
   creditNotes: Invoice[];
 };
 
-const emptyResult = (): RefundResult => ({ refunded: 0, vouchers: [], creditNotes: [] });
+const emptyResult = (): RefundResult => ({ refunded: 0, pending: 0, vouchers: [], creditNotes: [] });
 
 async function markDocumented(refundIds: string[], error?: unknown) {
   await prisma.paymentRefund.updateMany({
@@ -205,6 +229,7 @@ async function creditRefunds(invoiceId: string, batch: CreditNoteBatch<PaymentRe
     amount: round2(batch.refunds.reduce((sum, refund) => sum + refund.amount, 0)),
     reason: batch.refunds[batch.refunds.length - 1].note,
     refundKey: batch.creditNoteKey,
+    emailSkipped: batch.refunds.every((refund) => refund.emailSkipped === true),
   })
     .then(async (creditNote) => {
       result.creditNotes.push(creditNote);
@@ -243,7 +268,7 @@ async function documentRefunds(refunds: PaymentRefund[], result: RefundResult) {
       creditedByInvoice.set(invoice.id, [...(creditedByInvoice.get(invoice.id) ?? []), refund]);
       continue;
     }
-    await PaymentVoucherService.ensureRefundVoucherForTransaction(refund.transactionId, refund.note, { refundId: refund.refundId, amount: refund.amount })
+    await PaymentVoucherService.ensureRefundVoucherForTransaction(refund.transactionId, refund.note, { refundId: refund.refundId, amount: refund.amount, emailSkipped: refund.emailSkipped === true })
       .then(async (voucher) => {
         result.vouchers.push(voucher);
         await markDocumented([refund.id]);
@@ -268,13 +293,14 @@ async function recordBookingRefund(reservationId: string, refunded: number, note
   });
 }
 
-/** Reconciles pending refunds; each one that went through is added to its booking's total and documented. True when some are still unconfirmed. */
+/** Reconciles pending refunds; each one that went through is added to its booking's total and documented. True when Cashfree couldn't say what happened to some of them. */
 async function confirmPendingRefunds(where: Prisma.PaymentRefundWhereInput, resultFor: (refund: PaymentRefund) => RefundResult, limit?: number) {
-  const pending = await prisma.paymentRefund.findMany({ where: { ...where, status: "PENDING" }, orderBy: { createdAt: "asc" }, take: limit });
+  const pending = await prisma.paymentRefund.findMany({ where: { ...where, status: "PENDING" }, orderBy: [{ checkedAt: "asc" }, { createdAt: "asc" }], take: limit });
+  await prisma.paymentRefund.updateMany({ where: { id: { in: pending.map((refund) => refund.id) } }, data: { checkedAt: new Date() } });
   let unconfirmed = false;
   for (const refund of pending) {
-    const reconciled = await reconcileRefund(refund);
-    if (reconciled.status === "PENDING") unconfirmed = true;
+    const reconciled = await reconcileRefund(refund, { late: true });
+    if (reconciled.status === "PENDING" && !reconciled.accepted) unconfirmed = true;
     if (!reconciled.settledHere) continue;
     await recordBookingRefund(refund.reservationId, refund.amount, refund.note);
     await documentRefunds([refund], resultFor(refund));
@@ -297,21 +323,25 @@ export class RefundService {
     refundKey: string;
     transactionIds?: string[];
     manual?: ManualRefund;
+    /** False when staff chose not to email the refund's documents. */
+    email?: boolean;
   }): Promise<RefundResult> {
     const result = emptyResult();
     if (await confirmPendingRefunds({ reservationId: params.reservationId }, (refund) => (refund.refundKey === params.refundKey ? result : emptyResult()))) {
       throw new UserFacingError(UNCONFIRMED_MESSAGE, 409);
     }
 
-    const done = await prisma.paymentRefund.findMany({ where: { reservationId: params.reservationId, refundKey: params.refundKey, status: "SUCCEEDED" } });
+    const made = await prisma.paymentRefund.findMany({ where: { reservationId: params.reservationId, refundKey: params.refundKey, status: { in: ["SUCCEEDED", "PENDING"] } } });
+    const done = made.filter((refund) => refund.status === "SUCCEEDED");
     result.refunded = round2(done.reduce((sum, refund) => sum + refund.amount, 0));
-    const shortfall = params.amount === "ALL" ? null : round2(params.amount - result.refunded);
+    result.pending = round2(made.reduce((sum, refund) => sum + refund.amount, 0) - result.refunded);
+    const shortfall = params.amount === "ALL" ? null : round2(params.amount - result.refunded - result.pending);
     if (shortfall !== null && shortfall <= 0) {
       await documentRefunds(done.filter((refund) => !refund.documentedAt), result);
       return result;
     }
 
-    const alreadyRefunded = new Set(done.map((refund) => refund.transactionId));
+    const alreadyRefunded = new Set(made.map((refund) => refund.transactionId));
     const payments = (await bookingPayments(params.reservationId)).filter((payment) =>
       !alreadyRefunded.has(payment.id) && (!params.transactionIds || params.transactionIds.includes(payment.id)));
     const available = payments.filter((payment) => payment.refundable > 0);
@@ -331,9 +361,13 @@ export class RefundService {
           reservationId: params.reservationId,
           note: params.note,
           manual: payment.cfOrderId ? undefined : params.manual,
+          emailSkipped: params.email === false,
         });
-        if (await executeRefund(claimed, payment.cfOrderId)) succeeded.push(claimed);
-        result.refunded = round2(result.refunded + allocation.amount);
+        const outcome = await executeRefund(claimed, payment.cfOrderId);
+        await clearRefusal(params.refundKey, [payment.id]);
+        if (outcome.settledHere) succeeded.push(claimed);
+        if (outcome.status === "SUCCEEDED") result.refunded = round2(result.refunded + allocation.amount);
+        else result.pending = round2(result.pending + allocation.amount);
       }
     } finally {
       await recordBookingRefund(params.reservationId, round2(succeeded.reduce((sum, refund) => sum + refund.amount, 0)), params.note);
@@ -344,13 +378,33 @@ export class RefundService {
 
   /** The invoice-retry sweep: reconciles refunds whose Cashfree outcome was unknown, then generates refund vouchers and credit notes that failed. */
   static async documentPendingRefunds(limit = 100) {
-    await confirmPendingRefunds(refundsAwaitingConfirmationWhere, () => emptyResult(), limit);
+    await confirmPendingRefunds({}, () => emptyResult(), limit);
     const undocumented = await prisma.paymentRefund.findMany({ where: refundsMissingDocumentsWhere, orderBy: { createdAt: "asc" }, take: limit, select: { id: true } });
     const results: Array<{ id: string; ok: boolean }> = [];
     for (const refund of undocumented) {
       results.push({ id: refund.id, ok: await this.retryRefundDocuments(refund.id) });
     }
     return results;
+  }
+
+  /** Sends a refund Cashfree refused after accepting it again, with the others refused alongside it, under its own key so nothing is refunded twice. */
+  static async resendRefused(paymentRefundId: string) {
+    const refused = await prisma.paymentRefund.findFirst({ where: { id: paymentRefundId, ...refundsRefusedWhere } });
+    if (!refused) throw new UserFacingError("This refund was already sent again. Refresh to see it.", 409);
+    const { reservationId, refundKey } = refused;
+    const siblings = await prisma.paymentRefund.findMany({ where: { reservationId, refundKey, OR: [{ status: { in: ["SUCCEEDED", "PENDING"] } }, refundsRefusedWhere] } });
+    const made = siblings.filter((refund) => refund.status !== "FAILED");
+    const madeOn = new Set(made.map((refund) => refund.transactionId));
+    const owed = siblings.filter((refund) => refund.status === "FAILED" && !madeOn.has(refund.transactionId));
+    await clearRefusal(refundKey, [...madeOn]);
+    return await this.refund({
+      reservationId,
+      amount: round2([...made, ...owed].reduce((sum, refund) => sum + refund.amount, 0)),
+      note: refused.note,
+      refundKey,
+      transactionIds: owed.map((refund) => refund.transactionId),
+      email: refused.emailSkipped !== true,
+    });
   }
 
   /** Generates the refund voucher or credit note of one succeeded refund (with the refunds made alongside it); true once it exists. */

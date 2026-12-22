@@ -158,6 +158,9 @@ describe("manual credit notes (plan 11.2)", () => {
     });
     expect(await prisma.auditLog.findFirst({ where: { action: "CREDIT_NOTE_ISSUED_MANUALLY", resourceId: note.id } })).toMatchObject({ userId: finance.id, resource: "Invoice" });
     expect(refundCalls).not.toHaveBeenCalled();
+    expect(note).toMatchObject({ status: "STORED", emailSentAt: null });
+    await prisma.invoice.updateMany({ where: { id: note.id }, data: { updatedAt: new Date(Date.now() - 60 * 60 * 1000) } });
+    expect((await InvoiceService.retryPendingInvoiceEmails()).map((result) => result.invoiceId)).not.toContain(note.id);
 
     await expect(previewManualCreditNote(input(invoice.id, { taxableAmount: 1500 }))).rejects.toThrow(/left to credit/);
     await expect(issue(invoice.id, finance.id, { taxableAmount: 1500 })).rejects.toThrow(/left to credit/);

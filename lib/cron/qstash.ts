@@ -1,6 +1,11 @@
+import { createHash } from "node:crypto";
+
 import { Client } from "@upstash/qstash";
 
 import { getValidatedBaseUrl } from "@/lib/utils";
+
+export const isQstashDevMode = () =>
+  process.env.NODE_ENV !== "production" && (process.env.QSTASH_DEV === "true" || process.env.QSTASH_DEV === "1");
 
 export type QstashJobPayload = {
   job: "pending-approval-expiry" | "extension-expiry" | "additional-charge-expiry" | "auto-complete" | "booking-reminder" | "review-reminder" | "delete-media" | "search-index-listing";
@@ -10,7 +15,18 @@ export type QstashJobPayload = {
   chargeId?: string;
   refs?: string[];
   ownerId?: string;
+  sourceId?: string;
 };
+
+function jobEntityId(payload: QstashJobPayload): string {
+  if (payload.job === "delete-media") {
+    return createHash("sha256")
+      .update(JSON.stringify([payload.ownerId, payload.sourceId, payload.refs]))
+      .digest("hex")
+      .slice(0, 32);
+  }
+  return payload.reservationId || payload.extensionId || payload.chargeId || payload.listingId || "global";
+}
 
 export async function scheduleQstashJob(payload: QstashJobPayload, runAt: Date) {
   if (!(runAt instanceof Date) || !Number.isFinite(runAt.getTime())) {
@@ -18,8 +34,7 @@ export async function scheduleQstashJob(payload: QstashJobPayload, runAt: Date) 
     return null;
   }
 
-  const devMode = process.env.NODE_ENV !== "production"
-    && (process.env.QSTASH_DEV === "true" || process.env.QSTASH_DEV === "1");
+  const devMode = isQstashDevMode();
   const token = process.env.QSTASH_TOKEN;
   if (!devMode && !token) return null;
 
@@ -37,12 +52,11 @@ export async function scheduleQstashJob(payload: QstashJobPayload, runAt: Date) 
     return null;
   }
   const delay = Math.max(0, Math.ceil((runAt.getTime() - Date.now()) / 1000));
-  const entityId = payload.reservationId || payload.extensionId || payload.chargeId || payload.listingId || "global";
   // A reschedule for a materially different due time must not be collapsed into
   // the existing delivery. Handlers are idempotent, so an already-delivered job
   // remains safe if a provider retry or reconciliation path overlaps it.
   const scheduleVersion = `-${Math.floor(runAt.getTime() / 1000)}`;
-  const deduplicationId = `contcave-${payload.job}-${entityId}${scheduleVersion}`;
+  const deduplicationId = `contcave-${payload.job}-${jobEntityId(payload)}${scheduleVersion}`;
   const client = devMode
     ? new Client({ devMode: true })
     : new Client({ token: token!, baseUrl: process.env.QSTASH_URL || undefined });

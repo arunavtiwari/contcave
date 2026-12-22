@@ -54,7 +54,7 @@ const claimOf = (payout: number, recovery: AppliedRecovery, credits: AppliedComm
 const claimSelect = {
     id: true, status: true, amount: true, metadata: true, refundedAmount: true, payoutAmountToOwner: true, payoutPercentToOwner: true,
     payoutSplitAt: true, payoutClaimedAt: true, payoutClaimNet: true, payoutClaimMethod: true,
-    reservation: { select: { cancellationRefundDue: true, invoiceFlow: true } },
+    reservation: { select: { cancellationRefundDue: true, cancellationOpenedAt: true, invoiceFlow: true } },
 } as const satisfies Prisma.TransactionSelect;
 
 /** `claimPayout`'s answer for a payment refunds left nothing to pay: it is marked done with no split. */
@@ -82,7 +82,7 @@ async function claimPayout(transactionId: string, ownerId: string, method: Payou
                 const payout = roundMoney(txn.payoutClaimNet + recovered - credits.total);
                 return claimOf(payout, appliedRecovery(deductions, payout), credits, txn.metadata, true);
             }
-            if (txn.reservation?.cancellationRefundDue) return null;
+            if (txn.reservation?.cancellationRefundDue || txn.reservation?.cancellationOpenedAt) return null;
             const refunding = await tx.paymentRefund.findFirst({ where: { transactionId, status: "PENDING" }, select: { id: true } });
             if (refunding) return null;
             if (txn.refundedAmount && await refreshPayoutAfterRefund(tx, transactionId)) {

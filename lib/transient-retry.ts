@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
-const RETRY_ATTEMPTS = 3;
+const RETRY_ATTEMPTS = 6;
+const RETRY_BASE_MS = 100;
 
 function isTransientDatabaseError(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
@@ -14,7 +15,7 @@ export async function withTransientRetry<T>(operation: (attempt: number) => Prom
             return await operation(attempt);
         } catch (error) {
             if (!isTransientDatabaseError(error) || attempt >= RETRY_ATTEMPTS) throw error;
-            await new Promise((resolve) => setTimeout(resolve, attempt * 100 + Math.random() * 50));
+            await new Promise((resolve) => setTimeout(resolve, RETRY_BASE_MS * 2 ** (attempt - 1) * (0.5 + Math.random())));
         }
     }
 }

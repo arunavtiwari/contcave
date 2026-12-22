@@ -21,7 +21,7 @@ export function mockCashfree(actual: CashfreeModule): CashfreeModule {
     cfFetchOrder: vi.fn(async () => null),
     cfEnsureVendor: vi.fn(async (payload: Parameters<CashfreeModule["cfEnsureVendor"]>[0]) => payload.vendor_id),
     cfUpdateVendor: vi.fn(async () => ({})),
-    cfCreateRefund: vi.fn(async (input: Parameters<CashfreeModule["cfCreateRefund"]>[0]) => ({ ...input, status: "SUCCESS" })),
+    cfCreateRefund: vi.fn(async (_input: Parameters<CashfreeModule["cfCreateRefund"]>[0]) => "SUCCESS" as const),
     cfFetchRefund: vi.fn(async () => "SUCCESS" as const),
   };
 }

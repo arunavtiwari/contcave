@@ -21,7 +21,7 @@ export default function PaymentSuccessAnimation() {
         style={{ transformStyle: "preserve-3d" }}
       >
         <div className="absolute inset-0 flex items-center justify-center rounded-full bg-success backface-hidden">
-          <Image src="/images/icons/tick.png" alt="Booking success" width={56} height={56} priority className="object-cover" />
+          <Image src="/images/icons/tick.png" alt="Booking success" width={56} height={56} preload className="object-cover" />
         </div>
         <div className="absolute inset-0 flex items-center justify-center rounded-full backface-hidden transform-[rotateY(180deg)]">
           <Image
@@ -29,7 +29,7 @@ export default function PaymentSuccessAnimation() {
             alt="ContCave icon logo"
             width={56}
             height={56}
-            priority
+            preload
             className="object-cover rounded-full"
           />
         </div>

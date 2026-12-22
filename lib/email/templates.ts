@@ -531,7 +531,7 @@ export async function sendReservationRejectedCustomer(input: {
         subject: `Your ContCave booking was not approved: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `The studio was unable to approve your booking request for ${input.studioName}. A refund has been initiated to your original payment method, and the refund voucher is attached for your records.`,
+            intro: `The studio was unable to approve your booking request for ${input.studioName}. A refund has been initiated to your original payment method, and ${refundDocumentNote(input.attachments)}.`,
             studioName: input.studioName,
             startDate: input.startDate,
             startTime: input.startTime,
@@ -626,7 +626,7 @@ export async function sendReservationRefundCustomer(input: {
         subject: `Refund initiated for your ContCave booking request: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `Your pending booking request for ${input.studioName} has been cancelled. A refund has been initiated to your original payment method, and the refund voucher is attached for your records.`,
+            intro: `Your pending booking request for ${input.studioName} has been cancelled. A refund has been initiated to your original payment method, and ${refundDocumentNote(input.attachments)}.`,
             studioName: input.studioName,
             startDate: input.startDate,
             startTime: input.startTime,
@@ -643,7 +643,12 @@ export async function sendReservationRefundCustomer(input: {
     });
 }
 
-/** A confirmed booking was cancelled (by the customer, the studio or ContCave); the refund voucher(s) are attached. */
+/** The voucher exists only once the bank confirms the refund. */
+function refundDocumentNote(attachments?: AttachmentInput[]) {
+    return attachments?.length ? "the refund voucher is attached for your records" : "the refund document follows in a separate email";
+}
+
+/** A confirmed booking was cancelled (by the customer, the studio or ContCave); the refund voucher(s) are attached once they exist. */
 export async function sendBookingCancelledCustomer(input: {
     toEmail: string;
     toName?: string;
@@ -663,7 +668,7 @@ export async function sendBookingCancelledCustomer(input: {
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
             intro: input.refund > 0
-                ? `Your booking at ${input.studioName} is cancelled. ${formatInr(input.refund)} is being refunded to your original payment method, and the refund voucher is attached.`
+                ? `Your booking at ${input.studioName} is cancelled. ${formatInr(input.refund)} is being refunded to your original payment method, and ${refundDocumentNote(input.attachments)}.`
                 : `Your booking at ${input.studioName} is cancelled. Under the cancellation policy no refund is due, and your tax invoice follows in a separate email.`,
             studioName: input.studioName,
             startDate: input.startDate,

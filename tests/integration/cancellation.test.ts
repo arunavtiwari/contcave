@@ -3,24 +3,30 @@ import crypto from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARKANET_VENTURES_GST } from "@/constants/gst";
-import { cfCreateRefund } from "@/lib/cashfree/cashfree";
+import { cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { deductRecoveries, releaseRecoveries } from "@/lib/payout/recovery";
 import { CancellationService } from "@/lib/reservation/cancellation";
+import { openCancellation } from "@/lib/reservation/cancellationTask";
 import { ReservationService } from "@/lib/reservation/service";
+import { TransactionService } from "@/lib/transaction/service";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
 
 const refundCalls = vi.mocked(cfCreateRefund);
+const refundStatus = vi.mocked(cfFetchRefund);
 const STUDIO_GSTIN = validGstin("29", "ABCCA1234F");
 const HOUR = 60 * 60 * 1000;
 const reservationIds: string[] = [];
 const ownerIds: string[] = [];
 
-beforeEach(() => refundCalls.mockClear());
+beforeEach(() => {
+  refundCalls.mockClear();
+  refundStatus.mockResolvedValue("SUCCESS");
+});
 
 afterAll(async () => {
   const recoveries = await prisma.studioRecovery.findMany({ where: { reservationId: { in: reservationIds } }, select: { id: true } });
@@ -151,7 +157,9 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     const quote = await CancellationService.quote(reservation.id, "CUSTOMER", { id: customer.id, staff: false });
     expect(quote).toMatchObject({ paid: 2832, refund: 2832, refundPercent: 100, bookingValue: 2400, blockedReason: null });
 
+    expect(await TransactionService.isForCancelledBooking(base)).toBe(false);
     await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } });
+    expect(await TransactionService.isForCancelledBooking(base)).toBe(true);
     const after = await documents(reservation.id);
     expect(after.reservation).toMatchObject({ status: "REFUNDED", refundAmount: 2832, refundNote: "Cancelled by the customer" });
     expect(after.reservation.cancelledAt).toBeInstanceOf(Date);
@@ -290,12 +298,12 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     trackCreated("transaction", extension.id);
     refundCalls.mockImplementation(async (input) => {
       if (input.refund_id.endsWith(base.id)) throw Object.assign(new Error("Cashfree Refund API Error: insufficient balance"), { rejected: true });
-      return { ...input, status: "SUCCESS" };
+      return "SUCCESS";
     });
     try {
       expect(await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).toMatchObject({ status: "REFUNDED", refund: 708 });
     } finally {
-      refundCalls.mockImplementation(async (input) => ({ ...input, status: "SUCCESS" }));
+      refundCalls.mockImplementation(async () => "SUCCESS");
     }
     const [extensionRefundId, baseRefundId] = refundCalls.mock.calls.map(([input]) => input.refund_id);
     expect(extensionRefundId).toMatch(new RegExp(`^rf_cx[0-9a-f]{10}_${extension.id}$`));
@@ -303,9 +311,9 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toMatchObject({ status: "REFUNDED", cancellationRefundDue: 3540, refundAmount: 708 });
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "SUCCESS", refundedAmount: null });
 
-    expect(await CancellationService.finishCancellationRefunds()).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
+    expect(await CancellationService.finishCancellations()).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
     const later = new Date(Date.now() + 6 * 60 * 1000);
-    expect(await CancellationService.finishCancellationRefunds(50, later)).toContainEqual({ id: reservation.id, ok: true });
+    expect(await CancellationService.finishCancellations(50, later)).toContainEqual({ id: reservation.id, status: "finished" });
     expect(refundCalls.mock.calls.at(-1)?.[0]).toMatchObject({ refund_amount: 2832, refund_id: `${baseRefundId.slice(0, 13)}r1_${base.id}` });
     expect(await prisma.paymentRefund.findMany({ where: { transactionId: base.id }, orderBy: { createdAt: "asc" } })).toMatchObject([
       { refundId: baseRefundId, status: "FAILED" },
@@ -313,7 +321,101 @@ describe("cancelling confirmed V2 bookings (plan section 4)", () => {
     ]);
     expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toMatchObject({ cancellationRefundDue: null, refundAmount: 3540 });
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED", refundedAmount: 2832 });
-    expect(await CancellationService.finishCancellationRefunds(50, later)).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
+    expect(await CancellationService.finishCancellations(50, later)).not.toContainEqual(expect.objectContaining({ id: reservation.id }));
+  });
+
+  it("a refund Cashfree is still processing keeps its documents back, and the sweep issues them once it is confirmed", async () => {
+    const { customer, reservation, base } = await booking("pending-refund", { startsInHours: 48 });
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    expect(await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } })).toMatchObject({ status: "PARTIALLY_REFUNDED", refund: 1416 });
+    const waiting = await documents(reservation.id);
+    expect(waiting.reservation).toMatchObject({ status: "PARTIALLY_REFUNDED", cancellationRefundDue: 1416, refundAmount: null });
+    expect(waiting.reservation.cancellationOpenedAt).toBeInstanceOf(Date);
+    expect([waiting.refunds.length, waiting.invoices.length, waiting.slots]).toEqual([0, 0, 0]);
+    await InvoiceService.issueBookingEndInvoices(reservation.id);
+    expect((await documents(reservation.id)).invoices).toHaveLength(0);
+
+    const later = new Date(Date.now() + 6 * 60 * 1000);
+    expect(await CancellationService.finishCancellations(50, later)).toContainEqual({ id: reservation.id, status: "skipped" });
+    refundStatus.mockResolvedValue("SUCCESS");
+    expect(await CancellationService.finishCancellations(50, later)).toContainEqual({ id: reservation.id, status: "finished" });
+    const done = await documents(reservation.id);
+    expect(done.reservation).toMatchObject({ cancellationRefundDue: null, cancellationOpenedAt: null, refundAmount: 1416 });
+    expect(done.refunds).toMatchObject([{ amount: 1416 }]);
+    expect(done.invoices).toMatchObject([{ totalAmount: 1416 }]);
+    expect(refundCalls).toHaveBeenCalledTimes(1);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ refundedAmount: 1416, payoutAmountToOwner: 842.4 });
+  });
+
+  it("the sweep finishes a cancellation interrupted right after it was claimed, and tells the customer once", async () => {
+    const { customer, reservation, base } = await booking("interrupted", { startsInHours: 10 });
+    const cancelledAt = new Date(Date.now() - 10 * 60 * 1000);
+    await prisma.reservationSlot.create({ data: { listingId: reservation.listingId, reservationId: reservation.id, dateKey: reservation.startDate.toISOString().slice(0, 10), slotKey: "10:00", setId: "" } });
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: {
+        status: "CANCELLED",
+        cancelledAt,
+        ...openCancellation({ type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, bookingValue: 2400, recovery: null, manualRefund: null }, cancelledAt),
+      },
+    });
+    expect(await CancellationService.finishCancellations()).toContainEqual({ id: reservation.id, status: "finished" });
+    const done = await documents(reservation.id);
+    expect(done.slots).toBe(0);
+    expect(done.invoices).toMatchObject([{ totalAmount: 2832 }]);
+    expect(done.reservation).toMatchObject({ cancellationOpenedAt: null, cancellationNotifiedAt: expect.any(Date) });
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).payoutDueAt).toBeInstanceOf(Date);
+    expect(refundCalls).not.toHaveBeenCalled();
+    await prisma.reservation.update({ where: { id: reservation.id }, data: { cancellationOpenedAt: cancelledAt } });
+    await CancellationService.finishCancellations();
+    expect(await prisma.reservationChatMessage.count({ where: { reservationId: reservation.id, kind: "SYSTEM" } })).toBe(1);
+    expect((await documents(reservation.id)).invoices).toHaveLength(1);
+  });
+
+  it("a cancellation whose notices were interrupted is told later, once the claim has expired", async () => {
+    const { customer, reservation } = await booking("interrupted-notice", { startsInHours: 10 });
+    const claimedAt = new Date(Date.now() - 6 * 60 * 1000);
+    const interrupted = { type: "BOOKING", kind: "CUSTOMER", actorId: customer.id, staff: false, paid: 2832, refund: 0, bookingValue: 2400, recovery: null, manualRefund: null } as const;
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { status: "CANCELLED", cancelledAt: claimedAt, ...openCancellation(interrupted, claimedAt), cancellationNoticeClaimedAt: claimedAt },
+    });
+    const messages = () => prisma.reservationChatMessage.count({ where: { reservationId: reservation.id, kind: "SYSTEM" } });
+    await CancellationService.finishCancellations();
+    expect(await messages()).toBe(0);
+    expect((await documents(reservation.id)).reservation.cancellationOpenedAt).toBeInstanceOf(Date);
+    await prisma.reservation.update({ where: { id: reservation.id }, data: { cancellationNoticeClaimedAt: new Date(Date.now() - 11 * 60 * 1000) } });
+    await CancellationService.finishCancellations();
+    expect(await messages()).toBe(1);
+    expect((await documents(reservation.id)).reservation.cancellationOpenedAt).toBeNull();
+  });
+
+  it("the sweep refunds a declined request that was interrupted before its refund was sent", async () => {
+    const { reservation, base } = await booking("interrupted-decline", { status: "PENDING_APPROVAL", startsInHours: 100 });
+    const openedAt = new Date(Date.now() - 10 * 60 * 1000);
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { status: "CANCELLED", ...openCancellation({ type: "REQUEST", outcome: "DECLINED", rejectReason: "Closed that day", refundNote: "Refunded: host rejected booking - Closed that day", refundKey: "rf_reject", refund: 2832 }, openedAt) },
+    });
+    expect(await CancellationService.finishCancellations()).toContainEqual({ id: reservation.id, status: "finished" });
+    const done = await documents(reservation.id);
+    expect(done.reservation).toMatchObject({ status: "CANCELLED", refundAmount: 2832, cancellationOpenedAt: null });
+    expect(done.refunds).toMatchObject([{ amount: 2832 }]);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ status: "REFUNDED" });
+  });
+
+  it("a declined request whose refund is still processing gets one refund voucher, only once it is confirmed", async () => {
+    const { owner, reservation } = await booking("pending-decline", { status: "PENDING_APPROVAL", startsInHours: 100 });
+    refundCalls.mockResolvedValueOnce("PENDING");
+    refundStatus.mockResolvedValue("PENDING");
+    await ReservationService.decline(reservation.id, owner.id, "Closed that day");
+    expect((await documents(reservation.id)).refunds).toHaveLength(0);
+    refundStatus.mockResolvedValue("SUCCESS");
+    await CancellationService.finishCancellations(50, new Date(Date.now() + 6 * 60 * 1000));
+    const done = await documents(reservation.id);
+    expect(done.refunds).toMatchObject([{ amount: 2832 }]);
+    expect(done.reservation).toMatchObject({ status: "CANCELLED", cancellationOpenedAt: null });
   });
 
   it("a refused refund with nothing returned yet undoes the cancellation, and the next attempt uses a new refund key", async () => {

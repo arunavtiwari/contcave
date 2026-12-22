@@ -1,14 +1,19 @@
 import crypto from "node:crypto";
 
 import type { AdditionalChargeStatus } from "@prisma/client";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { cfCreateRefund, cfFetchRefund } from "@/lib/cashfree/cashfree";
+import { generateInvoicePDFBlob } from "@/lib/invoice/pdfBlob";
 import { InvoiceService } from "@/lib/invoice/service";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
+import { finishUnbookedRefunds, refundUnbookedPayment } from "@/lib/refund/unbooked";
 
 import { prisma, qaEmail, qaPhone } from "../support/db";
 import { validGstin } from "../support/gstin";
 import { trackCreated } from "../support/run-state";
+
+vi.mock("@/lib/invoice/pdfBlob", { spy: true });
 
 const createdChargeIds: string[] = [];
 
@@ -350,6 +355,45 @@ describe("enterprise invoice service", () => {
     expect(refund.voucher.linkedVoucherId).toBe(receipt.voucher.id);
     expect(refund.voucher.amount).toBe(1180);
     expect(refund.voucher.sellerGstin).toBe(receipt.voucher.sellerGstin);
+  });
+
+  it("an unbooked payment's refund is confirmed by the sweep: resent when refused, vouchered once it went through", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `unbooked-${Date.now()}`, ownerHasGst: true });
+    const payment = await prisma.transaction.create({
+      data: {
+        userId: fixture.customer.id, listingId: fixture.listing.id, amount: 1180, status: "SUCCESS", paymentMethod: "Cashfree",
+        cfTxnRef: `qa_unbooked_${Date.now()}`, cfOrderId: `qa_unbooked_order_${Date.now()}`,
+        metadata: { startDate: "2026-12-20", startTime: "11:00 AM", endTime: "1:00 PM" },
+      },
+    });
+    trackCreated("transaction", payment.id);
+    const [create, status] = [vi.mocked(cfCreateRefund), vi.mocked(cfFetchRefund)];
+    const stored = () => prisma.transaction.findUniqueOrThrow({ where: { id: payment.id }, include: { paymentVouchers: { where: { voucherType: "REFUND_VOUCHER" } } } });
+
+    create.mockResolvedValueOnce("PENDING");
+    expect(await refundUnbookedPayment(payment)).toEqual({ confirmed: false });
+    expect(await refundUnbookedPayment(payment)).toBeNull();
+    expect(await stored()).toMatchObject({ status: "REFUNDED", pendingRefundId: `rf_auto_${payment.id}`, paymentVouchers: [] });
+
+    status.mockResolvedValueOnce("FAILED");
+    create.mockResolvedValueOnce("PENDING");
+    expect(await finishUnbookedRefunds()).toContainEqual({ id: payment.id, status: "skipped" });
+    expect(await stored()).toMatchObject({ pendingRefundId: `rf_auto_${payment.id}r1`, paymentVouchers: [] });
+
+    expect(await finishUnbookedRefunds()).toContainEqual({ id: payment.id, status: "finished" });
+    expect(await stored()).toMatchObject({ pendingRefundId: null, paymentVouchers: [{ amount: 1180 }] });
+  });
+
+  it("an invoice printed again after a refund shows what it was issued with", async () => {
+    const fixture = await createInvoiceFixture({ suffix: `reprint-${Date.now()}`, ownerHasGst: true });
+    const { invoice } = await InvoiceService.ensureCustomerInvoiceForTransaction(fixture.transaction.id);
+    trackCreated("invoice", invoice.id);
+    const issuedAt = new Date("2026-11-03T06:00:00.000Z");
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { invoiceUrl: "", storedAt: null, issuedAt } });
+    await prisma.transaction.update({ where: { id: fixture.transaction.id }, data: { refundedAmount: 100 } });
+    const printed = vi.mocked(generateInvoicePDFBlob);
+    await InvoiceService.ensureCustomerInvoiceForTransaction(fixture.transaction.id);
+    expect(printed.mock.calls.at(-1)?.[0]).toMatchObject({ invoiceNumber: invoice.invoiceNumber, invoiceDate: issuedAt, totalAmount: invoice.totalAmount, amount: invoice.amount, gstAmount: invoice.gstAmount, lineItems: invoice.lineItems });
   });
 
   it("a refund voucher for an unbooked payment whose receipt was issued on the legacy flow stays legacy", async () => {

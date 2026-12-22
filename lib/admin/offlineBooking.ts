@@ -3,10 +3,13 @@ import "server-only";
 import { PaymentDetails, Prisma } from "@prisma/client";
 
 import { isValidGstStateCode } from "@/constants/gstStateCodes";
+import { checkSlotNotBooked } from "@/lib/availability";
+import { STUDIO_ALREADY_BOOKED } from "@/lib/booking/dayAvailability";
 import { offlinePlaceholderEmail } from "@/lib/email/placeholder";
 import { UserFacingError } from "@/lib/errors";
 import { financialYearStart } from "@/lib/invoice/financialYear";
 import { invoiceFlowStamp, isV2, v2SellerGstinProblem } from "@/lib/invoice/flow";
+import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import { decryptOwnerGstProfile, decryptOwnerPaymentDetails, ownerGstSelect } from "@/lib/payment-details";
 import { voucherKey } from "@/lib/payment-voucher/service";
 import { computePayoutBreakdown, panFromGstin, type PayoutBreakdown, principalBreakdown, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
@@ -88,10 +91,6 @@ export interface OfflineBookingCreationResult {
   payoutBreakdown: PayoutBreakdown;
 }
 
-const NOT_ARCHIVED: Prisma.ListingWhereInput = {
-  OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-};
-
 /** The studio address shown in the selector, preferring the geocoded display name. */
 function studioAddress(listing: { actualLocation: unknown; locationValue: string | null }): string {
   const actual = listing.actualLocation as Record<string, unknown> | null;
@@ -112,29 +111,24 @@ function studioAddress(listing: { actualLocation: unknown; locationValue: string
  * studio's verification and bank state so that is a visible, deliberate choice.
  */
 export async function getAdminStudiosForOfflineBooking(): Promise<AdminStudioSummary[]> {
-  try {
-    const listings = await prisma.listing.findMany({
-      where: NOT_ARCHIVED,
-      select: {
-        id: true,
-        title: true,
-        locationValue: true,
-        actualLocation: true,
-        user: { select: { name: true } },
-      },
-      orderBy: { title: "asc" },
-    });
+  const listings = await prisma.listing.findMany({
+    where: NOT_ARCHIVED,
+    select: {
+      id: true,
+      title: true,
+      locationValue: true,
+      actualLocation: true,
+      user: { select: { name: true } },
+    },
+    orderBy: { title: "asc" },
+  });
 
-    return listings.map((l) => ({
-      id: l.id,
-      title: l.title,
-      hostName: l.user?.name || "Host",
-      address: studioAddress(l),
-    }));
-  } catch (error) {
-    console.error("[getAdminStudiosForOfflineBooking] Error retrieving studios:", error);
-    return [];
-  }
+  return listings.map((l) => ({
+    id: l.id,
+    title: l.title,
+    hostName: l.user?.name || "Host",
+    address: studioAddress(l),
+  }));
 }
 
 /**
@@ -485,6 +479,9 @@ export async function createOfflineBooking(
   const selectedSetIds = Array.isArray(data.setIds) && data.setIds.length > 0
     ? data.setIds
     : studioSets.map((s) => s.id);
+  if (selectedSetIds.some((id) => !studioSets.some((set) => set.id === id))) {
+    throw new UserFacingError("One of the selected sets no longer belongs to this studio. Reselect the studio and try again.");
+  }
 
   let includedSetId: string | null = null;
   if (selectedSetIds.length > 0 && studioSets.length > 0) {
@@ -546,6 +543,16 @@ export async function createOfflineBooking(
   // write: a partial failure would otherwise leave a confirmed booking with no
   // transaction, or blocked slots with no reservation.
   const { reservation, transaction } = await prisma.$transaction(async (tx) => {
+      const slotProblem = await checkSlotNotBooked({
+        listingId: listing.id,
+        date: data.bookingDate,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        setIds: selectedSetIds,
+        db: tx,
+      });
+      if (slotProblem) throw new UserFacingError(slotProblem, slotProblem === STUDIO_ALREADY_BOOKED ? 409 : 400);
+
       const createdReservation = await tx.reservation.create({ data: reservationData });
 
       const slots = reservationSlotRows({
@@ -554,14 +561,13 @@ export async function createOfflineBooking(
         startDate,
         startTime: data.startTime,
         endTime: data.endTime,
-        setIds: selectedSetIds.length > 0 ? selectedSetIds : studioSets.map((s) => s.id),
-      }) ?? [];
+        setIds: selectedSetIds,
+      });
+      if (!slots) throw new UserFacingError("Please choose a valid start and end time.");
 
       // Every slot is inserted rather than skipping taken ones, so the unique
       // index rejects the booking instead of silently double-booking the studio.
-      if (slots.length > 0) {
-        await tx.reservationSlot.createMany({ data: slots });
-      }
+      await tx.reservationSlot.createMany({ data: slots });
 
       const createdTransaction = await tx.transaction.create({
         data: {
@@ -597,10 +603,7 @@ export async function createOfflineBooking(
     })
     .catch((error) => {
       if (isReservationSlotUniqueConflict(error)) {
-        throw new UserFacingError(
-          "That studio is already booked for part of the selected time. Pick another slot.",
-          409
-        );
+        throw new UserFacingError(STUDIO_ALREADY_BOOKED, 409);
       }
       throw error;
     });
