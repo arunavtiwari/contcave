@@ -30,7 +30,7 @@ Contcave connects creative professionals with hosts who manage creative spaces.
 ## Architecture & Key Features
 
 - **Next.js 16 (App Router) & React 19**: Powered by Server Components by default for fast page loading, utilizing React 19's `useActionState` and strict asynchronous layout/params routing.
-- **Automated Payment Split (Cashfree)**: Complete payments integration supporting automated payouts to host vendors via Cashfree Easy Split (T+1/T+2 settlement options), routed through a Fixie proxy for strict IP whitelisting.
+- **Automated Payment Split (Cashfree)**: Complete payments integration supporting automated payouts to host vendors via Cashfree Easy Split (T+1/T+2 settlement options), routed through a Fixie proxy because Cashfree whitelists IP addresses.
 - **Secure Encrypted Fields**: High-value PII (bank accounts, IFSC, GSTIN, vendor details) are stored AES-256-CBC encrypted in the database.
 - **Real-Time Communications**: Chat threads and inbox notifications are handled dynamically using Ably's WebSockets architecture.
 - **Asset Management**: Fast upload workflows using AWS S3 SDK for Cloudflare R2 storage, optimized with custom Next.js cloudloaders and served via assets CDN.
@@ -41,7 +41,7 @@ Contcave connects creative professionals with hosts who manage creative spaces.
 
 ## Technology Stack
 
-- **Front-End & UI**: Next.js 16, React 19, Tailwind CSS 4, Framer Motion, Swiper, FullCalendar, react-leaflet.
+- **Front-End & UI**: Next.js 16, React 19, Tailwind CSS 4, Framer Motion, Embla Carousel, FullCalendar, react-leaflet.
 - **Database & ORM**: MongoDB Atlas, Prisma ORM.
 - **Payments Integration**: Cashfree PG & Easy Split.
 - **Web Proxies**: Fixie.
@@ -58,19 +58,22 @@ Contcave connects creative professionals with hosts who manage creative spaces.
 contcave/
 ├── app/
 │   ├── (main)/
-│   │   ├── (public)/      # Unauthenticated public pages (/, /listings/[listingId], /about, /blog)
+│   │   ├── (public)/      # Unauthenticated public pages (/, /studios, /studio/[listingId], /about, /blog)
 │   │   └── dashboard/     # Authenticated client & host dashboards (/bookings, /chat, /profile)
 │   ├── (admin)/           # Admin dashboard (/admin/dashboard)
 │   ├── actions/           # Server Actions (getListings, getCurrentUser, reservationActions)
 │   └── api/               # API Routes (webhooks, Ably keys, Cashfree API, upload signatures)
 ├── components/            # UI components (Select, Button, listing cards, map loaders, chat clients)
-├── docs/                  # Detailed architectural guidelines and identity documents
-├── hooks/                 # Custom client hooks (e.g. useActiveChat, useAuth)
+├── constants/             # Shared constants (navigation, cancellation tiers, amenities)
+├── content/               # Blog posts and editorial copy (Markdown)
+├── docs/                  # Release checklist, architecture and integration notes
+├── hooks/                 # Custom client hooks (e.g. useStudioSearch, useUIStore)
 ├── lib/                   # Server-only utilities, Prisma singleton, and Cashfree/Fixie services
 ├── prisma/                # Prisma schema file definitions
-├── public/                # Static assets, fonts, icons
+├── public/                # Static images, videos, icons
 ├── schemas/               # Zod forms and validation schemas
-├── tests/                 # Playwright E2E integration test suites
+├── scripts/               # Index, schedule, blog and one-off data scripts
+├── tests/                 # Unit, integration, eval (Vitest) and smoke (Playwright) suites
 └── types/                 # Standard safe serialization structures (SafeUser, SafeListing)
 ```
 
@@ -128,8 +131,10 @@ We use Prisma with MongoDB. Important structures include:
 - **Listing**: The core studio space listing (pax, area size, hourly rate, packages, availability).
 - **Reservation**: Active booking instances linking customers to listings (includes payment states, price breakdowns, dates).
 - **Review**: Studio ratings and customer descriptions.
-- **Conversation & Message**: Ably-backed threads tracking chat records.
-- **Vendor**: Encrypted Easy Split payout records for registered studio hosts.
+- **ReservationChatMessage**: Ably-backed chat messages for a booking.
+- **PaymentDetails**: Encrypted bank, GST and Easy Split vendor details for studio hosts.
+- **Transaction, PaymentVoucher & Invoice**: Payments, receipts and tax documents.
+- **SpotConversation**: Chats with Spot, the AI booking assistant.
 
 ---
 
@@ -141,6 +146,8 @@ For architectural deep-dives and specific setups, refer to the documentation:
 * [Email Templates](docs/EMAIL_TEMPLATES.md) — MailerSend transactional templates.
 * [WhatsApp Templates](docs/WHATSAPP_TEMPLATES.md) — Meta WhatsApp webhook integration message templates.
 * [QStash Maintenance Schedules](docs/QSTASH_SCHEDULES.md) — Scheduled background jobs and cron configurations.
+* [Spot](docs/spot.md) — The AI booking assistant: tools, guardrails, limits and evals.
+* [Tracking Events](docs/tracking-events.md) — Every analytics event and what it maps to.
 * [Testing Playbook](docs/TESTING.md) — Architectural guidelines and design patterns for unit, integration, and E2E tests, including staging environments, Cashfree OCR setups, and dynamic file cleanups.
 * [Contributing Guidelines](CONTRIBUTING.md) — Code quality standards, React 19 render loop, and Git workflows.
 * [Security Policies](SECURITY.md) — Vulnerability disclosure policy and safety compliance.

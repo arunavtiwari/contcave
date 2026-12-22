@@ -57,6 +57,8 @@ const COLLECTIONS = {
     index("payoutDueAt"),
     index("payoutSplitAt"),
     index("createdAt"),
+    index("cfOrderId"),
+    index("cfTxnRef"),
   ],
   ExtensionRequest: [index("reservationId"), index("status"), index("expiresAt"), index("paymentTokenHash")],
   AdditionalCharge: [index("reservationId"), index("type"), index("status"), index("paymentTokenHash")],

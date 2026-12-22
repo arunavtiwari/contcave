@@ -9,7 +9,7 @@ Currently, the following versions of the project receive security updates:
 | Version | Supported | Notes |
 | :--- | :---: | :--- |
 | `0.1.x` (Main/Staging) | Yes | Active development branch built on Next.js 16 & React 19. |
-| `< 0.1.0` | No | Legacy versions. Please upgrade to the latest master/staging. |
+| `< 0.1.0` | No | Legacy versions. Please upgrade to the latest `main`. |
 
 We recommend keeping all dependencies updated to their latest security releases, particularly critical packages like `@prisma/client`, `next`, `next-auth`, and `ably`.
 
@@ -20,7 +20,7 @@ If you discover a potential security vulnerability in this project, please **do 
 ### Submission Process
 1. Email your report to **security@contcave.com**.
 2. Include the following details in your email to help us triage the issue:
-   - **Type of issue** (e.g., SQL injection, XSS, authentication bypass, data leakage, RCE).
+   - **Type of issue** (e.g., injection, XSS, authentication bypass, data leakage, RCE).
    - **Step-by-step instructions** or a proof-of-concept (PoC) to reproduce the vulnerability.
    - **Potential impact** of the vulnerability.
    - **Affected components** (e.g., specific API routes, server actions, client components).
@@ -40,4 +40,4 @@ The following issues are generally considered out of scope unless they exhibit a
 
 ## Encryption Standards
 
-Contcave enforces AES-256-CBC encryption on all PII and sensitive payment/business details stored in the database. Please refer to [CONTRIBUTING.md](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/CONTRIBUTING.md) for database encryption standards to ensure security is maintained across all PR contributions.
+Contcave enforces AES-256-CBC encryption on all PII and sensitive payment/business details stored in the database. Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for database encryption standards to ensure security is maintained across all PR contributions.

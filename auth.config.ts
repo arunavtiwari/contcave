@@ -23,6 +23,7 @@ export const authConfig = {
 
             if (account && user) {
                 token.id = user.id;
+                token.signedInAt = Date.now();
 
                 if ('role' in user) {
                     token.role = user.role;
@@ -43,6 +44,8 @@ export const authConfig = {
             if (token.id) {
                 session.user.id = token.id as string;
             }
+
+            session.signedInAt = typeof token.signedInAt === "number" ? token.signedInAt : 0;
 
             if (token.role !== undefined) {
                 session.user.role = token.role as UserRole;

@@ -34,11 +34,9 @@ QSTASH_NEXT_SIGNING_KEY=<local-next-signing-key>
 
 Then configure local recurring schedules with `npm run configure:qstash`. Local QStash data is in-memory and is reset when the local server restarts; it is for development/testing only. The local Console connection uses `http://localhost:8080`.
 
-After deployment, configure or update all schedules with:
-
-```bash
-npm run configure:qstash
-```
+In production the "Sync QStash Schedules" GitHub workflow runs that script whenever
+`lib/cron/qstash-schedules.json` changes on `main`. To apply the schedules by hand, press "Run workflow"
+on it.
 
 The recurring schedule definitions live in `lib/cron/qstash-schedules.json`. They use UTC expressions for compatibility with local and hosted QStash; the application applies the Asia/Kolkata month-end guard where calendar-day boundaries matter. Do not add GitHub Actions cron workflows for these jobs, because that would run maintenance twice.
 

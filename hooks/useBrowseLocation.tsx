@@ -51,7 +51,6 @@ type BrowseLocationContextValue = {
     setSort: (sort: BrowseSort) => void;
     detect: () => void;
     cancelDetect: () => void;
-    dismissDetectError: () => void;
 };
 
 const BrowseLocationContext = createContext<BrowseLocationContextValue | null>(null);
@@ -193,13 +192,17 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
         [buildHref, location, openPicker, replace]
     );
 
-    const cancelDetect = useCallback(() => {
+    const dropGpsRequest = useCallback(() => {
         if (gpsRequest.current) gpsRequest.current.cancelled = true;
         gpsRequest.current = null;
-        setDetectState("idle");
     }, []);
 
-    const dismissDetectError = useCallback(() => setDetectState("idle"), []);
+    useEffect(() => dropGpsRequest, [dropGpsRequest]);
+
+    const cancelDetect = useCallback(() => {
+        dropGpsRequest();
+        setDetectState("idle");
+    }, [dropGpsRequest]);
 
     const detect = useCallback(() => {
         places.load();
@@ -209,6 +212,7 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             return;
         }
 
+        dropGpsRequest();
         const request = { cancelled: false };
         gpsRequest.current = request;
         setDetectState("locating");
@@ -238,7 +242,7 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             },
             { enableHighAccuracy: false, timeout: GPS_TIMEOUT_MS, maximumAge: GPS_MAX_AGE_MS }
         );
-    }, [places, setLocation]);
+    }, [dropGpsRequest, places, setLocation]);
 
     const value = useMemo<BrowseLocationContextValue>(
         () => ({
@@ -255,7 +259,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             setSort,
             detect,
             cancelDetect,
-            dismissDetectError,
         }),
         [
             location,
@@ -271,7 +274,6 @@ function BrowseLocationState({ initialLocation, isLoggedIn, children }: Provider
             setSort,
             detect,
             cancelDetect,
-            dismissDetectError,
         ]
     );
 

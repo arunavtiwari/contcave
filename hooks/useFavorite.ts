@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import React, { useCallback, useMemo, useOptimistic } from "react";
+import { useCallback, useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 
 import { toggleFavoriteAction } from "@/app/actions/favoriteActions";
@@ -15,28 +15,21 @@ type Props = {
 
 function useFavorite({ listingId, currentUser }: Props) {
   const router = useRouter();
-  const uiStore = useUIStore();
+  const onOpen = useUIStore((state) => state.onOpen);
+  const [isPending, startTransition] = useTransition();
 
-  const serverFavorite = useMemo(() => {
-    const list = currentUser?.favoriteIds || [];
-    return list.includes(listingId);
-  }, [currentUser, listingId]);
+  const serverFavorite = Boolean(currentUser?.favoriteIds?.includes(listingId));
+  const [optimisticFavorite, setOptimisticFavorite] = useOptimistic(serverFavorite);
 
-  const [optimisticFavorite, setOptimisticFavorite] = useOptimistic(
-    serverFavorite,
-    (_current: boolean, next: boolean) => next
-  );
+  const toggleFavorite = useCallback(() => {
+    if (!currentUser) {
+      onOpen("login");
+      return;
+    }
+    if (isPending) return;
 
-  const toggleFavorite = useCallback(
-    async () => {
-      if (!currentUser) {
-        return uiStore.onOpen("login");
-      }
-
-      React.startTransition(() => {
-        setOptimisticFavorite(!optimisticFavorite);
-      });
-
+    startTransition(async () => {
+      setOptimisticFavorite(!serverFavorite);
       try {
         const response = await toggleFavoriteAction({ listingId });
 
@@ -48,19 +41,19 @@ function useFavorite({ listingId, currentUser }: Props) {
         }
 
         if (response.data?.isFavorite) trackAddToWishlist(listingId);
-        router.refresh();
+        startTransition(() => router.refresh());
         toast.success(
           response.data?.isFavorite ? "Added to favourites" : "Removed from favourites",
           { id: "Favorites" }
         );
-      } catch (_error: unknown) {
+      } catch (error: unknown) {
+        console.error("[useFavorite] Toggle failed:", error);
         toast.error("Something Went Wrong", {
           id: "Favorites_Error_Unknown"
         });
       }
-    },
-    [currentUser, listingId, uiStore, router, optimisticFavorite, setOptimisticFavorite]
-  );
+    });
+  }, [currentUser, isPending, listingId, onOpen, router, serverFavorite, setOptimisticFavorite]);
 
   return {
     hasFavorite: optimisticFavorite,

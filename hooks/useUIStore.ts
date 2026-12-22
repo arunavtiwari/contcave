@@ -13,10 +13,9 @@ interface UIStore {
     modals: Record<ModalType, boolean>;
     onOpen: (type: ModalType) => void;
     onClose: (type: ModalType) => void;
-    isOpen: (type: ModalType) => boolean;
 }
 
-const useUIStore = create<UIStore>((set, get) => ({
+const useUIStore = create<UIStore>((set) => ({
     modals: {
         login: false,
         register: false,
@@ -32,7 +31,6 @@ const useUIStore = create<UIStore>((set, get) => ({
     onClose: (type) => set((state) => ({
         modals: { ...state.modals, [type]: false }
     })),
-    isOpen: (type) => get().modals[type],
 }));
 
 export default useUIStore;

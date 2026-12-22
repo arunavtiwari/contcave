@@ -3,6 +3,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
+import { saveCalendarConnection } from "@/lib/calendar/connection";
 import { getClientIp } from "@/lib/http/requestMeta";
 import prisma from "@/lib/prismadb";
 import { verifyPassword } from "@/lib/security/password";
@@ -89,17 +90,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                     });
                 }
             });
-            if (message.account?.provider === "google-calendar") {
+            if (message.account?.provider === "google-calendar" && message.user.id) {
                 try {
                     // Only mark the calendar as connected — never touch role here.
                     // Role promotion to OWNER must happen through the verified
                     // onboarding flow, not automatically on calendar connection.
-                    await prisma.user.update({
-                        where: { id: message.user.id },
-                        data: { googleCalendarConnected: true },
-                    });
+                    await saveCalendarConnection(message.user.id, message.account);
                 } catch (error) {
-                    console.error("Error updating googleCalendarConnected:", error);
+                    console.error("Error saving the Google Calendar connection:", error);
                 }
             }
         },

@@ -71,17 +71,11 @@ export const INDIAN_CITIES: City[] = indianCities.map((city) => ({
   name: city.name,
 }));
 
-const useIndianCities = () => {
-  const getAll = () => INDIAN_CITIES;
-
-  const getByValue = (value: string) => {
-    return INDIAN_CITIES.find((item) => item.value === value);
-  };
-
-  return {
-    getAll,
-    getByValue,
-  };
+const cityDirectory = {
+  getAll: () => INDIAN_CITIES,
+  getByValue: (value: string) => INDIAN_CITIES.find((item) => item.value === value),
 };
+
+const useIndianCities = () => cityDirectory;
 
 export default useIndianCities;

@@ -88,3 +88,17 @@ Hello {{1}}, we are writing to inform you that the upcoming booking for your stu
 * `{{2}}`: (Customer Name) e.g., *Arun*
 * `{{3}}`: (Studio Name) e.g., *Contcave Studio Delhi*
 * `{{4}}`: (Date) e.g., *15 Oct 2026*
+
+---
+
+## 7. Other templates the app sends
+
+The approved wording of these lives in WhatsApp Business Manager. The app fills the variables in this
+order (`lib/whatsapp/service.ts`):
+
+| Template | Recipient | Variables |
+|---|---|---|
+| `booking_rejected_customer` | Customer | customer name, studio name, reason |
+| `extension_nudge_host` | Studio owner | host name, customer name, session end time, booking link |
+| `extension_payment_customer` | Customer | customer name, studio name, extra time, amount, payment link |
+| `additional_charge_payment_customer` | Customer | customer name, studio name, charge type, amount, payment link |

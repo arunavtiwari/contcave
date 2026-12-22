@@ -11,6 +11,39 @@ import { Addon } from "@/types/addon";
 import { FullListing } from "@/types/listing";
 import { Package as ListingPackage } from "@/types/package";
 
+const PLAIN_FIELDS = [
+  "listingType",
+  "title",
+  "slug",
+  "description",
+  "customTerms",
+  "category",
+  "locationValue",
+  "actualLocation",
+  "propertyStateCode",
+  "price",
+  "priceRangeMin",
+  "priceRangeMax",
+  "mapsUrl",
+  "websiteUrl",
+  "instagramHandle",
+  "contactEmail",
+  "amenities",
+  "otherAmenities",
+  "type",
+  "venueTypes",
+  "aesthetics",
+  "setFeatures",
+  "carpetArea",
+  "minimumBookingHours",
+  "maximumPax",
+  "instantBooking",
+  "operationalDays",
+  "operationalHours",
+  "hasSets",
+  "additionalSetPricingType",
+] as const satisfies readonly (keyof FullListing)[];
+
 function normalizeListingForEdit(listing: FullListing): FullListing {
   const cleanImageSrc = (listing.imageSrc ?? []).filter(
     (url: string) => typeof url === "string" && !url.startsWith("blob:")
@@ -142,43 +175,14 @@ export function usePropertyEdit(listing: FullListing, predefinedAddons: Addon[])
         if (!isEqual(value, originalValue)) payload[key] = value;
       };
 
-      addIfChanged("listingType", initialListing.listingType, originalListing.listingType);
-      addIfChanged("title", initialListing.title, originalListing.title);
-      addIfChanged("slug", initialListing.slug, originalListing.slug);
-      addIfChanged("description", initialListing.description, originalListing.description);
-      addIfChanged("customTerms", initialListing.customTerms, originalListing.customTerms);
+      PLAIN_FIELDS.forEach((key) => addIfChanged(key, initialListing[key], originalListing[key]));
       addIfChanged("contcaveNote", initialListing.contcaveNote ?? null, originalListing.contcaveNote ?? null);
-      addIfChanged("category", initialListing.category, originalListing.category);
-      addIfChanged("locationValue", initialListing.locationValue, originalListing.locationValue);
-      addIfChanged("actualLocation", initialListing.actualLocation, originalListing.actualLocation);
-      addIfChanged("propertyStateCode", initialListing.propertyStateCode, originalListing.propertyStateCode);
-      addIfChanged("price", initialListing.price, originalListing.price);
       addIfChanged("extraHourPrice", initialListing.extraHourPrice ?? null, originalListing.extraHourPrice ?? null);
-      addIfChanged("priceRangeMin", initialListing.priceRangeMin, originalListing.priceRangeMin);
-      addIfChanged("priceRangeMax", initialListing.priceRangeMax, originalListing.priceRangeMax);
-      addIfChanged("mapsUrl", initialListing.mapsUrl, originalListing.mapsUrl);
-      addIfChanged("websiteUrl", initialListing.websiteUrl, originalListing.websiteUrl);
-      addIfChanged("instagramHandle", initialListing.instagramHandle, originalListing.instagramHandle);
-      addIfChanged("contactEmail", initialListing.contactEmail, originalListing.contactEmail);
-      addIfChanged("amenities", initialListing.amenities, originalListing.amenities);
-      addIfChanged("otherAmenities", initialListing.otherAmenities, originalListing.otherAmenities);
       addIfChanged("equipmentPolicy", initialListing.equipmentPolicy ?? null, originalListing.equipmentPolicy ?? null);
       addIfChanged("equipment", initialListing.equipment ?? [], originalListing.equipment ?? []);
       addIfChanged("access", initialListing.access ?? null, originalListing.access ?? null);
-      addIfChanged("type", initialListing.type, originalListing.type);
-      addIfChanged("venueTypes", initialListing.venueTypes, originalListing.venueTypes);
-      addIfChanged("aesthetics", initialListing.aesthetics, originalListing.aesthetics);
-      addIfChanged("setFeatures", initialListing.setFeatures, originalListing.setFeatures);
-      addIfChanged("carpetArea", initialListing.carpetArea, originalListing.carpetArea);
-      addIfChanged("minimumBookingHours", initialListing.minimumBookingHours, originalListing.minimumBookingHours);
-      addIfChanged("maximumPax", initialListing.maximumPax, originalListing.maximumPax);
-      addIfChanged("instantBooking", initialListing.instantBooking, originalListing.instantBooking);
-      addIfChanged("operationalDays", initialListing.operationalDays, originalListing.operationalDays);
-      addIfChanged("operationalHours", initialListing.operationalHours, originalListing.operationalHours);
-      addIfChanged("hasSets", initialListing.hasSets, originalListing.hasSets);
       addIfChanged("setsHaveSamePrice", setsHaveSamePrice, originalListing.setsHaveSamePrice);
       addIfChanged("unifiedSetPrice", unifiedSetPrice, originalListing.unifiedSetPrice);
-      addIfChanged("additionalSetPricingType", initialListing.additionalSetPricingType, originalListing.additionalSetPricingType);
       addIfChanged("imageSrc", mediaResults.imageSrc, originalListing.imageSrc);
       addIfChanged("videoSrc", mediaResults.videoSrc, originalListing.videoSrc);
       addIfChanged("addons", mediaResults.addons, originalListing.addons);

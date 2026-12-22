@@ -110,8 +110,8 @@ users/{userId}/billing/vouchers/{financialYear}/{voucherType}/{voucherId}/{vouch
 
 1. Tenant isolation: presigned uploads are scoped to `users/{currentUser.id}`.
 2. Listing isolation: listing-owned assets are grouped under `users/{ownerId}/listings/{listingId}`.
-3. Erasure support: deleting a user can recursively remove `users/{userId}/`.
-4. Listing cleanup: deleting a listing can recursively remove `users/{ownerId}/listings/{listingId}/`.
+3. Erasure support: a deleted user's files are found from the references their records hold, never by listing the bucket.
+4. Listing cleanup: only files a listing no longer references are removed, each by name, after checking no other record uses them.
 
 ## Bucket CORS Configuration (Mandatory)
 

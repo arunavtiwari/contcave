@@ -16,7 +16,7 @@ Thank you for your interest in contributing to Contcave! This document outlines 
 
 ## Code of Conduct
 
-All contributors must adhere to our [Code of Conduct](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/CODE_OF_CONDUCT.md). Please report violations to **support@contcave.com**.
+All contributors must adhere to our [Code of Conduct](CODE_OF_CONDUCT.md). Please report violations to **support@contcave.com**.
 
 ---
 
@@ -154,7 +154,7 @@ export function BookingForm() {
 ```
 
 ### 5. Server Action Pattern
-All database write mutations must use the `createAction` wrapper from [lib/actions-utils.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/actions-utils.ts):
+All database write mutations must use the `createAction` wrapper from [lib/actions-utils.ts](lib/actions-utils.ts):
 ```ts
 export const createBookingAction = createAction(
   zodSchema,
@@ -167,21 +167,21 @@ export const createBookingAction = createAction(
 Never return raw Prisma database models containing Dates directly to the client; serialize them to the "safe" variants (e.g., `SafeUser`, `safeListing`, `SafeReservation`).
 
 ### 6. API Route Pattern
-All REST API routes must use the standard response wrappers in [lib/api-utils.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/api-utils.ts):
+All REST API routes must use the standard response wrappers in [lib/api-utils.ts](lib/api-utils.ts):
 - Success: `return createSuccessResponse(data);`
 - Error: `return createErrorResponse("message", 400);`
 - Uncaught: `return handleRouteError(error, "context");`
 
 ### 7. Encryption Standards (Data Privacy)
 Highly sensitive information (e.g., bank accounts, IFSC, GSTIN, Cashfree vendor details) **must** be stored AES-256-CBC encrypted in the database.
-- Use the `encryptionService` from [lib/security/encryption.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/security/encryption.ts) (server-only) to write encrypted fields.
-- Use `decryptPaymentDetailsInternal` from [lib/payment-details.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/payment-details.ts) to read them.
+- Use the `encryptionService` from [lib/security/encryption.ts](lib/security/encryption.ts) (server-only) to write encrypted fields.
+- Use `decryptPaymentDetailsInternal` from [lib/payment-details.ts](lib/payment-details.ts) to read them.
 - **Never** read the raw encrypted database fields directly from client components.
 
 ### 8. Payments (Cashfree Proxy)
 To comply with Cashfree's strict IP whitelisting rules in both Sandbox and Production:
-- All outbound Cashfree API calls **must** route through the Fixie proxy agent. Use `getFixieProxyAgent()` from [lib/fixie-proxy.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/fixie-proxy.ts).
-- Cashfree methods reside in [lib/cashfree/cashfree.ts](file:///c:/Users/saman/OneDrive/Desktop/Contcave%20Project/contcave/lib/cashfree/cashfree.ts).
+- All outbound Cashfree API calls **must** route through the Fixie proxy agent. Use `getFixieProxyAgent()` from [lib/fixie-proxy.ts](lib/fixie-proxy.ts).
+- Cashfree methods reside in [lib/cashfree/cashfree.ts](lib/cashfree/cashfree.ts).
 
 ---
 

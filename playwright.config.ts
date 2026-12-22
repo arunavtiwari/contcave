@@ -23,9 +23,6 @@ if (isLocalBaseUrl && process.env.E2E_USE_REAL_CASHFREE !== "true") {
 }
 
 const shouldStartLocalServer = process.env.E2E_START_LOCAL_SERVER === "true" && isLocalBaseUrl;
-if (shouldStartLocalServer) {
-  process.env.NEXT_DIST_DIR = ".next/e2e";
-}
 const webServerEnv = Object.fromEntries(
   Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string")
 );
