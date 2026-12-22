@@ -18,7 +18,6 @@ interface ConsentContextType {
     isInitialized: boolean;
     updateConsent: (newConsent: Partial<ConsentState>) => void;
     acceptAll: () => void;
-    declineAll: () => void;
     isPreferencesOpen: boolean;
     openPreferences: () => void;
     closePreferences: () => void;
@@ -83,9 +82,6 @@ export const ConsentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         saveConsent({ necessary: true, analytics: true, marketing: true });
     };
 
-    const declineAll = () => {
-        saveConsent({ necessary: true, analytics: false, marketing: false });
-    };
 
     return (
         <ConsentContext.Provider value={{
@@ -93,7 +89,6 @@ export const ConsentProvider: React.FC<{ children: React.ReactNode }> = ({ child
             isInitialized,
             updateConsent,
             acceptAll,
-            declineAll,
             isPreferencesOpen,
             openPreferences: () => setIsPreferencesOpen(true),
             closePreferences: () => setIsPreferencesOpen(false),

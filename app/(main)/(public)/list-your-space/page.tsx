@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import ListSpaceLanding from "@/components/list-space/ListSpaceLanding";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 
 const TITLE = "List Your Studio on ContCave";
 const DESCRIPTION =
@@ -12,23 +12,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/list-your-space" },
-  openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
-    url: `${SITE_URL}/list-your-space`,
-    siteName: BRAND_NAME,
-    type: "website",
-    images: [{ url: `${SITE_URL}${OG_IMAGE}`, width: 1200, height: 630, alt: TITLE }],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
-  robots: { index: true, follow: true },
+  ...socialMetadata({ title: TITLE, description: DESCRIPTION, path: "/list-your-space" }),
 };
 
 export default async function ListYourSpacePage() {

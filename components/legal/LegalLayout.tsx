@@ -1,10 +1,10 @@
 "use client";
 
-import { motion, useScroll, useSpring } from "framer-motion";
 import { type ReactNode, useRef } from "react";
 import { FiMail } from "react-icons/fi";
 
 import ColorHero from "@/components/brand/ColorHero";
+import ReadingProgress from "@/components/brand/ReadingProgress";
 import { useSectionSpy } from "@/components/brand/useSectionSpy";
 import Container from "@/components/layout/Container";
 import { DetailLabel } from "@/components/ui/DetailList";
@@ -25,18 +25,11 @@ type Props = {
  */
 export default function LegalLayout({ eyebrow, title, summary, dates, children }: Props) {
     const bodyRef = useRef<HTMLDivElement>(null);
-    const { scrollYProgress } = useScroll({ target: bodyRef, offset: ["start start", "end end"] });
-    const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.3 });
-
     const { sections, activeId } = useSectionSpy(bodyRef, "[data-toc]");
 
     return (
         <main className="bg-background">
-            <motion.div
-                aria-hidden="true"
-                className="fixed inset-x-0 top-0 z-70 h-0.5 origin-left bg-foreground"
-                style={{ scaleX: progress }}
-            />
+            <ReadingProgress targetRef={bodyRef} />
 
             <ColorHero eyebrow={eyebrow} title={title} subtitle={summary}>
                 <ul className="flex flex-wrap gap-2 text-xs">

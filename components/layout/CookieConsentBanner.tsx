@@ -7,6 +7,7 @@ import { LuCookie, LuSettings } from "react-icons/lu";
 import { useConsent } from "@/components/providers/ConsentProvider";
 import Button from "@/components/ui/Button";
 import Switch from "@/components/ui/Switch";
+import { CONSENT_COOKIE_NAME } from "@/lib/consent";
 
 const CONSENT_TYPES = [
     { type: "necessary", label: "Strictly necessary", description: "Required for technical site operation." },
@@ -24,7 +25,7 @@ const CookieConsentBanner = () => {
 
     useEffect(() => {
         if (isInitialized) {
-            const hasConsent = document.cookie.includes("CC_CONSENT");
+            const hasConsent = document.cookie.includes(CONSENT_COOKIE_NAME);
             if (!hasConsent) {
                 const timer = setTimeout(() => setIsVisible(true), 2000);
                 return () => clearTimeout(timer);

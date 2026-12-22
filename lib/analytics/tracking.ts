@@ -89,8 +89,11 @@ function pageType(pathname: string) {
     return "content";
 }
 
+export const isPrivateTrackingPath = (pathname: string) =>
+    /^\/(dashboard|admin|pay|payments|api|auth)(?:\/|$)/.test(pathname);
+
 function safeTrackedPath(pathname: string) {
-    if (/^\/(dashboard|admin|pay|payments|api|auth)(?:\/|$)/.test(pathname)) {
+    if (isPrivateTrackingPath(pathname)) {
         return `/${pathname.split("/")[1]}`;
     }
     return pathname.slice(0, 160) || "/";
@@ -104,10 +107,6 @@ function trackingContext(pathname = typeof window === "undefined" ? "/" : window
         page_path: path,
         ...(origin ? { page_location: `${origin}${path}` } : {}),
     };
-}
-
-function isPrivateTrackingPath(pathname: string) {
-    return /^\/(dashboard|admin|pay|payments|api|auth)(?:\/|$)/.test(pathname);
 }
 
 export function trackPageView(pathname?: string): string | null {
@@ -350,7 +349,6 @@ export function trackPurchase(params: {
     }, eventId);
 }
 
-/** Successful customer or owner registration; never pass email or phone to analytics. */
 const SIGNUP_SENT_KEY = (eventId: string) => `cc_signup_sent:${eventId}`;
 
 function signupAlreadySent(eventId: string) {
@@ -369,6 +367,7 @@ function markSignupSent(eventId: string) {
     }
 }
 
+/** Successful customer or owner registration; never pass email or phone to analytics. */
 export function trackSignup(params: {
     method: "email" | "google";
     accountType?: "customer" | "owner";

@@ -10,15 +10,9 @@ const PRIVATE_PATHS = [
   "/api/",
   "/admin",
   "/dashboard",
-  "/properties",
-  "/bookings",
-  "/favorites",
-  "/reservations",
-  "/profile",
-  "/profile-transaction",
-  "/chat/",
+  "/auth/",
+  "/pay/",
   "/payments/",
-  "/demo/",
 ];
 
 const NAMED_CRAWLERS = [

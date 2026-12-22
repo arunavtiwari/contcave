@@ -1,5 +1,5 @@
-import { ListingCardData } from "@/components/listing/ListingCard";
 import { isListingPublic } from "@/lib/listing/visibility";
+import type { ListingCardData } from "@/types/listing";
 import { SafeReservation } from "@/types/reservation";
 import type { SafeUser } from "@/types/user";
 

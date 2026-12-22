@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import ReservationsClient from "@/app/(main)/dashboard/reservations/ReservationsClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
+import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
+import Heading from "@/components/ui/Heading";
 import { getHostReservation, getHostReservationsPage } from "@/lib/dashboard/lists";
 import { BOOKING_DETAIL_PARAM } from "@/lib/reservation/links";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Customer Reservations",
   description: "Track and manage upcoming reservations across your ContCave listings.",
 };
-
-import { Suspense } from "react";
-
-import BookingGridSkeleton from "@/components/listing/BookingGridSkeleton";
-import Heading from "@/components/ui/Heading";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

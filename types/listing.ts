@@ -143,3 +143,34 @@ export type StudioFeedPage = {
     region: string | null;
 };
 
+export interface ListingCardData {
+    id: string | number;
+    title?: string;
+    name?: string;
+    imageSrc?: string | string[];
+    image?: string;
+    price: number | string | null;
+    locationValue?: string;
+    area?: string;
+    city?: string | null;
+    category?: string;
+    tags?: string[];
+    avgReviewRating?: number;
+    rating?: number;
+    reviewCount?: number | null;
+    verified?: boolean;
+    status?: string;
+    active?: boolean;
+    userId?: string;
+    hasSets?: boolean;
+    carpetArea?: number | null;
+    maximumPax?: number | null;
+    listingType?: "STANDARD" | "CURATED";
+    priceRangeMin?: number | null;
+    priceRangeMax?: number | null;
+    lightsIncluded?: boolean;
+    slug?: string | null;
+    href?: string;
+    distanceKm?: number | null;
+    locality?: string | null;
+}

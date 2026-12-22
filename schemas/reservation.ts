@@ -50,10 +50,6 @@ export const updateAdditionalChargeSchema = z.object({
     note: z.string().trim().max(500).optional(),
 });
 
-export const deleteReservationSchema = z.object({
-    reservationId: objectIdSchema,
-});
-
 export const checkBookingSchema = z.object({
     listingId: objectIdSchema,
 });

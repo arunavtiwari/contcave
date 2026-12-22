@@ -286,6 +286,17 @@ export function checkExtensionWindow(day: DayAvailability, window: TimeWindow): 
     return windowConflict(day, window);
 }
 
+export const STUDIO_ALREADY_BOOKED = "That studio is already booked for part of the selected time. Pick another slot.";
+
+export function checkBookedWindow(day: DayAvailability, window: TimeWindow): string | null {
+    const invalid = invalidWindow(window);
+    if (invalid) return invalid;
+    const setIds = window.setIds.length > 0 ? window.setIds : Object.keys(day.setBusy);
+    const bookings = [...day.listingBusy, ...setIds.flatMap((setId) => day.setBusy[setId] ?? [])]
+        .filter((range) => range.kind === "booking");
+    return overlaps(window.start, window.end, bookings) ? STUDIO_ALREADY_BOOKED : null;
+}
+
 export function freeSetIds(day: DayAvailability, start: number, end: number) {
     if (overlaps(start, end, day.listingBusy)) return [];
     return day.setIds.filter((setId) => !overlaps(start, end, day.setBusy[setId] ?? []));

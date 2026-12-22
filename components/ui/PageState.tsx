@@ -24,7 +24,7 @@ export default function PageState({ eyebrow, title, subtitle, actions, children 
             width={72}
             height={70}
             className="rounded-full"
-            priority
+            preload
           />
         </Link>
         <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>

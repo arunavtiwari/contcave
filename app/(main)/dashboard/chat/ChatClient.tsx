@@ -1,8 +1,7 @@
 "use client";
 
-import Ably from "ably";
 import Image from "next/image";
-import { FC, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { FC, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { FiChevronLeft } from "react-icons/fi";
 import { IoChatbubblesOutline, IoLockClosedOutline, IoSend } from "react-icons/io5";
@@ -20,6 +19,9 @@ import type { ChatBooking } from "@/lib/chat/types";
 import { cn, formatISTDate, formatISTTime } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
+import { mergeMessages, type Message } from "./chatMessages";
+import { useChatChannel } from "./useChatChannel";
+
 interface ChatClientProps {
   initialBooking: ChatBooking;
   profile: SafeUser | null;
@@ -30,81 +32,6 @@ const MAX_MESSAGE_LENGTH = 2000;
 const COUNTER_THRESHOLD = MAX_MESSAGE_LENGTH - 200;
 const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit", hour12: true };
 
-interface Message {
-  id: string;
-  text: string;
-  senderId: string | null;
-  name: string;
-  timestamp: string;
-}
-
-interface AblyMessageData {
-  id?: string;
-  text?: string;
-  senderId?: string | null;
-  name?: string;
-  timestamp?: string;
-}
-
-interface AblyMessageLike {
-  id?: string | null;
-  timestamp?: number | null;
-  data?: AblyMessageData;
-}
-
-function buildMessageId(message: Pick<Message, "text" | "senderId" | "timestamp">) {
-  return `${message.timestamp}:${message.senderId || "system"}:${message.text}`;
-}
-
-function toChatMessage(message: AblyMessageLike): Message | null {
-  if (!message?.data || typeof message.data !== "object") {
-    return null;
-  }
-
-  const { id, text, senderId, name, timestamp } = message.data;
-
-  if (typeof text !== "string" || (senderId !== null && typeof senderId !== "string")) {
-    return null;
-  }
-
-  const normalizedTimestamp =
-    typeof timestamp === "string" && !Number.isNaN(Date.parse(timestamp))
-      ? timestamp
-      : typeof message.timestamp === "number"
-        ? new Date(message.timestamp).toISOString()
-        : new Date().toISOString();
-  const messageId =
-    typeof id === "string" && id.length > 0
-      ? id
-      : typeof message.id === "string" && message.id.length > 0
-        ? message.id
-        : buildMessageId({
-          text,
-          senderId: senderId || null,
-          timestamp: normalizedTimestamp,
-        });
-
-  return {
-    id: messageId,
-    text,
-    senderId: senderId || null,
-    name: typeof name === "string" && name.trim().length > 0 ? name : "Anonymous",
-    timestamp: normalizedTimestamp,
-  };
-}
-
-function mergeMessages(existing: Message[], incoming: Message[]) {
-  const messageMap = new Map<string, Message>();
-
-  for (const message of [...existing, ...incoming]) {
-    messageMap.set(message.id, message);
-  }
-
-  return Array.from(messageMap.values()).sort(
-    (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime()
-  );
-}
-
 const dayKey = (timestamp: string) => formatISTDate(timestamp);
 
 const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationId }) => {
@@ -113,17 +40,18 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   const [seededMessages, setSeededMessages] = useState(initialBooking.messages);
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [isChannelReady, setIsChannelReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const ablyRef = useRef<Ably.Realtime | null>(null);
-  const channelRef = useRef<Ably.RealtimeChannel | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const userId = profile?.id ?? null;
+  const addMessages = useCallback(
+    (incoming: Message[]) => setMessages((previousMessages) => mergeMessages(previousMessages, incoming)),
+    []
+  );
+  const { isChannelReady, error, setError } = useChatChannel({ reservationId, userId, onMessages: addMessages });
 
   if (initialBooking.messages !== seededMessages) {
     setSeededMessages(initialBooking.messages);
-    setMessages((previousMessages) => mergeMessages(previousMessages, initialBooking.messages ?? []));
+    addMessages(initialBooking.messages ?? []);
   }
 
   const latestIncomingId = useMemo(
@@ -139,131 +67,6 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   useEffect(() => {
     if (reservationId && userId) void markAsRead(reservationId);
   }, [reservationId, userId, latestIncomingId]);
-
-  useEffect(() => {
-    if (!reservationId || !userId) {
-      setIsChannelReady(false);
-      setError("Authentication is required to access this chat.");
-      return;
-    }
-
-    let isDisposed = false;
-    let handleIncomingMessage: ((incoming: AblyMessageLike) => void) | null = null;
-
-    const handleConnectionFailed = () => {
-      if (!isDisposed) {
-        setIsChannelReady(false);
-        setError("Realtime connection failed. Please refresh and try again.");
-      }
-    };
-
-    const handleConnectionSuspended = () => {
-      if (!isDisposed) {
-        setIsChannelReady(false);
-        setError("Realtime connection was suspended. Trying to recover.");
-      }
-    };
-
-    const handleConnectionConnected = () => {
-      if (!isDisposed) {
-        setIsChannelReady(true);
-        setError(null);
-      }
-    };
-
-    const initialize = async () => {
-      try {
-        setError(null);
-        setIsChannelReady(false);
-
-        const ably = new Ably.Realtime({
-          authUrl: "/api/ablychat",
-          authMethod: "POST",
-          authParams: { reservationId },
-          clientId: userId,
-          useTokenAuth: true,
-        });
-        ablyRef.current = ably;
-
-        ably.connection.on("failed", handleConnectionFailed);
-        ably.connection.on("suspended", handleConnectionSuspended);
-        ably.connection.on("connected", handleConnectionConnected);
-
-        const chatChannel = ably.channels.get(`chat:${reservationId}`);
-        channelRef.current = chatChannel;
-
-        handleIncomingMessage = (incoming: AblyMessageLike) => {
-          if (isDisposed) {
-            return;
-          }
-
-          const normalized = toChatMessage(incoming);
-          if (!normalized) {
-            return;
-          }
-
-          setMessages((previousMessages) => mergeMessages(previousMessages, [normalized]));
-        };
-
-        chatChannel.subscribe("chat", handleIncomingMessage);
-        await chatChannel.attach();
-        if (isDisposed) return;
-        setIsChannelReady(true);
-
-        const history = await chatChannel.history({ limit: 100 });
-        const historyMessages = history.items
-          .map((message) => toChatMessage(message as AblyMessageLike))
-          .filter((message): message is Message => Boolean(message));
-
-        if (!isDisposed) {
-          setMessages((previousMessages) => mergeMessages(previousMessages, historyMessages));
-        }
-      } catch (err) {
-        if (isDisposed) {
-          return;
-        }
-
-        console.error("[ChatClient] Initialization error:", err);
-        setError(err instanceof Error ? err.message : "Failed to initialize chat.");
-      }
-    };
-
-    void initialize();
-
-    return () => {
-      isDisposed = true;
-      const currentChannel = channelRef.current;
-      const currentAbly = ablyRef.current;
-
-      channelRef.current = null;
-      ablyRef.current = null;
-
-      if (currentChannel) {
-        try {
-          if (handleIncomingMessage) currentChannel.unsubscribe("chat", handleIncomingMessage);
-          currentChannel.off();
-          if (currentChannel.state === "attached" || currentChannel.state === "attaching") {
-            void currentChannel.detach().catch(() => undefined);
-          }
-        } catch (channelError) {
-          console.warn("[ChatClient] Ignored Ably channel cleanup error:", channelError);
-        }
-      }
-
-      if (currentAbly) {
-        currentAbly.connection.off();
-        setTimeout(() => {
-          const connectionState = currentAbly.connection.state;
-          if (connectionState === "closed" || connectionState === "closing") return;
-          try {
-            currentAbly.close();
-          } catch (closeError) {
-            console.warn("[ChatClient] Ignored Ably close error during cleanup:", closeError);
-          }
-        }, 0);
-      }
-    };
-  }, [reservationId, userId]);
 
   const handleSend = async () => {
     const trimmedMessage = newMessage.trim();
@@ -287,7 +90,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
         throw new Error(result.error || "Message could not be sent");
       }
       if (result.data) {
-        setMessages((previousMessages) => mergeMessages(previousMessages, [result.data]));
+        addMessages([result.data]);
       }
     } catch (err) {
       console.error("[ChatClient] Send message error:", err);

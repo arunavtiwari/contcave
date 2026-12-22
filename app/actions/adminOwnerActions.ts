@@ -10,8 +10,9 @@ import { containsText } from "@/lib/db/textSearch";
 import { UserFacingError } from "@/lib/errors";
 import { annualReturnFiledAtFromDate, annualReturnFiledDate, isFinancialYear, setAnnualReturnFiledAt } from "@/lib/invoice/annualReturn";
 import { isValidGstin, normalizeGstin } from "@/lib/invoice/gstin";
+import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import { listingShareLink } from "@/lib/listing/preview";
-import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { decryptOwnerPaymentDetails } from "@/lib/payment-details";
 import { TURNOVER_ABOVE_5CR_FIELD, withoutMaskedFields } from "@/lib/payout/paymentForm";
 import { savePaymentDetails } from "@/lib/payout/savePaymentDetails";
 import prisma from "@/lib/prismadb";
@@ -95,10 +96,6 @@ const maskAccountNumber = (acc?: string | null) => (acc?.trim() ? encryptionServ
 
 const EARNING_RESERVATION_STATUSES = ["CONFIRMED", "CHECKED_IN", "COMPLETED"] as const;
 
-const NOT_ARCHIVED: Prisma.ListingWhereInput = {
-  OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-};
-
 const VERIFIED_OWNER_WHERE: Prisma.UserWhereInput = {
   OR: [{ is_verified: true }, { verification_stage: { gte: 3 } }],
 };
@@ -162,24 +159,19 @@ async function getListingFacets(): Promise<ListingFacets> {
   };
 }
 
+const GSTIN_FRAGMENT = /^(?=.*\d)[a-z\d]{2,15}$/i;
+
 async function findOwnerIdsByGstin(query: string): Promise<string[]> {
+  if (!GSTIN_FRAGMENT.test(query)) return [];
   const rows = await prisma.paymentDetails.findMany({
     where: { AND: [{ gstin: { not: null } }, { gstin: { not: "" } }] },
     select: { userId: true, gstin: true, gstinIV: true },
   });
 
   const needle = query.toLowerCase();
-  const matches: string[] = [];
-
-  for (const row of rows) {
-    try {
-      const decrypted = decryptPaymentDetailsInternal(row as unknown as PaymentDetails);
-      if (decrypted?.gstin?.toLowerCase().includes(needle)) matches.push(row.userId);
-    } catch {
-    }
-  }
-
-  return matches;
+  return rows
+    .filter((row) => decryptOwnerPaymentDetails(row as unknown as PaymentDetails)?.gstin?.toLowerCase().includes(needle))
+    .map((row) => row.userId);
 }
 
 type ReservationStat = {
@@ -382,32 +374,7 @@ export async function getAdminOwnersOperations(params: {
   }
 
   const owners: AdminOwnerRow[] = pageUsers.map((user) => {
-    let decryptedGstin = "";
-    let decryptedBankName = "";
-    let decryptedAccountHolder = "";
-    let decryptedAccountNumber = "";
-    let decryptedIfsc = "";
-    let decryptedCompanyName = "";
-    let decryptedCompanyAddress = "";
-    let decryptedVendorId = "";
-
-    if (user.paymentDetails) {
-      try {
-        const decrypted = decryptPaymentDetailsInternal(user.paymentDetails as PaymentDetails);
-        if (decrypted) {
-          decryptedGstin = decrypted.gstin || "";
-          decryptedBankName = decrypted.bankName || "";
-          decryptedAccountHolder = decrypted.accountHolderName || "";
-          decryptedAccountNumber = decrypted.accountNumber || "";
-          decryptedIfsc = decrypted.ifscCode || "";
-          decryptedCompanyName = decrypted.companyName || "";
-          decryptedCompanyAddress = decrypted.companyAddress || "";
-          decryptedVendorId = decrypted.cashfreeVendorId || "";
-        }
-      } catch {
-      }
-    }
-
+    const payment = decryptOwnerPaymentDetails(user.paymentDetails as PaymentDetails | null);
     const ownerListings = listingsByOwner.get(user.id) || [];
     const metrics = metricsByOwner.get(user.id) || { bookings: 0, completed: 0, revenue: 0 };
 
@@ -432,14 +399,14 @@ export async function getAdminOwnersOperations(params: {
       verifiedAt: user.verified_at ? user.verified_at.toISOString() : null,
 
       hasPaymentDetails: Boolean(user.paymentDetails),
-      bankName: decryptedBankName,
-      accountHolderName: decryptedAccountHolder,
-      accountNumberMasked: maskAccountNumber(decryptedAccountNumber),
-      ifscCode: decryptedIfsc,
-      gstin: decryptedGstin,
-      companyName: decryptedCompanyName,
-      companyAddress: decryptedCompanyAddress,
-      cashfreeVendorId: decryptedVendorId,
+      bankName: payment?.bankName || "",
+      accountHolderName: payment?.accountHolderName || "",
+      accountNumberMasked: maskAccountNumber(payment?.accountNumber),
+      ifscCode: payment?.ifscCode || "",
+      gstin: payment?.gstin || "",
+      companyName: payment?.companyName || "",
+      companyAddress: payment?.companyAddress || "",
+      cashfreeVendorId: payment?.cashfreeVendorId || "",
 
       listingsCount: ownerListings.length,
       activeListingsCount: ownerListings.filter((l) => l.active && l.status === "VERIFIED").length,
@@ -605,14 +572,7 @@ export const getAdminOwnerDetailAction = createAction(
 
     if (!owner) throw new Error("Space owner not found");
 
-    let decryptedPayment: ReturnType<typeof decryptPaymentDetailsInternal> | null = null;
-    if (owner.paymentDetails) {
-      try {
-        decryptedPayment = decryptPaymentDetailsInternal(owner.paymentDetails as PaymentDetails);
-      } catch {
-        decryptedPayment = null;
-      }
-    }
+    const decryptedPayment = decryptOwnerPaymentDetails(owner.paymentDetails as PaymentDetails | null);
 
     return {
       id: owner.id,

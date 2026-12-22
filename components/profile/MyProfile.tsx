@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
     FaCreditCard,
@@ -28,7 +28,6 @@ import Button from "@/components/ui/Button";
 import { DetailRow, EmptyValue } from "@/components/ui/DetailList";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
-import LoadingOverlay from "@/components/ui/LoadingOverlay";
 import Pill from "@/components/ui/Pill";
 import RadioGroup from "@/components/ui/RadioGroup";
 import Textarea from "@/components/ui/Textarea";
@@ -39,7 +38,7 @@ import { discardUploadedMedia } from "@/lib/storage/discard";
 import { uploadToR2 } from "@/lib/storage/upload";
 import { isOwner } from "@/lib/user/permissions";
 import { UserDataSchema } from "@/schemas/user";
-import { SafeUser, UserRole } from "@/types/user";
+import { SafeUser } from "@/types/user";
 
 const TITLE_OPTIONS = PROFILE_TITLE_OPTIONS.map((title) => ({ value: title, label: title }));
 
@@ -51,6 +50,8 @@ interface ProfileClientProps {
 
 type FormValues = z.input<typeof UserDataSchema>;
 
+const toFormValues = (user: SafeUser | null): FormValues => UserDataSchema.parse(user ?? {});
+
 const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = false, openVerificationOnLoad = false }) => {
 
     const [currentUser, setCurrentUser] = useState<SafeUser | null>(profile);
@@ -59,7 +60,6 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
     const [showOwnerModal, setShowOwnerModal] = useState(false);
     const [showVerificationModal, setShowVerificationModal] = useState(false);
     const uiStore = useUIStore();
-    const [showLoadingOverlay, setShowLoadingOverlay] = useState(false);
 
     useEffect(() => {
         if (openOwnerOnLoad) setShowOwnerModal(true);
@@ -68,34 +68,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
 
     const form = useForm<FormValues>({
         resolver: zodResolver(UserDataSchema),
-        defaultValues: (() => {
-            if (!profile) return {
-                name: "",
-                description: "",
-                location: "",
-                languages: [],
-                title: "",
-                email: "",
-                phone: "",
-                profileImage: null,
-                role: UserRole.CUSTOMER,
-                is_verified: false,
-                createdAt: new Date().toISOString(),
-            } as unknown as FormValues;
-            return {
-                name: profile.name || "",
-                description: profile.description || "",
-                location: profile.location || "",
-                languages: profile.languages || [],
-                title: profile.title || "",
-                email: profile.email || "",
-                phone: profile.phone || "",
-                profileImage: profile.profileImage || profile.image || null,
-                role: profile.role || UserRole.CUSTOMER,
-                is_verified: profile.is_verified || false,
-                createdAt: profile.createdAt ? new Date(profile.createdAt).toISOString() : new Date().toISOString(),
-            } as unknown as FormValues;
-        })()
+        defaultValues: toFormValues(profile),
     });
 
     const { register, handleSubmit, watch, setValue, getValues, formState: { errors, isSubmitting } } = form;
@@ -105,38 +78,20 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
         uiStore.onOpen("rent");
     };
 
+    const { reset } = form;
+    const applyUser = useCallback((user: SafeUser) => {
+        reset(toFormValues(user));
+        setIsVerified(user.is_verified);
+        setCurrentUser(user);
+    }, [reset]);
+
     useEffect(() => {
-        const user = profile;
-        if (user) {
-            setCurrentUser(user);
-            try {
-                const parsedData = UserDataSchema.parse(user);
-                form.reset(parsedData as unknown as FormValues);
-                setIsVerified(parsedData.is_verified);
-            } catch (_e) {
-            }
-        }
-    }, [profile, form]);
+        if (profile) applyUser(profile);
+    }, [profile, applyUser]);
 
-    const handleOwnerSuccess = async (updatedUser: SafeUser) => {
-        try {
-            const parsed = UserDataSchema.parse(updatedUser);
-            const safeData: FormValues = {
-                ...parsed,
-                createdAt: updatedUser.createdAt ? new Date(updatedUser.createdAt).toISOString() : new Date().toISOString()
-            };
-
-            form.reset(safeData);
-            setIsVerified(!!safeData.is_verified);
-            setCurrentUser(updatedUser);
-
-            setShowLoadingOverlay(false);
-            setShowVerificationModal(true);
-        } catch (err: unknown) {
-            console.error("Failed to process owner registration data:", err);
-            setShowLoadingOverlay(false);
-            toast.error("An error occurred while finalizing your registration.");
-        }
+    const handleOwnerSuccess = (updatedUser: SafeUser) => {
+        applyUser(updatedUser);
+        setShowVerificationModal(true);
     };
 
     const handleLanguageToggle = (language: string) => {
@@ -167,17 +122,17 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
 
             const result = await updateUser({
                 name: name || undefined,
-                description: description || undefined,
-                location: location || undefined,
-                languages: languages || undefined,
-                title: title || undefined,
+                description,
+                location,
+                languages,
+                title,
                 phone: phone || undefined,
                 profileImage: finalProfileImage || null,
             });
-            if (!result.success) {
+            if (!result.success || !result.data) {
                 throw new Error(result.error || "Failed to update profile");
             }
-            setValue("profileImage", finalProfileImage as string);
+            applyUser(result.data);
             setEditMode(false);
             toast.success("Profile updated successfully!");
         } catch (error) {
@@ -210,6 +165,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                     <div className="w-24 h-24 rounded-full border-4 border-background overflow-hidden bg-background">
                                         {editMode ? (
                                             <ImageUpload
+                                                uid="profile-image-upload"
                                                 onChange={(value) => {
                                                     if (value.length > 0) {
                                                         setValue("profileImage", value[value.length - 1], { shouldDirty: true, shouldValidate: true });
@@ -220,7 +176,7 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                                             />
                                         ) : (
                                             <Avatar
-                                                src={userData.profileImage}
+                                                src={userData.profileImage || currentUser.image}
                                                 size={88}
                                                 className="w-full h-full"
                                             />
@@ -596,15 +552,12 @@ const MyProfile: React.FC<ProfileClientProps> = ({ profile, openOwnerOnLoad = fa
                 initialPhone={userData.phone || undefined}
             />
 
-            {showLoadingOverlay && (
-                <LoadingOverlay title="Starting verification…" />
-            )}
-
             {currentUser && (
                 <VerificationModal
                     isOpen={showVerificationModal}
                     onCloseAction={() => setShowVerificationModal(false)}
                     currentUser={currentUser}
+                    onUserChange={setCurrentUser}
                     onComplete={() => {
                         setValue("is_verified", true, { shouldValidate: true });
                         setIsVerified(true);

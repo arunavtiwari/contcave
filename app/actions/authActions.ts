@@ -6,6 +6,7 @@ import { createAction } from "@/lib/actions-utils";
 import { sendEmail } from "@/lib/email/mailer";
 import { getCustomerOnboardingTemplate } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
+import { runAfterResponse } from "@/lib/http/background";
 import { rateLimitRequest } from "@/lib/security/rateLimit";
 import { sendPasswordLink } from "@/lib/user/passwordLink";
 import { UserService } from "@/lib/user/service";
@@ -36,7 +37,6 @@ export const registerUserAction = createAction(
         const { email, name, password } = data;
         const trimmedEmail = email.trim().toLowerCase();
 
-        // 1. Register User
         const user = await UserService.register({
             email: trimmedEmail,
             name: name.trim(),
@@ -44,12 +44,11 @@ export const registerUserAction = createAction(
             role: UserRole.CUSTOMER
         });
 
-        // 2. Trigger Onboarding Email (Fire and forget in background)
-        sendEmail({
+        await runAfterResponse("Welcome email", () => sendEmail({
             toEmail: user.email!,
             subject: "Welcome to ContCave!",
             html: getCustomerOnboardingTemplate(user.name || "there"),
-        }).catch(err => console.error("[RegistrationAction] Email Failed:", err));
+        }));
 
         return { id: user.id, email: user.email, name: user.name };
     }
@@ -66,7 +65,6 @@ export const registerOwnerAction = createAction(
         const { email, name, phone, password } = data;
         const trimmedEmail = email.trim().toLowerCase();
 
-        // 1. Register Owner
         const user = await UserService.register({
             email: trimmedEmail,
             name: name.trim(),
@@ -90,13 +88,10 @@ export const requestPasswordResetAction = createAction(
         const { email } = data;
         const trimmedEmail = email.trim().toLowerCase();
 
-        const user = await UserService.findByEmail(trimmedEmail);
-        if (!user || !user.email) {
-            // Standard security practice: return success even if user not found
-            return { message: "If an account exists, a reset email has been sent." };
-        }
-
-        await sendPasswordLink({ id: user.id, name: user.name, email: user.email }, "reset");
+        await runAfterResponse("Password reset email", async () => {
+            const user = await UserService.findByEmail(trimmedEmail);
+            if (user?.email) await sendPasswordLink({ id: user.id, name: user.name, email: user.email }, "reset");
+        });
 
         return { message: "If an account exists, a reset email has been sent." };
     }

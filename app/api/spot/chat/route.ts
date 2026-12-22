@@ -5,8 +5,10 @@ import { after, type NextRequest } from "next/server";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import { createErrorResponse, createSuccessResponse, handleRouteError, readJsonObject } from "@/lib/api-utils";
+import { sameHostOrigin } from "@/lib/http/origin";
 import { getClientIp } from "@/lib/http/requestMeta";
-import { formatRetryAfterMs, rateLimit } from "@/lib/security/rateLimit";
+import { rateLimit } from "@/lib/security/rateLimit";
+import { rateLimitedResponse } from "@/lib/security/rateLimitResponse";
 import { SITE_URL } from "@/lib/seo";
 import { RATE_LIMITS, spotEnabled, VISITOR_COOKIE, VISITOR_COOKIE_DAYS } from "@/lib/spot/config";
 import { syncToCrm } from "@/lib/spot/crm";
@@ -38,21 +40,11 @@ async function visitorId(): Promise<string> {
     return id;
 }
 
-function sameOrigin(request: NextRequest): boolean {
-    const origin = request.headers.get("origin");
-    if (!origin) return false;
-    try {
-        return new URL(origin).host.toLowerCase() === (request.headers.get("host") || request.nextUrl.host).toLowerCase();
-    } catch {
-        return false;
-    }
-}
-
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0]?.slice(0, 30) || null;
 
 export async function GET() {
-    if (!(await spotEnabled())) return createErrorResponse("The assistant is switched off.", 503);
     try {
+        if (!(await spotEnabled())) return createErrorResponse("The assistant is switched off.", 503);
         const store = await cookies();
         const visitor = store.get(VISITOR_COOKIE)?.value;
         if (!visitor || !VISITOR_ID.test(visitor)) return createSuccessResponse({ conversation: null });
@@ -70,10 +62,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-    if (!(await spotEnabled())) return createErrorResponse("The assistant is switched off.", 503);
-    if (!sameOrigin(request)) return createErrorResponse("Forbidden", 403);
-
     try {
+        if (!(await spotEnabled())) return createErrorResponse("The assistant is switched off.", 503);
+        if (!sameHostOrigin(request)) return createErrorResponse("Forbidden", 403);
+
         const body = await readJsonObject(request, 8_000);
         if (!body.success) return body.response;
         const text = cleanUserMessage(body.data.message);
@@ -103,9 +95,7 @@ export async function POST(request: NextRequest) {
         ];
         const blocked = limits.find((limit) => !limit.allowed);
         if (blocked) {
-            const response = createErrorResponse("You're sending messages quickly. Give it a moment and try again.", 429);
-            response.headers.set("Retry-After", formatRetryAfterMs(blocked.resetAt));
-            return response;
+            return rateLimitedResponse(blocked.resetAt, "You're sending messages quickly. Give it a moment and try again.");
         }
         const state =
             (startNew ? null : await loadConversation({ conversationId: requestedId, visitorId: visitor, userId: user?.id })) ??

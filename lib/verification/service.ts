@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email/mailer";
 import { getEmailVerificationCodeTemplate, getHostOnboardingTemplate } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
 import { getFixieProxyAgent } from "@/lib/fixie-proxy";
+import { runAfterResponse } from "@/lib/http/background";
 import { upsertPaymentDetailsSafe } from "@/lib/payment-details";
 import { normalizePhone } from "@/lib/phone";
 import prisma from "@/lib/prismadb";
@@ -76,15 +77,15 @@ type SmartOcrResponse = {
 
 function assertAadhaarOcrFile(file: File) {
     if (!file || typeof file.arrayBuffer !== "function") {
-        throw new Error("Aadhaar document is required");
+        throw new UserFacingError("Aadhaar document is required", 400);
     }
 
     if (!AADHAAR_OCR_ALLOWED_TYPES.has(file.type)) {
-        throw new Error("Upload a JPG, PNG, or PDF Aadhaar document");
+        throw new UserFacingError("Upload a JPG, PNG, or PDF Aadhaar document", 400);
     }
 
     if (file.size > AADHAAR_OCR_MAX_BYTES) {
-        throw new Error("Aadhaar document is too large. Upload a file up to 5 MB");
+        throw new UserFacingError("Aadhaar document is too large. Upload a file up to 5 MB", 413);
     }
 }
 
@@ -122,15 +123,15 @@ function assertSmartOcrAccepted(response: SmartOcrResponse) {
     const fraudChecks = response.fraud_checks || {};
 
     if (documentType && documentType !== "AADHAAR" && !documentType.startsWith("AADHAAR_")) {
-        throw new Error("Uploaded document is not an Aadhaar document");
+        throw new UserFacingError("Uploaded document is not an Aadhaar document", 422);
     }
 
     if (status !== "VALID" && status !== "SUCCESS") {
-        throw new Error("Aadhaar OCR verification failed. Upload a clear Aadhaar document and try again");
+        throw new UserFacingError("Aadhaar OCR verification failed. Upload a clear Aadhaar document and try again", 400);
     }
 
     if (["is_forged", "is_overwritten", "is_photo_imposed"].some((key) => fraudChecks[key] === true)) {
-        throw new Error("Aadhaar document failed authenticity checks");
+        throw new UserFacingError("Aadhaar document failed authenticity checks", 422);
     }
 }
 
@@ -146,22 +147,22 @@ function cashfreeOcrError(error: unknown) {
     });
 
     if (status === 401 || status === 403 || status === 404) {
-        return new Error("Aadhaar verification is temporarily unavailable. Please contact support if this continues");
+        return new UserFacingError("Aadhaar verification is temporarily unavailable. Please contact support if this continues", 503);
     }
 
     if (status === 413) {
-        return new Error("Aadhaar document is too large. Upload a file up to 5 MB");
+        return new UserFacingError("Aadhaar document is too large. Upload a file up to 5 MB", 413);
     }
 
     if (status === 429) {
-        return new Error("Aadhaar verification is busy. Please wait a moment and try again");
+        return new UserFacingError("Aadhaar verification is busy. Please wait a moment and try again", 429);
     }
 
     if (!status || status >= 500 || error.code === "ECONNABORTED") {
-        return new Error("Aadhaar verification service is temporarily unavailable. Please try again");
+        return new UserFacingError("Aadhaar verification service is temporarily unavailable. Please try again", 503);
     }
 
-    return new Error("Aadhaar OCR verification failed. Check the document and try again");
+    return new UserFacingError("Aadhaar OCR verification failed. Check the document and try again", 422);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -424,10 +425,6 @@ export class VerificationService {
             updates.verified_via = { push: "phone_profile_capture" };
         }
 
-        if (data.step === "aadhaar") {
-            throw new Error("Aadhaar verification must be completed through Smart OCR");
-        }
-
         if (data.step === "bank") {
             if (!user.email_verified || !user.phone_verified || !user.aadhaar_verified) {
                 throw new UserFacingError("Complete contact and Aadhaar verification before configuring payouts.");
@@ -491,12 +488,12 @@ export class VerificationService {
             });
 
             if (finalUser.role === UserRole.OWNER || finalUser.role === UserRole.ADMIN) {
-                sendEmail({
+                await runAfterResponse("Host onboarding email", () => sendEmail({
                     toEmail: finalUser.email || "",
                     toName: finalUser.name || "Host",
                     subject: "Welcome to ContCave!",
                     html: getHostOnboardingTemplate(finalUser.name || "Host")
-                }).catch(err => console.error("[Verification] Failed to send onboarding email:", err));
+                }));
             }
 
             return serializeVerificationUser(finalUser);

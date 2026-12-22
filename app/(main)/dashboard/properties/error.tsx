@@ -1,29 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import DashboardError, { type RouteErrorProps } from "@/components/layout/DashboardError";
 
-import Button from "@/components/ui/Button";
-import Heading from "@/components/ui/Heading";
-
-export default function PropertiesError({
-    error,
-    reset,
-}: {
-    error: Error & { digest?: string };
-    reset: () => void;
-}) {
-    useEffect(() => {
-        console.error("[Properties Error]", { message: error.message, digest: error.digest });
-    }, [error]);
-
+export default function PropertiesError(props: RouteErrorProps) {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[40vh] gap-6 text-center">
-            <Heading
-                title="Failed to load properties"
-                subtitle="We couldn't retrieve your properties. Please try again."
-                center
-            />
-            <Button label="Try again" onClick={() => reset()} fit />
-        </div>
+        <DashboardError
+            {...props}
+            context="Properties"
+            title="Failed to load properties"
+            subtitle="We couldn't retrieve your properties. Please try again."
+        />
     );
 }

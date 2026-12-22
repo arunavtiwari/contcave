@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 
 import {
     addDaysToDateKey,
+    checkBookedWindow,
     checkExtensionWindow,
     checkWindow,
     type DayAvailability,
@@ -62,7 +63,7 @@ const dayBounds = (date: string) => ({
 export async function findActiveReservations(params: {
     listingIds: string[];
     from: Date;
-    to: Date;
+    to?: Date;
     db?: Db;
     excludeReservationId?: string;
 }): Promise<ActiveReservation[]> {
@@ -72,7 +73,7 @@ export async function findActiveReservations(params: {
     const rows = await db.reservation.findRaw({
         filter: {
             listingId: { $in: listingIds.map((id) => ({ $oid: id })) },
-            startDate: { $gte: { $date: from.toISOString() }, $lt: { $date: to.toISOString() } },
+            startDate: { $gte: { $date: from.toISOString() }, ...(to ? { $lt: { $date: to.toISOString() } } : {}) },
             markedForDeletion: false,
             $or: [{ status: { $in: ACTIVE_RESERVATION_STATUSES } }, { status: { $exists: false } }],
             ...(excludeReservationId ? { _id: { $ne: { $oid: excludeReservationId } } } : {}),
@@ -204,3 +205,5 @@ export const checkBookingSlot = (params: SlotParams & { packageDurationHours?: n
     }));
 
 export const checkExtensionSlot = (params: SlotParams) => checkSlot(params, checkExtensionWindow);
+
+export const checkSlotNotBooked = (params: SlotParams) => checkSlot(params, checkBookedWindow);

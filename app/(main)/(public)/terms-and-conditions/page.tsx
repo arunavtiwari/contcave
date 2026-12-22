@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import LegalLayout, { LegalClause, LegalSection } from "@/components/legal/LegalLayout";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
     "Review the terms, acceptable use, and booking policies that govern access to ContCave's studio marketplace." as const;
@@ -10,38 +10,7 @@ export const metadata: Metadata = {
     title: "Terms & Conditions",
     description: DESCRIPTION,
     alternates: { canonical: "/terms-and-conditions" },
-    openGraph: {
-        title: "Terms & Conditions",
-        description: DESCRIPTION,
-        url: `${SITE_URL}/terms-and-conditions`,
-        siteName: BRAND_NAME,
-        type: "article",
-        images: [
-            {
-                url: `${SITE_URL}${OG_IMAGE}`,
-                width: 1200,
-                height: 630,
-                alt: "Terms & Conditions",
-            },
-        ],
-        locale: "en_IN",
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: "Terms & Conditions",
-        description: DESCRIPTION,
-        site: "@ContCave",
-        images: [`${SITE_URL}${OG_IMAGE}`],
-    },
-    robots: {
-        index: true,
-        follow: true,
-        googleBot: {
-            index: true,
-            follow: true,
-            "max-image-preview": "large",
-        },
-    },
+    ...socialMetadata({ title: "Terms & Conditions", description: DESCRIPTION, path: "/terms-and-conditions", article: {} }),
 };
 
 const SubList = ({ items }: { items: string[] }) => (

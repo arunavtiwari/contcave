@@ -14,6 +14,7 @@ export class PlacesError extends Error {}
 
 const TEXT_SEARCH_URL = "https://maps.googleapis.com/maps/api/place/textsearch/json";
 const MAX_BIAS_METRES = 50_000;
+const REQUEST_TIMEOUT_MS = 8_000;
 
 export const placesApiKey = () => process.env.GOOGLE_MAPS_SERVER_API_KEY || null;
 
@@ -32,7 +33,7 @@ export async function searchPlace(
     bias: SearchBias | null = null,
     fetchImpl: typeof fetch = fetch,
 ): Promise<PlaceMatch | null> {
-    const response = await fetchImpl(textSearchUrl(query, apiKey, bias));
+    const response = await fetchImpl(textSearchUrl(query, apiKey, bias), { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     return parsePlacesResponse(response.status, await response.json());
 }
 

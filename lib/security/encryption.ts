@@ -148,15 +148,6 @@ class EncryptionService {
     getKeyVersion(): string {
         return this.keyVersion;
     }
-
-    validateEncryptedData(data: EncryptionResult): boolean {
-        try {
-            return !!(data.encrypted && data.iv && data.encrypted.includes(':'));
-        } catch {
-            return false;
-        }
-    }
 }
 
 export const encryptionService = new EncryptionService();
-;

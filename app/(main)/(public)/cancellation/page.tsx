@@ -12,15 +12,6 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/cancellation" },
   ...socialMetadata({ title: "Cancellation Policy", description: DESCRIPTION, path: "/cancellation", article: {} }),
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-    },
-  },
 };
 
 const CancellationPolicy = () => {

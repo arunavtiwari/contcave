@@ -22,7 +22,6 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/verified-vs-curated" },
   ...socialMetadata({ title: TITLE, description: DESCRIPTION, path: "/verified-vs-curated", article: {} }),
-  robots: { index: true, follow: true },
 };
 
 type Tier = {
@@ -98,14 +97,14 @@ export default async function VerifiedVsCuratedPage() {
                     </div>
                     <span className="text-xs font-semibold text-muted-foreground">{tier.howYouBook}</span>
                   </div>
-                  <Heading title={tier.title} variant="h4" subtitle={tier.summary} />
+                  <Heading title={tier.title} as="h2" variant="h4" subtitle={tier.summary} />
                 </article>
               ))}
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-border bg-background ">
               <div className="border-b border-border px-6 py-4">
-                <Heading title="Side by side" variant="h5" />
+                <Heading title="Side by side" as="h2" variant="h5" />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-base max-md:block md:text-sm">
@@ -138,6 +137,7 @@ export default async function VerifiedVsCuratedPage() {
               <div className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-muted/30 p-6">
                 <Heading
                   title="Planning a shoot?"
+                  as="h2"
                   variant="h5"
                   subtitle="Verified studios can be booked and paid for right away. For curated ones, enquire and we'll confirm the details for you."
                 />
@@ -146,6 +146,7 @@ export default async function VerifiedVsCuratedPage() {
               <div className="flex flex-col items-start gap-4 rounded-2xl border border-success/30 bg-success/5 p-6">
                 <Heading
                   title="Own a studio listed as curated?"
+                  as="h2"
                   variant="h5"
                   subtitle="Claim it and get verified to manage your listing, take bookings and appear higher in search. It takes about 5 minutes."
                 />

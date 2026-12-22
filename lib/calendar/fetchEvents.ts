@@ -1,15 +1,35 @@
-import { calendar_v3, google } from "googleapis";
+import type { calendar_v3 } from "googleapis";
 
+import { withGoogleCalendar } from "@/lib/calendar/client";
 import prisma from "@/lib/prismadb";
 
-import { getGoogleClientCredentials, isGoogleCalendarAuthError, refreshGoogleCalendarAccessToken } from "./oauth";
+type EventBoundary = { date?: string; dateTime?: string };
+type PublicCalendarBusyEvent = { start: EventBoundary; end: EventBoundary };
 
-type PublicCalendarBusyEvent = {
-    start: { date?: string; dateTime?: string };
-    end: { date?: string; dateTime?: string };
-};
+const MAX_EVENTS = 2_500;
 
-export async function fetchListingCalendarEvents(listingId: string) {
+function toBoundary(value: calendar_v3.Schema$EventDateTime | undefined): EventBoundary | null {
+    if (!value?.date && !value?.dateTime) return null;
+    return {
+        ...(value.date ? { date: value.date } : {}),
+        ...(value.dateTime ? { dateTime: value.dateTime } : {}),
+    };
+}
+
+function toBusyEvent(event: calendar_v3.Schema$Event): PublicCalendarBusyEvent[] {
+    const start = toBoundary(event.start);
+    const end = toBoundary(event.end);
+    return start && end ? [{ start, end }] : [];
+}
+
+function isMissingCalendarScope(error: unknown): boolean {
+    const { code, status, message } = error as { code?: unknown; status?: unknown; message?: unknown };
+    return Number(code) === 403
+        || Number(status) === 403
+        || (typeof message === "string" && /insufficient (?:authentication )?scopes/i.test(message));
+}
+
+export async function fetchListingCalendarEvents(listingId: string): Promise<PublicCalendarBusyEvent[]> {
     if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
         console.warn("[fetchListingCalendarEvents] Google API secrets missing. Skipping sync.");
         return [];
@@ -17,110 +37,46 @@ export async function fetchListingCalendarEvents(listingId: string) {
 
     const listing = await prisma.listing.findUnique({
         where: { id: listingId },
-        include: {
+        select: {
             user: {
                 select: {
                     googleCalendarConnected: true,
                     accounts: {
                         where: { provider: "google-calendar" },
-                        select: { id: true, provider: true, access_token: true, refresh_token: true },
+                        select: { id: true, access_token: true, refresh_token: true },
+                        take: 1,
                     },
                 },
             },
         },
     });
 
-    if (!listing || !listing.user) return [];
-    if (!listing.user.googleCalendarConnected) return [];
-
-    const googleAccount = listing.user.accounts.find(
-        (a) => a.provider === "google-calendar"
-    );
-
-    if (!googleAccount || (!googleAccount.access_token && !googleAccount.refresh_token)) return [];
-
-    const { clientId, clientSecret } = getGoogleClientCredentials();
-    let accessToken = googleAccount.access_token;
-    if (!accessToken && googleAccount.refresh_token) {
-        accessToken = (await refreshGoogleCalendarAccessToken(googleAccount.id, googleAccount.refresh_token)).access_token;
-    }
-    const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
-
-    oauth2Client.setCredentials({ access_token: accessToken });
-    const calendar = google.calendar({ version: "v3", auth: oauth2Client });
+    const account = listing?.user?.accounts[0];
+    if (!listing?.user?.googleCalendarConnected || !account) return [];
+    if (!account.access_token && !account.refresh_token) return [];
 
     const timeMin = new Date();
     timeMin.setMonth(timeMin.getMonth() - 1);
     const timeMax = new Date();
     timeMax.setDate(timeMax.getDate() + 91);
 
-    let responseData: calendar_v3.Schema$Event[] = [];
-
     try {
-        const response = await calendar.events.list({
+        const { data } = await withGoogleCalendar(account, (calendar) => calendar.events.list({
             calendarId: "primary",
             timeMin: timeMin.toISOString(),
             timeMax: timeMax.toISOString(),
             singleEvents: true,
             orderBy: "startTime",
-        });
-        responseData = response.data.items || [];
-    } catch (error: unknown) {
-        const err = error as { code?: number; status?: number; message?: string };
-        const normalizedMessage = (err.message || "").toLowerCase();
-        const isInvalidCredentials = isGoogleCalendarAuthError(error);
-        const isInsufficientScope =
-            err.code === 403 ||
-            err.status === 403 ||
-            normalizedMessage.includes("insufficient authentication scopes") ||
-            normalizedMessage.includes("insufficient scopes");
-
-        if (isInsufficientScope) {
-            return [];
+            maxResults: MAX_EVENTS,
+        }));
+        return (data.items ?? []).flatMap(toBusyEvent);
+    } catch (error) {
+        if (!isMissingCalendarScope(error)) {
+            console.error("[fetchListingCalendarEvents] Google Calendar sync failed", {
+                listingId,
+                error: error instanceof Error ? error.message : String(error),
+            });
         }
-
-        if (isInvalidCredentials && googleAccount.refresh_token) {
-            try {
-                const refreshedTokens = await refreshGoogleCalendarAccessToken(googleAccount.id, googleAccount.refresh_token);
-
-                accessToken = refreshedTokens.access_token;
-                oauth2Client.setCredentials({ access_token: accessToken });
-
-                const response = await calendar.events.list({
-                    calendarId: "primary",
-                    timeMin: timeMin.toISOString(),
-                    timeMax: timeMax.toISOString(),
-                    singleEvents: true,
-                    orderBy: "startTime",
-                });
-                responseData = response.data.items || [];
-            } catch {
-                return [];
-            }
-        } else {
-            console.error("GCal Sync Error:", error);
-        }
+        return [];
     }
-
-    return responseData
-        .map((event): PublicCalendarBusyEvent | null => {
-            const startDate = typeof event.start?.date === "string" ? event.start.date : null;
-            const startDateTime = typeof event.start?.dateTime === "string" ? event.start.dateTime : null;
-            const endDate = typeof event.end?.date === "string" ? event.end.date : null;
-            const endDateTime = typeof event.end?.dateTime === "string" ? event.end.dateTime : null;
-
-            if ((!startDate && !startDateTime) || (!endDate && !endDateTime)) return null;
-
-            return {
-                start: {
-                    ...(startDate ? { date: startDate } : {}),
-                    ...(startDateTime ? { dateTime: startDateTime } : {}),
-                },
-                end: {
-                    ...(endDate ? { date: endDate } : {}),
-                    ...(endDateTime ? { dateTime: endDateTime } : {}),
-                },
-            };
-        })
-        .filter((event): event is PublicCalendarBusyEvent => event !== null);
 }

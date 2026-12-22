@@ -76,14 +76,19 @@ const relatedSubjectOf = ({ id, locationValue, category, type, venueTypes, setFe
   setFeatures,
 });
 
+const fallbackTo = <T,>(value: T, part: string) => (error: unknown): T => {
+  console.error(`[Studio page] ${part} unavailable:`, error instanceof Error ? error.message : error);
+  return value;
+};
+
 async function loadAvailability(listing: FullListing): Promise<ListingAvailability> {
   const [reservations, dayStatuses, googleCalendarEvents] = await Promise.all([
-    getReservations({ listingId: listing.id }).catch(() => []),
-    getPublicDayStatuses(listing.id).catch(() => []),
+    getReservations({ listingId: listing.id }).catch(fallbackTo([], "Reservations")),
+    getPublicDayStatuses(listing.id).catch(fallbackTo([], "Day statuses")),
     Promise.race([
       fetchListingCalendarEvents(listing.id),
       new Promise<[]>((resolve) => setTimeout(() => resolve([]), 5000)),
-    ]).catch(() => []),
+    ]).catch(fallbackTo([], "Calendar events")),
   ]);
 
   return { reservations, dayStatuses, googleCalendarEvents };
@@ -112,8 +117,8 @@ export default async function ListingPage(props: {
     getCurrentUser().catch(() => null),
     getReviews(listing.id),
     getAmenities(),
-    landingPlaceFor(listing.locationValue ?? "").catch(() => undefined),
-    getRelatedStudios(relatedSubjectOf(listing)).catch(() => []),
+    landingPlaceFor(listing.locationValue ?? "").catch(fallbackTo(undefined, "City page")),
+    getRelatedStudios(relatedSubjectOf(listing)).catch(fallbackTo([], "Related studios")),
     studioBlocksBusinessInvoices(listing.userId),
   ]);
 

@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { META_PIXEL_ID } from "@/constants/metaPixel";
 import type { CAPIEventPayload, CAPIResponse } from "@/types/metaPixel";
 
+const REQUEST_TIMEOUT_MS = 8_000;
+
 export function sha256(value: string): string {
   return createHash("sha256")
     .update(value.trim().toLowerCase())
@@ -33,6 +35,7 @@ export async function sendServerEvent(payload: CAPIEventPayload): Promise<CAPIRe
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
       console.error(`[Meta CAPI] HTTP ${response.status} for ${payload.event_name}:`, await response.text());

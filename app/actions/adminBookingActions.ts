@@ -883,17 +883,18 @@ export const retryAdminInvoiceEmailAction = createAction(
 
 /** Generates a document that failed to generate (Failures tab), then emails it like the automatic flow would. */
 export const retryDocumentGenerationAction = createAction(
-  z.object({ kind: z.enum(["invoice", "voucher", "booking", "payment", "refund"]), id: objectIdSchema }),
+  z.object({ kind: z.enum(["invoice", "voucher", "booking", "payment", "refund", "refundRefused"]), id: objectIdSchema }),
   { requireAuth: true, allowedRoles: rolesWith("bookings.manage") },
-  async ({ kind, id }) => {
+  async ({ kind, id }, { user }) => {
     if (kind === "invoice") await InvoiceService.retryFailedInvoiceEmail(id);
+    else if (kind === "refundRefused") await CancellationService.resendRefusedRefund(id, user.id);
     else if (kind === "voucher") await PaymentVoucherService.retryVoucherEmail(id);
     else if (kind === "refund") {
       if (!(await RefundService.retryRefundDocuments(id))) throw new UserFacingError("The refund's document couldn't be generated yet");
     } else if (kind === "booking") {
       const results = await InvoiceService.issueBookingEndInvoices(id);
       const failed = results.find((result) => !result.ok);
-      if (results.length === 0 || failed) throw new UserFacingError(failed?.error || "No invoice could be issued for this booking");
+      if (results.length === 0 || failed) throw new UserFacingError(failed?.error || "No invoice can be issued yet. If a refund on this booking is still processing, the invoice follows once it's confirmed.");
     } else {
       const payment = await prisma.transaction.findUnique({ where: { id }, select: { purpose: true, metadata: true } });
       if (!payment) throw new UserFacingError("Payment not found", 404);

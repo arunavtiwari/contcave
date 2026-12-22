@@ -5,10 +5,14 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
+import getAmenities from "@/app/actions/getAmenities";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import { getGstStateCodeFromStateName } from "@/constants/gstStateCodes";
 import { createAction } from "@/lib/actions-utils";
+import { isDateKey } from "@/lib/booking/dayAvailability";
+import { isObjectId } from "@/lib/db/objectId";
 import { UserFacingError } from "@/lib/errors";
+import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import { studioChanged } from "@/lib/listing/changes";
 import { listingLocationIssues, listingLocationValue, resolveListingLocation } from "@/lib/listing/location";
 import { type ListingShareLink, listingShareLink } from "@/lib/listing/preview";
@@ -32,7 +36,7 @@ import {
     locationSchema,
     rejectListingSchema
 } from "@/schemas/listing";
-
+import type { UserRole } from "@/types/user";
 
 type AdminListingStatus = "PENDING" | "VERIFIED" | "REJECTED";
 
@@ -89,7 +93,15 @@ function maskReference(value: string | null | undefined, visible = 4) {
     return `${"•".repeat(Math.min(6, value.length - visible))}${value.slice(-visible)}`;
 }
 
-import getAmenities from "@/app/actions/getAmenities";
+const isContcaveAccount = (email?: string | null) => email?.toLowerCase().trim() === "contcave@gmail.com";
+
+async function canManageListingCalendar(listingId: string, user: { id: string; role: UserRole }) {
+    const listing = await prisma.listing.findUnique({
+        where: { id: listingId },
+        select: { userId: true },
+    });
+    return Boolean(listing && (listing.userId === user.id || user.role === "ADMIN"));
+}
 
 export type AdminListingReview = Awaited<ReturnType<typeof getAdminListingReviews>>[number];
 
@@ -129,24 +141,18 @@ export type AdminListingReviewPage = {
     city: string;
 };
 
-async function getAdminListingReviews(status?: AdminListingStatus, listingId?: string) {
+async function getAdminListingReviews(listingId: string) {
     try {
         const currentUser = await getCurrentUser();
         if (!currentUser || !can(currentUser.role, "listings.manage")) {
             throw new UserFacingError("Unauthorized", 403);
         }
 
-        const hydratableIds = listingId
-            ? [listingId]
-            : await ListingService.getHydratableListingIds(status ? { status } : {});
-        if (hydratableIds.length === 0) return [];
-
         const [listings, allAmenities] = await Promise.all([
             prisma.listing.findMany({
                 where: {
-                    ...(status ? { status } : {}),
-                    OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
-                    id: { in: hydratableIds },
+                    id: listingId,
+                    ...NOT_ARCHIVED,
                 },
                 include: {
                     packages: { orderBy: { createdAt: "asc" } },
@@ -373,7 +379,7 @@ export async function getAdminListingReviewPage(params: {
 
 async function getAdminListingCities(): Promise<string[]> {
     const rows = await prisma.listing.findMany({
-        where: { OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }] },
+        where: NOT_ARCHIVED,
         distinct: ["locationValue"],
         select: { locationValue: true },
     });
@@ -386,21 +392,16 @@ async function getAdminListingCities(): Promise<string[]> {
 }
 
 export async function getAdminListingReviewDetail(listingId: string) {
-    if (!/^[a-f\d]{24}$/i.test(listingId)) throw new Error("Invalid listing ID");
-    const listings = await getAdminListingReviews(undefined, listingId);
+    if (!isObjectId(listingId)) throw new Error("Invalid listing ID");
+    const listings = await getAdminListingReviews(listingId);
     return listings[0] || null;
 }
 
 export async function getBlocksAction(listingId: string) {
     try {
-        if (!/^[a-f\d]{24}$/i.test(listingId)) return [];
+        if (!isObjectId(listingId)) return [];
         const user = await getCurrentUser();
-        if (!user) return [];
-        const listing = await prisma.listing.findUnique({
-            where: { id: listingId },
-            select: { userId: true },
-        });
-        if (!listing || (listing.userId !== user.id && user.role !== "ADMIN")) return [];
+        if (!user || !(await canManageListingCalendar(listingId, user))) return [];
         return await ListingService.getBlocks(listingId);
     } catch (error) {
         console.error("[getBlocksAction] Error:", error);
@@ -410,16 +411,10 @@ export async function getBlocksAction(listingId: string) {
 
 export async function getDayStatusAction(listingId: string, date: string) {
     try {
-        if (!/^[a-f\d]{24}$/i.test(listingId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+        if (!isObjectId(listingId) || !isDateKey(date)) return null;
         const user = await getCurrentUser();
-        if (!user) return null;
-        const listing = await prisma.listing.findUnique({
-            where: { id: listingId },
-            select: { userId: true },
-        });
-        if (!listing || (listing.userId !== user.id && user.role !== "ADMIN")) return null;
+        if (!user || !(await canManageListingCalendar(listingId, user))) return null;
         const parsedDate = new Date(`${date}T00:00:00.000Z`);
-        if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) return null;
 
         const dayStatus = await prisma.dayStatus.findUnique({
             where: {
@@ -443,7 +438,7 @@ export const createListingAction = createAction(
     listingSchema,
     { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = user.email?.toLowerCase().trim() === "contcave@gmail.com";
+        const isContcave = isContcaveAccount(user.email);
         if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
             throw new UserFacingError("You must be an approved owner or administrator to create a listing", 403);
         }
@@ -461,7 +456,7 @@ export const createListingAction = createAction(
     }
 );
 
-const listingUpdateActionSchema = z.object({ id: z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID") }).passthrough().transform((input, ctx) => {
+const listingUpdateActionSchema = z.object({ id: objectIdSchema }).passthrough().transform((input, ctx) => {
     const listingKeys = new Set(
         Object.keys(listingBaseSchema.shape).filter((key) => key !== "id" && key !== "agreementSignature")
     );
@@ -490,7 +485,7 @@ export const updateListingAction = createAction(
     listingUpdateActionSchema,
     { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = user.email?.toLowerCase().trim() === "contcave@gmail.com";
+        const isContcave = isContcaveAccount(user.email);
         if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
             throw new UserFacingError("You must be an approved owner or administrator to update a listing", 403);
         }
@@ -510,7 +505,7 @@ export const deleteListingAction = createAction(
     deleteListingSchema,
     { requireAuth: true, allowedRoles: ["CUSTOMER", "OWNER", "ADMIN"] },
     async (data, { user }) => {
-        const isContcave = user.email?.toLowerCase().trim() === "contcave@gmail.com";
+        const isContcave = isContcaveAccount(user.email);
         if (!isContcave && user.role !== "OWNER" && user.role !== "ADMIN") {
             throw new UserFacingError("You must be an approved owner or administrator to delete a listing", 403);
         }
@@ -577,12 +572,7 @@ export const updateDayStatusAction = createAction(
         const { listingId, date, listingActive, startTime, endTime } = data;
         const parsedDate = new Date(`${date}T00:00:00.000Z`);
 
-        const listing = await prisma.listing.findUnique({
-            where: { id: listingId },
-            select: { userId: true },
-        });
-
-        if (!listing || (listing.userId !== user.id && user.role !== "ADMIN")) {
+        if (!(await canManageListingCalendar(listingId, user))) {
             throw new UserFacingError("Permission denied or listing not found", 403);
         }
 
@@ -710,9 +700,8 @@ export const markInConversationAction = createAction(
 );
 
 export async function trackEnquiryAction(listingId: string): Promise<void> {
-    "use server";
     try {
-        if (!/^[a-f\d]{24}$/i.test(listingId)) return;
+        if (!isObjectId(listingId)) return;
         const requestLimit = rateLimitRequest(await headers(), {
             scope: `curated-enquiry:${listingId}`,
             limit: 10,
@@ -725,10 +714,11 @@ export async function trackEnquiryAction(listingId: string): Promise<void> {
                 listingType: "CURATED",
                 status: "VERIFIED",
                 active: true,
-                OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
+                ...NOT_ARCHIVED,
             },
             data: { enquiryCount: { increment: 1 } },
         });
-    } catch {
+    } catch (error) {
+        console.error("[trackEnquiryAction] Error:", error);
     }
 }

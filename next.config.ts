@@ -4,29 +4,15 @@ import { HTML_ONLY_CRAWLER_UA_RE } from './lib/crawlers'
 import { buildCSP, SECURITY_HEADERS } from './lib/http/securityHeaders'
 
 const nextConfig: NextConfig = {
+    env: {
+        LOCAL_IMAGE_ORIGIN: process.env.VERCEL_ENV === 'production' ? 'https://contcave.com' : '',
+    },
     serverExternalPackages: ['jsdom', 'isomorphic-dompurify'],
     htmlLimitedBots: HTML_ONLY_CRAWLER_UA_RE,
     allowedDevOrigins: ['192.168.1.*', 'admin.localhost', '*.localhost'],
     images: {
         loader: 'custom',
         loaderFile: './lib/cloudflare-image-loader.ts',
-        remotePatterns: [
-            { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-            { protocol: 'https', hostname: '*.r2.dev' },
-            { protocol: 'https', hostname: '*.cloudflarestorage.com' },
-            { protocol: 'https', hostname: 'api.producthunt.com' },
-            { protocol: 'https', hostname: 'm.media-amazon.com' },
-            { protocol: 'https', hostname: 'encrypted-tbn0.gstatic.com' },
-            { protocol: 'https', hostname: 'encrypted-tbn3.gstatic.com' },
-            { protocol: 'https', hostname: 'boxtudio.in' },
-            { protocol: 'https', hostname: 'www.elinchrom.com' },
-            { protocol: 'https', hostname: 'cdn-icons-png.flaticon.com' },
-            { protocol: 'https', hostname: 'assets.contcave.com' },
-            ...(process.env.NODE_ENV !== 'production'
-                ? [{ protocol: 'http' as const, hostname: '127.0.0.1' }]
-                : [])
-        ],
-        formats: ['image/avif', 'image/webp'],
         deviceSizes: [640, 1080, 1920],
         imageSizes: [96, 256, 384]
     },

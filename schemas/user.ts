@@ -17,10 +17,6 @@ export const userUpdateSchema = z.object({
     phone: z.string().regex(/^\d{10}$/, "Enter a valid 10-digit mobile number").optional(),
 });
 
-export const phoneUpdateSchema = z.object({
-    phone: z.string().regex(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
-});
-
 export type UserUpdateSchema = z.infer<typeof userUpdateSchema>;
 
 export const ownerEnableSchema = z.object({

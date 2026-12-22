@@ -7,6 +7,7 @@ import { FaIndianRupeeSign } from "react-icons/fa6";
 
 import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
 import { cn } from "@/lib/utils";
+import { cleanNumberInput, parseNumberInput } from "@/lib/utils/numberInput";
 
 /** The field's shell: border, height and the slots beside the text. */
 export const inputVariants = cva(
@@ -92,11 +93,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
         const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
             if (type === "number") {
-                e.target.value = e.target.value.replace(/\D/g, "");
-                if (onNumberChange) {
-                    const val = parseInt(e.target.value, 10);
-                    onNumberChange(isNaN(val) ? 0 : val);
-                }
+                const allowDecimal = props.inputMode === "decimal";
+                e.target.value = cleanNumberInput(e.target.value, allowDecimal);
+                onNumberChange?.(parseNumberInput(e.target.value, allowDecimal));
             }
             if (onChange) onChange(e);
             if (register?.onChange) register.onChange(e);

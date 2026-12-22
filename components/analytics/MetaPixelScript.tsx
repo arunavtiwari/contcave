@@ -3,13 +3,10 @@
 import Script from "next/script";
 import React from "react";
 
-import { useConsent } from "@/components/providers/ConsentProvider";
 import { META_PIXEL_ID } from "@/constants/metaPixel";
 
 export default function MetaPixelScript({ nonce }: { nonce?: string }) {
-    const { consent, isInitialized } = useConsent();
-
-    if (!isInitialized || !META_PIXEL_ID || !consent.marketing) return null;
+    if (!META_PIXEL_ID) return null;
 
     return (
         <Script

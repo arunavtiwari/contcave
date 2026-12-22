@@ -1,33 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
 import { PostBookingService } from "@/lib/post-booking/service";
 import { CancellationService } from "@/lib/reservation/cancellation";
 import { ReservationService } from "@/lib/reservation/service";
+import { objectIdSchema } from "@/schemas/common";
 import {
     additionalChargeIdSchema,
     cancelBookingSchema,
     checkBookingSchema,
     createAdditionalChargeSchema,
     createExtensionRequestSchema,
-    deleteReservationSchema,
     extensionRequestIdSchema,
     reservationIdSchema,
     updateAdditionalChargeSchema,
     updateReservationSchema
 } from "@/schemas/reservation";
 import { UserRole } from "@/types/user";
-
-const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID");
-
-async function getPublicReservationSlots(listingId: string) {
-    const parsed = objectIdSchema.safeParse(listingId);
-    if (!parsed.success) return [];
-    return await ReservationService.getPublicReservationSlots(parsed.data);
-}
 
 export async function getPublicDayStatuses(listingId: string) {
     const parsed = objectIdSchema.safeParse(listingId);
@@ -36,8 +27,9 @@ export async function getPublicDayStatuses(listingId: string) {
 }
 
 export async function getReservations(params: { listingId?: string }) {
-    if (!params.listingId) return [];
-    return await getPublicReservationSlots(params.listingId);
+    const parsed = objectIdSchema.safeParse(params.listingId);
+    if (!parsed.success) return [];
+    return await ReservationService.getPublicReservationSlots(parsed.data);
 }
 
 export const updateReservationAction = createAction(
@@ -203,7 +195,7 @@ export const createChargePaymentLinkAction = createAction(
 );
 
 export const deleteReservationAction = createAction(
-    deleteReservationSchema,
+    reservationIdSchema,
     { requireAuth: true },
     async (data, { user }) => {
         await ReservationService.delete(data.reservationId, user.id, user.role === UserRole.ADMIN);

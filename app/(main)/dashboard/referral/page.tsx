@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import ShareAndRefer from "@/components/profile/ShareAndRefer";
 import EmptyState from "@/components/ui/EmptyState";
+import { getBaseUrl } from "@/lib/utils";
 
 export const metadata: Metadata = {
     title: "Referral",
@@ -15,7 +16,7 @@ const ReferralPage = async () => {
         return <EmptyState title="Unauthorized" subtitle="Please login" />;
     }
 
-    return <ShareAndRefer profile={currentUser} />;
+    return <ShareAndRefer profile={currentUser} baseUrl={getBaseUrl()} />;
 };
 
 export default ReferralPage;

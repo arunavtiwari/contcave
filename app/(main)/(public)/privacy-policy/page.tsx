@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import LegalLayout, { LegalClause, LegalSection } from "@/components/legal/LegalLayout";
-import { BRAND_NAME, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import { socialMetadata } from "@/lib/seo";
 
 const DESCRIPTION =
   "Learn how ContCave handles your personal information, data security, and privacy across our platform and services." as const;
@@ -10,38 +10,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: DESCRIPTION,
   alternates: { canonical: "/privacy-policy" },
-  openGraph: {
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    url: `${SITE_URL}/privacy-policy`,
-    siteName: BRAND_NAME,
-    type: "article",
-    images: [
-      {
-        url: `${SITE_URL}${OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "Privacy Policy",
-      },
-    ],
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Privacy Policy",
-    description: DESCRIPTION,
-    site: "@ContCave",
-    images: [`${SITE_URL}${OG_IMAGE}`],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-    },
-  },
+  ...socialMetadata({ title: "Privacy Policy", description: DESCRIPTION, path: "/privacy-policy", article: {} }),
 };
 
 const PrivacyPolicy = () => {

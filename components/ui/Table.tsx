@@ -117,21 +117,6 @@ const TableBody = React.forwardRef<
 ));
 TableBody.displayName = "TableBody";
 
-const TableFooter = React.forwardRef<
-  HTMLTableSectionElement,
-  React.HTMLAttributes<HTMLTableSectionElement>
->(({ className, ...props }, ref) => (
-  <tfoot
-    ref={ref}
-    className={cn(
-      "border-t border-border bg-muted/30 font-medium text-foreground text-xs [&>tr]:last:border-b-0",
-      className
-    )}
-    {...props}
-  />
-));
-TableFooter.displayName = "TableFooter";
-
 const TableRow = React.forwardRef<
   HTMLTableRowElement,
   React.HTMLAttributes<HTMLTableRowElement>
@@ -175,6 +160,12 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
             : undefined
         }
         onClick={handleSortClick}
+        tabIndex={sortable ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (!sortable || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          event.currentTarget.click();
+        }}
         className={cn(
           "h-10 px-4 py-3 text-left align-middle font-semibold text-xs text-muted-foreground select-none",
           sortable && "cursor-pointer hover:text-foreground transition-colors group",
@@ -270,18 +261,6 @@ export function TableSkeletonRows({
   );
 }
 
-const TableCaption = React.forwardRef<
-  HTMLTableCaptionElement,
-  React.HTMLAttributes<HTMLTableCaptionElement>
->(({ className, ...props }, ref) => (
-  <caption
-    ref={ref}
-    className={cn("mt-4 text-xs text-muted-foreground", className)}
-    {...props}
-  />
-));
-TableCaption.displayName = "TableCaption";
-
 interface TablePaginationProps {
   page: number;
   pageSize: number;
@@ -320,7 +299,6 @@ function TablePagination({
     "inline-flex items-center justify-center size-11 sm:size-8 rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:border-foreground disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none active:transform-none!";
 
   const renderButton = (
-    _direction: "prev" | "next",
     targetPage: number,
     disabled: boolean,
     icon: React.ReactNode,
@@ -377,6 +355,7 @@ function TablePagination({
         "flex flex-col gap-3 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground select-none",
         className
       )}
+      role="navigation"
       aria-label="Table pagination"
     >
       <div className="font-normal">
@@ -405,8 +384,8 @@ function TablePagination({
           Page {currentPage} of {pageCount}
         </span>
         <div className="flex items-center gap-1.5">
-          {renderButton("prev", prevPage, isPrevDisabled, <FiChevronLeft size={16} />, "Previous page")}
-          {renderButton("next", nextPage, isNextDisabled, <FiChevronRight size={16} />, "Next page")}
+          {renderButton(prevPage, isPrevDisabled, <FiChevronLeft size={16} />, "Previous page")}
+          {renderButton(nextPage, isNextDisabled, <FiChevronRight size={16} />, "Next page")}
         </div>
       </div>
     </div>

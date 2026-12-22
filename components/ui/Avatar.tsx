@@ -29,7 +29,6 @@ function Avatar({ src, size = 30, className, ...props }: AvatarProps) {
           sizes={`${size}px`}
           alt="Avatar"
           src={imageSrc}
-          priority={false}
           unoptimized={isGoogleAvatar}
           onError={() => setFailedSrc(imageSrc)}
         />

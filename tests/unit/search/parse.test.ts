@@ -136,7 +136,7 @@ describe("redactPersonalData", () => {
 
 describe("parsed query schema", () => {
     it("drops unknown labels instead of failing", () => {
-        const parsed = sanitizeQuery({ ...EMPTY_QUERY, needs: ["Cyclorama", "Unicorn"], crew: -3, city: "Lucknow" });
+        const parsed = sanitizeQuery({ ...EMPTY_QUERY, needs: ["cyclorama", "Unicorn"], crew: -3, city: "Lucknow" });
         expect(parsed.needs).toEqual(["Cyclorama"]);
         expect(parsed.crew).toBeNull();
         expect(parsed.city).toBe("Lucknow");

@@ -20,18 +20,9 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/about" },
   ...socialMetadata({ title: "About Us", description: DESCRIPTION, path: "/about", image: brandSocialImage(`About ${BRAND_NAME}`) }),
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-    },
-  },
 };
 
-const About = async () => {
+const About = () => {
   return (
     <main className="bg-background">
       <AboutHero />

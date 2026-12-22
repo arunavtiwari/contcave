@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 import prisma from '@/lib/prismadb';
 
@@ -31,45 +31,6 @@ class AuditService {
         }
     }
 
-    async logPaymentDetailsAccess(
-        userId: string,
-        action: 'CREATE' | 'READ' | 'UPDATE' | 'DELETE',
-        resourceId?: string,
-        ipAddress?: string,
-        userAgent?: string,
-        metadata?: Prisma.InputJsonObject
-    ): Promise<void> {
-        await this.log({
-            userId,
-            action: `PAYMENT_DETAILS_${action}`,
-            resource: 'PaymentDetails',
-            resourceId,
-            ipAddress,
-            userAgent,
-            metadata,
-        });
-    }
-
-    async logEncryptionOperation(
-        userId: string,
-        operation: 'ENCRYPT' | 'DECRYPT',
-        field: string,
-        success: boolean,
-        ipAddress?: string
-    ): Promise<void> {
-        await this.log({
-            userId,
-            action: `ENCRYPTION_${operation}`,
-            resource: 'EncryptedField',
-            metadata: {
-                field,
-                success,
-                timestamp: new Date().toISOString(),
-            },
-            ipAddress,
-        });
-    }
-
     async logSuspiciousActivity(
         userId: string,
         reason: string,
@@ -85,20 +46,6 @@ class AuditService {
             },
         });
     }
-
-    async getAuditLogs(
-        userId: string,
-        limit: number = 100,
-        offset: number = 0
-    ): Promise<unknown[]> {
-        return await prisma.auditLog.findMany({
-            where: { userId },
-            orderBy: { createdAt: 'desc' },
-            take: limit,
-            skip: offset,
-        });
-    }
 }
 
 export const auditService = new AuditService();
-;

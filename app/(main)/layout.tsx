@@ -5,7 +5,6 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
 
-import getAddons from "@/app/actions/getAddons";
 import getAmenities from "@/app/actions/getAmenities";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import ConsentAwareTracking from "@/components/analytics/ConsentAwareTracking";
@@ -25,6 +24,7 @@ import ClientOnly from "@/components/ui/ClientOnly";
 import { Toaster } from "@/components/ui/Toast";
 import { GTM_ID } from "@/constants/googleTagManager";
 import { CONSENT_COOKIE_NAME } from "@/lib/consent";
+import { DEFAULT_ADDONS } from "@/lib/listing/defaultAddons";
 import {
   BRAND_DESCRIPTION,
   BRAND_LOGO,
@@ -138,9 +138,8 @@ export default async function RootLayout({
     const headerList = await headers();
     const nonce = headerList.get("x-nonce") ?? undefined;
 
-    const [amenitiesData, addonsData, currentUser] = await Promise.all([
+    const [amenitiesData, currentUser] = await Promise.all([
         getAmenities(),
-        getAddons(),
         getCurrentUser(),
     ]);
 
@@ -187,7 +186,7 @@ j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefo
                         <RegisterModal />
                         <LoginModal />
                         <OwnerRegisterModal />
-                        <RentModal currentUser={currentUser} predefinedAmenities={amenitiesData} predefinedAddons={addonsData} />
+                        <RentModal currentUser={currentUser} predefinedAmenities={amenitiesData} predefinedAddons={DEFAULT_ADDONS} />
                         <CookieConsent />
                     </ClientOnly>
                     {children}

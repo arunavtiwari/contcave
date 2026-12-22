@@ -6,15 +6,15 @@ import FavoritesClient from "@/app/(main)/dashboard/favorites/FavoritesClient";
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import ListingGridSkeleton from "@/components/listing/ListingGridSkeleton";
 import EmptyState from "@/components/ui/EmptyState";
+import Heading from "@/components/ui/Heading";
 import { getFavoritesPage } from "@/lib/dashboard/lists";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Saved Spaces",
   description: "Quickly access the studios and listings you've marked as favourites on ContCave.",
 };
-
-import Heading from "@/components/ui/Heading";
 
 const FavoritePage = () => {
   return (

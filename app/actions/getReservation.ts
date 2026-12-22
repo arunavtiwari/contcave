@@ -42,8 +42,25 @@ export default async function getReservation(params: IParams) {
           OR: [{ hiddenByGuestAt: null }, { hiddenByGuestAt: { isSet: false } }],
         }],
       },
-      include: {
-        listing: true,
+      select: {
+        id: true,
+        bookingId: true,
+        startDate: true,
+        startTime: true,
+        endTime: true,
+        totalPrice: true,
+        status: true,
+        listingId: true,
+        listing: {
+          select: {
+            id: true,
+            title: true,
+            locationValue: true,
+            category: true,
+            venueTypes: true,
+            instantBooking: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -52,20 +69,7 @@ export default async function getReservation(params: IParams) {
 
     if (!reservation) return null;
 
-    return {
-      ...reservation,
-      createdAt: reservation.createdAt.toISOString(),
-      startDate: reservation.startDate.toISOString(),
-      startTime: reservation.startTime,
-      endTime: reservation.endTime,
-      markedForDeletionAt: reservation.markedForDeletionAt?.toISOString() || null,
-      listing: reservation.listing
-        ? {
-          ...reservation.listing,
-          createdAt: reservation.listing.createdAt.toISOString(),
-        }
-        : null,
-    };
+    return { ...reservation, startDate: reservation.startDate.toISOString() };
   } catch (error: unknown) {
     throw new Error(error instanceof Error ? error.message : "Failed to fetch reservation");
   }

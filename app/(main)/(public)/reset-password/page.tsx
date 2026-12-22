@@ -10,6 +10,7 @@ import AuthFormScreen from "@/components/auth/AuthFormScreen";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Skeleton from "@/components/ui/Skeleton";
 import useUIStore from "@/hooks/useUIStore";
+import { resetPasswordSchema } from "@/schemas/auth";
 
 const ResetPasswordContent = () => {
     const router = useRouter();
@@ -86,9 +87,9 @@ const ResetPasswordContent = () => {
                             disabled={isLoading}
                             register={register("password", {
                                 required: "Password is required",
-                                minLength: {
-                                    value: 6,
-                                    message: "Password must be at least 6 characters",
+                                validate: (value: string) => {
+                                    const result = resetPasswordSchema.shape.password.safeParse(value);
+                                    return result.success || result.error.issues[0].message;
                                 },
                             })}
                             errors={errors}

@@ -90,7 +90,7 @@ export async function getAdminUsers(query: AdminUsersQuery): Promise<AdminUsersP
     };
 }
 
-const STAFF_SELECT = { id: true, name: true, email: true, hashedPassword: true } satisfies Prisma.UserSelect;
+const STAFF_SELECT = { id: true, name: true, email: true, email_verified: true, hashedPassword: true } satisfies Prisma.UserSelect;
 
 const isWriteConflict = (error: unknown) =>
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
@@ -112,6 +112,10 @@ async function createStaff(data: { name: string; email: string; role: UserRole }
     });
 }
 
+async function dropUnprovenPassword(tx: Prisma.TransactionClient, userId: string) {
+    return tx.user.update({ where: { id: userId }, data: { hashedPassword: null, passwordChangedAt: new Date() }, select: STAFF_SELECT });
+}
+
 async function saveRole(target: { id: string; role: UserRole }, role: UserRole, audit: Omit<StaffAudit, "metadata">) {
     try {
         return await prisma.$transaction(async (tx) => {
@@ -119,7 +123,8 @@ async function saveRole(target: { id: string; role: UserRole }, role: UserRole, 
             const user = await tx.user.update({ where: { id: target.id }, data: { role }, select: STAFF_SELECT });
             if ((await tx.user.count({ where: ACTIVE_ADMIN })) === 0) throw new UserFacingError("Keep at least one admin.");
             await writeStaffAudit(tx, target.id, { ...audit, metadata: { from: target.role, to: role } });
-            return user;
+            const passwordUnproven = isStaff(role) && user.hashedPassword && !user.email_verified;
+            return passwordUnproven ? await dropUnprovenPassword(tx, user.id) : user;
         });
     } catch (error) {
         if (isWriteConflict(error)) throw new UserFacingError("Someone else changed staff roles at the same time. Try again.", 409);
@@ -157,7 +162,7 @@ export const changeUserRoleAction = createAction(changeUserRoleSchema, MANAGE_US
     const [target, adminCount] = await Promise.all([
         prisma.user.findFirst({
             where: { id: userId, ...ACTIVE_USER },
-            select: { id: true, role: true, _count: { select: { listings: true } } },
+            select: { id: true, role: true, hashedPassword: true, _count: { select: { listings: true } } },
         }),
         prisma.user.count({ where: ACTIVE_ADMIN }),
     ]);
@@ -168,7 +173,10 @@ export const changeUserRoleAction = createAction(changeUserRoleSchema, MANAGE_US
     if (error) throw new UserFacingError(error);
 
     const role = roleAfter(change, ownsListings);
-    await saveRole(target, role, { actorId: actor.id, action: "STAFF_ROLE_CHANGED" });
+    const saved = await saveRole(target, role, { actorId: actor.id, action: "STAFF_ROLE_CHANGED" });
+    if (target.hashedPassword && !saved.hashedPassword && saved.email) {
+        await sendPasswordLink({ id: saved.id, name: saved.name, email: saved.email }, "invite");
+    }
 
     revalidatePath(USERS_PATH);
     return { role };

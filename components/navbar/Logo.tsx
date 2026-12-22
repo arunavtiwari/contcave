@@ -14,7 +14,7 @@ const Logo = memo(function Logo() {
           width={160}
           src="/assets/logo.png"
           className="hidden sm:block cursor-pointer h-8 w-auto"
-          priority
+          preload
         />
         <Image
           alt="ContCave"
@@ -22,7 +22,7 @@ const Logo = memo(function Logo() {
           width={32}
           src="/assets/logo_small.png"
           className="block size-8 shrink-0 cursor-pointer sm:hidden"
-          priority
+          preload
         />
       </div>
     </Link>

@@ -2,8 +2,11 @@ import { Prisma, User } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
+import { isObjectId } from "@/lib/db/objectId";
 import { UserFacingError } from "@/lib/errors";
 import { adminOrigin } from "@/lib/http/adminHost";
+import { runAfterResponse } from "@/lib/http/background";
+import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import db from "@/lib/prismadb";
 import { dispatchMediaDeletion } from "@/lib/storage/mediaDeletion";
 import { isStaff } from "@/lib/user/permissions";
@@ -18,19 +21,6 @@ export class UserService {
 
     static async findByEmail(email: string) {
         return await db.user.findUnique({ where: { email } });
-    }
-
-    static async findById(id: string) {
-        return await db.user.findUnique({ where: { id } });
-    }
-
-    static async findByResetToken(token: string) {
-        return await db.user.findFirst({
-            where: {
-                resetToken: this.hashResetToken(token),
-                resetTokenExpiry: { gt: new Date() }
-            }
-        });
     }
 
     static async createResetToken(userId: string, token: string, expiry: Date) {
@@ -124,22 +114,12 @@ export class UserService {
         });
 
         if (profileImageReplaced && currentUser.profileImage) {
-            void dispatchMediaDeletion({
-                refs: [currentUser.profileImage],
-                ownerId: currentUser.id,
-                sourceId: currentUser.id,
-            });
+            const replacedImage = currentUser.profileImage;
+            await runAfterResponse("Profile image cleanup", () =>
+                dispatchMediaDeletion({ refs: [replacedImage], ownerId: currentUser.id }));
         }
 
         return this.serializeUser(updatedUser);
-    }
-
-    static async updatePassword(email: string, password: string) {
-        const hashedPassword = await bcrypt.hash(password, 12);
-        return await db.user.update({
-            where: { email },
-            data: { hashedPassword, resetToken: null, resetTokenExpiry: null }
-        });
     }
 
     static async resetPasswordByToken(token: string, password: string) {
@@ -154,6 +134,7 @@ export class UserService {
                 where: { ...tokenWhere, id: user.id },
                 data: {
                     hashedPassword,
+                    passwordChangedAt: new Date(),
                     resetToken: null,
                     resetTokenExpiry: null,
                     email_verified: true,
@@ -217,25 +198,8 @@ export class UserService {
         return this.serializeUser(updatedUser);
     }
 
-    static async setFavorite(userId: string, listingId: string, shouldFavorite: boolean) {
-        return await db.$transaction(async (tx) => {
-            if (shouldFavorite) await this.assertFavoriteListing(tx, listingId);
-            const user = await tx.user.findUnique({
-                where: { id: userId },
-                select: { favoriteIds: true },
-            });
-            if (!user) throw new UserFacingError("User not found");
-
-            const favoriteIds = shouldFavorite
-                ? Array.from(new Set([...user.favoriteIds, listingId]))
-                : user.favoriteIds.filter((id) => id !== listingId);
-
-            return await tx.user.update({ where: { id: userId }, data: { favoriteIds } });
-        });
-    }
-
     private static async assertFavoriteListing(tx: Prisma.TransactionClient, listingId: string) {
-        if (!/^[a-f\d]{24}$/i.test(listingId)) {
+        if (!isObjectId(listingId)) {
             throw new UserFacingError("Invalid listing ID");
         }
         const listing = await tx.listing.findFirst({
@@ -243,7 +207,7 @@ export class UserService {
                 id: listingId,
                 active: true,
                 status: "VERIFIED",
-                OR: [{ archivedAt: null }, { archivedAt: { isSet: false } }],
+                ...NOT_ARCHIVED,
             },
             select: { id: true },
         });
@@ -272,6 +236,7 @@ export class UserService {
             hashedPassword: _hashedPassword,
             resetToken: _resetToken,
             resetTokenExpiry: _resetTokenExpiry,
+            passwordChangedAt: _passwordChangedAt,
             emailVerificationCodeHash: _emailVerificationCodeHash,
             emailVerificationCodeExpiry: _emailVerificationCodeExpiry,
             paymentDetailsId: _paymentDetailsId,

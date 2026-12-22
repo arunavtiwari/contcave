@@ -129,6 +129,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
       const res = await action({ reservationId: id });
       if (res.success) { toast.success(successMessage); router.refresh(); }
       else toast.error(res.error || "Something went wrong");
+    } catch { toast.error("Something went wrong");
     } finally { setDeletingId(""); }
   }, [router]);
 
@@ -145,7 +146,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
           setExtensionAmount(extensionPriceFor(hourlyRate, minutes));
         }
       } else toast.error(res.error || "Unable to check extension availability");
-    });
+    }).catch(() => toast.error("Unable to check extension availability"));
   }, []);
 
   const handleAddCharge = useCallback((reservation: SafeReservation, type: "SERVICE" | "DAMAGE") => {
@@ -169,6 +170,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
       const res = await createExtensionRequestAction({ reservationId: extensionReservation.id, durationMinutes: extensionDuration, extraAmount: extensionAmount });
       if (res.success) { toast.success("Extension payment link created"); setExtensionReservation(null); router.refresh(); }
       else toast.error(res.error || "Unable to create extension");
+    } catch { toast.error("Unable to create extension");
     } finally { setDeletingId(""); }
   }, [extensionAmount, extensionAvailability, extensionDuration, extensionReservation, router]);
 
@@ -188,12 +190,12 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
   }, [chargeName, chargeNote, chargeProof, chargeQty, chargeReservation, chargeType, chargeUnitPrice, editingChargeId, router]);
 
   const cancelPendingExtension = useCallback(async (extensionRequestId: string) => {
-    const res = await cancelExtensionRequestAction({ extensionRequestId });
-    if (res.success) { toast.success("Extension request cancelled"); router.refresh(); } else toast.error(res.error || "Unable to cancel extension");
+    const res = await cancelExtensionRequestAction({ extensionRequestId }).catch(() => null);
+    if (res?.success) { toast.success("Extension request cancelled"); router.refresh(); } else toast.error(res?.error || "Unable to cancel extension");
   }, [router]);
   const cancelPendingCharge = useCallback(async (additionalChargeId: string) => {
-    const res = await cancelAdditionalChargeAction({ additionalChargeId });
-    if (res.success) { toast.success("Charge cancelled"); router.refresh(); } else toast.error(res.error || "Unable to cancel charge");
+    const res = await cancelAdditionalChargeAction({ additionalChargeId }).catch(() => null);
+    if (res?.success) { toast.success("Charge cancelled"); router.refresh(); } else toast.error(res?.error || "Unable to cancel charge");
   }, [router]);
 
   const handleConfirmAction = useCallback(() => {
@@ -203,7 +205,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
       deleteReservationAction({ reservationId: selectedId }).then((res) => {
         if (res.success) { toast.info("Reservation deleted", { id: "Reservation_Deleted" }); router.refresh(); }
         else toast.error(res.error || "Something went wrong", { id: "Reservation_Error_2" });
-      }).finally(() => { setDeletingId(""); resetModal(); });
+      }).catch(() => { toast.error("Something went wrong", { id: "Reservation_Error_2" }); }).finally(() => { setDeletingId(""); resetModal(); });
     } else if (modalAction === "reject") {
       const isOther = rejectReasonOption === "Other (please specify)";
       const finalReason = isOther ? rejectReasonText.trim() : rejectReasonOption.trim();
@@ -213,7 +215,7 @@ function ReservationsClient({ firstPage, currentUser, linkedReservation }: Props
       updateReservationAction({ reservationId: selectedId, status: "CANCELLED", rejectReason: finalReason }).then((res) => {
         if (res.success) { toast.info("Reservation rejected", { id: "Reservation_Rejected" }); router.refresh(); }
         else toast.error(res.error || "Something went wrong", { id: "Reservation_Error_4" });
-      }).finally(() => { setDeletingId(""); resetModal(); });
+      }).catch(() => { toast.error("Something went wrong", { id: "Reservation_Error_2" }); }).finally(() => { setDeletingId(""); resetModal(); });
     }
   }, [modalAction, selectedId, rejectReasonOption, rejectReasonText, router, resetModal]);
 

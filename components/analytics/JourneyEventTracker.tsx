@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import {
+  isPrivateTrackingPath,
   trackContactClick,
   type TrackedStudio,
   trackNewTabLinkClick,
@@ -12,9 +13,6 @@ import {
 
 const isWhatsAppHost = (hostname: string) =>
   hostname === "wa.me" || hostname.endsWith(".wa.me") || hostname === "api.whatsapp.com";
-
-const isPrivatePath = (pathname: string) =>
-  /^\/(dashboard|admin|pay|payments|api|auth)(?:\/|$)/.test(pathname);
 
 export default function JourneyEventTracker() {
   useEffect(() => {
@@ -36,7 +34,7 @@ export default function JourneyEventTracker() {
         || event.button === 1;
 
       if (destination.protocol === "mailto:" || destination.protocol === "tel:") {
-        if (!isPrivatePath(window.location.pathname)) {
+        if (!isPrivateTrackingPath(window.location.pathname)) {
           trackContactClick(destination.protocol === "tel:" ? "phone" : "email");
         }
         return;
@@ -44,7 +42,7 @@ export default function JourneyEventTracker() {
       if (destination.protocol !== "http:" && destination.protocol !== "https:") return;
 
       if (isWhatsAppHost(destination.hostname)) {
-        if (isPrivatePath(window.location.pathname)) return;
+        if (isPrivateTrackingPath(window.location.pathname)) return;
         const data = anchor.dataset;
         // The link reports its own conversion (e.g. a lead); don't count the click twice.
         if (data.trackingIgnore === "whatsapp") return;

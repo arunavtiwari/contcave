@@ -4,7 +4,6 @@ import { LuCalendarDays } from "react-icons/lu";
 
 import getCurrentUser from "@/app/actions/getCurrentUser";
 import Container from "@/components/layout/Container";
-import PublicPageShell from "@/components/layout/PublicPageShell";
 import ListingCard from "@/components/listing/ListingCard";
 import { FEED_PRIORITY_CARDS } from "@/lib/listing/feedPages";
 import { ListingService } from "@/lib/listing/service";
@@ -42,7 +41,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
     const { shortlist, studios } = data;
 
     return (
-        <PublicPageShell>
+        <main>
             <Container>
                 <header className="max-w-2xl py-10 md:py-14">
                     <p className="text-sm font-medium text-muted-foreground">Shortlist</p>
@@ -75,6 +74,6 @@ export default async function ShortlistPage({ params }: { params: Promise<{ toke
                     </ol>
                 )}
             </Container>
-        </PublicPageShell>
+        </main>
     );
 }

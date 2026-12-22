@@ -21,9 +21,8 @@ const getCurrentUser = cache(async function getCurrentUser() {
     const user = await UserService.findByEmail(session.user.email);
     if (!user) return null;
 
-    if (user.markedForDeletion) {
-      return null;
-    }
+    const passwordChangedSinceSignIn = user.passwordChangedAt !== null && user.passwordChangedAt.getTime() > session.signedInAt;
+    if (user.markedForDeletion || passwordChangedSinceSignIn) return null;
 
     return UserService.serializeUser(user);
   } catch (error) {

@@ -1,13 +1,11 @@
 import { z } from "zod";
 
+import { isDateKey } from "@/lib/booking/dayAvailability";
 import { objectIdSchema } from "@/schemas/common";
 
 export const dayStatusSchema = z.object({
     listingId: objectIdSchema,
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").refine((value) => {
-        const parsed = new Date(`${value}T00:00:00.000Z`);
-        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-    }, "Invalid calendar date"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)").refine(isDateKey, "Invalid calendar date"),
     listingActive: z.boolean(),
     startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)").nullable().optional(),
     endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)").nullable().optional(),

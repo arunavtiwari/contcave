@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { objectIdSchema } from "@/schemas/common";
+
 export const createReviewSchema = z.object({
     listingId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID"),
     reservationId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid reservation ID"),
@@ -8,7 +10,7 @@ export const createReviewSchema = z.object({
 });
 
 export const whatsAppReviewSchema = z.object({
-    listingId: z.string().min(1, "Listing ID is required"),
+    listingId: objectIdSchema,
     guestName: z.string().trim().min(2, "Guest name is required").max(80),
     guestRole: z.string().trim().max(80).optional(),
     rating: z.number().min(1).max(5),
@@ -16,8 +18,7 @@ export const whatsAppReviewSchema = z.object({
 });
 
 export const deleteReviewSchema = z.object({
-    reviewId: z.string().min(1, "Review ID is required"),
-    listingId: z.string().min(1, "Listing ID is required"),
+    reviewId: objectIdSchema,
+    listingId: objectIdSchema,
 });
-
 

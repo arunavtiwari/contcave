@@ -110,6 +110,7 @@ export class ReviewReminderService {
         status: "COMPLETED",
         markedForDeletion: false,
         completedAt: { not: null, lte: dueBefore },
+        Review: { none: {} },
         AND: [
           { OR: [{ reviewReminderSentAt: null }, { reviewReminderSentAt: { isSet: false } }] },
         ],

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import getAddons from '@/app/actions/getAddons';
 import getAmenities from '@/app/actions/getAmenities';
 import getCurrentUser from '@/app/actions/getCurrentUser';
 import getListingById from '@/app/actions/getListingById';
 import PropertyClient from '@/components/property/PropertyClient';
 import EmptyState from "@/components/ui/EmptyState";
+import { DEFAULT_ADDONS } from "@/lib/listing/defaultAddons";
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
@@ -26,9 +26,9 @@ const EditPropertyComponent = async (props: { params: Promise<IParams> }) => {
   if (!listing || (listing.userId !== currentUser.id && currentUser.role !== "ADMIN")) {
     return <EmptyState title="Studio not found" subtitle="This studio doesn't exist or isn't yours to edit." />;
   }
-  const [amenitiesData, addonsData] = await Promise.all([getAmenities(), getAddons()]);
+  const amenitiesData = await getAmenities();
   return (
-    <PropertyClient listing={listing} predefinedAmenities={amenitiesData} predefinedAddons={addonsData}></PropertyClient>
+    <PropertyClient listing={listing} predefinedAmenities={amenitiesData} predefinedAddons={DEFAULT_ADDONS}></PropertyClient>
   );
 };
 

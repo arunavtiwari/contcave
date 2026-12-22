@@ -88,17 +88,6 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: [...DEFAULT_KEYWORDS],
     alternates: { canonical: "/" },
     ...socialMetadata({ title: BRAND_TITLE, description, path: "/", image: brandSocialImage(BRAND_NAME) }),
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-        "max-video-preview": -1,
-      },
-    },
   };
 }
 
@@ -106,7 +95,10 @@ const FEATURED_STUDIOS = 3;
 
 export default async function Home() {
   const [listings, liveIn] = await Promise.all([
-    getFeaturedStudios(FEATURED_STUDIOS).catch(() => []),
+    getFeaturedStudios(FEATURED_STUDIOS).catch((error: unknown) => {
+      console.error("[Home] Featured studios unavailable:", error instanceof Error ? error.message : error);
+      return [];
+    }),
     coveredCityNames(),
   ]);
 

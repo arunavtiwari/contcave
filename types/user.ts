@@ -19,6 +19,7 @@ export type SafeUser = Omit<
     | "hashedPassword"
     | "resetToken"
     | "resetTokenExpiry"
+    | "passwordChangedAt"
     | "emailVerificationCodeHash"
     | "emailVerificationCodeExpiry"
     | "paymentDetailsId"

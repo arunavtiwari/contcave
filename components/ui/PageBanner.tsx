@@ -37,7 +37,7 @@ const PageBanner: React.FC<PageBannerProps> = ({
                         fill
                         sizes="100vw"
                         className="object-cover opacity-60"
-                        priority
+                        preload
                     />
                 ) : (
                     <div className="absolute inset-0 opacity-80" style={{ backgroundImage: gradient }} />

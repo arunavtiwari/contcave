@@ -2,22 +2,12 @@ import { type NextRequest, NextResponse } from 'next/server'
 
 import { createErrorResponse, handleRouteError } from '@/lib/api-utils'
 import { isAdminDomainHost } from '@/lib/http/adminHost'
-import { getClientIp } from '@/lib/http/requestMeta'
+import { sameHostOrigin } from '@/lib/http/origin'
+import { getClientIp, getUserAgent } from '@/lib/http/requestMeta'
 import { buildCSP, SECURITY_HEADERS } from '@/lib/http/securityHeaders'
+import { checkSiteRateLimit, SITE_RATE_LIMIT, type SiteRateLimitResult, unlimitedRequest } from '@/lib/security/siteRateLimit'
 
-type RateRecord = {
-    count: number
-    resetTime: number
-    blockedUntil?: number
-}
-
-const RATE_LIMIT = {
-    windowMs: 60 * 1000,
-    maxRequests: 100,
-    blockDuration: 15 * 60 * 1000
-} as const
-
-const rateLimitStore = new Map<string, RateRecord>()
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 const ROUTES_WITH_DEDICATED_REQUEST_GUARDS = new Set([
     '/api/ablychat',
@@ -46,17 +36,17 @@ function hasSessionCookie(request: NextRequest): boolean {
 }
 
 function hasValidMutationOrigin(request: NextRequest): boolean {
-    const origin = request.headers.get('origin')
-    if (!origin) return false
+    const origin = sameHostOrigin(request)
+    return origin !== null && (process.env.NODE_ENV !== 'production' || origin.protocol === 'https:')
+}
 
-    try {
-        const parsed = new URL(origin)
-        const requestHost = (request.headers.get('host') || request.nextUrl.host).toLowerCase()
-        if (parsed.host.toLowerCase() !== requestHost) return false
-        return process.env.NODE_ENV !== 'production' || parsed.protocol === 'https:'
-    } catch {
-        return false
-    }
+function isCrossOriginMutation(request: NextRequest): boolean {
+    const { pathname } = request.nextUrl
+    return STATE_CHANGING_METHODS.has(request.method)
+        && pathname.startsWith('/api/')
+        && !EXTERNAL_MUTATION_ROUTES.has(pathname)
+        && hasSessionCookie(request)
+        && !hasValidMutationOrigin(request)
 }
 
 function hasDedicatedRequestGuard(pathname: string): boolean {
@@ -64,61 +54,16 @@ function hasDedicatedRequestGuard(pathname: string): boolean {
         || pathname.startsWith('/api/pay/charge/')
 }
 
-function isAuthApiPath(pathname: string): boolean {
-    return pathname === '/api/auth' || pathname.startsWith('/api/auth/')
-}
-
 function isAllowedAdminApiPath(pathname: string): boolean {
-    return isAuthApiPath(pathname)
+    return pathname === '/api/auth'
+        || pathname.startsWith('/api/auth/')
         || pathname.startsWith('/api/documents/')
         || pathname.startsWith('/api/upload/')
 }
 
-function cleanupStore(now: number): void {
-    if (rateLimitStore.size <= 10000) return
-    for (const [ip, rec] of rateLimitStore.entries()) {
-        const expired = rec.resetTime < now && (!rec.blockedUntil || rec.blockedUntil < now)
-        if (expired) rateLimitStore.delete(ip)
-    }
-}
-
-function checkRateLimit(ip: string): { allowed: boolean; remaining: number; resetTime: number; blockedUntil?: number } {
-    const now = Date.now()
-    cleanupStore(now)
-
-    const rec = rateLimitStore.get(ip)
-
-    if (rec?.blockedUntil && rec.blockedUntil > now) {
-        return { allowed: false, remaining: 0, resetTime: rec.resetTime, blockedUntil: rec.blockedUntil }
-    }
-
-    if (!rec || rec.resetTime < now) {
-        const next: RateRecord = { count: 1, resetTime: now + RATE_LIMIT.windowMs }
-        rateLimitStore.set(ip, next)
-        return { allowed: true, remaining: RATE_LIMIT.maxRequests - 1, resetTime: next.resetTime }
-    }
-
-    if (rec.count + 1 > RATE_LIMIT.maxRequests) {
-        rec.blockedUntil = now + RATE_LIMIT.blockDuration
-        return { allowed: false, remaining: 0, resetTime: rec.resetTime, blockedUntil: rec.blockedUntil }
-    }
-
-    rec.count += 1
-    return { allowed: true, remaining: RATE_LIMIT.maxRequests - rec.count, resetTime: rec.resetTime }
-}
-
-function logSecurityEvent(
-    event: 'auth_success' | 'auth_failure' | 'rate_limit' | 'error',
-    context: Record<string, unknown>
-): void {
+function logSecurityEvent(event: 'rate_limit' | 'error', context: Record<string, unknown>): void {
     if (process.env.NODE_ENV !== 'production') return
-    const timestamp = new Date().toISOString()
-    console.warn(`[Security Event] ${event}`, JSON.stringify({ timestamp, event, ...context }))
-}
-
-function applySecurityHeaders(res: NextResponse, nonce: string): void {
-    for (const [key, value] of Object.entries(SECURITY_HEADERS)) res.headers.set(key, value)
-    res.headers.set('Content-Security-Policy', buildCSP(nonce))
+    console.warn(`[Security Event] ${event}`, JSON.stringify({ timestamp: new Date().toISOString(), event, ...context }))
 }
 
 function applyCors(req: NextRequest, res: NextResponse): void {
@@ -139,126 +84,84 @@ function applyCors(req: NextRequest, res: NextResponse): void {
     res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
 }
 
-function finalizeResponse(
-    request: NextRequest,
-    response: NextResponse,
-    nonce: string,
-    start: number
-): NextResponse {
-    applySecurityHeaders(response, nonce)
-    applyCors(request, response)
-    response.headers.set('X-Response-Time', `${Date.now() - start}ms`)
-    return response
+function setRateLimitHeaders(res: NextResponse, result: SiteRateLimitResult): void {
+    res.headers.set('X-RateLimit-Limit', String(SITE_RATE_LIMIT.maxRequests))
+    res.headers.set('X-RateLimit-Remaining', String(result.remaining))
+    res.headers.set('X-RateLimit-Reset', String(Math.ceil(result.resetTime / 1000)))
+    if (result.blockedUntil) res.headers.set('X-RateLimit-Blocked-Until', String(Math.ceil(result.blockedUntil / 1000)))
+}
+
+function rateLimitExceeded(result: SiteRateLimitResult): NextResponse {
+    const res = createErrorResponse('Too many requests. You are temporarily blocked. Please try again later.', 429)
+    const retryAfter = Math.ceil(((result.blockedUntil ?? result.resetTime) - Date.now()) / 1000)
+    res.headers.set('Retry-After', String(Math.max(1, retryAfter)))
+    setRateLimitHeaders(res, result)
+    return res
+}
+
+function adminHostRewrite(request: NextRequest): URL | null {
+    const { pathname } = request.nextUrl
+    if (pathname.startsWith('/admin') || pathname.startsWith('/_next') || pathname.startsWith('/api')) return null
+    const url = new URL(request.nextUrl)
+    url.pathname = `/admin${pathname === '/' ? '' : pathname}`
+    return url
+}
+
+function respond(request: NextRequest, forwardedHeaders: Headers): NextResponse {
+    const { pathname } = request.nextUrl
+    const hostname = request.headers.get('host') || request.nextUrl.hostname
+
+    if (isAdminDomainHost(hostname)) {
+        if (pathname.startsWith('/api') && !isAllowedAdminApiPath(pathname)) return new NextResponse(null, { status: 404 })
+        const rewrite = adminHostRewrite(request)
+        if (rewrite) return NextResponse.rewrite(rewrite, { request: { headers: forwardedHeaders } })
+    } else if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+        return new NextResponse(null, { status: 404 })
+    }
+
+    if (isCrossOriginMutation(request)) return createErrorResponse('Invalid request origin', 403)
+
+    const ip = getClientIp(request.headers)
+    const bypassSiteLimit = process.env.NODE_ENV !== 'production' || hasDedicatedRequestGuard(pathname)
+    const limit = bypassSiteLimit ? unlimitedRequest() : checkSiteRateLimit(ip)
+    if (!limit.allowed) {
+        logSecurityEvent('rate_limit', { path: pathname, method: request.method, ip, userAgent: getUserAgent(request.headers) })
+        return rateLimitExceeded(limit)
+    }
+
+    const res = NextResponse.next({ request: { headers: forwardedHeaders } })
+    setRateLimitHeaders(res, limit)
+    return res
 }
 
 export async function proxy(request: NextRequest) {
     const start = Date.now()
-    const pathname = request.nextUrl.pathname
-    const hostname = request.headers.get('host') || request.nextUrl.hostname
     const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
     const contentSecurityPolicy = buildCSP(nonce)
+    const forwardedHeaders = new Headers(request.headers)
+    forwardedHeaders.set('x-nonce', nonce)
+    forwardedHeaders.set('Content-Security-Policy', contentSecurityPolicy)
 
-    const isAdminDomain = isAdminDomainHost(hostname)
-    if (isAdminDomain) {
-        if (pathname.startsWith('/api') && !isAllowedAdminApiPath(pathname)) {
-            return finalizeResponse(request, new NextResponse(null, { status: 404 }), nonce, start)
-        }
-
-        if (!pathname.startsWith('/admin') && !pathname.startsWith('/_next') && !pathname.startsWith('/api')) {
-            const url = new URL(request.nextUrl)
-            url.pathname = `/admin${pathname === '/' ? '' : pathname}`
-            const requestHeaders = new Headers(request.headers)
-            requestHeaders.set('x-nonce', nonce)
-            requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
-            return finalizeResponse(
-                request,
-                NextResponse.rewrite(url, { request: { headers: requestHeaders } }),
-                nonce,
-                start
-            )
-        }
-    } else if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-        return finalizeResponse(request, new NextResponse(null, { status: 404 }), nonce, start)
-    }
-
-    const method = request.method
-    const ip = getClientIp(request.headers)
-    const userAgent = request.headers.get('user-agent') || 'unknown'
-
+    let response: NextResponse
     try {
-        const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
-        if (
-            isStateChanging
-            && pathname.startsWith('/api/')
-            && !EXTERNAL_MUTATION_ROUTES.has(pathname)
-            && hasSessionCookie(request)
-            && !hasValidMutationOrigin(request)
-        ) {
-            return finalizeResponse(
-                request,
-                createErrorResponse('Invalid request origin', 403),
-                nonce,
-                start
-            )
-        }
-
-        const bypassGlobalLimit = process.env.NODE_ENV !== 'production' || hasDedicatedRequestGuard(pathname)
-        const rl = bypassGlobalLimit
-            ? { allowed: true, remaining: RATE_LIMIT.maxRequests, resetTime: Date.now() + RATE_LIMIT.windowMs }
-            : checkRateLimit(ip)
-        if (!rl.allowed) {
-            logSecurityEvent('rate_limit', { path: pathname, method, ip, userAgent })
-
-            const isBlocked = Boolean(rl.blockedUntil && rl.blockedUntil > Date.now())
-            const msg = isBlocked
-                ? 'Too many requests. You are temporarily blocked. Please try again later.'
-                : 'Rate limit exceeded. Please try again later.'
-
-            const res = createErrorResponse(msg, 429)
-
-            const retryAfter = Math.ceil(((rl.blockedUntil ?? rl.resetTime) - Date.now()) / 1000)
-            res.headers.set('Retry-After', String(Math.max(1, retryAfter)))
-
-            res.headers.set('X-RateLimit-Limit', String(RATE_LIMIT.maxRequests))
-            res.headers.set('X-RateLimit-Remaining', '0')
-            res.headers.set('X-RateLimit-Reset', String(Math.ceil(rl.resetTime / 1000)))
-            if (rl.blockedUntil) res.headers.set('X-RateLimit-Blocked-Until', String(Math.ceil(rl.blockedUntil / 1000)))
-
-            applySecurityHeaders(res, nonce)
-            applyCors(request, res)
-            res.headers.set('X-Response-Time', `${Date.now() - start}ms`)
-            return res
-        }
-
-        const requestHeaders = new Headers(request.headers)
-        requestHeaders.set('x-nonce', nonce)
-        requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
-        const res = NextResponse.next({ request: { headers: requestHeaders } })
-
-        applySecurityHeaders(res, nonce)
-        applyCors(request, res)
-
-        res.headers.set('X-RateLimit-Limit', String(RATE_LIMIT.maxRequests))
-        res.headers.set('X-RateLimit-Remaining', String(rl.remaining))
-        res.headers.set('X-RateLimit-Reset', String(Math.ceil(rl.resetTime / 1000)))
-        res.headers.set('X-Response-Time', `${Date.now() - start}ms`)
-
-        return res
-    } catch (err) {
+        response = respond(request, forwardedHeaders)
+    } catch (error) {
+        const { pathname } = request.nextUrl
         logSecurityEvent('error', {
             path: pathname,
-            method,
-            ip,
-            userAgent,
-            error: err instanceof Error ? err.message : 'Unknown error'
+            method: request.method,
+            ip: getClientIp(request.headers),
+            userAgent: getUserAgent(request.headers),
+            error: error instanceof Error ? error.message : 'Unknown error',
         })
-
-        const res = handleRouteError(err, `proxy: ${pathname}`)
-        applySecurityHeaders(res, nonce)
-        applyCors(request, res)
-        res.headers.set('X-Response-Time', `${Date.now() - start}ms`)
-        return res
+        response = handleRouteError(error, `proxy: ${pathname}`)
     }
+
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(key, value)
+    response.headers.set('Content-Security-Policy', contentSecurityPolicy)
+    applyCors(request, response)
+    response.headers.set('X-Response-Time', `${Date.now() - start}ms`)
+    return response
 }
 
 export const config = {
@@ -271,13 +174,7 @@ export const config = {
                 { type: 'header', key: 'purpose', value: 'prefetch' }
             ]
         },
-        '/profile/:path*',
-        '/bookings/:path*',
-        '/chat/:path*',
-        '/favorites/:path*',
+        '/api/((?!auth/).*)',
         '/payments/:path*',
-        '/properties/:path*',
-        '/reservations/:path*',
-        '/profile-transaction/:path*'
     ]
 }

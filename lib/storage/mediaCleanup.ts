@@ -2,12 +2,15 @@ import "server-only";
 
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 
+import { isObjectId } from "@/lib/db/objectId";
 import { getPrivateDocumentBucket, privateDocumentKey } from "@/lib/storage/privateDocuments";
 import { isTrustedR2PublicUrl } from "@/lib/storage/publicUrl";
 import { r2 } from "@/lib/storage/r2";
 
 const MAX_KEYS_PER_REQUEST = 1_000;
 const MAX_ATTEMPTS = 3;
+
+const STATUTORY_DOCUMENT_KEY = /^users\/[^/]+\/(?:billing|invoices)\//i;
 
 export type MediaDeletionOutcome = { deleted: number; failed: number };
 
@@ -38,26 +41,14 @@ function storageKeyForRef(value: unknown): { key: string; access: "public" | "pr
     return null;
 }
 
-export function isOwnedMediaRef(ref: unknown, ownerId: string, sourceId?: string): boolean {
-    const resolved = storageKeyForRef(ref);
-    if (!resolved) return false;
-    if (ownerId && resolved.key.startsWith(`users/${ownerId}/`)) return true;
-    if (sourceId && /^[a-f\d]{24}$/i.test(sourceId) && resolved.key.includes(`/listings/${sourceId}/`)) return true;
-    return false;
+function isOwnedKey(key: string, ownerIds: Iterable<string>, sourceId?: string): boolean {
+    if (Array.from(ownerIds).some((ownerId) => ownerId && key.startsWith(`users/${ownerId}/`))) return true;
+    return Boolean(sourceId && isObjectId(sourceId) && key.includes(`/listings/${sourceId}/`));
 }
 
-function keysOwnedBy(
-    keys: Iterable<string>,
-    ownerIds: Iterable<string>,
-    sourceIds: Iterable<string> = []
-): string[] {
-    const prefixes = Array.from(ownerIds).filter(Boolean).map((ownerId) => `users/${ownerId}/`);
-    const validSources = Array.from(sourceIds).filter((s) => /^[a-f\d]{24}$/i.test(s)).map((s) => `/listings/${s}/`);
-    if (prefixes.length === 0 && validSources.length === 0) return [];
-    return Array.from(new Set(keys)).filter((key) =>
-        prefixes.some((prefix) => key.startsWith(prefix)) ||
-        validSources.some((source) => key.includes(source))
-    );
+export function isOwnedMediaRef(ref: unknown, ownerId: string, sourceId?: string): boolean {
+    const resolved = storageKeyForRef(ref);
+    return resolved !== null && !STATUTORY_DOCUMENT_KEY.test(resolved.key) && isOwnedKey(resolved.key, [ownerId], sourceId);
 }
 
 function resolvePrivateBucket(): string | undefined {
@@ -82,8 +73,15 @@ async function deleteKeys(bucket: string | undefined, keys: string[], access: "p
 
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
             try {
-                await r2.send(command);
-                deleted += chunk.length;
+                const { Errors: rejected = [] } = await r2.send(command);
+                deleted += chunk.length - rejected.length;
+                failed += rejected.length;
+                if (rejected.length > 0) {
+                    console.error(`[MediaCleanup] Storage refused to delete ${access} objects`, {
+                        count: rejected.length,
+                        codes: Array.from(new Set(rejected.map((item) => item.Code))),
+                    });
+                }
                 break;
             } catch (error) {
                 if (attempt === MAX_ATTEMPTS) {
@@ -104,23 +102,20 @@ async function deleteKeys(bucket: string | undefined, keys: string[], access: "p
 export async function deleteStoredMedia(
     refs: Iterable<unknown>,
     ownerIds: Iterable<string>,
-    sourceIds: Iterable<string> = []
+    sourceId?: string
 ): Promise<MediaDeletionOutcome> {
     try {
-        const publicKeys: string[] = [];
-        const privateKeys: string[] = [];
+        const owners = Array.from(ownerIds);
+        const keys = { public: new Set<string>(), private: new Set<string>() };
 
         for (const ref of refs) {
             const resolved = storageKeyForRef(ref);
-            if (!resolved) continue;
-            if (resolved.access === "private") privateKeys.push(resolved.key);
-            else publicKeys.push(resolved.key);
+            if (resolved && isOwnedKey(resolved.key, owners, sourceId)) keys[resolved.access].add(resolved.key);
         }
 
-        const owners = Array.from(ownerIds).filter(Boolean);
         const [publicOutcome, privateOutcome] = await Promise.all([
-            deleteKeys(process.env.CLOUDFLARE_R2_BUCKET_NAME, keysOwnedBy(publicKeys, owners, sourceIds), "public"),
-            deleteKeys(resolvePrivateBucket(), keysOwnedBy(privateKeys, owners, sourceIds), "private"),
+            deleteKeys(process.env.CLOUDFLARE_R2_BUCKET_NAME, Array.from(keys.public), "public"),
+            deleteKeys(resolvePrivateBucket(), Array.from(keys.private), "private"),
         ]);
         return {
             deleted: publicOutcome.deleted + privateOutcome.deleted,

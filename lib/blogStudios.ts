@@ -4,19 +4,15 @@ import { unstable_cache } from "next/cache";
 
 import { STUDIOS_TAG } from "@/lib/listing/cacheTags";
 import { type CityEntry, getCityDirectory } from "@/lib/listing/cities";
-import { listingPath } from "@/lib/listing/seo";
+import { cityPath } from "@/lib/listing/cityPaths";
+import { cityNames, listingPath } from "@/lib/listing/seo";
 import { ListingService } from "@/lib/listing/service";
 import type { BlogPost } from "@/types/blog";
 
 const MAX_STUDIOS = 6;
 const MIN_STUDIOS = 3;
 
-const CITY_ALIASES: Record<string, string[]> = {
-  delhi: ["delhi", "delhi ncr", "new delhi", "ncr"],
-  gurugram: ["gurugram", "gurgaon"],
-  bengaluru: ["bengaluru", "bangalore"],
-  mumbai: ["mumbai", "bombay"],
-};
+const DELHI_NAMES = ["delhi", "delhi ncr", "new delhi", "ncr"];
 
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "your", "india", "studio", "studios", "creators", "creator", "content",
@@ -70,8 +66,7 @@ const postText = (post: BlogPost) =>
 
 const namesFor = (entry: CityEntry) => {
   const key = entry.city.toLowerCase();
-  const alias = Object.entries(CITY_ALIASES).find(([, names]) => names.includes(key));
-  return alias ? alias[1] : [key];
+  return DELHI_NAMES.includes(key) ? DELHI_NAMES : cityNames(key).map((name) => name.toLowerCase());
 };
 
 const countMentions = (text: string, name: string) =>
@@ -131,6 +126,6 @@ export async function getStudiosForPost(post: BlogPost): Promise<BlogStudios> {
   const cityForLink = cityEntry ?? directory[0];
   return {
     studios,
-    city: cityForLink ? { name: cityForLink.city, href: `/studios/${cityForLink.slug}` } : undefined,
+    city: cityForLink ? { name: cityForLink.city, href: cityPath(cityForLink.city) } : undefined,
   };
 }

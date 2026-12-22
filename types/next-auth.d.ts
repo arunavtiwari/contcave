@@ -4,6 +4,7 @@ import { UserRole } from "@/types/user";
 
 declare module "next-auth" {
   interface Session extends DefaultSession {
+    signedInAt: number;
     signupEventId?: string;
     signupEventCreatedAt?: number;
     user: {

@@ -295,19 +295,15 @@ function TourAndBenefits({ videoUrl }: { videoUrl?: string }) {
                             </span>
                           )}
                         </span>
-                        <AnimatePresence initial={false}>
-                          {isActive && (
-                            <motion.span
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.25 }}
-                              className="overflow-hidden text-sm text-muted-foreground"
-                            >
-                              <span className="block pt-1">{benefit.point}</span>
-                            </motion.span>
-                          )}
-                        </AnimatePresence>
+                        <motion.span
+                          aria-hidden={!isActive}
+                          initial={false}
+                          animate={isActive ? { height: "auto", opacity: 1 } : { height: 0, opacity: 0 }}
+                          transition={{ duration: 0.25 }}
+                          className="overflow-hidden text-sm text-muted-foreground"
+                        >
+                          <span className="block pt-1">{benefit.point}</span>
+                        </motion.span>
                       </span>
                       {/* Progress to the next benefit while auto-cycling. */}
                       {isActive && !interacted && (

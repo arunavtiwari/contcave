@@ -9,7 +9,7 @@ export const metadata: Metadata = NOT_FOUND_METADATA;
 
 export default function RootNotFound() {
     return (
-        <html>
+        <html lang="en-IN">
             <body>
                 <main className={`${GeistSans.className} flex min-h-screen items-center justify-center`}>
                     <NotFoundState />

@@ -3,10 +3,11 @@ import crypto from "crypto";
 import { addDays } from "date-fns";
 
 import { checkExtensionSlot, loadDayAvailability, parseTimeToMinutes } from "@/lib/availability";
-import { checkExtensionWindow, dateKeyOf } from "@/lib/booking/dayAvailability";
+import { checkExtensionWindow, dateKeyOf, MINUTES_PER_DAY, minutesToLabel } from "@/lib/booking/dayAvailability";
 import { requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { cfCreateOrder } from "@/lib/cashfree/cashfree";
 import { scheduleQstashJob } from "@/lib/cron/qstash";
+import { isObjectId } from "@/lib/db/objectId";
 import { deliverableEmail } from "@/lib/email/placeholder";
 import { sendDamageClaimRejectedOwner } from "@/lib/email/templates";
 import { UserFacingError } from "@/lib/errors";
@@ -35,8 +36,6 @@ const TOKEN_BYTES = 32;
 const EXTENSION_EXPIRY_MINUTES = 30;
 const ADDITIONAL_CHARGE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 const MAX_PAYMENT_AMOUNT = 10_000_000;
-const MINUTES_PER_DAY = 24 * 60;
-const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const PAYMENT_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 type ChargeItem = {
@@ -59,15 +58,6 @@ function normalizePhone(phone?: string | null) {
   const digits = phone.replace(/\D/g, "");
   const stripped = digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : digits;
   return stripped.length === 10 ? stripped : null;
-}
-
-function formatMinutesAsLabel(minutes: number) {
-  const normalized = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60);
-  let hour = Math.floor(normalized / 60);
-  const minute = normalized % 60;
-  const period = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12 || 12;
-  return `${hour}:${String(minute).padStart(2, "0")} ${period}`;
 }
 
 function endTimeForDate(date: Date, label: string) {
@@ -103,6 +93,21 @@ async function writeSystemMessage(reservationId: string, text: string, tx?: Pris
   }).catch((error) => {
     console.error("[PostBookingService] Failed to write system message:", error);
   });
+}
+
+async function expireEach<T extends { id: string }>(items: T[], expire: (item: T) => Promise<boolean>) {
+  const results: Array<{ id: string; status: "expired" | "skipped" }> = [];
+  const errors: unknown[] = [];
+  for (const item of items) {
+    try {
+      results.push({ id: item.id, status: (await expire(item)) ? "expired" : "skipped" });
+    } catch (error) {
+      console.error("[PostBookingService] Expiry failed:", { id: item.id, error });
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) throw new AggregateError(errors, `${errors.length} of ${items.length} expiries failed`);
+  return results;
 }
 
 function sanitizeItems(items: unknown): ChargeItem[] {
@@ -203,7 +208,7 @@ export class PostBookingService {
     });
     const maxDuration = Math.min(12 * 60, Math.max(0, (day?.closesAt ?? 0) - oldEndMinutes));
     for (let duration = 30; day && duration <= maxDuration; duration += 30) {
-      const requestedEndTime = formatMinutesAsLabel(oldEndMinutes + duration);
+      const requestedEndTime = minutesToLabel(oldEndMinutes + duration);
       const problem = checkExtensionWindow(day, {
         start: oldEndMinutes,
         end: oldEndMinutes + duration,
@@ -259,7 +264,7 @@ export class PostBookingService {
     if (oldEndMinutes + durationMinutes > MINUTES_PER_DAY) {
       throw new UserFacingError("Extensions cannot continue past midnight on the booking date");
     }
-    const requestedEndTime = formatMinutesAsLabel(oldEndMinutes + durationMinutes);
+    const requestedEndTime = minutesToLabel(oldEndMinutes + durationMinutes);
 
     const slotProblem = await checkExtensionSlot({
       listingId: reservation.listingId,
@@ -726,7 +731,7 @@ export class PostBookingService {
   }
 
   static async rejectAdditionalChargeByToken(chargeId: string, token: string) {
-    if (!OBJECT_ID_PATTERN.test(chargeId) || !PAYMENT_TOKEN_PATTERN.test(token)) {
+    if (!isObjectId(chargeId) || !PAYMENT_TOKEN_PATTERN.test(token)) {
       throw new UserFacingError("Invalid payment link", 400);
     }
     const charge = await prisma.additionalCharge.findFirst({
@@ -1095,8 +1100,8 @@ export class PostBookingService {
       take: limit,
     });
 
-    for (const extension of extensions) {
-      await prisma.$transaction(async (tx) => {
+    return await expireEach(extensions, (extension) =>
+      prisma.$transaction(async (tx) => {
         const expired = await tx.extensionRequest.updateMany({
           where: {
             id: extension.id,
@@ -1104,16 +1109,15 @@ export class PostBookingService {
           },
           data: { status: "EXPIRED", expiredAt: now },
         });
-        if (expired.count !== 1) return;
+        if (expired.count !== 1) return false;
         await tx.transaction.updateMany({
           where: { extensionRequestId: extension.id, status: "PENDING" },
           data: { status: "EXPIRED" },
         });
         await writeSystemMessage(extension.reservationId, "Pending extension request expired.", tx);
-      });
-    }
-
-    return extensions.map((extension) => ({ id: extension.id, status: "expired" }));
+        return true;
+      })
+    );
   }
 
   static async expireAdditionalCharges(limit = 200, chargeId?: string) {
@@ -1133,36 +1137,11 @@ export class PostBookingService {
       take: limit,
     });
 
-    const results: Array<{ id: string; status: "expired" | "skipped" }> = [];
-    for (const charge of charges) {
-      const expired = await prisma.$transaction(async (tx) => {
-        const update = await tx.additionalCharge.updateMany({
-          where: {
-            id: charge.id,
-            status: "PENDING_PAYMENT",
-          },
-          data: {
-            status: "CANCELLED",
-            cancelledAt: now,
-            failureReason: "Payment link expired",
-          },
-        });
-        if (update.count !== 1) return false;
-        await tx.transaction.updateMany({
-          where: { additionalChargeId: charge.id, status: "PENDING" },
-          data: { status: "EXPIRED", description: "Additional charge payment link expired" },
-        });
-        await writeSystemMessage(charge.reservationId, "Pending additional charge payment link expired.", tx);
-        return true;
-      });
-      results.push({ id: charge.id, status: expired ? "expired" : "skipped" });
-    }
-
-    return results;
+    return await expireEach(charges, (charge) => this.expireAdditionalCharge(charge, now));
   }
 
   static async getExtensionPayment(extensionId: string, token: string) {
-    if (!OBJECT_ID_PATTERN.test(extensionId) || !PAYMENT_TOKEN_PATTERN.test(token)) return null;
+    if (!isObjectId(extensionId) || !PAYMENT_TOKEN_PATTERN.test(token)) return null;
     const extension = await prisma.extensionRequest.findFirst({
       where: { id: extensionId, paymentTokenHash: tokenHash(token) },
       include: {
@@ -1241,12 +1220,16 @@ export class PostBookingService {
       return false;
     }
 
+    return await this.expireAdditionalCharge(charge, new Date());
+  }
+
+  private static async expireAdditionalCharge(charge: { id: string; reservationId: string }, now: Date) {
     return await prisma.$transaction(async (tx) => {
       const expired = await tx.additionalCharge.updateMany({
         where: { id: charge.id, status: "PENDING_PAYMENT" },
         data: {
           status: "CANCELLED",
-          cancelledAt: new Date(),
+          cancelledAt: now,
           failureReason: "Payment link expired",
         },
       });
@@ -1261,7 +1244,7 @@ export class PostBookingService {
   }
 
   static async getChargePayment(chargeId: string, token: string) {
-    if (!OBJECT_ID_PATTERN.test(chargeId) || !PAYMENT_TOKEN_PATTERN.test(token)) return null;
+    if (!isObjectId(chargeId) || !PAYMENT_TOKEN_PATTERN.test(token)) return null;
     const charge = await prisma.additionalCharge.findFirst({
       where: { id: chargeId, paymentTokenHash: tokenHash(token) },
       include: {

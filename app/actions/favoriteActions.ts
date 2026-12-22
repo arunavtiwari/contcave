@@ -4,9 +4,10 @@ import { z } from "zod";
 
 import { createAction } from "@/lib/actions-utils";
 import { UserService } from "@/lib/user/service";
+import { objectIdSchema } from "@/schemas/common";
 
 const favoriteSchema = z.object({
-    listingId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID"),
+    listingId: objectIdSchema,
 });
 
 /**

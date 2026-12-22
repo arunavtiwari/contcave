@@ -1,7 +1,5 @@
 "use client";
 
-declare const window: { open(url: string, target?: string): void };
-
 import { useRouter } from "next/navigation";
 import React, { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -52,15 +50,15 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
   const onChat = useOpenChat();
 
   const openExtensionPayment = useCallback(async (extensionRequestId: string) => {
-    const res = await createExtensionPaymentLinkAction({ extensionRequestId });
-    if (res.success && res.data?.paymentUrl) window.open(res.data.paymentUrl, "_self");
-    else toast.error(res.error || "Unable to open payment link");
+    const res = await createExtensionPaymentLinkAction({ extensionRequestId }).catch(() => null);
+    if (res?.success && res.data?.paymentUrl) window.open(res.data.paymentUrl, "_self");
+    else toast.error(res?.error || "Unable to open payment link");
   }, []);
 
   const openChargePayment = useCallback(async (additionalChargeId: string) => {
-    const res = await createChargePaymentLinkAction({ additionalChargeId });
-    if (res.success && res.data?.paymentUrl) window.open(res.data.paymentUrl, "_self");
-    else toast.error(res.error || "Unable to open payment link");
+    const res = await createChargePaymentLinkAction({ additionalChargeId }).catch(() => null);
+    if (res?.success && res.data?.paymentUrl) window.open(res.data.paymentUrl, "_self");
+    else toast.error(res?.error || "Unable to open payment link");
   }, []);
 
   const handleConfirmDelete = useCallback(() => {
@@ -107,7 +105,7 @@ function BookingClient({ firstPage, currentUser, linkedReservation }: Props) {
       <ReservationDetailModal isOpen={bookingDetail.isOpen} onCloseAction={bookingDetail.close} reservation={bookingDetail.reservation} />
 
       {selectedId && (
-        <Modal isOpen onCloseAction={() => !deletingId && resetModal()} onSubmitAction={handleConfirmDelete} title="Delete reservation" body={<p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel="Delete reservation" />
+        <Modal isOpen onCloseAction={() => !deletingId && resetModal()} onSubmitAction={handleConfirmDelete} title="Delete reservation" body={<p className="text-center">Are you sure you want to delete this reservation?</p>} actionLabel="Delete reservation" disabled={Boolean(deletingId)} />
       )}
 
       {cancellingId && (

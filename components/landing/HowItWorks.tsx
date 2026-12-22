@@ -47,6 +47,7 @@ const HowItWorks = () => {
               <div className="flex flex-col gap-2">
                 <Heading
                   title={title}
+                  as="h3"
                   variant="h4"
                 />
                 <p className="text-sm leading-relaxed text-muted-foreground">

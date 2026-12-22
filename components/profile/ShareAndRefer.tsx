@@ -13,11 +13,12 @@ import { toast } from "sonner";
 
 import Button from "@/components/ui/Button";
 import Heading from "@/components/ui/Heading";
-import { cn, getBaseUrl } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
 interface Props {
     profile: SafeUser | null;
+    baseUrl: string;
 }
 
 const StepList = ({ steps, className }: { steps: string[]; className?: string }) => (
@@ -33,19 +34,19 @@ const StepList = ({ steps, className }: { steps: string[]; className?: string })
     </ol>
 );
 
-const ShareAndRefer: React.FC<Props> = ({ profile }) => {
+const ShareAndRefer: React.FC<Props> = ({ profile, baseUrl }) => {
     const [copied, setCopied] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
 
     const generateReferralCode = useCallback((user: SafeUser | null): string => {
         if (!user) return "";
         const base = user.email || user.id;
-        const hash = Buffer.from(base).toString("base64").replace(/[^a-zA-Z0-9]/g, "");
+        const hash = btoa(String.fromCharCode(...new TextEncoder().encode(base))).replace(/[^a-zA-Z0-9]/g, "");
         return hash.slice(0, 8).toUpperCase();
     }, []);
 
     const referralCode = generateReferralCode(profile);
-    const referralLink = `${getBaseUrl()}/signup?ref=${referralCode}`;
+    const referralLink = `${baseUrl}/signup?ref=${referralCode}`;
 
     const handleCopy = useCallback(async () => {
         try {
@@ -173,6 +174,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                     variant="outline"
                                     disabled={copied}
                                     icon={MdContentCopy}
+                                    aria-label="Copy referral link"
                                     size="sm"
                                     fit
                                 />
@@ -181,6 +183,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                     variant="success"
                                     disabled={isSharing}
                                     icon={MdShare}
+                                    aria-label="Share referral link"
                                     size="sm"
                                     fit
                                 />
@@ -199,6 +202,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                 onClick={() => handleSocialShare("messages")}
                                 variant="ghost"
                                 icon={MdMessage}
+                                aria-label="Share by message"
                                 rounded
                                 size="lg"
                                 className="bg-foreground/10 hover:bg-foreground/20"
@@ -207,6 +211,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                 onClick={() => handleSocialShare("instagram")}
                                 variant="ghost"
                                 icon={FaInstagram}
+                                aria-label="Share on Instagram"
                                 rounded
                                 size="lg"
                                 className="bg-pink-500/10 hover:bg-pink-500/20 text-pink-600!"
@@ -215,6 +220,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                                 onClick={() => handleSocialShare("whatsapp")}
                                 variant="ghost"
                                 icon={FaWhatsapp}
+                                aria-label="Share on WhatsApp"
                                 rounded
                                 size="lg"
                                 className="bg-success/10 hover:bg-success/20 text-success-text!"
@@ -262,6 +268,7 @@ const ShareAndRefer: React.FC<Props> = ({ profile }) => {
                             href="https://instagram.com/contcave"
                             target="_blank"
                             icon={FaInstagram}
+                            aria-label="ContCave on Instagram"
                             rounded
                             size="lg"
                         />

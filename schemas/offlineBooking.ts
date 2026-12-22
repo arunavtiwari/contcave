@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isDateKey } from "@/lib/booking/dayAvailability";
 import { requiresRecipientAddress } from "@/lib/booking/invoiceRecipient";
 import { addGst } from "@/lib/pricing";
 import { addGstinIssue, GSTIN_STATE_MISMATCH, gstStateCodeSchema } from "@/schemas/billing";
@@ -67,7 +68,8 @@ export const createAdminOfflineBookingSchema = z.object({
   // 3. Package / Booking Duration & Price
   bookingDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Booking date must be in YYYY-MM-DD format"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Booking date must be in YYYY-MM-DD format")
+    .refine(isDateKey, "Please choose a valid booking date"),
   startTime: z.string().trim().min(1, "Start time is required"),
   endTime: z.string().trim().min(1, "End time is required"),
   bookingType: z.enum(["HOURLY", "PACKAGE"]),

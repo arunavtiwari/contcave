@@ -48,12 +48,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
-    const { getSortedPostsData } = await import("@/lib/posts");
+    const { getSortedPostsData, postModifiedAt, postPath } = await import("@/lib/posts");
     for (const post of getSortedPostsData()) {
-      const modified = post.updatedAt ?? post.publishedAt;
       postRoutes.push({
-        url: absoluteUrl(`/blog/${post.id}`),
-        lastModified: modified ? new Date(modified) : undefined,
+        url: absoluteUrl(postPath(post.id)),
+        lastModified: new Date(postModifiedAt(post)),
         changeFrequency: "monthly",
         priority: 0.7,
       });

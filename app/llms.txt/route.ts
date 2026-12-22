@@ -1,9 +1,9 @@
 import getListings from "@/app/actions/getListings";
 import { CANCELLATION_POLICY_SUMMARY } from "@/constants/cancellation";
-import { getPlaceDirectory } from "@/lib/listing/cities";
+import { categoryLink, getPlaceDirectory, publishedCategories } from "@/lib/listing/cities";
 import { cityPath } from "@/lib/listing/cityPaths";
 import { listingFacts, listingPath } from "@/lib/listing/seo";
-import { getSortedPostsData } from "@/lib/posts";
+import { getSortedPostsData, postPath } from "@/lib/posts";
 import { absoluteUrl, BRAND_DESCRIPTION, FOUNDERS } from "@/lib/seo";
 import { pluralize } from "@/lib/strings";
 import { formatINR } from "@/lib/utils";
@@ -61,6 +61,12 @@ export async function GET() {
     }
   }
 
+  const categoryLinks = cities.flatMap((city) => publishedCategories(city).map((category) => categoryLink(city, category)));
+  if (categoryLinks.length) {
+    lines.push("", "## Studios by city and type", "");
+    for (const { label, href, count } of categoryLinks) lines.push(link(label, href, pluralize(count, "space")));
+  }
+
   if (listings.length) {
     lines.push("", "## Studios", "");
     for (const listing of listings.slice(0, MAX_LISTINGS)) {
@@ -70,13 +76,14 @@ export async function GET() {
 
   if (posts.length) {
     lines.push("", "## Guides", "");
-    for (const post of posts) lines.push(link(post.title, `/blog/${post.id}`, post.meta?.description));
+    for (const post of posts) lines.push(link(post.title, postPath(post.id), post.meta?.description));
   }
 
   lines.push(
     "",
     "## Booking and policies",
     "",
+    link("Verified vs curated studios", "/verified-vs-curated", "who confirms the details, how pricing works and how each is booked"),
     link("Cancellation policy", "/cancellation", CANCELLATION_POLICY_SUMMARY),
     link("Terms and conditions", "/terms-and-conditions"),
     link("Privacy policy", "/privacy-policy"),
@@ -84,7 +91,8 @@ export async function GET() {
     "## Optional",
     "",
     link("About ContCave", "/about"),
-    link("Browse all studios", "/studios"),
+    link("List your studio", "/list-your-space", "free to list; commission only on confirmed bookings"),
+    link("Blog", "/blog"),
     "- Contact: info@contcave.com",
     ""
   );

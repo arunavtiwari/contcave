@@ -1,101 +1,101 @@
 import { compressImageForUpload } from "@/lib/storage/compressImage";
+import { discardUploadedMedia } from "@/lib/storage/discard";
+
+type UploadOptions = { access?: "public" | "private" };
+
+const DEFAULT_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+function existingMediaUrl(value: string): string {
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        throw new Error("Existing media URL is invalid");
+    }
+    if (url.protocol !== "https:" && process.env.NODE_ENV === "production") {
+        throw new Error("Existing media URLs must use HTTPS");
+    }
+    if (value.length > 2_000 || url.username || url.password) {
+        throw new Error("Existing media URL is invalid");
+    }
+    return url.toString();
+}
+
+async function fileFromLocalUrl(value: string): Promise<File> {
+    try {
+        const blob = await (await fetch(value)).blob();
+        return new File([blob], `upload.${blob.type.split("/")[1] || "jpeg"}`, { type: blob.type });
+    } catch (error) {
+        console.error("Failed to parse string into File:", error);
+        throw new Error("Unable to read the selected media file");
+    }
+}
+
+async function requestUploadSession(file: File, folder: string | undefined, access: "public" | "private") {
+    const response = await fetch("/api/upload/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, fileSize: file.size, folder: folder || undefined, access }),
+    });
+    const payload: unknown = await response.json().catch(() => null);
+    const session = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+    if (!response.ok) {
+        throw new Error(`Presign failed: ${typeof session.error === "string" ? session.error : response.statusText}`);
+    }
+
+    const storedRef = access === "private" ? session.objectRef : session.publicUrl;
+    if (typeof session.url !== "string" || typeof storedRef !== "string") {
+        throw new Error("Storage did not return a valid upload session");
+    }
+    return {
+        url: session.url,
+        storedRef,
+        cacheControl: typeof session.cacheControl === "string" ? session.cacheControl : DEFAULT_CACHE_CONTROL,
+    };
+}
+
+async function uploadFile(original: File, folder: string | undefined, access: "public" | "private"): Promise<string> {
+    const file = access === "private" ? original : await compressImageForUpload(original);
+    if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new Error("Cannot upload an empty or invalid file");
+
+    const session = await requestUploadSession(file, folder, access);
+    let response: Response;
+    try {
+        response = await fetch(session.url, {
+            method: "PUT",
+            headers: { "Content-Type": file.type, "Cache-Control": session.cacheControl },
+            body: file,
+        });
+    } catch (error) {
+        console.error("[STORAGE_UPLOAD_ERROR] Direct storage upload failed:", error);
+        throw new Error(`Failed to upload ${file.name} to storage. Please check network connectivity or storage CORS configuration.`);
+    }
+    if (!response.ok) throw new Error("Failed to upload file to storage");
+    return session.storedRef;
+}
 
 export async function uploadToR2(
     files: (File | string)[],
     folder?: string,
-    options: { access?: "public" | "private" } = {}
+    options: UploadOptions = {}
 ): Promise<string[]> {
-    const newUrls: string[] = [];
-    for (const item of Array.from(files)) {
-        let f: File;
-        if (typeof item === "string") {
-            if (/^https?:\/\//i.test(item)) {
-                let existingUrl: URL;
-                try {
-                    existingUrl = new URL(item);
-                } catch {
-                    throw new Error("Existing media URL is invalid");
-                }
-                if (existingUrl.protocol !== "https:" && process.env.NODE_ENV === "production") {
-                    throw new Error("Existing media URLs must use HTTPS");
-                }
-                if (item.length > 2_000 || existingUrl.username || existingUrl.password) {
-                    throw new Error("Existing media URL is invalid");
-                }
-                newUrls.push(existingUrl.toString());
+    const access = options.access || "public";
+    const refs: string[] = [];
+    const uploaded: string[] = [];
+
+    try {
+        for (const item of files) {
+            if (typeof item === "string" && /^https?:\/\//i.test(item)) {
+                refs.push(existingMediaUrl(item));
                 continue;
             }
-            try {
-                const response = await fetch(item);
-                const blob = await response.blob();
-                const ext = blob.type.split("/")[1] || "jpeg";
-                f = new File([blob], `upload.${ext}`, { type: blob.type });
-            } catch (e) {
-                console.error("Failed to parse string into File:", e);
-                throw new Error("Unable to read the selected media file");
-            }
-        } else {
-            f = item;
+            const storedRef = await uploadFile(typeof item === "string" ? await fileFromLocalUrl(item) : item, folder, access);
+            uploaded.push(storedRef);
+            refs.push(storedRef);
         }
-
-        if (options.access !== "private") {
-            f = await compressImageForUpload(f);
-        }
-
-        if (!Number.isSafeInteger(f.size) || f.size <= 0) {
-            throw new Error("Cannot upload an empty or invalid file");
-        }
-        const payload: Record<string, string | number> = {
-            filename: f.name,
-            contentType: f.type,
-            fileSize: f.size,
-        };
-        if (folder) payload.folder = folder;
-        payload.access = options.access || "public";
-
-        const presignRes = await fetch("/api/upload/presign", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-        });
-
-        if (!presignRes.ok) {
-            const txt = await presignRes.text();
-            throw new Error(`Presign failed: ${txt}`);
-        }
-
-        const presignPayload: unknown = await presignRes.json();
-        if (!presignPayload || typeof presignPayload !== "object") {
-            throw new Error("Storage did not return a valid upload session");
-        }
-        const { url, publicUrl, objectRef, cacheControl } = presignPayload as {
-            url?: unknown;
-            publicUrl?: unknown;
-            objectRef?: unknown;
-            cacheControl?: unknown;
-        };
-        const storedRef = options.access === "private" ? objectRef : publicUrl;
-        if (typeof url !== "string" || typeof storedRef !== "string") {
-            throw new Error("Storage did not return a valid upload session");
-        }
-
-        let uploadRes: Response;
-        try {
-            uploadRes = await fetch(url, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": f.type,
-                    "Cache-Control": typeof cacheControl === "string" ? cacheControl : "public, max-age=31536000, immutable",
-                },
-                body: f,
-            });
-        } catch (fetchError) {
-            console.error("[STORAGE_UPLOAD_ERROR] Direct storage upload failed:", fetchError);
-            throw new Error(`Failed to upload ${f.name} to storage. Please check network connectivity or storage CORS configuration.`);
-        }
-
-        if (!uploadRes.ok) throw new Error("Failed to upload file to storage");
-        newUrls.push(storedRef);
+    } catch (error) {
+        await discardUploadedMedia(uploaded);
+        throw error;
     }
-    return newUrls;
+    return refs;
 }
