@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 
 import BlogExplorer from "@/components/blog/BlogExplorer";
 import JsonLd from "@/components/seo/JsonLd";
+import { postSummaryJsonLd } from "@/lib/blogSeo";
 import { getSortedPostsData, toBlogCard } from "@/lib/posts";
 import {
-  absoluteUrl,
   BRAND_NAME,
   brandSocialImage,
   ORGANIZATION_ID,
   SITE_URL,
   socialMetadata,
 } from "@/lib/seo";
-import { BlogPost } from "@/types/blog";
 
 export const revalidate = 3600;
 
@@ -34,20 +33,10 @@ export const metadata: Metadata = {
     canonical: "/blog",
   },
   ...socialMetadata({ title: "Blogs: Insights & Tips", description: DESCRIPTION, path: "/blog", image: brandSocialImage("ContCave Blog") }),
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
 };
 
 export default function BlogPage() {
-  const posts: BlogPost[] = getSortedPostsData();
+  const posts = getSortedPostsData();
 
   const blogJsonLd = {
     "@context": "https://schema.org",
@@ -58,16 +47,7 @@ export default function BlogPage() {
     description: DESCRIPTION,
     inLanguage: "en-IN",
     publisher: { "@id": ORGANIZATION_ID },
-    blogPost: posts.map((post) => ({
-      "@type": "BlogPosting",
-      "@id": `${SITE_URL}/blog/${post.id}#article`,
-      headline: post.title,
-      url: absoluteUrl(`/blog/${post.id}`),
-      description: post.meta?.description,
-      image: post.meta?.image?.url ? absoluteUrl(post.meta.image.url) : undefined,
-      datePublished: post.publishedAt,
-      dateModified: post.updatedAt ?? post.publishedAt,
-    })),
+    blogPost: posts.map(postSummaryJsonLd),
   };
 
   return (

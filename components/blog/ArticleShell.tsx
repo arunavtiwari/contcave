@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useScroll, useSpring } from "framer-motion";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useCallback, useRef, useState } from "react";
@@ -8,9 +8,11 @@ import { FaLinkedinIn, FaWhatsapp, FaXTwitter } from "react-icons/fa6";
 import { FiArrowLeft, FiCheck, FiClock, FiLink } from "react-icons/fi";
 
 import { ColorBackdrop } from "@/components/brand/ColorHero";
+import ReadingProgress from "@/components/brand/ReadingProgress";
 import { useSectionSpy } from "@/components/brand/useSectionSpy";
 import Container from "@/components/layout/Container";
 import { DetailLabel } from "@/components/ui/DetailList";
+import { splitByline } from "@/lib/blogByline";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -25,12 +27,6 @@ type Props = {
     shareUrl: string;
     children: ReactNode;
 };
-
-/** "Samiksha | ContCave Studio Relations" → name "Samiksha", role "ContCave Studio Relations". */
-function splitByline(byline: string) {
-    const [name, role] = byline.split("|").map((part) => part.trim());
-    return { name, role };
-}
 
 function ShareButtons({ title, url, vertical }: { title: string; url: string; vertical?: boolean }) {
     const [copied, setCopied] = useState(false);
@@ -71,17 +67,11 @@ function ShareButtons({ title, url, vertical }: { title: string; url: string; ve
 export default function ArticleShell({ title, category, authors, date, readMinutes, cover, gradient, shareUrl, children }: Props) {
     const bodyRef = useRef<HTMLDivElement>(null);
     const { sections, activeId } = useSectionSpy(bodyRef, "[data-toc]");
-    const { scrollYProgress } = useScroll({ target: bodyRef, offset: ["start start", "end end"] });
-    const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.3 });
     const bylines = authors.map(splitByline);
 
     return (
         <>
-            <motion.div
-                aria-hidden="true"
-                className="fixed inset-x-0 top-0 z-70 h-0.5 origin-left bg-foreground"
-                style={{ scaleX: progress }}
-            />
+            <ReadingProgress targetRef={bodyRef} />
 
             <section className="relative overflow-hidden bg-neutral-950 pb-28 text-white md:pb-40">
                 <ColorBackdrop />
@@ -141,7 +131,7 @@ export default function ArticleShell({ title, category, authors, date, readMinut
                     className="relative z-10 mx-auto -mt-20 aspect-video max-w-5xl overflow-hidden rounded-3xl border border-border md:-mt-32"
                 >
                     {cover ? (
-                        <Image src={cover} alt={title} fill priority sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" />
+                        <Image src={cover} alt={title} fill preload fetchPriority="high" sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover" />
                     ) : (
                         <div className="absolute inset-0" style={{ backgroundImage: gradient }} />
                     )}

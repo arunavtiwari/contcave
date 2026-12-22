@@ -1,36 +1,32 @@
 import fs from "fs";
 import path from "path";
 
-import { BlogCard, BlogPost } from "@/types/blog";
+import type { BlogCard, BlogPost } from "@/types/blog";
 
 const postsDirectory = path.join(process.cwd(), "content/posts");
+
+const readPosts = (): BlogPost[] =>
+  fs
+    .readdirSync(postsDirectory)
+    .filter((fileName) => fileName.endsWith(".json"))
+    .map((fileName): BlogPost => JSON.parse(fs.readFileSync(path.join(postsDirectory, fileName), "utf8")))
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+
+let loadedPosts: BlogPost[] | undefined;
+
+const allPosts = () => (process.env.NODE_ENV === "production" ? (loadedPosts ??= readPosts()) : readPosts());
 
 // Posts with a future publishedAt are scheduled: hidden everywhere until that moment.
 const isLive = (post: BlogPost) => new Date(post.publishedAt).getTime() <= Date.now();
 
-export function getSortedPostsData(): BlogPost[] {
-  const fileNames = fs.readdirSync(postsDirectory);
+export const getSortedPostsData = (): BlogPost[] => allPosts().filter(isLive);
 
-  const allPosts: BlogPost[] = fileNames.map((fileName) => {
-    const fullPath = path.join(postsDirectory, fileName);
-    const fileContents = fs.readFileSync(fullPath, "utf8");
-    const post: BlogPost = JSON.parse(fileContents);
-    return post;
-  });
+export const findPost = (id: string): BlogPost | undefined => allPosts().find((post) => post.id === id && isLive(post));
 
-  return allPosts
-    .filter(isLive)
-    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-}
+export const postPath = (id: string) => `/blog/${id}`;
 
-
-export function getPostData(id: string): BlogPost {
-  const fullPath = path.join(postsDirectory, `${id}.json`);
-  const fileContents = fs.readFileSync(fullPath, "utf8");
-  const post: BlogPost = JSON.parse(fileContents);
-  if (!isLive(post)) throw new Error(`Post ${id} is scheduled for ${post.publishedAt}`);
-  return post;
-}
+export const postModifiedAt = ({ updatedAt, publishedAt }: Pick<BlogPost, "updatedAt" | "publishedAt">) =>
+  updatedAt && new Date(updatedAt) > new Date(publishedAt) ? updatedAt : publishedAt;
 
 export const toBlogCard = ({ id, title, publishedAt, meta, categories }: BlogPost): BlogCard => ({
   id,
@@ -39,14 +35,3 @@ export const toBlogCard = ({ id, title, publishedAt, meta, categories }: BlogPos
   meta: { description: meta.description, image: meta.image ? { url: meta.image.url } : undefined },
   categories: (categories ?? []).map((category) => category.title),
 });
-
-export function groupPostsByCategory(posts: BlogPost[]) {
-  const grouped: Record<string, BlogPost[]> = {};
-  posts.forEach(post => {
-    post.categories.forEach(cat => {
-      if (!grouped[cat.title]) grouped[cat.title] = [];
-      grouped[cat.title].push(post);
-    });
-  });
-  return grouped;
-}

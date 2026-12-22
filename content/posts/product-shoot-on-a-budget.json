@@ -102,21 +102,7 @@
   "slug": "product-shoot-on-a-budget",
   "meta": {
     "title": "How to Plan a Product Shoot on a Budget",
-    "description": "A practical step-by-step guide for creators and small businesses to plan professional-looking product shoots without overspending.",
-    "image": {
-      "id": "img1",
-      "alt": "Affordable product shoot setup with DIY lighting",
-      "filename": "booking.png",
-      "mimeType": "image/png",
-      "filesize": 120000,
-      "width": 1920,
-      "height": 1080,
-      "focalX": 0,
-      "focalY": 0,
-      "createdAt": "2025-08-17T12:00:00.000Z",
-      "updatedAt": "2025-08-17T12:00:00.000Z",
-      "url": "/images/features/booking.png"
-    }
+    "description": "A practical step-by-step guide for creators and small businesses to plan professional-looking product shoots without overspending."
   },
   "_status": "published",
   "createdAt": "2025-08-17T12:00:00.000Z",

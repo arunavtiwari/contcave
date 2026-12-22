@@ -44,7 +44,7 @@ tags: <20-30 comma-separated, head -> long-tail; the script appends "ContCave">
 ## Final takeaways
 <short paragraph, then a 3-5 item "- " action list>
 
-Plain text only: no links, images, bold or tables. 1,200-1,800 words.
+Links are allowed as [text](/path or https://...). No images, bold or tables. 1,200-1,800 words.
 Never invent named studios, statistics, or reviews.`;
 
 function fail(errors) {
@@ -145,7 +145,7 @@ function cmdPublish(draftPath) {
   if (!blocks.some((b) => b.blockType === "quote")) errors.push("add at least one > quote");
   if (!headings.some((b) => /^FAQs?\b/i.test(b.content))) errors.push('missing "FAQs: <topic>" section');
   if (!headings.some((b) => /contcave/i.test(b.content))) errors.push('missing "Why book with ContCave" section');
-  if (/\]\(|!\[|\*\*|<[a-z]/i.test(JSON.stringify(blocks))) errors.push("remove Markdown links, images, bold or HTML (renderer is plain text)");
+  if (/!\[|\*\*|<[a-z]/i.test(JSON.stringify(blocks))) errors.push("remove Markdown images, bold or HTML (the renderer shows text and links only)");
 
   const words = blocks
     .flatMap((b) => (b.items ?? [b.content ?? ""]))

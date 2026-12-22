@@ -13,13 +13,12 @@ import { BlogCard } from "@/types/blog";
 
 interface BlogItemProps {
     post: BlogCard;
-    /** Colour classes for the category tag. */
-    tagClassName?: string;
     featured?: boolean;
     priority?: boolean;
+    headingAs?: "h2" | "h3";
 }
 
-const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, priority }) => {
+const BlogItem: React.FC<BlogItemProps> = ({ post, featured, priority, headingAs: Title = "h3" }) => {
     const category = post.categories[0];
     return (
         <motion.div layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} className="h-full">
@@ -36,7 +35,8 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
                             src={post.meta.image.url}
                             alt={post.title}
                             fill
-                            priority={priority}
+                            preload={priority}
+                            fetchPriority={priority ? "high" : undefined}
                             sizes={featured ? "(max-width: 768px) 100vw, 60vw" : "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"}
                             className="object-cover transition-transform duration-700 group-hover:scale-105"
                         />
@@ -56,7 +56,7 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
                 <div className={cn("flex flex-1 flex-col gap-3 p-5", featured && "md:justify-center md:p-10")}>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                         {category && (
-                            <span className={cn("rounded-full px-2.5 py-1 font-semibold", tagClassName ?? "bg-muted text-foreground")}>
+                            <span className="rounded-full bg-muted px-2.5 py-1 font-semibold text-foreground">
                                 {toSentenceCase(category)}
                             </span>
                         )}
@@ -64,14 +64,14 @@ const BlogItem: React.FC<BlogItemProps> = ({ post, tagClassName, featured, prior
                             {formatISTDate(post.publishedAt, { day: "numeric", month: "short", year: "numeric" })}
                         </span>
                     </div>
-                    <h3
+                    <Title
                         className={cn(
                             "font-bold leading-snug text-foreground",
                             featured ? "text-[clamp(1.4rem,2.6vw,2rem)] tracking-tight" : "line-clamp-2 text-lg"
                         )}
                     >
                         {post.title}
-                    </h3>
+                    </Title>
                     {post.meta.description && (
                         <p className={cn("text-sm text-muted-foreground", featured ? "line-clamp-3" : "line-clamp-2")}>
                             {post.meta.description}

@@ -7,8 +7,6 @@ import { type ReactNode, useEffect, useState } from "react";
 import Container from "@/components/layout/Container";
 import { cn } from "@/lib/utils";
 
-export { toneAt,TONES } from "@/lib/brandTones";
-
 /** Cycles through `length` items every `ms`, unless paused (e.g. reduced motion or user control). */
 export function useCycle(length: number, ms: number, paused = false) {
     const [index, setIndex] = useState(0);
@@ -91,7 +89,7 @@ export default function ColorHero({ eyebrow, title, subtitle, children, aside, c
         <section className="relative overflow-hidden bg-neutral-950 text-white">
             {image ? (
                 <>
-                    <Image src={image} alt="" fill priority sizes="100vw" className="object-cover opacity-40" />
+                    <Image src={image} alt="" fill preload fetchPriority="high" sizes="100vw" className="object-cover opacity-40" />
                     <div aria-hidden="true" className="absolute inset-0 bg-linear-to-b from-neutral-950/40 via-neutral-950/70 to-neutral-950" />
                 </>
             ) : (

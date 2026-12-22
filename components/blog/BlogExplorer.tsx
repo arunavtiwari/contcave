@@ -94,7 +94,7 @@ export default function BlogExplorer({ posts }: { posts: BlogCard[] }) {
                     <LayoutGroup>
                         <div className="flex flex-col gap-10">
                             {browsing && featured && (
-                                <BlogItem post={featured} featured priority />
+                                <BlogItem post={featured} featured priority headingAs="h2" />
                             )}
 
                             {filtered.length === 0 ? (
@@ -115,7 +115,7 @@ export default function BlogExplorer({ posts }: { posts: BlogCard[] }) {
                                 <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                                     <AnimatePresence initial={false}>
                                         {grid.map((post) => (
-                                            <BlogItem key={post.id} post={post} />
+                                            <BlogItem key={post.id} post={post} headingAs="h2" />
                                         ))}
                                     </AnimatePresence>
                                 </motion.div>

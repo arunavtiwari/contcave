@@ -92,11 +92,13 @@ Block `id`s must be unique within the post (`h-intro`, `p-intro`, `list-x`, …)
 4. **At least one `quote` block** — a stat, rule of thumb, or pro tip.
 5. **FAQ section** — a heading `"FAQs: <topic>"` followed by 3–5 question
    headings, each answered in 1–2 short paragraphs. Source questions from real
-   search queries ("People also ask").
+   search queries ("People also ask"). Every question heading must end in `?`:
+   the page builds its FAQPage JSON-LD from them.
 6. **"Why book with ContCave" or equivalent CTA section** — one short section
    tying the topic back to what ContCave does (compare studios, transparent
-   hourly pricing, instant booking). Plain text only — the renderer does not
-   support inline links, so name ContCave rather than linking.
+   hourly pricing, instant booking). Drafts are plain text: `scripts/blog.mjs`
+   rejects links. The renderer does support `[text](/path)` in the post JSON, so
+   links can be added by hand after publishing.
 7. **Final takeaways** — a short paragraph + a 3–5 item action list.
 
 Target length: **1,200–1,800 words** across all blocks. Long enough to rank,
@@ -104,7 +106,9 @@ short enough to stay useful.
 
 ## SEO requirements
 
-- **Title** (`title` and `meta.title`): ≤ 65 characters, primary keyword first
+- **Title** (`title` is the on-page heading, `meta.title` the search title;
+  ` | ContCave` is appended when the result stays within 60 characters):
+  ≤ 65 characters, primary keyword first
   or near-first, current year when the query is time-sensitive
   (e.g. "Podcast Studio Rental in Delhi NCR: 2026 Price & Booking Guide").
 - **Meta description** (`meta.description`): 140–155 characters, includes the
@@ -119,7 +123,7 @@ short enough to stay useful.
   - always include `ContCave` as the final tag.
   - lowercase except proper nouns; no duplicates; no tag stuffing beyond 30.
   Tags are rendered as a "Related Topics" section at the end of the article and
-  emitted as `keywords` metadata + Article JSON-LD, so they must read naturally.
+  emitted as `keywords` metadata + BlogPosting JSON-LD, so they must read naturally.
 - **Honesty rule**: never invent named studios, fake statistics, or fake reviews.
   Price ranges and stats must be conservative, clearly framed as typical ranges.
   When citing a trend, phrase it as an observable pattern, not a fabricated study.
