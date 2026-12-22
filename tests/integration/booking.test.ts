@@ -239,6 +239,7 @@ describe("booking service payment and payout state", () => {
     txn = approvedReservation.Transaction[0];
 
     expect(approvedReservation.status).toBe("CONFIRMED");
+    expect(approvedReservation.approvedAt).toBeInstanceOf(Date);
     expect(await countCustomerInvoices(approvedReservation.id)).toBe(0);
     expect(txn.payoutAmountToOwner).toBe(1060);
     expect(txn.payoutDueAt).toBeNull();
@@ -557,22 +558,6 @@ describe("booking service payment and payout state", () => {
     });
     expect(expiryRefundVoucher?.voucherUrl).toMatch(PRIVATE_DOCUMENT);
     expect(expiryRefundVoucher?.status).toBe("EMAIL_SENT");
-  });
-
-  it("an instant studio approves a booking made with under 24 hours' notice", async () => {
-    const fixture = await createServiceFlowFixture({ instantBooking: true, suffix: `short-notice-${Date.now()}` });
-    const { startDate, startTime } = fixture.transaction.metadata as { startDate: string; startTime: string };
-    const startAt = parseReservationTimeForDate(new Date(`${startDate}T00:00:00.000Z`), startTime)!;
-    await prisma.transaction.update({ where: { id: fixture.transaction.id }, data: { createdAt: new Date(startAt.getTime() - 23 * 60 * 60 * 1000) } });
-
-    const { reservationId } = (await ReservationService.createFromTransaction(fixture.transaction.id))!;
-    trackCreated("reservation", reservationId);
-    expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservationId } })).toMatchObject({ status: "PENDING_APPROVAL" });
-
-    await ReservationService.approve(reservationId, fixture.owner.id);
-    const approved = await prisma.reservation.findUniqueOrThrow({ where: { id: reservationId } });
-    expect(approved.status).toBe("CONFIRMED");
-    expect(approved.approvedAt).toBeInstanceOf(Date);
   });
 
   it("ends an unanswered request when its session starts, even inside 24 hours", async () => {

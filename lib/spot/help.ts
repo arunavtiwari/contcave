@@ -13,7 +13,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         id: "cancellation",
         title: "Cancellation and refunds",
         body:
-            "Cancellation is free within 24 hours of the booking being confirmed, if it starts at least 48 hours later. After that, cancel at least 72 hours before the booking for a full refund (100%). Cancel between 24 and 72 hours before for a partial refund (50%). Cancellations within 24 hours of the start are not refunded. In exceptional circumstances such as emergencies, ContCave may review a refund request case by case and can ask for documentation. Refunds go back to the original payment method within 5–7 business days; your bank may take longer. To cancel, open My Bookings in your dashboard and use Cancel Booking; you get an email once it is processed.",
+            "Cancellation is free within 24 hours of the booking being confirmed, if it starts at least 48 hours later. After that, cancel at least 72 hours before the booking for a full refund (100%). Cancel between 24 and 72 hours before for a partial refund (50%). Cancellations within 24 hours of the start and no-shows are not refunded. If the host cancels, declines a request or doesn't reply in time, the refund is always full. Refund percentages apply to the full amount paid, including GST, and no gateway charge is deducted. In exceptional circumstances such as emergencies, ContCave may review a refund request case by case and can ask for documentation. Refunds go back to the original payment method within 5–7 business days; your bank may take longer. To cancel, open My Bookings in your dashboard and use Cancel Booking; you get an email once it is processed.",
         path: "/cancellation",
         keywords: ["cancel", "cancellation", "refund", "refunds", "money back", "reschedule", "change date", "postpone", "policy"],
     },
@@ -29,7 +29,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         id: "how-booking-works",
         title: "How booking works",
         body:
-            "Open the studio's page, choose the date, start time and number of hours, add any extras the studio offers, and pay online. Some studios confirm instantly; others approve the request first, and you are told as soon as the host responds. Bookings that start within 24 hours always need the host's approval. If the host declines or doesn't reply in time, you get a full refund. The exact address and a map link are sent once the booking is confirmed. Every studio has a minimum booking length, shown on its page.",
+            "Open the studio's page, choose the date, start time and number of hours, add any extras the studio offers, and pay online. Some studios confirm instantly; others approve the request first, and you are told as soon as the host responds. The exact address and a map link are sent once the booking is confirmed. Every studio has a minimum booking length, shown on its page.",
         path: null,
         keywords: ["book", "booking", "how", "process", "steps", "confirm", "approval", "approve", "instant", "address", "location", "minimum", "hours"],
     },
@@ -45,7 +45,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         id: "extra-time",
         title: "Extending a booking",
         body:
-            "If the shoot runs long, you can request an extension from your booking. It depends on the studio being free after your slot and inside its opening hours, and extra time is charged at the studio's extra-hour rate.",
+            "If the shoot runs long, ask the host for an extension during the session. The host sends a payment link, and the extra time is added once it is paid. It depends on the studio being free after your slot and inside its opening hours, and extra time is charged at the studio's extra-hour rate.",
         path: null,
         keywords: ["extend", "extension", "extra", "overtime", "longer", "run over", "more time"],
     },

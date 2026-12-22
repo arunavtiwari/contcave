@@ -19,7 +19,7 @@ const PrivacyPolicy = () => {
   eyebrow="Privacy"
   title="Privacy policy"
   summary="What we collect, why, and how we keep it safe."
-  dates={["Last updated 20 October 2025"]}
+  dates={["Last updated 22 December 2026"]}
 >
 
             {/* Preamble */}
@@ -35,6 +35,11 @@ const PrivacyPolicy = () => {
               <LegalClause>
                 We collect personal information that you voluntarily provide to us when you register on the platform, express an interest in obtaining information about us or our products and services, when you participate in activities on the platform, or otherwise when you contact us.
               </LegalClause>
+              <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
+                <li>Your name, email address, phone number, and booking and billing details, including your GSTIN if you give one.</li>
+                <li>For hosts, Aadhaar verification, bank account, PAN, and GSTIN details, and your signature on the host agreement.</li>
+                <li>Messages you send in booking chat, AI search, and Spot.</li>
+              </ul>
             </div>
 
             {/* 2. How We Use Information */}
@@ -57,13 +62,21 @@ const PrivacyPolicy = () => {
               <LegalClause>
                 We only share information with your consent, to comply with laws, to provide you with services, to protect your rights, or to fulfill business obligations.
               </LegalClause>
+              <ul className="pl-6 space-y-1 list-disc text-muted-foreground text-sm">
+                <li>Once a booking is confirmed, the host and the customer can contact each other about it.</li>
+                <li>Cashfree processes payments, payouts, and identity and bank checks.</li>
+                <li>MailerSend and WhatsApp deliver our messages, and Ably runs booking chat.</li>
+                <li>Vercel and Cloudflare host the platform and its files.</li>
+                <li>Google provides sign-in, maps, calendar sync, analytics, and advertising, and Meta provides advertising.</li>
+                <li>Anthropic processes what you type in AI search and Spot.</li>
+              </ul>
             </div>
 
             {/* 4. Cookie Policy */}
             <LegalSection number={4} title="Cookie policy" />
             <div className="space-y-2">
               <LegalClause>
-                We may use cookies and similar tracking technologies to access or store information. Specific information about how we use such technologies and how you can refuse certain cookies is set out in our Cookie Policy.
+                We may use cookies and similar tracking technologies to access or store information. We use them for analytics and advertising unless you turn them off. You can change your choice at any time from &quot;Cookie settings&quot; at the bottom of the site.
               </LegalClause>
             </div>
 

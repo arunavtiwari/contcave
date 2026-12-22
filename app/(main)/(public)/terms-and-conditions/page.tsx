@@ -56,10 +56,11 @@ const TermsAndConditions = () => {
                         {/* 2. Accounts */}
                         <LegalSection number={2} title="Accounts and registration" />
                         <div className="space-y-2">
-                            <LegalClause id="2.1">You must create an account to book a Studio or list a Property on the Platform. You agree to provide accurate, current, and complete information during registration.</LegalClause>
+                            <LegalClause id="2.1">You must create an account to list a Property on the Platform. You can book a Studio with an account or as a guest. If you book as a guest, we create an account under your email address, which you can open by setting a password. You agree to provide accurate, current, and complete information in each case.</LegalClause>
                             <LegalClause id="2.2">You are solely responsible for maintaining the confidentiality of your account credentials and for all activity that occurs under your account.</LegalClause>
                             <LegalClause id="2.3">You must immediately notify the Company of any unauthorized use of your account.</LegalClause>
                             <LegalClause id="2.4">The Company reserves the right to suspend or terminate any account at its sole discretion, with or without prior notice, for any violation of these Terms.</LegalClause>
+                            <LegalClause id="2.5">You can deactivate your account once your open bookings are completed or cancelled and any refunds or payouts are settled.</LegalClause>
                         </div>
 
                         {/* 3. Platform Role */}
@@ -74,7 +75,7 @@ const TermsAndConditions = () => {
                         {/* 4. Bookings */}
                         <LegalSection number={4} title="Bookings" />
                         <div className="space-y-2">
-                            <LegalClause id="4.1">All bookings are made through the Platform and are subject to availability and confirmation by the Host (for approval-required listings) or automatic confirmation (for instant booking listings). Bookings that start within 24 hours always need the Host&apos;s approval. If the Host declines or does not respond in time, the Client receives a full refund.</LegalClause>
+                            <LegalClause id="4.1">All bookings are made through the Platform and are subject to availability and confirmation by the Host (for approval-required listings) or automatic confirmation (for instant booking listings).</LegalClause>
                             <LegalClause id="4.2">By making a booking, the Client agrees to:</LegalClause>
                             <SubList items={[
                                 "Pay the full booking amount, including applicable GST, at the time of booking;",
@@ -92,7 +93,7 @@ const TermsAndConditions = () => {
                             <LegalClause id="5.1">All payments must be made through the Platform&apos;s secure payment gateway. Off-platform payments are not recognized and are made at the User&apos;s own risk.</LegalClause>
                             <LegalClause id="5.2">Prices displayed on the Platform are exclusive of GST unless otherwise specified. GST @ 18% will be added to the booking total at checkout.</LegalClause>
                             <LegalClause id="5.3">The total booking amount includes the base studio rental fee, charges for selected sets, add-on services, and applicable taxes.</LegalClause>
-                            <LegalClause id="5.4">Prices are set by the Host and may vary based on the time of day, day of the week, or special packages. The Company does not control pricing.</LegalClause>
+                            <LegalClause id="5.4">Prices are set by the Host and may vary by set, package, and add-ons. The Company does not control pricing.</LegalClause>
                             <LegalClause id="5.5">The Company charges a service fee (Platform Commission) which is deducted from the Host&apos;s payout. This fee is not separately charged to the Client.</LegalClause>
                             <LegalClause id="5.6"><strong>GST and Input Tax Credit:</strong></LegalClause>
                             <SubList items={[
@@ -122,7 +123,7 @@ const TermsAndConditions = () => {
                                             <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>
                                         </tr>
                                         <tr>
-                                            <td className="px-4 py-3 border-b border-border/50">More than 72 hours before booking start time</td>
+                                            <td className="px-4 py-3 border-b border-border/50">At least 72 hours before booking start time</td>
                                             <td className="px-4 py-3 text-green-600 font-medium border-b border-border/50">Full refund (100%)</td>
                                         </tr>
                                         <tr>
@@ -138,8 +139,10 @@ const TermsAndConditions = () => {
                             </div>
                             <LegalClause id="6.2">Cancellations must be made through the Platform. Verbal, email, or off-platform cancellations are not valid.</LegalClause>
                             <LegalClause id="6.3">Refunds, where applicable, will be processed within 5–7 business days to the original payment method.</LegalClause>
-                            <LegalClause id="6.4">Service fees and payment gateway charges may be non-refundable even where a refund is issued for the booking amount.</LegalClause>
+                            <LegalClause id="6.4">Refund percentages apply to the full amount paid, including GST. No service fee or payment gateway charge is deducted from a refund.</LegalClause>
                             <LegalClause id="6.5">If the Host cancels a confirmed booking, the Client shall receive a full refund regardless of timing.</LegalClause>
+                            <LegalClause id="6.6">For approval-required listings, the Client receives a full refund if the Host declines the request, if the Host does not respond within 24 hours or before the booking start time (whichever is earlier), or if the Client withdraws the request before it is approved.</LegalClause>
+                            <LegalClause id="6.7">If a payment is received after the time slot, extension, or charge it was for is no longer available, it is refunded in full.</LegalClause>
                         </div>
 
                         {/* 7. No-Show */}
@@ -149,17 +152,18 @@ const TermsAndConditions = () => {
                             <LegalClause id="7.2">In case of a No-Show:</LegalClause>
                             <SubList items={[
                                 "No refund shall be issued to the Client;",
-                                "The Host retains the full booking amount;",
+                                "80% of the booking amount is paid to the Host and 20% is retained by the Company;",
                                 "The booking time will not be extended or rescheduled."
                             ]} />
                             <LegalClause id="7.3">If the Client is running late, they should contact the Host directly (contact details are shared upon booking confirmation). The Host may, at their sole discretion, accommodate a late arrival, but is not obligated to extend the session beyond the booked end time.</LegalClause>
+                            <LegalClause id="7.4">If the Client did attend, they must reply to the No-Show email within 24 hours with a photo or message from the session, and the Company will check it with the Host.</LegalClause>
                         </div>
 
                         {/* 8. Overstay */}
                         <LegalSection number={8} title="Overstay and additional hours" />
                         <div className="space-y-2">
                             <LegalClause id="8.1">The Client must vacate the Studio at the end of the booked duration. Continued use of the Studio beyond the booked time constitutes an <strong>Overstay</strong>.</LegalClause>
-                            <LegalClause id="8.2">Additional hours beyond the booked duration will be charged as <strong>per studio policy</strong> the standard hourly rate, billed in minimum increments of 30 minutes.</LegalClause>
+                            <LegalClause id="8.2">Additional hours beyond the booked duration will be charged at the Studio&apos;s extra-hour rate shown on its listing, billed in minimum increments of 30 minutes.</LegalClause>
                             <LegalClause id="8.3">The Host is entitled to request the Client to vacate immediately upon expiry of the booked time. If the Client refuses, the Host may contact the Company and/or local authorities.</LegalClause>
                             <LegalClause id="8.4">Any additional charges for overstay will be processed through the Platform and will be billed to the Client separately.</LegalClause>
                             <LegalClause id="8.5">The Client shall be liable for any losses, penalties, or refunds arising from their overstay affecting subsequent bookings at the same Studio.</LegalClause>
@@ -195,10 +199,10 @@ const TermsAndConditions = () => {
                             <LegalClause id="10.3">Normal wear and tear from standard, careful studio usage shall not constitute damage.</LegalClause>
                             <LegalClause id="10.4">In the event of damage:</LegalClause>
                             <SubList items={[
-                                "The Host will document the damage with timestamped photographs or video and report it through the Platform within 24 hours;",
+                                "The Host will document the damage with timestamped photographs or video and report it through the Platform within 24 hours of the booking being completed, with a bill or quotation for the cost;",
                                 "The Company will notify the Client and share the Host's damage report;",
                                 "The Client shall be liable to pay the reasonable cost of repair or replacement as determined by the Company after reviewing evidence from both parties;",
-                                "Damage charges may be collected from the Client's payment method on file, or invoiced separately."
+                                "If the Company approves the claim, the Client is sent a payment link that is valid for 24 hours and shows the bill or quotation."
                             ]} />
                             <LegalClause id="10.5">If the Client disputes the damage claim, the Company shall review the evidence and make a determination at its sole discretion. The Company&apos;s decision shall be final and binding.</LegalClause>
                             <LegalClause id="10.6"><strong>The Company (ContCave / Arkanet Ventures LLP) shall not be directly liable for any damage claims.</strong> The Company acts solely as a facilitator between the Host and the Client.</LegalClause>
@@ -240,7 +244,7 @@ const TermsAndConditions = () => {
                             <LegalClause id="13.2">In the event of Force Majeure affecting a booking:</LegalClause>
                             <SubList items={[
                                 "The affected party must notify the Company as soon as reasonably practicable;",
-                                "The Client shall receive a full refund or credit for a future booking, at the Company's discretion;",
+                                "The Client shall receive a full refund;",
                                 "Neither the Host nor the Client shall be penalized for cancellations arising from Force Majeure events."
                             ]} />
                         </div>
@@ -248,9 +252,9 @@ const TermsAndConditions = () => {
                         {/* 14. Reviews */}
                         <LegalSection number={14} title="Reviews and ratings" />
                         <div className="space-y-2">
-                            <LegalClause id="14.1">Clients may leave reviews and ratings for Studios after completing a booking. Reviews must be honest, factual, and based on the Client&apos;s genuine experience.</LegalClause>
+                            <LegalClause id="14.1">Clients may leave reviews and ratings for Studios within 14 days of a booking being completed. Reviews must be honest, factual, and based on the Client&apos;s genuine experience.</LegalClause>
                             <LegalClause id="14.2">Reviews that contain defamatory content, personal attacks, discriminatory language, or content unrelated to the booking experience may be removed by the Company at its discretion.</LegalClause>
-                            <LegalClause id="14.3">Hosts may respond to reviews through the Platform. Hosts may not offer incentives or threaten Clients in exchange for favorable reviews.</LegalClause>
+                            <LegalClause id="14.3">Hosts may not offer incentives or threaten Clients in exchange for favorable reviews.</LegalClause>
                             <LegalClause id="14.4">The Company does not edit or censor reviews except as stated in Clause 14.2 and reserves the right to remove reviews that violate these Terms.</LegalClause>
                         </div>
 

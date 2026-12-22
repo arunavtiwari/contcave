@@ -565,7 +565,7 @@ export async function sendReservationCancelledOwner(input: {
         subject: `Booking request cancelled: ${input.studioName}`,
         html: buildReservationEmailHtml({
             greetingName: input.toName || "there",
-            intro: `${input.customerName || "The customer"} cancelled their pending booking request for ${input.studioName}. The slot has been released. Any refund must be reviewed and recorded by the ContCave team according to the booking policy.`,
+            intro: `${input.customerName || "The customer"} cancelled their pending booking request for ${input.studioName}. The slot has been released and the customer gets a full refund.`,
             studioName: input.studioName,
             startDate: input.startDate,
             startTime: input.startTime,

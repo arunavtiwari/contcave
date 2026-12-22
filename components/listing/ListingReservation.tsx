@@ -32,11 +32,9 @@ import {
   trackTimeSelection,
 } from "@/lib/analytics/tracking";
 import { BOOKING_HORIZON_DAYS, minimumBookingMinutes } from "@/lib/booking/dayAvailability";
-import { confirmsInstantly } from "@/lib/booking/instantBooking";
 import { toCalendarYmd } from "@/lib/listing/calendarDate";
 import { normalizePhone } from "@/lib/phone";
 import { addGst } from "@/lib/pricing";
-import { parseReservationTimeForDate } from "@/lib/reservation/time";
 import { istToDateOnly } from "@/lib/scheduling";
 import { cn, formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
@@ -234,9 +232,6 @@ export default function ListingReservation({
     !isPaying &&
     setValidation.valid;
 
-  const startAt = selectedDate && startLabel ? parseReservationTimeForDate(new Date(`${toCalendarYmd(selectedDate)}T00:00:00.000Z`), startLabel) : null;
-  const instant = startAt ? confirmsInstantly(instantBooking, startAt) : instantBooking;
-
   const minBookingMinutes = useMemo(
     () => Math.max(
       minimumBookingMinutes(minBookingHours),
@@ -361,7 +356,7 @@ export default function ListingReservation({
         studio: trackingStudio,
         value: computedTotal,
         tax: gstAmount,
-        bookingType: instant ? "instant" : "approval",
+        bookingType: instantBooking ? "instant" : "approval",
       });
     }
     if (isAuthenticated && !ensurePhone()) {
@@ -371,7 +366,7 @@ export default function ListingReservation({
     if (trackingStudio) trackCheckoutStep({ step: "review_booking", studio: trackingStudio });
 
     setShowSummaryModal(true);
-  }, [ready, isAuthenticated, ensurePhone, trackingStudio, computedTotal, gstAmount, instant]);
+  }, [ready, isAuthenticated, ensurePhone, trackingStudio, computedTotal, gstAmount, instantBooking]);
 
   const handleConfirmModal = useCallback((billingDetailId: string | null, shootDetails: ShootDetails, recipient: InvoiceRecipient, guest?: GuestCheckoutDetails) => {
     setShowSummaryModal(false);
@@ -381,7 +376,7 @@ export default function ListingReservation({
         studio: trackingStudio,
         value: computedTotal,
         tax: gstAmount,
-        bookingType: instant ? "instant" : "approval",
+        bookingType: instantBooking ? "instant" : "approval",
       });
     }
     inflight.current?.abort();
@@ -394,7 +389,7 @@ export default function ListingReservation({
         setIsPaying(false);
       }
     });
-  }, [startPayment, trackingStudio, computedTotal, gstAmount, instant]);
+  }, [startPayment, trackingStudio, computedTotal, gstAmount, instantBooking]);
 
   return (
     <section className="bg-background rounded-xl border border-border/10 overflow-hidden">
@@ -412,9 +407,9 @@ export default function ListingReservation({
         </div>
 
         <Pill
-          label={instant ? "Instant book" : "Request to book"}
-          variant={instant ? "success" : "warning"}
-          icon={instant ? FaBolt : undefined}
+          label={instantBooking ? "Instant book" : "Request to book"}
+          variant={instantBooking ? "success" : "warning"}
+          icon={instantBooking ? FaBolt : undefined}
           className="shrink-0 whitespace-nowrap tracking-normal"
         />
       </div>
@@ -528,7 +523,7 @@ export default function ListingReservation({
                 {selectedPackage ? formatINR(Number(selectedPackage.offeredPrice || 0)) : formatINR(price)}{" "}
                 <span className="text-sm font-normal text-muted-foreground">{selectedPackage ? "package" : "/ hour"}</span>
               </p>
-              <p className="truncate text-xs text-muted-foreground">{instant ? "Instant book" : "Request to book"}</p>
+              <p className="truncate text-xs text-muted-foreground">{instantBooking ? "Instant book" : "Request to book"}</p>
             </div>
           )}
           {ready || isPaying ? (
@@ -569,7 +564,6 @@ export default function ListingReservation({
         gstDetails={gstDetails}
         setGstDetailsAction={setGstDetails}
         contcaveNote={contcaveNote}
-        approval={instant ? null : instantBooking ? "SHORT_NOTICE" : "ALWAYS"}
         maximumPax={maximumPax}
         isGuest={!isAuthenticated}
         accountName={currentUserName}

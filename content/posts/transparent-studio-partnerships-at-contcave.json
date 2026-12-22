@@ -48,7 +48,7 @@
     {
       "id": "p-commission",
       "blockType": "paragraph",
-      "content": "ContCave charges a flat 12% commission per booking, plus GST. That is the only way we earn from a studio partnership. There are no listing fees, no onboarding charges, no hidden markups on your rates, and no deductions that don't appear on your payout statement."
+      "content": "ContCave charges a flat 12% commission per completed booking, plus GST. If a client cancels late or doesn't show up, we keep 20% of the booking value and you receive the rest of what the client isn't refunded. That is the only way we earn from a studio partnership. There are no listing fees, no onboarding charges, no hidden markups on your rates, and no deductions that don't appear on your payout statement."
     },
     {
       "id": "quote-commission",
@@ -84,7 +84,7 @@
     {
       "id": "p-payouts",
       "blockType": "paragraph",
-      "content": "Your earnings are settled within two working days of a booking through Cashfree, a regulated payment gateway. Each payout shows the booking amount, our commission, GST, and what reaches you, so the numbers always add up and nothing needs explaining after the fact."
+      "content": "Your earnings are settled within two working days of a completed booking through Cashfree, a regulated payment gateway. Each payout shows the booking amount, our commission, GST, and what reaches you, so the numbers always add up and nothing needs explaining after the fact."
     },
     {
       "id": "h-docs",
@@ -120,7 +120,7 @@
       "id": "list-promise",
       "blockType": "list",
       "items": [
-        "No hidden charges: the 12% + GST commission is the only fee",
+        "No hidden charges: the 12% + GST commission is the only fee on a completed booking",
         "No unrealistic promises: we won't guarantee bookings we can't deliver",
         "No surprises: every policy is documented and public before you sign",
         "No pressure: questions before signing are welcome, however many you have",
@@ -140,7 +140,7 @@
     {
       "id": "p-faq1",
       "blockType": "paragraph",
-      "content": "No. ContCave earns only the 12% commission per booking, plus applicable GST. There are no listing, subscription or onboarding fees."
+      "content": "No. ContCave earns only the 12% commission per completed booking, or 20% of the booking value on late cancellations and no-shows, plus applicable GST. There are no listing, subscription or onboarding fees."
     },
     {
       "id": "h-faq2",
@@ -160,7 +160,7 @@
     {
       "id": "p-faq3",
       "blockType": "paragraph",
-      "content": "Cancellation and refund terms are set out in full in the Studio Partner Hub, so you know exactly how every scenario is handled before you sign up."
+      "content": "If a client cancels 72 hours or more before the start, or within 24 hours of the booking being confirmed with at least 48 hours to go, they get a full refund and there is no payout. Otherwise, from 24 to 72 hours before the start, they get 50% back and you receive 30% of the booking value. Under 24 hours, or if they don't show up, they get nothing back and you receive 80%. The full terms are in the Studio Partner Hub, so you know exactly how every scenario is handled before you sign up."
     },
     {
       "id": "h-faq4",
@@ -191,7 +191,7 @@
       "id": "list-final",
       "blockType": "list",
       "items": [
-        "A flat 12% + GST per booking is ContCave's only fee",
+        "A flat 12% + GST is ContCave's only fee on a completed booking",
         "The commission covers discovery, booking, payments and calendar management",
         "Payouts arrive in T+2 days via Cashfree, with a clear breakdown",
         "Every agreement and policy is public in the Studio Partner Hub",

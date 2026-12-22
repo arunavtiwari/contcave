@@ -82,7 +82,7 @@ export const getStudio: Handler = async (raw, ctx) => {
             rating: listing.avgReviewRating ? Math.round(listing.avgReviewRating * 10) / 10 : null,
             open: hours?.start && hours?.end ? `${hours.start} to ${hours.end}` : null,
             open_days: days?.start && days?.end ? `${days.start} to ${days.end}` : null,
-            confirms_instantly: listing.instantBooking ? "yes, when it starts at least 24 hours from now; sooner needs the host's approval" : "no, the host approves each booking",
+            confirms_instantly: Boolean(listing.instantBooking),
             good_for: listing.type.slice(0, 6),
             venue: listing.venueTypes.slice(0, 4),
             look: listing.aesthetics.slice(0, 6),

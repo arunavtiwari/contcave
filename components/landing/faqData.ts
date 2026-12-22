@@ -4,7 +4,7 @@ import type { Faq } from "@/types/faq";
 export const homeFaqs = (liveIn: string[]): Faq[] => [
   {
     question: "How does ContCave work?",
-    answer: "Browse studios, compare them, and book the space that fits your shoot. Verified studios are confirmed by their owners: pricing, availability and details are kept up to date, and you can book and pay instantly. Curated studios are spaces our team has found and compiled from public information so you can discover more options; their details aren't yet confirmed by the owner, so you enquire and we check pricing and availability for you. Once you book, we handle coordination through to shoot day.",
+    answer: "Browse studios, compare them, and book the space that fits your shoot. Verified studios are confirmed by their owners: pricing, availability and details are kept up to date, and you can book and pay online. Curated studios are spaces our team has found and compiled from public information so you can discover more options; their details aren't yet confirmed by the owner, so you enquire and we check pricing and availability for you. Once you book, we handle coordination through to shoot day.",
   },
   {
     question: "What types of studios are available on ContCave?",

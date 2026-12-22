@@ -41,9 +41,12 @@ const CancellationPolicy = () => {
             <strong className="text-foreground">Partial refund (50%)</strong> — Cancellations made between 24 and 72 hours before the scheduled booking.
           </li>
           <li>
-            <strong className="text-foreground">No refund (0%)</strong> — Cancellations made within 24 hours of the scheduled booking.
+            <strong className="text-foreground">No refund (0%)</strong> — Cancellations made within 24 hours of the scheduled booking, and no-shows.
           </li>
         </ul>
+        <LegalClause>
+          You always get a full refund if the host cancels, declines your request or doesn&apos;t reply in time, or if you withdraw a request before it is approved.
+        </LegalClause>
       </div>
 
       <LegalSection number={2} title="Special considerations" />
@@ -68,6 +71,9 @@ const CancellationPolicy = () => {
       <div className="space-y-2">
         <LegalClause>
           Refunds, if applicable, will be processed back to the original payment method within <strong>5–7 business days</strong>. Please note that additional processing time may be required depending on your bank or payment provider.
+        </LegalClause>
+        <LegalClause>
+          The percentages above apply to the full amount you paid, including GST. We don&apos;t deduct any payment gateway charge.
         </LegalClause>
       </div>
 

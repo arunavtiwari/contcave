@@ -5,7 +5,6 @@ import { bookingDownloads } from "@/lib/admin/bookingDownloads";
 import { checkBookingSlot, findActiveReservations, parseTimeToMinutes } from "@/lib/availability";
 import { addDaysToDateKey, BOOKING_HORIZON_DAYS, istDateKey } from "@/lib/booking/dayAvailability";
 import { guestBookingUrl, readGuestCheckoutMeta } from "@/lib/booking/guestAccess";
-import { confirmsInstantly } from "@/lib/booking/instantBooking";
 import { ensureCalendarEventForUser } from "@/lib/calendar/createEvent";
 import { scheduleQstashJob } from "@/lib/cron/qstash";
 import { deliverableEmail } from "@/lib/email/placeholder";
@@ -495,7 +494,7 @@ export class ReservationService {
                         pricingSnapshot,
                         billingDetailId,
                         billingSnapshot,
-                        status: confirmsInstantly(txn.listing.instantBooking, startAt, txn.createdAt) ? "CONFIRMED" : "PENDING_APPROVAL",
+                        status: txn.listing.instantBooking ? "CONFIRMED" : "PENDING_APPROVAL",
                         ...invoiceFlowStamp(firstPaymentSeller),
                     }
                 });

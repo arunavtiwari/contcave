@@ -372,7 +372,6 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
 
           <Switch
             label="Instant booking"
-            description="Customers book without waiting for approval. You still approve bookings that start within 24 hours"
             variant="horizontal"
             checked={Boolean(initialListing.instantBooking)}
             onChange={(checked) => handleInputChange("instantBooking", checked)}
