@@ -22,7 +22,6 @@ export default function DashboardSidebarWrapper({
         "/dashboard/profile",
         "/dashboard/payments",
         "/dashboard/transactions",
-        "/dashboard/referral",
         "/dashboard/settings",
     ];
 

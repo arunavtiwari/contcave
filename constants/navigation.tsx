@@ -4,8 +4,7 @@ import {
     FaCreditCard,
     FaGear,
     FaHouse,
-    FaUser,
-    FaUserPlus
+    FaUser
 } from "react-icons/fa6";
 
 export interface NavigationItem {
@@ -64,11 +63,6 @@ export const PROFILE_SIDEBAR_ITEMS: NavigationItem[] = [
         icon: <FaCreditCard size={20} />,
         href: "/dashboard/transactions",
         customerOnly: true
-    },
-    {
-        name: "Share & refer",
-        icon: <FaUserPlus size={20} />,
-        href: "/dashboard/referral"
     },
     {
         name: "Settings",

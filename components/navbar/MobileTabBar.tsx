@@ -21,7 +21,7 @@ type Tab = {
     isActive: (path: string) => boolean;
 };
 
-const ACCOUNT_PATHS = ["/dashboard/profile", "/dashboard/payments", "/dashboard/transactions", "/dashboard/referral", "/dashboard/settings"];
+const ACCOUNT_PATHS = ["/dashboard/profile", "/dashboard/payments", "/dashboard/transactions", "/dashboard/settings"];
 
 const HIDDEN_ON = ["/studio/", "/dashboard/chat/", "/dashboard/properties/", "/dashboard/payments/cashfree", "/pay/", "/payments/", "/auth/", "/forgot-password", "/reset-password", "/shortlist/"];
 

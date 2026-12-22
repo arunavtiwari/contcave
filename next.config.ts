@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
     reactStrictMode: true,
     async redirects() {
         return [
+            { source: '/dashboard/referral', destination: '/dashboard/profile', permanent: false },
             { source: '/home', destination: '/studios', permanent: true },
             { source: '/listings', destination: '/studios', permanent: true },
             { source: '/listings/:listingId', destination: '/studio/:listingId', permanent: true },
