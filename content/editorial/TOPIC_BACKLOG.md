@@ -15,7 +15,6 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 86 | Live Commerce Studio Setup: Shoppable Livestreams for D2C Brands | live commerce studio setup india | content-creation | brands |
 | 87 | ASMR & Soundproof Content Studios: What Creators Should Check | asmr studio india | studio-guides | creators |
 | 88 | Talking-Head & Thought-Leadership Video Studios for LinkedIn | talking head video studio india | content-creation | brands |
 | 89 | Rooftop & Terrace Studios for Golden-Hour Shoots in Delhi NCR | rooftop studio delhi ncr | studio-guides | creators, brands |
@@ -128,3 +127,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-16 | 83 | studio-membership-plan-for-creators-india |
 | 2026-12-18 | 84 | ai-avatar-content-studio-india |
 | 2026-12-21 | 85 | audition-tape-studio-india |
+| 2026-12-23 | 86 | live-commerce-studio-setup-india |
