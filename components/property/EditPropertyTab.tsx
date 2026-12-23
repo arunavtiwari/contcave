@@ -98,7 +98,7 @@ const EditPropertyTab: React.FC<EditPropertyTabProps> = ({
         placeholder="Enter custom URL slug"
         value={initialListing.slug ?? ""}
         onChange={(e) => handleInputChange("slug", slugify(e.target.value))}
-        customLeftContent="contcave.com/listing/"
+        customLeftContent="contcave.com/studio/"
         inlineLeftContent
       />
 
