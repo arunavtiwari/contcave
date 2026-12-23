@@ -1,0 +1,274 @@
+{
+  "id": "live-commerce-studio-setup-india",
+  "title": "Live Commerce Studio Setup in India: A D2C Brand Guide",
+  "categories": [
+    {
+      "id": "content-creation",
+      "title": "Content Creation",
+      "breadcrumbs": [
+        {
+          "doc": "home",
+          "label": "Home",
+          "id": "bc-home"
+        },
+        {
+          "doc": "blogs",
+          "label": "Blogs",
+          "id": "bc-blogs"
+        },
+        {
+          "doc": "category",
+          "label": "Content Creation",
+          "id": "bc-content-creation"
+        }
+      ],
+      "createdAt": "2026-12-23T00:00:00Z",
+      "updatedAt": "2026-12-23T00:00:00Z"
+    }
+  ],
+  "publishedAt": "2026-12-23T04:00:00Z",
+  "authors": [
+    "ContCave Editorial"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "Shoppable livestreams are moving from Instagram and Myntra experiments to a real D2C channel in India. Here is how to plan the studio, gear, and crew without overbuilding."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "Live Commerce Studio Setup in India: A D2C Brand Guide"
+    },
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "If you are planning a live commerce studio setup in India, the real question is not how fancy the studio looks on camera. It is whether the stream converts. D2C brands across fashion, beauty, and food are testing shoppable livestreams on Instagram, YouTube, and platforms like Myntra's M-Live, and the ones getting results are the ones that treat the studio as a sales floor, not a film set. This guide walks through the gear, layout, crew, and platform choices that actually matter, so a brand's first live commerce shoot is a repeatable channel rather than a one-off experiment."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "Why D2C brands in India are testing live commerce"
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "Live shopping pairs a product demo with an instant \"add to cart\" moment, and for brands selling in the ₹500-₹2,000 order range, that immediacy matters more than production polish. Industry estimates put India's live commerce GMV in the low hundreds of crores today, with forecasts of meaningful multi-year growth as more fashion, beauty, and food D2C brands run regular sessions. It is still a smaller, complementary channel next to a brand's main storefront and marketplace listings in India, not a replacement for them, which is exactly why the studio setup should stay lean until a brand has proven the format works for its own catalogue."
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "Rule of thumb: if a one-hour live session costs more to produce than the gross margin on the units it is likely to move, the setup is too heavy for the stage the brand is at."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "What a lean live commerce studio setup actually needs"
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "A first live commerce setup does not need a full production studio. It needs four things working reliably: a stable camera feed, clean audio, enough light to show true product colour, and an internet connection that will not drop mid-stream. A realistic starter checklist for a 60-90 minute session:"
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "A phone on a stabilising mount, or a basic mirrorless camera with a clean HDMI or USB-C feed",
+        "Two-point lighting (a key light and a fill light), or three-point if the budget allows a backlight too",
+        "A clip-on or handheld mic, since on-camera phone audio struggles once a host moves around",
+        "A simple product table or rack within arm's reach, so the host never leaves frame to fetch an item",
+        "A second screen or tablet near the host showing live comments, so questions get answered on air"
+      ]
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "Brands that book a studio by the hour rather than building one in-house usually get this baseline already set up: ring lights, backdrops, and a stable power and internet connection, which removes the trial-and-error most first-time hosts go through at home."
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "Camera, lighting, and audio choices that matter most"
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "Lighting is the single upgrade that changes how a product looks on screen more than any camera swap. Soft, even light across the product table avoids the blown-out highlights that make fabric texture or skin-care packaging hard to judge, which matters when the whole point of the stream is letting a viewer trust what they see enough to buy. For camera choice, a recent phone with a stabilised rear camera is enough for most first attempts, upgrading to a mirrorless body with a dedicated capture card only once a brand is running sessions weekly. Audio is the one area where even experienced teams under-invest; a ₹1,500-₹3,000 clip mic solves most of the \"I can't hear the host\" complaints that otherwise show up in the comments during the stream."
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "Choosing where to stream: platforms available to Indian D2C brands"
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "There is no single dominant live commerce platform in India yet, so most brands run the same format across two or three channels rather than betting on one:"
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Instagram Live and Reels, for audience reach and existing follower trust",
+        "YouTube Live, for longer-form sessions that double as evergreen shoppable video once archived",
+        "Myntra's M-Live and M-Studio, for fashion and beauty brands already listed on the marketplace",
+        "Flipkart and Meesho's live features, where a brand already sells through those marketplaces"
+      ]
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "Running the same script across two platforms at once needs a multi-destination streaming tool or encoder like OBS Studio, so decide this before the first session rather than mid-stream."
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "Running the show: hosts, language, and chat moderation"
+    },
+    {
+      "id": "p-8",
+      "blockType": "paragraph",
+      "content": "The host matters more than the set. Founders, store associates, or a trained creator who already knows the product line consistently outperform polished but unfamiliar presenters, because viewers are buying on trust and product knowledge, not production value. Brands running sessions in Hindi or regional languages alongside English report stronger engagement from tier-2 and tier-3 audiences, so a bilingual host is worth planning for from the first session rather than adding later. Chat moderation is not optional at any scale: assign one person, even if it is the same person switching between camera and comments, to answer pricing and sizing questions live, since an unanswered question in the first five minutes is a lost sale."
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "Studio vs in-house setup: the real cost comparison"
+    },
+    {
+      "id": "p-9",
+      "blockType": "paragraph",
+      "content": "Building a permanent live commerce corner in an office costs more than most brands expect once lighting, a dedicated backdrop, soundproofing, and a stable fibre connection are added up, and it sits unused between sessions. Renting a studio by the hour for a weekly or twice-weekly session keeps the cost tied to actual usage, and a brand can test multiple formats (a 60-minute flash sale, a 90-minute new-launch walkthrough) in different spaces before committing to build anything permanent. For most D2C teams running one to two sessions a week, hourly booking stays cheaper than ownership for well over a year."
+    },
+    {
+      "id": "h-8",
+      "blockType": "heading",
+      "content": "FAQs: Live Commerce Studio Setup in India"
+    },
+    {
+      "id": "h-9",
+      "blockType": "heading",
+      "content": "Do I need a professional studio for my first live commerce session?"
+    },
+    {
+      "id": "p-10",
+      "blockType": "paragraph",
+      "content": "No. A clean background, two-point lighting, and a stable internet connection are enough to start. Most brands only move to a dedicated multi-camera setup once they are running sessions weekly and have a clear sense of which format converts."
+    },
+    {
+      "id": "h-10",
+      "blockType": "heading",
+      "content": "Which platform should a D2C brand start live commerce on in India?"
+    },
+    {
+      "id": "p-11",
+      "blockType": "paragraph",
+      "content": "Start wherever the brand's existing audience already is, usually Instagram Live if the brand has an engaged following, or Myntra's M-Live if the brand already sells on the marketplace. Expanding to a second platform makes sense only after the first channel shows a repeatable sales pattern."
+    },
+    {
+      "id": "h-11",
+      "blockType": "heading",
+      "content": "How long should a live commerce session run?"
+    },
+    {
+      "id": "p-12",
+      "blockType": "paragraph",
+      "content": "Most Indian D2C sessions run 45-90 minutes. Shorter sessions struggle to build momentum in the chat, while sessions beyond 90 minutes see viewer drop-off unless there are scheduled \"drops\" or discounts to keep people watching."
+    },
+    {
+      "id": "h-12",
+      "blockType": "heading",
+      "content": "What is a realistic budget for a weekly live commerce setup?"
+    },
+    {
+      "id": "p-13",
+      "blockType": "paragraph",
+      "content": "A rented studio slot with lighting, backdrop, and internet included typically costs a fraction of building the same setup in-house, and scales with usage. Add a clip mic and a stabilising mount as the only extra one-time gear most brands need."
+    },
+    {
+      "id": "h-13",
+      "blockType": "heading",
+      "content": "Why book with ContCave"
+    },
+    {
+      "id": "p-14",
+      "blockType": "paragraph",
+      "content": "ContCave lists verified studios across Delhi NCR with hourly, transparent pricing, so a D2C team can book a space with lighting, backdrop, and reliable power and internet already set up, rather than assembling a home-grown rig session after session. Comparing studios by price, space, and amenities before booking means a brand can test a 60-minute flash sale in one space and a 90-minute launch walkthrough in another, without signing a long lease or buying gear it may not use again."
+    },
+    {
+      "id": "h-14",
+      "blockType": "heading",
+      "content": "Final takeaways"
+    },
+    {
+      "id": "p-15",
+      "blockType": "paragraph",
+      "content": "Live commerce in India is still an early, growing channel, best treated as a complement to a brand's existing storefronts rather than a replacement for them. The brands getting the most out of it keep the setup lean, invest in lighting and audio before cameras, and book space only as often as they actually run sessions."
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "Start with two-point lighting, a stabilised camera, and a clip mic before any bigger gear purchase",
+        "Pick one platform that matches your existing audience before expanding to a second",
+        "Put a real product person or founder on camera instead of an unfamiliar presenter",
+        "Assign a dedicated person to chat moderation from the first session",
+        "Book an hourly studio slot for weekly sessions before committing to a permanent in-house setup"
+      ]
+    }
+  ],
+  "slug": "live-commerce-studio-setup-india",
+  "meta": {
+    "title": "Live Commerce Studio Setup in India: A D2C Brand Guide",
+    "description": "How to plan a live commerce studio setup in India for shoppable livestreams: gear, lighting, hosts, platforms. Book by the hour with ContCave."
+  },
+  "_status": "published",
+  "createdAt": "2026-12-23T04:00:00Z",
+  "updatedAt": "2026-12-23T04:00:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-cc-edit",
+      "name": "ContCave Editorial"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "live commerce studio setup india",
+    "live commerce studio india",
+    "shoppable livestream studio india",
+    "live shopping studio setup",
+    "livestream shopping studio india",
+    "d2c live commerce india",
+    "live commerce for d2c brands",
+    "studio for live shopping india",
+    "live selling studio delhi ncr",
+    "live commerce studio gurugram",
+    "live commerce studio noida",
+    "live commerce studio rental",
+    "book studio for livestream shopping",
+    "studio with ring light and backdrop",
+    "multi camera live shopping setup",
+    "live shopping equipment checklist india",
+    "shoppable video production india",
+    "live commerce for brands",
+    "live commerce for d2c teams",
+    "instagram live shopping setup india",
+    "live commerce platforms india",
+    "hourly studio rental for livestream",
+    "content studio for live sales",
+    "live commerce 2026 india",
+    "d2c marketing studio booking",
+    "ContCave"
+  ]
+}
