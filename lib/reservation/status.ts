@@ -32,6 +32,11 @@ export function isChatReadOnly(status: ReservationStatus) {
   return !ACTIVE_RESERVATION_STATUSES.includes(status);
 }
 
+/** Host and guest can message each other: the booking is accepted and not over yet. */
+export function isChatOpen(status: ReservationStatus) {
+  return status !== "PENDING_APPROVAL" && !isChatReadOnly(status);
+}
+
 export function isInvoiceEligible(params: { status: ReservationStatus; cancelledAt?: Date | null }) {
   return PAYOUT_ELIGIBLE_RESERVATION_STATUSES.includes(params.status)
     || (FEE_KEEPING_CANCELLATION_STATUSES.includes(params.status) && Boolean(params.cancelledAt));

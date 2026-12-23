@@ -17,7 +17,7 @@ import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/DropdownMenu";
 import { canCancel } from "@/lib/reservation/cancellationPolicy";
-import { canCheckInNow, canMarkNoShowNow, hasSessionEnded } from "@/lib/reservation/status";
+import { canCheckInNow, canMarkNoShowNow, hasSessionEnded, isChatOpen, isChatReadOnly } from "@/lib/reservation/status";
 import { DAY_MS } from "@/lib/time";
 import { SafeReservation } from "@/types/reservation";
 
@@ -82,7 +82,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
 
     if (!showActions) return null;
 
-    const canChat = Boolean(reservation && ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(reservation.status));
+    const canChat = Boolean(reservation && isChatOpen(reservation.status));
     const hostHasSessionAction = Boolean(isHost && (reservation?.status === "CONFIRMED" || reservation?.status === "CHECKED_IN"));
 
     const menuItems: { label: string; icon: IconType; onClick: () => void; isDestructive?: boolean }[] = [];
@@ -98,6 +98,14 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
     if (reservation && onChat && canChat && hostHasSessionAction) {
         menuItems.push({
             label: "Chat with client",
+            icon: FiMessageSquare,
+            onClick: () => onChat(String(reservation.id)),
+        });
+    }
+
+    if (reservation && onChat && isChatReadOnly(reservation.status)) {
+        menuItems.push({
+            label: "View messages",
             icon: FiMessageSquare,
             onClick: () => onChat(String(reservation.id)),
         });

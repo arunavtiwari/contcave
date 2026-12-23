@@ -4,7 +4,7 @@ import type { ChatBooking } from "@/lib/chat/types";
 import { normalizePhone } from "@/lib/phone";
 import prisma from "@/lib/prismadb";
 import { bookingDetailPath } from "@/lib/reservation/links";
-import { isChatReadOnly } from "@/lib/reservation/status";
+import { isChatOpen, isChatReadOnly } from "@/lib/reservation/status";
 
 export async function getAuthorizedChatReservation(
   reservationId: string,
@@ -60,7 +60,6 @@ export async function getAuthorizedChatReservation(
   }
 
   const viewerIsHost = reservation.listing?.userId === currentUserId;
-  const readOnly = isChatReadOnly(reservation.status);
   const counterpartPhone = normalizePhone(
     (viewerIsHost ? reservation.user?.phone : reservation.listing?.user?.phone) ?? undefined
   );
@@ -69,7 +68,7 @@ export async function getAuthorizedChatReservation(
     counterpartName: viewerIsHost
       ? reservation.user?.name || "Guest"
       : reservation.listing?.title || "Host",
-    counterpartWhatsAppUrl: !readOnly && reservation.status !== "PENDING_APPROVAL" && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
+    counterpartWhatsAppUrl: isChatOpen(reservation.status) && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
     bookingHref: bookingDetailPath(reservationId, viewerIsHost),
     listing: reservation.listing
       ? {
@@ -83,7 +82,7 @@ export async function getAuthorizedChatReservation(
     totalPrice: Number(reservation.totalPrice),
     selectedAddons: reservation.selectedAddons,
     status: reservation.status,
-    readOnly,
+    readOnly: isChatReadOnly(reservation.status),
     messages: reservation.chatMessages.reverse().map((message) => ({
       id: message.id,
       text: message.text,
