@@ -20,6 +20,7 @@ import SetSelector from "@/components/listing/SetSelector";
 import Button from "@/components/ui/Button";
 import Divider from "@/components/ui/Divider";
 import Heading from "@/components/ui/Heading";
+import Skeleton from "@/components/ui/Skeleton";
 import { CANCELLATION_POLICY_SUMMARY } from "@/constants/cancellation";
 import useCities from "@/hooks/useCities";
 import { isLatLng } from "@/lib/geo";
@@ -32,7 +33,10 @@ import type { FullListing } from "@/types/listing";
 import type { Package } from "@/types/package";
 import type { PublicReview } from "@/types/review";
 
-const Map = dynamic(() => import("@/components/map/Map"), { ssr: false });
+const Map = dynamic(() => import("@/components/map/Map"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-90 w-full" />,
+});
 
 type Props = {
   header: ReactNode;

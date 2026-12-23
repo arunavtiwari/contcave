@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { deleteListingAction } from "@/app/actions/listingActions";
 import DeletePropertyModal from "@/components/modals/DeletePropertyModal";
+import type { CalendarProps } from "@/components/property/Calendar";
 import EditPropertyTab from "@/components/property/EditPropertyTab";
 import ManageBlocksTab from "@/components/property/ManageBlocksTab";
 import ManageTimingsTab from "@/components/property/ManageTimingsTab";
@@ -23,6 +24,7 @@ type Props = {
     afterDeleteHref?: string;
     tab?: string;
     canEditContcaveNote?: boolean;
+    calendarEvents?: CalendarProps["events"];
 };
 
 const PropertyClient = ({
@@ -32,6 +34,7 @@ const PropertyClient = ({
     afterDeleteHref = "/dashboard/properties",
     tab,
     canEditContcaveNote = false,
+    calendarEvents,
 }: Props) => {
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -106,7 +109,7 @@ const PropertyClient = ({
                     <SyncCalendarTab
                         isCalendarConnected={!!listing.user?.googleCalendarConnected}
                         operationalDays={initialListing.operationalDays ?? {}}
-                        listingId={initialListing.id}
+                        events={calendarEvents}
                     />
                 );
             case "Manage Timings":

@@ -22,7 +22,10 @@ export default async function AppLayout({
   if (!currentUser) redirect("/");
 
   return (
-    <div className="flex min-h-screen flex-col bg-background pt-(--nav-h) max-md:has-[[data-mobile-immersive]]:h-[calc(100dvh-var(--vv-bottom,0px))] lg:has-[[data-fill-viewport]]:h-dvh">
+    <div
+      data-calendar-connected={currentUser.googleCalendarConnected || undefined}
+      className="flex min-h-screen flex-col bg-background pt-(--nav-h) max-md:has-[[data-mobile-immersive]]:h-[calc(100dvh-var(--vv-bottom,0px))] lg:has-[[data-fill-viewport]]:h-dvh"
+    >
       <DashboardSidebarWrapper isOwner={isOwner(currentUser?.role)}>
         {children}
       </DashboardSidebarWrapper>

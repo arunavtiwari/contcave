@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, startTransition, useContext, useEffect, useState } from "react";
 import { z } from "zod";
 
 import { CONSENT_COOKIE_NAME } from "@/lib/consent";
@@ -46,7 +46,8 @@ export const ConsentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [isInitialized, setIsInitialized] = useState(false);
     const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
 
-    useEffect(() => {
+    // A transition, because an urgent context change during hydration makes React drop the page back to its skeleton.
+    useEffect(() => startTransition(() => {
         const saved = localStorage.getItem(COOKIE_NAME);
         if (saved) {
             try {
@@ -60,7 +61,7 @@ export const ConsentProvider: React.FC<{ children: React.ReactNode }> = ({ child
             }
         }
         setIsInitialized(true);
-    }, []);
+    }), []);
 
     const saveConsent = (state: ConsentState) => {
         setConsent(state);

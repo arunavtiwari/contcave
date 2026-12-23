@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { getCalendarEventsAction } from "@/app/actions/calendarActions";
 import getAmenities from '@/app/actions/getAmenities';
 import getCurrentUser from '@/app/actions/getCurrentUser';
 import getListingById from '@/app/actions/getListingById';
@@ -15,8 +16,8 @@ export const metadata: Metadata = {
 interface IParams {
   propertyId?: string;
 }
-const EditPropertyComponent = async (props: { params: Promise<IParams> }) => {
-  const params = await props.params;
+const EditPropertyComponent = async (props: { params: Promise<IParams>; searchParams: Promise<{ tab?: string }> }) => {
+  const [params, { tab }] = await Promise.all([props.params, props.searchParams]);
   const currentUser = await getCurrentUser();
   const listing = await getListingById({ listingId: params.propertyId });
 
@@ -26,9 +27,17 @@ const EditPropertyComponent = async (props: { params: Promise<IParams> }) => {
   if (!listing || (listing.userId !== currentUser.id && currentUser.role !== "ADMIN")) {
     return <EmptyState title="Studio not found" subtitle="This studio doesn't exist or isn't yours to edit." />;
   }
+  const calendarEvents = tab === "Sync Calendar" && listing.user?.googleCalendarConnected
+    ? getCalendarEventsAction(listing.id)
+    : undefined;
   const amenitiesData = await getAmenities();
   return (
-    <PropertyClient listing={listing} predefinedAmenities={amenitiesData} predefinedAddons={DEFAULT_ADDONS}></PropertyClient>
+    <PropertyClient
+      listing={listing}
+      predefinedAmenities={amenitiesData}
+      predefinedAddons={DEFAULT_ADDONS}
+      calendarEvents={calendarEvents}
+    />
   );
 };
 

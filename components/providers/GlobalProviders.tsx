@@ -4,7 +4,7 @@ import React from "react";
 
 import { ConsentProvider } from "./ConsentProvider";
 import InAppHistoryTracker from "./InAppHistoryTracker";
-import NextAuthProvider from "./NextAuthProvider";
+import SessionKeepAlive from "./SessionKeepAlive";
 
 interface GlobalProvidersProps {
     children: React.ReactNode;
@@ -12,11 +12,10 @@ interface GlobalProvidersProps {
 
 export default function GlobalProviders({ children }: GlobalProvidersProps) {
     return (
-        <NextAuthProvider>
-            <ConsentProvider>
-                <InAppHistoryTracker />
-                {children}
-            </ConsentProvider>
-        </NextAuthProvider>
+        <ConsentProvider>
+            <SessionKeepAlive />
+            <InAppHistoryTracker />
+            {children}
+        </ConsentProvider>
     );
 }

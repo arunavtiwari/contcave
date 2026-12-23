@@ -6,47 +6,24 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 
-import { getCalendarEventsAction } from "@/app/actions/calendarActions";
+import type { getCalendarEventsAction } from "@/app/actions/calendarActions";
 import Modal from '@/components/modals/Modal';
-import { formatISTDate, formatISTTime } from '@/lib/utils';
+import { CALENDAR_FRAME } from "@/components/property/CalendarSkeleton";
+import { cn, formatISTDate, formatISTTime } from '@/lib/utils';
 import { openWeekdays } from '@/lib/utils/operationalDays';
 
-interface Event {
-    id: string;
-    title: string;
-    start: string;
-    end: string;
-    allDay: boolean;
-    desc?: string;
-}
-
-interface CalendarEventResponse {
-    id: string;
-    summary?: string;
-    start?: {
-        dateTime?: string;
-        date?: string;
-    };
-    end?: {
-        dateTime?: string;
-        date?: string;
-    };
-    description?: string;
-}
-
-interface CalendarProps {
+export interface CalendarProps {
     operationalStart: string;
     operationalEnd: string;
-    listingId: string;
-    googleCalendarConnected?: boolean;
+    events?: ReturnType<typeof getCalendarEventsAction>;
 }
 
 const viewForWidth = () => (window.innerWidth < 768 ? 'listWeek' : 'dayGridMonth');
 
-export default function Calendar({ operationalStart, operationalEnd, listingId, googleCalendarConnected }: CalendarProps) {
-    const [events, setEvents] = useState<Event[]>([]);
+export default function Calendar({ operationalStart, operationalEnd, events }: CalendarProps) {
+    const googleEvents = events && use(events);
 
     const [modalOpen, setModalOpen] = useState(false);
     const [modalData, setModalData] = useState({
@@ -88,36 +65,19 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
 
     const businessDays = useMemo(() => openWeekdays(operationalStart, operationalEnd), [operationalStart, operationalEnd]);
 
-    const fetchEvents = useCallback(async () => {
-        if (!googleCalendarConnected) return;
-        try {
-            const data = await getCalendarEventsAction(listingId);
-
-            if (data) {
-                const formattedEvents: Event[] = (data as CalendarEventResponse[]).map((event) => ({
-                    id: event.id,
-                    title: event.summary || 'Busy',
-                    start: event.start?.dateTime || event.start?.date || '',
-                    end: event.end?.dateTime || event.end?.date || '',
-                    allDay: !event.start?.dateTime,
-                    desc: event.description || '',
-                }));
-
-                const filteredEvents = formattedEvents.filter((event) => {
-                    const eventDate = new Date(event.start);
-                    return businessDays.includes(eventDate.getDay());
-                });
-
-                setEvents(filteredEvents);
-            }
-        } catch (error: unknown) {
-            console.error('Error fetching events:', error);
-        }
-    }, [listingId, businessDays, googleCalendarConnected]);
-
-    useEffect(() => {
-        void fetchEvents();
-    }, [fetchEvents]);
+    const calendarEvents = useMemo(
+        () => (googleEvents ?? [])
+            .map((event) => ({
+                id: event.id,
+                title: event.summary || 'Busy',
+                start: event.start.dateTime || event.start.date || '',
+                end: event.end.dateTime || event.end.date || '',
+                allDay: !event.start.dateTime,
+                desc: event.description || '',
+            }))
+            .filter((event) => businessDays.includes(new Date(event.start).getDay())),
+        [googleEvents, businessDays]
+    );
 
     const handleEventClick = (clickInfo: EventClickArg) => {
         setModalData({
@@ -131,12 +91,12 @@ export default function Calendar({ operationalStart, operationalEnd, listingId, 
     };
 
     return (
-        <div className="select-none h-full bg-background rounded-2xl border border-border p-5 max-md:p-4 max-md:[&_.fc-toolbar-title]:text-lg!">
+        <div className={cn(CALENDAR_FRAME, "max-md:[&_.fc-toolbar-title]:text-lg!")}>
             <FullCalendar
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
                 initialView={calendarView}
                 headerToolbar={headerToolbar}
-                events={events}
+                events={calendarEvents}
                 editable={false}
                 selectable={false}
                 dayMaxEvents={true}

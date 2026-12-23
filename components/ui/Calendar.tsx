@@ -1,11 +1,12 @@
 "use client";
 
-import { addMonths, endOfMonth, format, isAfter, isBefore, startOfDay, startOfMonth, subMonths } from "date-fns";
+import { addMonths, endOfMonth, format, getWeeksInMonth, isAfter, isBefore, startOfDay, startOfMonth, subMonths } from "date-fns";
 import { type ComponentProps, useState } from "react";
 import { type DayButton, DayPicker, type Matcher } from "react-day-picker";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import Button from "@/components/ui/Button";
+import Skeleton from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 
 export interface CalendarProps {
@@ -27,6 +28,9 @@ const FORMATTERS = {
   formatWeekdayName: (date: Date) => format(date, "EEEEEE"),
 };
 
+const HEADER = "flex items-center justify-between border-b border-border pb-3";
+const DAY_SIZE = "h-11 w-full rounded-lg pointer-fine:h-9";
+
 const CLASS_NAMES = {
   month_caption: "hidden",
   month_grid: "mt-2 w-full",
@@ -42,7 +46,8 @@ function CalendarDayButton({ day, modifiers, className, ...props }: ComponentPro
       {...props}
       className={cn(
         className,
-        "flex h-11 w-full items-center justify-center rounded-lg border border-transparent text-sm transition-colors focus-visible:outline-none focus-visible:border-foreground pointer-fine:h-9 pointer-fine:text-xs",
+        DAY_SIZE,
+        "flex items-center justify-center border border-transparent text-sm transition-colors focus-visible:outline-none focus-visible:border-foreground pointer-fine:text-xs",
         modifiers.outside && "text-muted-foreground/40",
         !modifiers.outside && !modifiers.selected && "text-foreground hover:bg-muted",
         modifiers.today && !modifiers.selected && "border-foreground/30 font-semibold",
@@ -56,6 +61,39 @@ function CalendarDayButton({ day, modifiers, className, ...props }: ComponentPro
 }
 
 const COMPONENTS = { DayButton: CalendarDayButton };
+
+/** Same rows and sizes as the calendar opened on `month`, so nothing moves when it takes over. */
+export function CalendarSkeleton({ month, className }: { month: Date; className?: string }) {
+  return (
+    <div className={cn("select-none", className)} aria-busy="true">
+      <div className={HEADER}>
+        <Skeleton className="ml-1.5 h-5 w-28 rounded-md" />
+        <div className="flex items-center gap-1">
+          <Skeleton className="size-11 sm:size-9" />
+          <Skeleton className="size-11 sm:size-9" />
+        </div>
+      </div>
+      <div className={CLASS_NAMES.month_grid}>
+        <div className={CLASS_NAMES.weekdays}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="flex h-[16.5px] items-center justify-center">
+              <Skeleton className="h-3 w-5 rounded" />
+            </div>
+          ))}
+        </div>
+        {Array.from({ length: getWeeksInMonth(month) }, (_, week) => (
+          <div key={week} className={CLASS_NAMES.week}>
+            {Array.from({ length: 7 }, (_, day) => (
+              <div key={day} className={CLASS_NAMES.day}>
+                <Skeleton className={DAY_SIZE} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * shadcn's Calendar: react-day-picker for the month grid, keyboard and labels, with our look.
@@ -85,7 +123,7 @@ export default function Calendar({ selected, onSelect, minDate, maxDate, isDateD
 
   return (
     <div className={cn("select-none", className)}>
-      <div className="flex items-center justify-between border-b border-border pb-3">
+      <div className={HEADER}>
         <span className="pl-1.5 text-sm font-semibold text-foreground" aria-live="polite">
           {format(month, "MMMM yyyy")}
         </span>

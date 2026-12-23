@@ -18,10 +18,10 @@ import BookingPriceSummary from "@/components/listing/BookingPriceSummary";
 import BookingSummaryModal, { type GuestCheckoutDetails, type InvoiceRecipient, type ShootDetails } from "@/components/modals/BookingSummaryModal";
 import PhoneModal from "@/components/modals/PhoneModal";
 import Button from "@/components/ui/Button";
+import { CalendarSkeleton } from "@/components/ui/Calendar";
 import Heading from "@/components/ui/Heading";
 import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Pill from "@/components/ui/Pill";
-import Skeleton from "@/components/ui/Skeleton";
 import useUIStore from "@/hooks/useUIStore";
 import {
   trackAddPaymentInfo,
@@ -419,9 +419,7 @@ export default function ListingReservation({
         <Heading title="Choose a date" variant="h6" id={`${sectionId}-date-label`} className="scroll-mt-6" />
       </div>
       {availabilityLoading ? (
-        <div className="p-4" aria-busy="true" aria-labelledby={`${sectionId}-date-label`}>
-          <Skeleton className="h-82 w-full rounded-lg" />
-        </div>
+        <CalendarSkeleton month={selectedDate ?? bookingDateRange.min} className="w-full p-4" />
       ) : (
         <Calendar
           value={selectedDate ?? null}

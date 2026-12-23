@@ -1,19 +1,20 @@
 "use client";
 
 import { format, getDay, isSameDay, startOfToday } from "date-fns";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { getDayStatusAction, updateDayStatusAction } from "@/app/actions/listingActions";
 import Button from "@/components/ui/Button";
-import Calendar from "@/components/ui/Calendar";
+import Calendar, { CalendarSkeleton } from "@/components/ui/Calendar";
+import FormField from "@/components/ui/FormField";
 import MobileActionBar, { MOBILE_BAR_BUTTON } from "@/components/ui/MobileActionBar";
 import Select, { type SelectOption } from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Switch from "@/components/ui/Switch";
 import { DAY_TIME_OPTIONS } from "@/constants/timeSlots";
 import { formatDisplayTime } from "@/lib/chat/displayUtils";
-import { toHHMM } from "@/lib/scheduling";
+import { istToDateOnly, toHHMM } from "@/lib/scheduling";
 import { cn } from "@/lib/utils";
 import { openWeekdays } from "@/lib/utils/operationalDays";
 
@@ -22,11 +23,54 @@ function withCurrent(value: string): SelectOption[] {
     return [...DAY_TIME_OPTIONS, { value, label: formatDisplayTime(value) }].sort((a, b) => a.value.localeCompare(b.value));
 }
 
-const SelectSkeleton = () => (
-    <div className="flex flex-col gap-2">
-        <Skeleton className="h-5 w-12 rounded-md" />
-        <Skeleton className="h-10 w-full rounded-xl" />
+const CALENDAR_CLASS = "w-full shrink-0 rounded-xl border border-border p-3 md:w-80";
+const SAVE_CLASS = cn("w-full sm:w-fit", MOBILE_BAR_BUTTON);
+
+const HoursSkeleton = () => (
+    <>
+        {["Start", "End"].map((label) => (
+            <FormField key={label} label={label}>
+                <Skeleton className="h-10 w-full" />
+            </FormField>
+        ))}
+    </>
+);
+
+type TimingsPanelProps = {
+    calendar: ReactNode;
+    title: ReactNode;
+    openSwitch: ReactNode;
+    hours: ReactNode;
+    saveButton: ReactNode;
+};
+
+const TimingsPanel = ({ calendar, title, openSwitch, hours, saveButton }: TimingsPanelProps) => (
+    <div className="flex flex-col gap-8 rounded-2xl border border-border bg-background p-4 sm:p-6 md:flex-row md:items-start">
+        {calendar}
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+            <div>
+                {title}
+                <p className="text-sm text-muted-foreground">Change the hours for this day only.</p>
+            </div>
+            {openSwitch}
+            <div className="grid grid-cols-2 gap-3">{hours}</div>
+            <MobileActionBar>{saveButton}</MobileActionBar>
+        </div>
     </div>
+);
+
+export const ManageTimingsSkeleton = () => (
+    <TimingsPanel
+        calendar={<CalendarSkeleton month={istToDateOnly(new Date())} className={CALENDAR_CLASS} />}
+        title={<Skeleton className="h-7 w-52 rounded-md" />}
+        openSwitch={
+            <FormField label="Open for bookings" variant="horizontal">
+                <Skeleton className="h-[26px] w-12 rounded-full" />
+            </FormField>
+        }
+        hours={<HoursSkeleton />}
+        saveButton={<Skeleton className={cn("h-10 sm:w-[66px]", MOBILE_BAR_BUTTON)} />}
+    />
 );
 
 const toOptionValue = (time: string): string => toHHMM(time) ?? "00:00";
@@ -54,11 +98,7 @@ export default function ManageTimings({
     const [endTime, setEndTime] = useState<string>(toOptionValue(defaultEndTime));
     const [loading, setLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const [ready, setReady] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -80,7 +120,10 @@ export default function ManageTimings({
                     toast.error("Failed to load timings for the selected date");
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                    setReady(true);
+                }
             }
         };
         void fetchData();
@@ -118,27 +161,21 @@ export default function ManageTimings({
         }
     };
 
-
-    if (!mounted) {
-        return null;
-    }
+    if (!ready) return <ManageTimingsSkeleton />;
 
     return (
-        <div className="flex flex-col gap-8 rounded-2xl border border-border bg-background p-4 sm:p-6 md:flex-row md:items-start">
-            <Calendar
-                selected={selectedDate}
-                onSelect={handleDateChange}
-                minDate={startOfToday()}
-                isDateDisabled={(day) => !openDays.includes(getDay(day))}
-                className="w-full shrink-0 rounded-xl border border-border p-3 md:w-80"
-            />
-
-            <div className="flex min-w-0 flex-1 flex-col gap-6">
-                <div>
-                    <h3 className="text-lg font-semibold text-foreground">{format(selectedDate, "EEEE d MMMM")}</h3>
-                    <p className="text-sm text-muted-foreground">Change the hours for this day only.</p>
-                </div>
-
+        <TimingsPanel
+            calendar={
+                <Calendar
+                    selected={selectedDate}
+                    onSelect={handleDateChange}
+                    minDate={startOfToday()}
+                    isDateDisabled={(day) => !openDays.includes(getDay(day))}
+                    className={CALENDAR_CLASS}
+                />
+            }
+            title={<h3 className="text-lg font-semibold text-foreground">{format(selectedDate, "EEEE d MMMM")}</h3>}
+            openSwitch={
                 <Switch
                     label="Open for bookings"
                     checked={isListingActive}
@@ -146,42 +183,34 @@ export default function ManageTimings({
                     disabled={loading}
                     variant="horizontal"
                 />
-
-                <div className="grid grid-cols-2 gap-3">
-                    {loading ? (
-                        <>
-                            <SelectSkeleton />
-                            <SelectSkeleton />
-                        </>
-                    ) : (
-                        <>
-                            <Select
-                                id="dayStart"
-                                label="Start"
-                                options={withCurrent(startTime)}
-                                value={startTime}
-                                onChange={setStartTime}
-                                disabled={!isListingActive}
-                                size="sm"
-                            />
-                            <Select
-                                id="dayEnd"
-                                label="End"
-                                options={withCurrent(endTime)}
-                                value={endTime}
-                                onChange={setEndTime}
-                                disabled={!isListingActive}
-                                size="sm"
-                            />
-                        </>
-                    )}
-                </div>
-
-                <MobileActionBar>
-                    <Button label="Save" onClick={handleSave} loading={isSaving} disabled={loading || isSaving} className={cn("w-full sm:w-fit", MOBILE_BAR_BUTTON)} />
-                </MobileActionBar>
-            </div>
-        </div>
+            }
+            hours={
+                loading ? (
+                    <HoursSkeleton />
+                ) : (
+                    <>
+                        <Select
+                            id="dayStart"
+                            label="Start"
+                            options={withCurrent(startTime)}
+                            value={startTime}
+                            onChange={setStartTime}
+                            disabled={!isListingActive}
+                            size="sm"
+                        />
+                        <Select
+                            id="dayEnd"
+                            label="End"
+                            options={withCurrent(endTime)}
+                            value={endTime}
+                            onChange={setEndTime}
+                            disabled={!isListingActive}
+                            size="sm"
+                        />
+                    </>
+                )
+            }
+            saveButton={<Button label="Save" onClick={handleSave} loading={isSaving} disabled={loading || isSaving} className={SAVE_CLASS} />}
+        />
     );
 }
-

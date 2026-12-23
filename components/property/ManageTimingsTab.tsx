@@ -1,9 +1,26 @@
 "use client";
 
-import React from "react";
+import type { ReactNode } from "react";
 
-import ManageTimings from "@/components/property/ManageTimings";
+import ManageTimings, { ManageTimingsSkeleton } from "@/components/property/ManageTimings";
 import Heading from "@/components/ui/Heading";
+
+function ManageTimingsLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-5 sm:gap-8">
+      <Heading title="Manage studio availability" subtitle="Update your working hours manually" />
+      {children}
+    </div>
+  );
+}
+
+export function ManageTimingsTabSkeleton() {
+  return (
+    <ManageTimingsLayout>
+      <ManageTimingsSkeleton />
+    </ManageTimingsLayout>
+  );
+}
 
 interface ManageTimingsTabProps {
   listingId: string;
@@ -11,14 +28,9 @@ interface ManageTimingsTabProps {
   operationalDays: { start?: string; end?: string };
 }
 
-const ManageTimingsTab: React.FC<ManageTimingsTabProps> = ({
-  listingId,
-  operationalHours,
-  operationalDays,
-}) => {
+export default function ManageTimingsTab({ listingId, operationalHours, operationalDays }: ManageTimingsTabProps) {
   return (
-    <div className="flex flex-col gap-5 sm:gap-8">
-      <Heading title="Manage studio availability" subtitle="Update your working hours manually" />
+    <ManageTimingsLayout>
       <ManageTimings
         listingId={listingId}
         defaultStartTime={operationalHours?.start ?? ""}
@@ -26,8 +38,6 @@ const ManageTimingsTab: React.FC<ManageTimingsTabProps> = ({
         defaultStartDay={operationalDays?.start ?? ""}
         defaultEndDay={operationalDays?.end ?? ""}
       />
-    </div>
+    </ManageTimingsLayout>
   );
-};
-
-export default ManageTimingsTab;
+}
