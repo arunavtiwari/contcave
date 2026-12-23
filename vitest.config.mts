@@ -4,6 +4,8 @@ import { parseEnv } from "node:util";
 
 import { defineConfig } from "vitest/config";
 
+import { INTEGRATION_WORKERS } from "./tests/support/localDatabase";
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 const envFile = `${root}.env`;
 const localEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
@@ -28,7 +30,7 @@ export default defineConfig({
                     include: ["tests/integration/**/*.test.ts"],
                     globalSetup: ["tests/integration/global-setup.ts"],
                     setupFiles: ["tests/integration/setup.ts"],
-                    fileParallelism: false,
+                    maxWorkers: INTEGRATION_WORKERS,
                     testTimeout: INTEGRATION_TIMEOUT_MS,
                     hookTimeout: INTEGRATION_TIMEOUT_MS,
                 },

@@ -13,7 +13,7 @@ npm run type-check    # tsc --noEmit (run this before committing)
 npm run check         # type-check + lint together
 npm run test:unit     # Vitest unit tests (pure logic, no DB or browser)
 npm run eval:search   # Score the AI search parser on labelled queries
-npm run test:integration  # Vitest against the guarded E2E test DB (services that move money or bookings)
+npm run test:integration  # Vitest against a throwaway local MongoDB (services that move money or bookings)
 npm run test:sandbox  # Real payments and refunds against Cashfree's sandbox (test money, no database)
 npm run test:e2e      # Playwright smoke: paid booking, listing create/edit, admin staff access
 npx prisma generate   # Regenerate client after schema changes

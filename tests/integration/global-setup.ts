@@ -1,7 +1,3 @@
-import { getE2EConnectionEnv } from "../support/env";
-import { finishRun, startRun } from "../support/run";
+import { startLocalDatabase } from "../support/localDatabase";
 
-export default async function setup() {
-  await startRun(getE2EConnectionEnv().runId);
-  return finishRun;
-}
+export default startLocalDatabase;

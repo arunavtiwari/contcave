@@ -9,7 +9,7 @@ How the **ContCave** test suite is split and run. Nothing below runs as part of 
 | Layer | Command | Where | Needs | Covers |
 |---|---|---|---|---|
 | Unit | `npm run test:unit` | `tests/unit/` | nothing | Pure logic: pricing, availability, permissions, search, schemas, preview links |
-| Integration | `npm run test:integration` | `tests/integration/` | the guarded E2E test database | Services that move money or bookings: reservation lifecycle and refunds, invoices, listing rules and moderation, studio feed queries |
+| Integration | `npm run test:integration` | `tests/integration/` | a throwaway MongoDB on this computer | Services that move money or bookings: reservation lifecycle and refunds, invoices, listing rules and moderation, studio feed queries |
 | Sandbox | `npm run test:sandbox` | `tests/sandbox/` | `CASHFREE_ENV=SANDBOX`, Cashfree test keys and `FIXIE_URL` in `.env` | Real test-mode orders, payments and refunds through our Cashfree client |
 | Smoke | `npm run test:e2e` | `tests/e2e/` | a running app plus the E2E test database | Critical browser flows: paid booking, listing create and edit, admin staff and finance access |
 
@@ -31,7 +31,7 @@ Sandbox runs refuse to start unless Cashfree is in sandbox mode with a `TEST` ke
 
 WhatsApp and email have no sandbox, so unit tests check the exact message handed to each provider without sending it. Storage has no separate test bucket, so `tests/unit/storage/objectStore.test.ts` runs the real S3 client against a local stand-in.
 
-Integration runs force every external effect off (email, WhatsApp, R2 uploads, Cashfree refunds, QStash), and run their files one at a time.
+Integration runs force every external effect off (email, WhatsApp, R2 uploads, Cashfree refunds, QStash). They start their own MongoDB replica set with `mongodb-memory-server` (`tests/support/localDatabase.ts`), give each parallel worker its own database, and stop it at the end. They only ever connect to `127.0.0.1`, whatever the `.env` files say. The first run downloads MongoDB into `~/.cache/mongodb-binaries`.
 
 ---
 

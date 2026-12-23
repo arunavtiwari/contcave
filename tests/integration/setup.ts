@@ -1,7 +1,9 @@
-import { vi } from "vitest";
+import { afterAll, vi } from "vitest";
 
 import { blockCashfreeHttp } from "../support/cashfree";
 import { getE2EConnectionEnv } from "../support/env";
+import { connectLocalDatabase } from "../support/localDatabase";
+import { clearRunState, createRunState, runStatePath } from "../support/run-state";
 
 vi.mock("@/lib/cashfree/cashfree", async (importOriginal) => (await import("../support/cashfree")).mockCashfree(await importOriginal()));
 vi.mock("@/lib/cashfree/easySplit", async (importOriginal) => (await import("../support/cashfree")).mockEasySplit(await importOriginal()));
@@ -14,7 +16,11 @@ const DISABLED_EFFECTS = [
   "E2E_DISABLE_RECURRING_QSTASH",
 ] as const;
 
-getE2EConnectionEnv();
+connectLocalDatabase();
+process.env.E2E_RUN_STATE_PATH = runStatePath();
+createRunState(getE2EConnectionEnv().runId);
+afterAll(clearRunState);
+
 for (const flag of DISABLED_EFFECTS) process.env[flag] = "true";
 process.env.QSTASH_DEV = "false";
 delete process.env.QSTASH_TOKEN;

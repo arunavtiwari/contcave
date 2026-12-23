@@ -116,7 +116,7 @@ Here are the primary commands configured in `package.json`:
 | `npm run check` | Runs typechecks and ESLint checks together before committing |
 | `npm run lint:fix` | Runs ESLint and applies automatic styling/formatting fixes |
 | `npm run test:unit` | Runs the Vitest unit tests (no database or browser) |
-| `npm run test:integration` | Runs the Vitest integration tests against the guarded E2E test database |
+| `npm run test:integration` | Runs the Vitest integration tests against a throwaway local MongoDB |
 | `npm run test:e2e` | Runs the Playwright smoke tests against `E2E_BASE_URL` |
 | `npm run ensure:indexes` | Lists missing MongoDB indexes; `-- --execute` creates them (the only way indexes reach production) |
 | `npx prisma generate` | Re-generates the database client mapping after prisma updates |
