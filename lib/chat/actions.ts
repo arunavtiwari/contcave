@@ -6,9 +6,13 @@ import getCurrentUser from "@/app/actions/getCurrentUser";
 import { publishRealtime } from "@/lib/ably-server";
 import { getClientIp } from "@/lib/http/requestMeta";
 import prisma from "@/lib/prismadb";
-import { ACTIVE_RESERVATION_STATUSES, isChatReadOnly } from "@/lib/reservation/status";
+import { isChatReadOnly, writableChatWhere } from "@/lib/reservation/status";
 import { rateLimit } from "@/lib/security/rateLimit";
 import { withTransientRetry } from "@/lib/transient-retry";
+
+const CHAT_CLOSED = { success: false, error: "This chat is closed.", closed: true } as const;
+
+class ChatClosedError extends Error {}
 
 export async function markAsRead(reservationId: string) {
     try {
@@ -70,12 +74,12 @@ export async function sendChatMessage(reservationId: string, text: string) {
         const isOwner = reservation.listing.userId === currentUser.id;
         const isGuest = reservation.userId === currentUser.id;
         if (!isOwner && !isGuest) return { success: false, error: "Unauthorized" };
-        if (isChatReadOnly(reservation.status)) return { success: false, error: "This chat is read-only because the booking is complete." };
+        if (isChatReadOnly(reservation)) return CHAT_CLOSED;
 
         const recipientId = isOwner ? reservation.userId : reservation.listing.userId;
         const message = await withTransientRetry(() => prisma.$transaction(async (tx) => {
             const updated = await tx.reservation.updateMany({
-                where: { id: reservationId, status: { in: ACTIVE_RESERVATION_STATUSES } },
+                where: { id: reservationId, ...writableChatWhere() },
                 data: {
                     lastMessageText: trimmed,
                     lastMessageAt: new Date(),
@@ -84,7 +88,7 @@ export async function sendChatMessage(reservationId: string, text: string) {
                         : { unreadCountOwner: { increment: 1 } }),
                 },
             });
-            if (updated.count !== 1) throw new Error("Chat became read-only");
+            if (updated.count !== 1) throw new ChatClosedError();
 
             return await tx.reservationChatMessage.create({
                 data: {
@@ -112,10 +116,8 @@ export async function sendChatMessage(reservationId: string, text: string) {
 
         return { success: true, data: sent };
     } catch (error) {
+        if (error instanceof ChatClosedError) return CHAT_CLOSED;
         console.error("[sendChatMessage] Error:", error);
-        if (error instanceof Error && error.message === "Chat became read-only") {
-            return { success: false, error: "This chat is read-only." };
-        }
         return { success: false, error: "Internal server error" };
     }
 }

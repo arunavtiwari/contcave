@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { FC, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { FiChevronLeft } from "react-icons/fi";
@@ -16,6 +17,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import useKeyboardInset from "@/hooks/useKeyboardInset";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
 import type { ChatBooking } from "@/lib/chat/types";
+import { CHAT_DAYS_AFTER_COMPLETION } from "@/lib/reservation/status";
 import { cn, formatISTDate, formatISTTime } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
@@ -36,6 +38,7 @@ const dayKey = (timestamp: string) => formatISTDate(timestamp);
 
 const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationId }) => {
   useKeyboardInset(true);
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(() => initialBooking.messages ?? []);
   const [seededMessages, setSeededMessages] = useState(initialBooking.messages);
   const [newMessage, setNewMessage] = useState("");
@@ -86,6 +89,10 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
 
     try {
       const result = await sendChatMessage(reservationId, trimmedMessage);
+      if ("closed" in result) {
+        router.refresh();
+        return;
+      }
       if (!result.success) {
         throw new Error(result.error || "Message could not be sent");
       }
@@ -245,7 +252,9 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
             {initialBooking.readOnly ? (
               <p className="flex items-center justify-center gap-2 py-1 text-sm text-muted-foreground">
                 <IoLockClosedOutline aria-hidden="true" className="size-4 shrink-0" />
-                This chat is closed because the booking is no longer active.
+                {initialBooking.status === "COMPLETED"
+                  ? `This chat closed ${CHAT_DAYS_AFTER_COMPLETION} days after the booking was completed.`
+                  : "This chat is closed because the booking is no longer active."}
               </p>
             ) : (
               <>

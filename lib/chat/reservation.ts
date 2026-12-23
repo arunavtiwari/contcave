@@ -36,6 +36,7 @@ export async function getAuthorizedChatReservation(
       totalPrice: true,
       selectedAddons: true,
       status: true,
+      completedAt: true,
       user: { select: { name: true, phone: true } },
       chatMessages: {
         orderBy: { createdAt: "desc" },
@@ -68,7 +69,7 @@ export async function getAuthorizedChatReservation(
     counterpartName: viewerIsHost
       ? reservation.user?.name || "Guest"
       : reservation.listing?.title || "Host",
-    counterpartWhatsAppUrl: isChatOpen(reservation.status) && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
+    counterpartWhatsAppUrl: isChatOpen(reservation) && counterpartPhone ? `https://wa.me/91${counterpartPhone}` : null,
     bookingHref: bookingDetailPath(reservationId, viewerIsHost),
     listing: reservation.listing
       ? {
@@ -82,7 +83,7 @@ export async function getAuthorizedChatReservation(
     totalPrice: Number(reservation.totalPrice),
     selectedAddons: reservation.selectedAddons,
     status: reservation.status,
-    readOnly: isChatReadOnly(reservation.status),
+    readOnly: isChatReadOnly(reservation),
     messages: reservation.chatMessages.reverse().map((message) => ({
       id: message.id,
       text: message.text,

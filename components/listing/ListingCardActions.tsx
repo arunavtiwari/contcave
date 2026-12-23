@@ -82,7 +82,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
 
     if (!showActions) return null;
 
-    const canChat = Boolean(reservation && isChatOpen(reservation.status));
+    const canChat = Boolean(reservation && isChatOpen(reservation));
     const hostHasSessionAction = Boolean(isHost && (reservation?.status === "CONFIRMED" || reservation?.status === "CHECKED_IN"));
 
     const menuItems: { label: string; icon: IconType; onClick: () => void; isDestructive?: boolean }[] = [];
@@ -103,7 +103,7 @@ const ListingCardActions: React.FC<ListingCardActionsProps> = ({
         });
     }
 
-    if (reservation && onChat && isChatReadOnly(reservation.status)) {
+    if (reservation && onChat && isChatReadOnly(reservation)) {
         menuItems.push({
             label: "View messages",
             icon: FiMessageSquare,

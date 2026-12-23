@@ -1,5 +1,7 @@
 import type { Prisma, ReservationStatus } from "@prisma/client";
 
+import { DAY_MS } from "@/lib/time";
+
 import { parseReservationEndTimeForDate, parseReservationTimeForDate } from "./time";
 
 export const ACTIVE_RESERVATION_STATUSES: ReservationStatus[] = [
@@ -28,13 +30,29 @@ export const settledReservationWhere = {
   ],
 } satisfies Prisma.ReservationWhereInput;
 
-export function isChatReadOnly(status: ReservationStatus) {
+export const CHAT_DAYS_AFTER_COMPLETION = 7;
+
+type ChatBookingState = { status: ReservationStatus; completedAt?: Date | string | null; now?: Date };
+
+const chatOpenSince = (now: Date) => new Date(now.getTime() - CHAT_DAYS_AFTER_COMPLETION * DAY_MS);
+
+/** Messages can be sent until the booking is cancelled or a no-show, or for 7 days after it completes. A completed booking without a completion time is closed. */
+export function isChatReadOnly({ status, completedAt, now = new Date() }: ChatBookingState) {
+  if (status === "COMPLETED") return !completedAt || new Date(completedAt) < chatOpenSince(now);
   return !ACTIVE_RESERVATION_STATUSES.includes(status);
 }
 
-/** Host and guest can message each other: the booking is accepted and not over yet. */
-export function isChatOpen(status: ReservationStatus) {
-  return status !== "PENDING_APPROVAL" && !isChatReadOnly(status);
+/** The query form of `!isChatReadOnly`. */
+export const writableChatWhere = (now = new Date()) => ({
+  OR: [
+    { status: { in: ACTIVE_RESERVATION_STATUSES } },
+    { status: "COMPLETED", completedAt: { gte: chatOpenSince(now) } },
+  ],
+}) satisfies Prisma.ReservationWhereInput;
+
+/** Host and guest can contact each other: the booking is accepted and its chat is not read-only yet. */
+export function isChatOpen(booking: ChatBookingState) {
+  return booking.status !== "PENDING_APPROVAL" && !isChatReadOnly(booking);
 }
 
 export function isInvoiceEligible(params: { status: ReservationStatus; cancelledAt?: Date | null }) {
