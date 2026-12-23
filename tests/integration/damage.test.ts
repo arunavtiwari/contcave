@@ -178,7 +178,7 @@ describe("V2 damage claims", () => {
     monthly.forEach((document) => trackCreated("invoice", document.id));
     expect(monthly).toHaveLength(1);
     expect(monthly[0]).toMatchObject({ documentType: "OWNER_MONTHLY_COMMISSION_INVOICE", amount: 120, igstAmount: 21.6 });
-    expect(monthly[0].commissionLines.map((line) => line.transactionId)).toEqual([base.id]);
+    expect(monthly[0].ownerLines.map((line) => line.transactionId)).toEqual([base.id]);
   });
 
   it("an admin rejection closes the claim with its reason and no payment link", async () => {

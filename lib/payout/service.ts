@@ -9,11 +9,12 @@ import { UserFacingError } from "@/lib/errors";
 import { isV2 } from "@/lib/invoice/flow";
 import { roundMoney } from "@/lib/money";
 import { decryptPaymentDetailsInternal } from "@/lib/payment-details";
+import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { payoutStatementLines, payoutSummaryText, transactionPayoutBreakdown } from "@/lib/payout/breakdown";
 import { commissionCreditLimit, ownerShareOf } from "@/lib/payout/commission";
 import { addCommissionCredits, type AppliedCommissionCredits, recordedCommissionCredits, releaseCommissionCredits } from "@/lib/payout/commissionCredits";
 import { type AppliedRecovery, appliedRecovery, deductRecoveries, recordedRecoveries, recoveryLine, recoveryMetadata, releaseRecoveries } from "@/lib/payout/recovery";
-import { refreshPayoutAfterRefund } from "@/lib/payout/transactionPayout";
+import { refreshUnpaidPayout } from "@/lib/payout/transactionPayout";
 import prisma from "@/lib/prismadb";
 import { formatReservationDate } from "@/lib/reservation/time";
 import { auditService } from "@/lib/security/audit";
@@ -68,7 +69,7 @@ const NOTHING_TO_PAY = "NOTHING_TO_PAY";
  * Claims a payment's payout before any money moves (M1, M2): in one DB transaction it fixes the net
  * amount, deducts the owner's outstanding recoveries, adds any commission credits owed (up to what the order can still
  * carry) and marks the payment claimed, so a refund can't take the same money meanwhile and a crash or retry resumes
- * with the same amount and Cashfree idempotency key. A partly refunded V2 payment's payout is recomputed first, so it
+ * with the same amount and Cashfree idempotency key. A partly refunded payment's payout is recomputed first, so it
  * is never paid on refunded money; when that leaves a V2 payment nothing, it is marked done with no split (its cleared
  * due date committed) and `NOTHING_TO_PAY` returned. A payment already claimed by the same method is resumed; null when it
  * is paid, refunded, being refunded, waiting for its cancellation refund to finish or claimed by the other method.
@@ -89,7 +90,7 @@ async function claimPayout(transactionId: string, ownerId: string, method: Payou
             if (txn.reservation?.cancellationRefundDue || txn.reservation?.cancellationOpenedAt) return null;
             const refunding = await tx.paymentRefund.findFirst({ where: { transactionId, status: "PENDING" }, select: { id: true } });
             if (refunding) return null;
-            if (txn.refundedAmount && await refreshPayoutAfterRefund(tx, transactionId)) {
+            if (await refreshUnpaidPayout(tx, transactionId)) {
                 txn = await tx.transaction.findUniqueOrThrow({ where: { id: transactionId }, select: claimSelect });
             }
             if (nothingToPay(txn)) {
@@ -126,7 +127,7 @@ async function releasePayoutClaim(transactionId: string) {
     }));
 }
 
-/** Records the claimed payout as sent; false when another run recorded it first. */
+/** Records the claimed payout as sent and issues its payment voucher when it needs one; false when another run recorded it first. */
 async function completePayout(transactionId: string, claim: PayoutClaim, data: Prisma.TransactionUpdateManyMutationInput) {
     const completed = await prisma.transaction.updateMany({
         where: { id: transactionId, payoutClaimedAt: { not: null }, ...UNSET("payoutSplitAt") },
@@ -139,7 +140,11 @@ async function completePayout(transactionId: string, claim: PayoutClaim, data: P
             },
         },
     });
-    return completed.count === 1;
+    if (completed.count !== 1) return false;
+    await PaymentVoucherService.sendPayoutVoucherForTransaction(transactionId).catch((error) => {
+        console.error("[PayoutService] Payment voucher failed; the invoice-retry job issues it", { transactionId, error: toErrorMessage(error) });
+    });
+    return true;
 }
 
 /** Bookings whose payouts can go out: completed by the host or automatically after the slot ended (with or without a check-in), a no-show, or a V2 cancellation that kept a fee. */
@@ -285,7 +290,7 @@ export class PayoutService {
                     ? formatReservationDate(txn.reservation.startDate)
                     : formatInTimeZone(completedAt, "Asia/Kolkata", "dd MMM yyyy");
 
-                const breakdown = isV2(txn.reservation) ? transactionPayoutBreakdown(txn.metadata) : null;
+                const breakdown = isV2(txn.reservation) ? transactionPayoutBreakdown(claim.metadata) : null;
                 const adjustments = [
                     ...(claim.recovery.total ? [recoveryLine(claim.recovery.total)] : []),
                     ...(claim.credits.line ? [claim.credits.line] : []),

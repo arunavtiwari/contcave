@@ -61,7 +61,7 @@ export function bookingDownloads(booking: BookingDocuments): BookingDownload[] {
         href: downloadHref("invoices", invoice.id),
     }));
 
-    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...vouchers("DAMAGE_RECEIPT"), ...customerInvoices]);
+    return numberRepeats([...vouchers("RECEIPT_VOUCHER"), ...vouchers("REFUND_VOUCHER"), ...vouchers("DAMAGE_RECEIPT"), ...customerInvoices, ...vouchers("PAYMENT_VOUCHER")]);
 }
 
 export const monthlyDocumentDownloads = (invoices: OwnerMonthlyInvoice[]): BookingDownload[] =>

@@ -27,11 +27,13 @@ type InvoiceDocumentType =
   | "CUSTOMER_ARKANET_TAX_INVOICE"
   | "OWNER_MONTHLY_COMMISSION_INVOICE"
   | "OWNER_MONTHLY_BILL_OF_SUPPLY"
+  | "OWNER_MONTHLY_SELF_INVOICE"
   | "SUPPLEMENTARY_INVOICE"
   | "CREDIT_NOTE"
   | "RECEIPT_VOUCHER"
   | "REFUND_VOUCHER"
   | "DAMAGE_RECEIPT"
+  | "PAYMENT_VOUCHER"
   | "SETTLEMENT_STATEMENT";
 
 /** Printed only on V2 customer documents. */
@@ -322,7 +324,9 @@ function documentTitle(documentType: InvoiceDocumentType) {
   return DOCUMENT_TYPE_LABELS[documentType];
 }
 
-function partyTitles(documentType: InvoiceDocumentType): [string, string] {
+function partyTitles({ documentType, gst }: InvoicePDFData): [string, string] {
+  if (documentType === "PAYMENT_VOUCHER") return ["Paid to", "Paid by"];
+  if (gst?.reverseCharge) return ["Supplier", "Recipient and issuer"];
   if (documentType === "RECEIPT_VOUCHER" || documentType === "DAMAGE_RECEIPT") return ["Issued by", "Received from"];
   if (documentType === "REFUND_VOUCHER") return ["Issued by", "Refunded to"];
   if (documentType === "CREDIT_NOTE") return ["Issued by", "Issued to"];
@@ -346,7 +350,7 @@ function gstTotals(tax: InvoiceTaxBreakup, gst: GstDocumentFields) {
   return (
     <>
       <View style={styles.totalRow}>
-        <Text style={styles.valueBold}>GST @ {GST_PERCENT}%</Text>
+        <Text style={styles.valueBold}>{gst.reverseCharge ? `GST @ ${GST_PERCENT}% paid by the recipient` : `GST @ ${GST_PERCENT}%`}</Text>
         <Text style={styles.valueBold}>{pdfMoney(tax.totalTax)}</Text>
       </View>
       <Text style={styles.muted}>({split})</Text>
@@ -426,7 +430,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
     totalTax: data.gstAmount || 0,
   };
   const showTax = tax.totalTax > 0;
-  const [sellerTitle, buyerTitle] = partyTitles(data.documentType);
+  const [sellerTitle, buyerTitle] = partyTitles(data);
   const onBehalfOf = data.gst?.issuedOnBehalfOf ?? data.issuedOnBehalfOf ?? null;
   const isSupply = Boolean(data.sac);
 
@@ -435,7 +439,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <View style={styles.brandBox}>
-            <Text style={styles.brandName}>{data.billedBy.name}</Text>
+            <Text style={styles.brandName}>{(data.gst?.reverseCharge ? data.billedTo : data.billedBy).name}</Text>
             <Text style={styles.brandSub}>
               {data.documentType === "CUSTOMER_STUDIO_TAX_INVOICE" || data.documentType === "OWNER_MONTHLY_BILL_OF_SUPPLY" || onBehalfOf ? "Studio partner via ContCave" : "ContCave billing"}
             </Text>
@@ -562,7 +566,7 @@ const InvoiceDocument = (data: InvoicePDFData) => {
             </>
             )}
             <View style={[styles.totalRow, styles.grand]}>
-              <Text style={styles.grandText}>{data.totalLabel ?? "Total"}</Text>
+              <Text style={styles.grandText}>{data.totalLabel ?? (data.gst?.reverseCharge ? "Total to supplier" : "Total")}</Text>
               <Text style={styles.grandText}>{pdfMoney(data.totalAmount)}</Text>
             </View>
           </View>

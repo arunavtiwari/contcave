@@ -194,15 +194,12 @@ export async function cleanupE2ERun(state: RunState) {
   await prisma.listing.deleteMany({ where: { id: { in: listingIds } } });
   await prisma.paymentVoucher.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-  const publicMedia = await deleteStoredMedia(publicRefs, userIds);
-  const privateMedia = isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD")
-    ? { deleted: 0, failed: 0 }
-    : await deleteStoredMedia(privateRefs, userIds);
+  const media = isE2eEffectDisabled("E2E_DISABLE_R2_UPLOAD") ? { deleted: 0, failed: 0 } : await deleteStoredMedia([...publicRefs, ...privateRefs], userIds);
   await prisma.$disconnect();
 
   console.warn(
     `[e2e] Cleaned run ${runId} on ${env.baseUrl}: ${userIds.length} users, ${listingIds.length} listings, ${reservationIds.length} reservations, ` +
       `${transactionIds.length} transactions, ${invoiceIds.length} invoices, ${voucherIds.length} vouchers, ` +
-      `${publicMedia.deleted + privateMedia.deleted} stored files (${publicMedia.failed + privateMedia.failed} failed)`
+      `${media.deleted} stored files (${media.failed} failed)`
   );
 }

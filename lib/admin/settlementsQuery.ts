@@ -110,7 +110,7 @@ async function commissionInvoices(ownerIds: string[], month: string) {
               where: {
                   userId: { in: ownerIds },
                   issuedAt: { gte: period.start, lte: period.end },
-                  OR: [{ documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" }, { documentType: "CREDIT_NOTE", recipientType: "OWNER" }],
+                  OR: [{ documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" }, { documentType: "CREDIT_NOTE", recipientType: "OWNER", reverseCharge: false }],
               },
               orderBy: [{ issuedAt: "asc" }, { invoiceNumber: "asc" }],
               select: { id: true, userId: true, documentType: true, invoiceNumber: true, taxableValue: true, amount: true, gstAmount: true, totalAmount: true },

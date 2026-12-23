@@ -10,7 +10,8 @@ export function keptFeeBy(booking: { status: string; cancelledAt: Date | null; n
 
 export type CommissionPayment = { id: string; reservationId: string; bookingId: string; amount: number; createdAt: Date };
 
-export type CommissionLineValue = { transactionId: string; reservationId: string; bookingId: string; commission: number };
+/** What one payment adds to an owner document: commission on a commission invoice, the studio's share on a self-invoice. */
+export type OwnerLineValue = { transactionId: string; reservationId: string; bookingId: string; amount: number };
 
 /** A booking's customer documents issued up to the end of the month being billed. */
 export type CommissionDocumentsAsOf = {
@@ -27,7 +28,7 @@ export type CommissionDocumentsAsOf = {
  * kept (paid, less refund vouchers and credit notes), or 20% of the booking value for a booking that kept a fee; nothing
  * once nothing is kept. A credit note spreads over its invoice's payments newest first, as refunds do.
  */
-export function commissionTargets(payments: CommissionPayment[], documents: CommissionDocumentsAsOf): CommissionLineValue[] {
+export function commissionTargets(payments: CommissionPayment[], documents: CommissionDocumentsAsOf): OwnerLineValue[] {
   const remaining = new Map(payments.map((payment) => [payment.id, toPaise(payment.amount)]));
   for (const voucher of documents.refundVouchers) {
     if (remaining.has(voucher.transactionId)) remaining.set(voucher.transactionId, remaining.get(voucher.transactionId)! - toPaise(voucher.amount));
@@ -45,59 +46,78 @@ export function commissionTargets(payments: CommissionPayment[], documents: Comm
     }
   }
 
+  return payments.map((payment) => ({
+    ...lineOf(payment),
+    amount: valuesKept(payment, Math.max(0, remaining.get(payment.id)!) / 100, documents.feeBookingIds)?.commission ?? 0,
+  }));
+}
+
+const lineOf = (payment: CommissionPayment) => ({ transactionId: payment.id, reservationId: payment.reservationId, bookingId: payment.bookingId });
+
+/** A payment's booking value before GST and ContCave's commission on it once the customer has kept `kept` of it; null when nothing is kept. */
+function valuesKept(payment: CommissionPayment, kept: number, feeBookingIds: Set<string>) {
+  if (kept <= 0) return null;
+  const rule = feeBookingIds.has(payment.reservationId) ? CANCELLATION_COMMISSION : STANDARD_COMMISSION;
+  const values = keptValues({ amount: payment.amount, refundedAmount: roundMoney(payment.amount - kept) }, rule);
+  return { value: values.keptValue, commission: roundMoney(values.commissionBase * rule.pct) };
+}
+
+/**
+ * What ContCave buys from a studio without GST on each payment as at the month end: the booking value kept after refunds,
+ * less ContCave's commission, as its payout works it out. A credit note without a refund lowers the customer's price only,
+ * so the studio's share stays.
+ */
+export function studioShareTargets(payments: CommissionPayment[], documents: { feeBookingIds: Set<string>; refunds: Array<{ transactionId: string; amount: number }> }): OwnerLineValue[] {
   return payments.map((payment) => {
-    const line = { transactionId: payment.id, reservationId: payment.reservationId, bookingId: payment.bookingId };
-    const kept = Math.max(0, remaining.get(payment.id)!) / 100;
-    if (kept <= 0) return { ...line, commission: 0 };
-    const rule = documents.feeBookingIds.has(payment.reservationId) ? CANCELLATION_COMMISSION : STANDARD_COMMISSION;
-    const values = keptValues({ amount: payment.amount, refundedAmount: roundMoney(payment.amount - kept) }, rule);
-    return { ...line, commission: roundMoney(values.commissionBase * rule.pct) };
+    const refundedPaise = documents.refunds.filter((refund) => refund.transactionId === payment.id).reduce((sum, refund) => sum + toPaise(refund.amount), 0);
+    const kept = valuesKept(payment, (toPaise(payment.amount) - refundedPaise) / 100, documents.feeBookingIds);
+    return { ...lineOf(payment), amount: kept ? Math.max(0, roundMoney(kept.value - kept.commission)) : 0 };
   });
 }
 
-export type CommissionLedgerDocument = {
+export type LedgerDocument = {
   id: string;
   kind: "INVOICE" | "CREDIT_NOTE";
-  /** Credit notes: the commission invoice they reduce. */
+  /** Credit notes: the invoice they reduce. */
   linkedInvoiceId: string | null;
   issuedAt: Date;
-  lines: Array<{ transactionId: string; commission: number }>;
+  lines: Array<{ transactionId: string; amount: number }>;
 };
 
-export type CommissionAdjustments = {
-  invoiceLines: CommissionLineValue[];
-  credits: Array<{ linkedInvoiceId: string; lines: CommissionLineValue[] }>;
+export type LedgerAdjustments = {
+  invoiceLines: OwnerLineValue[];
+  credits: Array<{ linkedInvoiceId: string; lines: OwnerLineValue[] }>;
 };
 
 /**
- * Compares each payment's commission now with what earlier commission invoices billed less earlier commission credit notes.
- * An increase goes on this month's commission invoice; a decrease becomes a commission credit note against the invoices
- * that billed it, newest first and never more than each billed (s.34(1)).
+ * Compares each payment's amount now with what the owner's earlier invoices of the same kind billed less their credit
+ * notes. An increase goes on this month's invoice; a decrease becomes a credit note against the invoices that billed it,
+ * newest first and never more than each billed (s.34(1)).
  */
-export function commissionAdjustments(targets: CommissionLineValue[], ledger: CommissionLedgerDocument[]): CommissionAdjustments {
+export function ledgerAdjustments(targets: OwnerLineValue[], ledger: LedgerDocument[]): LedgerAdjustments {
   const invoices = ledger.filter((document) => document.kind === "INVOICE")
     .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || b.id.localeCompare(a.id));
-  const credits = new Map<string, CommissionLineValue[]>();
-  const invoiceLines: CommissionLineValue[] = [];
+  const credits = new Map<string, OwnerLineValue[]>();
+  const invoiceLines: OwnerLineValue[] = [];
 
   for (const target of targets) {
-    const billedPaise = (document: CommissionLedgerDocument) =>
-      document.lines.filter((line) => line.transactionId === target.transactionId).reduce((sum, line) => sum + toPaise(line.commission), 0);
+    const billedPaise = (document: LedgerDocument) =>
+      document.lines.filter((line) => line.transactionId === target.transactionId).reduce((sum, line) => sum + toPaise(line.amount), 0);
     const netByInvoice = invoices.map((invoice) => ({
       id: invoice.id,
       net: billedPaise(invoice) - ledger
         .filter((document) => document.kind === "CREDIT_NOTE" && document.linkedInvoiceId === invoice.id)
         .reduce((sum, document) => sum + billedPaise(document), 0),
     }));
-    const delta = toPaise(target.commission) - netByInvoice.reduce((sum, invoice) => sum + invoice.net, 0);
-    if (delta > 0) invoiceLines.push({ ...target, commission: delta / 100 });
+    const delta = toPaise(target.amount) - netByInvoice.reduce((sum, invoice) => sum + invoice.net, 0);
+    if (delta > 0) invoiceLines.push({ ...target, amount: delta / 100 });
 
     let remaining = -delta;
     for (const invoice of netByInvoice) {
       if (remaining <= 0) break;
       const share = Math.min(remaining, invoice.net);
       if (share <= 0) continue;
-      credits.set(invoice.id, [...(credits.get(invoice.id) ?? []), { ...target, commission: share / 100 }]);
+      credits.set(invoice.id, [...(credits.get(invoice.id) ?? []), { ...target, amount: share / 100 }]);
       remaining -= share;
     }
   }
@@ -111,7 +131,7 @@ export function commissionAdjustments(targets: CommissionLineValue[], ledger: Co
  * the credit note is a financial one.
  */
 export function payoutCreditDue(params: {
-  lines: CommissionLineValue[];
+  lines: OwnerLineValue[];
   targets: Map<string, number>;
   deducted: Map<string, number | null>;
   financial: boolean;
@@ -120,7 +140,7 @@ export function payoutCreditDue(params: {
     const deducted = params.deducted.get(line.transactionId);
     if (deducted == null) return sum;
     const unreflected = toPaise(deducted) - toPaise(params.targets.get(line.transactionId) ?? 0);
-    return sum + Math.max(0, Math.min(toPaise(line.commission), unreflected));
+    return sum + Math.max(0, Math.min(toPaise(line.amount), unreflected));
   }, 0);
   const owed = owedPaise / 100;
   return params.financial ? owed : roundMoney(owed + roundMoney(owed * GST_RATE));

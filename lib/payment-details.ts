@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PaymentDetails, Prisma } from '@prisma/client';
 
+import { panFromGstin } from "@/lib/payout/breakdown";
 import type { GstScheme } from "@/lib/payout/gstScheme";
 import { ownerGstinStateCode } from "@/lib/payout/paymentForm";
 import prisma from "@/lib/prismadb";
@@ -114,6 +115,14 @@ function decryptOwnerPan(details: Pick<PaymentDetails, 'pan' | 'panIV'> | null |
         console.error('Failed to decrypt PAN:', error);
         return null;
     }
+}
+
+export const ownerTaxPanSelect = { ...ownerGstSelect, pan: true, panIV: true } satisfies Prisma.PaymentDetailsSelect;
+
+/** The PAN an owner is taxed under: the one given, else the one inside its GSTIN. Unreadable details throw, so TDS is never taken at the no-PAN rate by mistake. */
+export function ownerTaxPan(details: OwnerGstFields & Pick<PaymentDetails, 'pan' | 'panIV'> | null | undefined): string | null {
+    if (!details?.pan) return panFromGstin(decryptOwnerGstProfile(details)?.gstin);
+    return details.panIV ? encryptionService.decrypt({ encrypted: details.pan, iv: details.panIV }) : details.pan;
 }
 
 export function decryptOwnerPaymentDetails(paymentDetails: PaymentDetails | null | undefined): DecryptedPaymentDetails | null {

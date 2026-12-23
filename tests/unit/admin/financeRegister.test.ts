@@ -9,6 +9,8 @@ import {
     invoiceStoredTax,
     type RegisterDocument,
     registerRow,
+    reverseChargeDue,
+    type ReverseChargeEntry,
     supplierReturn,
     supplierSupply,
     tcsByState,
@@ -24,6 +26,7 @@ const document = (overrides: Partial<RegisterDocument> = {}): RegisterDocument =
     placeOfSupplyStateCode: "29",
     bookingId: "BKG-1",
     party: { name: "Asha", gstin: "" },
+    reverseCharge: false,
     tax: { taxable: 1000, cgst: 90, sgst: 90, igst: 0 },
     total: 1180,
     negative: false,
@@ -31,6 +34,25 @@ const document = (overrides: Partial<RegisterDocument> = {}): RegisterDocument =
     reversalRecordedOn: "",
     customerReversedOn: "",
     ...overrides,
+});
+
+describe("reverseChargeDue", () => {
+    const november = { start: new Date("2026-10-31T18:30:00.000Z"), end: new Date("2026-11-30T18:29:59.999Z") };
+    const entry = (kind: ReverseChargeEntry["kind"], day: string, amount: number, stateCode = "09"): ReverseChargeEntry => ({ transactionId: "p1", stateCode, kind, at: new Date(`${day}T06:00:00.000Z`), amount });
+    const due = (entries: ReverseChargeEntry[]) => reverseChargeDue(entries, november, (stateCode) => (stateCode === "09" ? "09GSTIN" : null));
+
+    it("counts a payment once, at the earlier of its payout and its self-invoice", () => {
+        expect(due([entry("payout", "2026-11-03", 2112), entry("selfInvoice", "2026-11-30", 2112)])).toEqual([{ state: "Uttar Pradesh (09)", contcaveGstin: "09GSTIN", taxable: 2112, cgst: 190.08, sgstUtgst: 190.08 }]);
+        expect(due([entry("selfInvoice", "2026-10-31", 2112), entry("payout", "2026-11-03", 2112)])).toEqual([]);
+    });
+
+    it("takes a self-invoice's credit off in the month it is issued", () => {
+        expect(due([entry("selfInvoice", "2026-10-31", 2112), entry("credit", "2026-11-30", 1056), entry("payout", "2026-11-20", 1056)])).toMatchObject([{ taxable: -1056, cgst: -95.04 }]);
+    });
+
+    it("shows a state without a ContCave GSTIN with a blank one", () => {
+        expect(due([entry("payout", "2026-11-03", 2112, "07")])).toMatchObject([{ state: "Delhi (07)", contcaveGstin: "", taxable: 2112 }]);
+    });
 });
 
 describe("registerRow", () => {
@@ -157,14 +179,19 @@ describe("advanceSummary", () => {
 
 describe("supplier TCS and TDS lines", () => {
     const supplier = { supplierGstin: "29ABCCA1234F1Z5", supplierStateCode: "29", pan: "ABCCA1234F", supplierName: "Studio" };
-    const breakdown = { baseValue: 2400, tcs: 12, tds: 2.4, tdsBase: 2400 };
+    const breakdown = { baseValue: 2400, studioAmount: null, tcs: 12, tds: 2.4, tdsBase: 2400 };
 
     it("carries no TCS or TDS on a payment refunded in full", () => {
         expect(supplierSupply({ ...supplier, breakdown, kept: false, laterReturns: 0 })).toMatchObject({ taxable: 0, tcs: 0, gross: 0, tds: 0 });
     });
 
+    it("works out a non-GST studio's TDS on its share of the booking", () => {
+        const share = { baseValue: 2400, studioAmount: 2112, tcs: 0, tds: 100, tdsBase: 100_000 };
+        expect(supplierSupply({ ...supplier, supplierGstin: "", breakdown: share, kept: true, laterReturns: 0 })).toMatchObject({ gross: 2112, catchUp: 97_888, tds: 100, tcs: 0 });
+    });
+
     it("adds back credit notes issued after the supply month, which net in their own month", () => {
-        expect(supplierSupply({ ...supplier, breakdown: { baseValue: 1200, tcs: 6, tds: 1.2, tdsBase: 1200 }, kept: true, laterReturns: 1200 })).toMatchObject({ taxable: 2400, tcs: 12, gross: 1200, tds: 1.2 });
+        expect(supplierSupply({ ...supplier, breakdown: { baseValue: 1200, studioAmount: null, tcs: 6, tds: 1.2, tdsBase: 1200 }, kept: true, laterReturns: 1200 })).toMatchObject({ taxable: 2400, tcs: 12, gross: 1200, tds: 1.2 });
         expect(supplierReturn(supplier, 1200, breakdown)).toMatchObject({ taxable: -1200, tcs: -6, gross: 0, tds: 0 });
     });
 });
@@ -184,10 +211,15 @@ describe("TCS and TDS summaries", () => {
         ]);
     });
 
+    it("keeps owners without a PAN apart", () => {
+        const withoutPan = (supplierName: string) => ({ ...deduction("29ABCCA1234F1Z5", 1000), pan: "", supplierName });
+        expect(tdsByPan([withoutPan("B"), withoutPan("A"), withoutPan("A")]).map((row) => [row.pan, row.owner, row.gross])).toEqual([["No PAN", "A", 2000], ["No PAN", "B", 1000]]);
+    });
+
     it("leaves fully refunded payments and returns out of TDS, and returns negative in TCS", () => {
         const supplier = { supplierGstin: "29ABCCA1234F1Z5", supplierStateCode: "29", pan: "ABCCA1234F", supplierName: "Studio" };
         const rows = [
-            supplierSupply({ ...supplier, breakdown: { baseValue: 2400, tcs: 12, tds: 2.4, tdsBase: 2400 }, kept: false, laterReturns: 0 }),
+            supplierSupply({ ...supplier, breakdown: { baseValue: 2400, studioAmount: null, tcs: 12, tds: 2.4, tdsBase: 2400 }, kept: false, laterReturns: 0 }),
             supplierReturn(supplier, 1000, { baseValue: 2000, tcs: 10 }),
         ];
         expect(tcsByState(rows)).toEqual([{ state: "Karnataka (29)", tcsGstin: "", supplierGstin: "29ABCCA1234F1Z5", supplier: "Studio", taxable: -1000, tcs: -5 }]);
@@ -196,7 +228,7 @@ describe("TCS and TDS summaries", () => {
 
     it("shows the earlier bookings a payment's TDS also covers, and what the owner still owes", () => {
         const supplier = { supplierGstin: "29ABCPA1234F1ZB", supplierStateCode: "29", pan: "ABCPA1234F", supplierName: "Studio" };
-        const rows = [supplierSupply({ ...supplier, breakdown: { baseValue: 2000, tcs: 10, tds: 300, tdsBase: 300_000 }, kept: true, laterReturns: 0 })];
+        const rows = [supplierSupply({ ...supplier, breakdown: { baseValue: 2000, studioAmount: null, tcs: 10, tds: 300, tdsBase: 300_000 }, kept: true, laterReturns: 0 })];
         expect(tdsByPan(rows, new Map([["ABCPA1234F", 200]]))).toEqual([{ pan: "ABCPA1234F", owner: "Studio", gross: 2000, catchUp: 298_000, tds: 300, owed: 200 }]);
     });
 });

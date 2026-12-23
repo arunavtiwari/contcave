@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { commissionAdjustments, type CommissionDocumentsAsOf, type CommissionLedgerDocument, commissionTargets, keptFeeBy, payoutCreditDue } from "@/lib/invoice/monthlyCommission";
+import { type CommissionDocumentsAsOf, commissionTargets, keptFeeBy, ledgerAdjustments, type LedgerDocument, payoutCreditDue, studioShareTargets } from "@/lib/invoice/monthlyOwnerLedger";
 
 const base = { id: "p1", reservationId: "r1", bookingId: "BKG-1", amount: 2832, createdAt: new Date("2026-10-01T06:30:00.000Z") };
 const extra = { id: "p2", reservationId: "r1", bookingId: "BKG-1", amount: 708, createdAt: new Date("2026-10-01T08:30:00.000Z") };
 const noDocuments: CommissionDocumentsAsOf = { feeBookingIds: new Set<string>(), refundVouchers: [], invoices: [{ id: "i1", transactionIds: ["p1", "p2"] }], creditNotes: [] };
 const commissionOf = (documents: Partial<CommissionDocumentsAsOf>) =>
-  commissionTargets([base, extra], { ...noDocuments, ...documents }).map((line) => line.commission);
+  commissionTargets([base, extra], { ...noDocuments, ...documents }).map((line) => line.amount);
 
-const target = (transactionId: string, commission: number) => ({ transactionId, reservationId: "r1", bookingId: "BKG-1", commission });
+const target = (transactionId: string, amount: number) => ({ transactionId, reservationId: "r1", bookingId: "BKG-1", amount });
 
-const invoice = (id: string, issuedAt: string, lines: Array<[string, number]>): CommissionLedgerDocument => ({
-  id, kind: "INVOICE", linkedInvoiceId: null, issuedAt: new Date(issuedAt), lines: lines.map(([transactionId, commission]) => ({ transactionId, commission })),
+const invoice = (id: string, issuedAt: string, lines: Array<[string, number]>): LedgerDocument => ({
+  id, kind: "INVOICE", linkedInvoiceId: null, issuedAt: new Date(issuedAt), lines: lines.map(([transactionId, amount]) => ({ transactionId, amount })),
 });
-const credit = (id: string, linkedInvoiceId: string, lines: Array<[string, number]>): CommissionLedgerDocument => ({
-  id, kind: "CREDIT_NOTE", linkedInvoiceId, issuedAt: new Date("2026-12-31T18:29:59.999Z"), lines: lines.map(([transactionId, commission]) => ({ transactionId, commission })),
+const credit = (id: string, linkedInvoiceId: string, lines: Array<[string, number]>): LedgerDocument => ({
+  id, kind: "CREDIT_NOTE", linkedInvoiceId, issuedAt: new Date("2026-12-31T18:29:59.999Z"), lines: lines.map(([transactionId, amount]) => ({ transactionId, amount })),
 });
 
 describe("commission per payment as at the month end", () => {
@@ -41,6 +41,22 @@ describe("commission per payment as at the month end", () => {
   });
 });
 
+describe("studio share per payment as at the month end", () => {
+  const shareOf = (feeBookingIds: string[], refunds: Array<{ transactionId: string; amount: number }>) =>
+    studioShareTargets([base], { feeBookingIds: new Set(feeBookingIds), refunds }).map((line) => line.amount);
+
+  it("is the booking value kept less the commission: 88%, 80% on a no-show and 30% after a half refund with a fee", () => {
+    expect(shareOf([], [])).toEqual([2112]);
+    expect(shareOf(["r1"], [])).toEqual([1920]);
+    expect(shareOf(["r1"], [{ transactionId: "p1", amount: 1416 }])).toEqual([720]);
+  });
+
+  it("is nothing once everything is refunded or only ContCave's cancellation fee is kept", () => {
+    expect(shareOf([], [{ transactionId: "p1", amount: 2832 }])).toEqual([0]);
+    expect(shareOf(["r1"], [{ transactionId: "p1", amount: 2766.86 }])).toEqual([0]);
+  });
+});
+
 describe("payout credit owed with a commission credit note", () => {
   const lines = [target("p1", 144)];
   it("owes the commission and its GST the payout still deducts, and nothing a refund already took off the payout", () => {
@@ -52,29 +68,29 @@ describe("payout credit owed with a commission credit note", () => {
 
 describe("commission invoice and credit-note lines", () => {
   it("bills new payments in full and nothing again for payments already billed", () => {
-    const result = commissionAdjustments([target("p1", 288), target("p2", 480)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 288]])]);
+    const result = ledgerAdjustments([target("p1", 288), target("p2", 480)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 288]])]);
     expect(result).toEqual({ invoiceLines: [target("p2", 480)], credits: [] });
   });
 
   it("bills only an increase, such as a later supplementary charge on the same payment", () => {
-    expect(commissionAdjustments([target("p1", 300.5)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 288]])]).invoiceLines).toEqual([target("p1", 12.5)]);
+    expect(ledgerAdjustments([target("p1", 300.5)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 288]])]).invoiceLines).toEqual([target("p1", 12.5)]);
   });
 
   it("credits a decrease against the invoice that billed it, net of earlier credit notes", () => {
     const ledger = [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 288]]), credit("c1", "i1", [["p1", 100]])];
-    expect(commissionAdjustments([target("p1", 188)], ledger)).toEqual({ invoiceLines: [], credits: [] });
-    expect(commissionAdjustments([target("p1", 144)], ledger)).toEqual({ invoiceLines: [], credits: [{ linkedInvoiceId: "i1", lines: [target("p1", 44)] }] });
+    expect(ledgerAdjustments([target("p1", 188)], ledger)).toEqual({ invoiceLines: [], credits: [] });
+    expect(ledgerAdjustments([target("p1", 144)], ledger)).toEqual({ invoiceLines: [], credits: [{ linkedInvoiceId: "i1", lines: [target("p1", 44)] }] });
   });
 
   it("spreads a decrease newest invoice first and never credits more than an invoice billed", () => {
     const ledger = [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 200]]), invoice("i2", "2026-11-30T18:29:59.999Z", [["p1", 88]])];
-    expect(commissionAdjustments([target("p1", 0)], ledger).credits).toEqual([
+    expect(ledgerAdjustments([target("p1", 0)], ledger).credits).toEqual([
       { linkedInvoiceId: "i2", lines: [target("p1", 88)] },
       { linkedInvoiceId: "i1", lines: [target("p1", 200)] },
     ]);
   });
 
   it("works to the paisa", () => {
-    expect(commissionAdjustments([target("p1", 0.3)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 0.1], ["p1", 0.2]])])).toEqual({ invoiceLines: [], credits: [] });
+    expect(ledgerAdjustments([target("p1", 0.3)], [invoice("i1", "2026-10-31T18:29:59.999Z", [["p1", 0.1], ["p1", 0.2]])])).toEqual({ invoiceLines: [], credits: [] });
   });
 });

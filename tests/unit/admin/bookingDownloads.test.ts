@@ -79,14 +79,16 @@ describe("bookingDownloads", () => {
 });
 
 describe("monthlyDocumentDownloads", () => {
-    it("offers the owner's commission invoice and bill of supply, newest of each kind", () => {
+    it("offers the owner's commission invoice, bill of supply and self-invoice, newest of each kind", () => {
         expect(monthlyDocumentDownloads([
             { id: "bill-1", documentType: "OWNER_MONTHLY_BILL_OF_SUPPLY" },
             { id: "commission-new", documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" },
             { id: "commission-old", documentType: "OWNER_MONTHLY_COMMISSION_INVOICE" },
+            { id: "self", documentType: "OWNER_MONTHLY_SELF_INVOICE" },
         ])).toEqual([
             { label: "Commission invoice", href: "/api/documents/invoices/commission-new?download=1" },
             { label: "Bill of supply", href: "/api/documents/invoices/bill-1?download=1" },
+            { label: "Self-invoice", href: "/api/documents/invoices/self?download=1" },
         ]);
     });
 

@@ -7,7 +7,7 @@
  * - A_AGENT        GST studio, the seller to the customer: commission, GST on it, TCS and
  *                  TDS are deducted. Every V2 GST-studio payment, online or offline.
  * - B_PRINCIPAL    non-GST studio; ContCave is the seller and buys the studio's share. V2 bookings use
- *                  `principalBreakdown` (88%, 30% or 80% share, no TDS yet);
+ *                  `principalBreakdown` (88%, 30% or 80% share, less e-commerce TDS on that share);
  *                  the admin commission, 194C contract TDS and custom studio price here are legacy offline bookings only.
  * - C_PASSTHROUGH  legacy offline what-if only: the studio would bill the customer on a bill of supply, which
  *                  isn't built, so it is never recorded.
@@ -22,6 +22,8 @@ const DEFAULT_COMMISSION_PCT = PLATFORM_COMMISSION_PERCENT / 100;
 const GST = 0.18;
 const ECOM_TCS_RATE = 0.005; // GST e-commerce TCS
 const ECOM_TDS_RATE = 0.001; // e-commerce TDS (§393(1), erstwhile 194-O)
+const ECOM_TDS_NO_PAN_RATE = 0.05; // §397(2) higher rate when the payee has given no PAN
+const ECOM_TDS_SECTION = "E-commerce TDS §393(1) (erstwhile 194-O)";
 const ECOM_TDS_INDIVIDUAL_THRESHOLD = 500_000;
 const CONTRACT_TDS_SINGLE_THRESHOLD = 30_000; // 194C single payment
 const CONTRACT_TDS_ANNUAL_THRESHOLD = 100_000; // 194C aggregate in the FY
@@ -156,6 +158,50 @@ export function individualTdsBase(fyGrossBefore: number, bookingValue: number, f
 /** What an individual or HUF past the yearly limit still owes in TDS on booking value that has borne none. */
 export const individualTdsOwed = (fyGross: number, fyUntaxed: number) => round2(individualTdsBase(fyGross, 0, fyUntaxed) * ECOM_TDS_RATE);
 
+type EcomTdsInput = {
+    /** What the TDS is worked out on: a GST studio's booking value, or a non-GST studio's share of it. */
+    value: number;
+    pan: string | null;
+    /** The rate for a seller whose PAN isn't known, who gets no yearly limit. */
+    noPanRate: number;
+    fyGross: number;
+    fyUntaxed?: number;
+};
+
+type EcomTds = { rate: number; dueBase: number; base: number; tds: number; notes: string[] };
+
+/** E-commerce TDS on one payment, before any catch-up: `dueBase` also holds the earlier value of the year an individual past the limit owes it on. */
+function ecommerceTds({ value, pan, noPanRate, fyGross, fyUntaxed }: EcomTdsInput): EcomTds {
+    const individual = isIndividualPan(pan);
+    if (individual && fyGross + value <= ECOM_TDS_INDIVIDUAL_THRESHOLD) {
+        const year = Math.round(fyGross + value).toLocaleString("en-IN");
+        return { rate: 0, dueBase: 0, base: 0, tds: 0, notes: [`No e-commerce TDS: ${panEntityLabel(panEntityType(pan))} below ₹5,00,000 for the FY (₹${year} incl. this booking).`] };
+    }
+    const rate = pan ? ECOM_TDS_RATE : noPanRate;
+    const dueBase = individual ? individualTdsBase(fyGross, value, fyUntaxed) : value;
+    const base = Math.min(value, dueBase);
+    return { rate, dueBase, base, tds: round2(base * rate), notes: [] };
+}
+
+/** Takes TDS still due on earlier bookings of the year out of this payout, never more than it holds; the rest waits for the next one. */
+function withTdsCatchUp(payout: number, { rate, dueBase, base }: EcomTds, tds: number) {
+    const due = round2(round2(dueBase * rate) - tds);
+    if (due <= 0) return { payout, tds, tdsBase: base, tdsCatchUp: 0, notes: [] };
+    const tdsCatchUp = Math.min(due, Math.max(0, payout));
+    const total = round2(tds + tdsCatchUp);
+    const left = round2(due - tdsCatchUp);
+    return {
+        payout: round2(payout - tdsCatchUp),
+        tds: total,
+        tdsBase: left > 0 ? round2(total / rate) : dueBase,
+        tdsCatchUp,
+        notes: [
+            `The year passed ₹5,00,000, so TDS on earlier bookings is taken here: ₹${tdsCatchUp.toFixed(2)}.`,
+            ...(left > 0 ? [`₹${left.toFixed(2)} of TDS is left for the studio's next payout.`] : []),
+        ],
+    };
+}
+
 function customerAmounts(baseValue: number, paid: number | undefined) {
     if (paid !== undefined) return { collected: round2(paid), customerGst: round2(paid - baseValue) };
     const customerGst = round2(baseValue * GST);
@@ -218,17 +264,11 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
 
     if (model === "A_AGENT") {
         tcs = round2(BV * ECOM_TCS_RATE);
-        tdsSection = "E-commerce TDS §393(1) (erstwhile 194-O)";
-        const individualLike = isIndividualPan(pan);
-        const tdsDueBase = individualLike ? individualTdsBase(fyGross, BV, input.fyUntaxedSoFar) : BV;
-        const overLimit = !individualLike || fyGross + BV > ECOM_TDS_INDIVIDUAL_THRESHOLD;
-        if (!overLimit) {
-            notes.push(`No e-commerce TDS: ${panEntityLabel(entityType)} below ₹5,00,000 for the FY (₹${Math.round(fyGross + BV).toLocaleString("en-IN")} incl. this booking).`);
-        } else {
-            tdsRate = ECOM_TDS_RATE;
-            tdsBase = Math.min(BV, tdsDueBase);
-            tds = round2(tdsBase * tdsRate);
-        }
+        tdsSection = ECOM_TDS_SECTION;
+        const ecomTds = ecommerceTds({ value: BV, pan, noPanRate: ECOM_TDS_RATE, fyGross, fyUntaxed: input.fyUntaxedSoFar });
+        tdsRate = ecomTds.rate;
+        tds = ecomTds.tds;
+        notes.push(...ecomTds.notes);
         if (!entityType) notes.push("Couldn't read the PAN from the GSTIN; TDS applied at 0.1% without the individual threshold.");
 
         ({ collected, customerGst } = customerAmounts(BV, input.collected));
@@ -237,17 +277,9 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
             ({ commission, commissionGst, tcs, tds } = capAgentDeductions(collected, { commission, commissionGst, tcs, tds }));
             if (commission !== uncapped && commissionPct > 0) commissionBase = round2(commission / commissionPct);
         }
-        payout = round2(collected - commission - commissionGst - tcs - tds);
-        const catchUpDue = round2(round2(tdsDueBase * tdsRate) - tds);
-        if (catchUpDue > 0) {
-            tdsCatchUp = Math.min(catchUpDue, Math.max(0, payout));
-            tds = round2(tds + tdsCatchUp);
-            payout = round2(payout - tdsCatchUp);
-            const left = round2(catchUpDue - tdsCatchUp);
-            tdsBase = left > 0 ? round2(tds / tdsRate) : tdsDueBase;
-            notes.push(`The year passed ₹5,00,000, so TDS on earlier bookings is taken here: ₹${tdsCatchUp.toFixed(2)}.`);
-            if (left > 0) notes.push(`₹${left.toFixed(2)} of TDS is left for the studio's next payout.`);
-        }
+        const settled = withTdsCatchUp(round2(collected - commission - commissionGst - tcs - tds), ecomTds, tds);
+        ({ payout, tds, tdsBase, tdsCatchUp } = settled);
+        notes.push(...settled.notes);
         contcaveKeeps = commission;
         gstWeRemit = commissionGst;
         notes.push("Commission GST, TCS and TDS are passed through to the government, not kept.");
@@ -280,12 +312,11 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
         customerGst = 0;
         collected = BV;
         // The studio bills the full booking value; our commission is a separate supply to the
-        // studio. Which TDS applies (194C vs e-commerce 0.1%) is pending the CA's view, so none
-        // is deducted here and both candidates are shown.
-        tdsSection = "Pending CA confirmation";
+        // studio. This what-if deducts no TDS and shows what each section would take.
+        tdsSection = "Not applied";
         const as194c = round2(BV * (entityType === "P" || entityType === "H" ? 0.01 : 0.02));
         const asEcom = round2(BV * ECOM_TDS_RATE);
-        notes.push(`TDS not applied until the CA confirms the section. On ₹${BV.toLocaleString("en-IN")}: 194C would be ₹${as194c.toLocaleString("en-IN")}, e-commerce TDS 0.1% would be ₹${asEcom.toLocaleString("en-IN")}.`);
+        notes.push(`No TDS applied. On ₹${BV.toLocaleString("en-IN")}: 194C would be ₹${as194c.toLocaleString("en-IN")}, e-commerce TDS 0.1% would be ₹${asEcom.toLocaleString("en-IN")}.`);
         payout = round2(BV - commission - commissionGst);
         contcaveKeeps = commission;
         gstWeRemit = commissionGst;
@@ -321,8 +352,8 @@ export function computePayoutBreakdown(input: PayoutBreakdownInput): PayoutBreak
 }
 
 /**
- * V2 non-GST studio: ContCave is the seller and buys the studio's share of the kept value
- * (`principalPayout`: the kept value less commission on `commissionBase`). No TDS is taken yet.
+ * V2 non-GST studio: ContCave is the seller and buys the studio's share, the kept value less commission on
+ * `commissionBase`. E-commerce TDS is taken on that share, at 5% when the studio has given no PAN.
  */
 export function principalBreakdown(input: {
     baseValue: number;
@@ -330,12 +361,19 @@ export function principalBreakdown(input: {
     commissionBase: number;
     commissionPct: number;
     propertyStateCode: string | null;
+    pan: string | null;
+    /** The studio's shares earlier in the FY, and the part of them that has borne no TDS. */
+    fyGrossSoFar?: number;
+    fyUntaxedSoFar?: number;
 }): PayoutBreakdown {
     const baseValue = round2(input.baseValue);
     const commissionBase = round2(input.commissionBase);
     const placeOfSupply = input.propertyStateCode?.trim() || null;
     const { collected, customerGst } = customerAmounts(baseValue, input.collected);
     const studioAmount = Math.max(0, round2(baseValue - commissionBase * input.commissionPct));
+    const pan = normalizePan(input.pan);
+    const ecomTds = ecommerceTds({ value: studioAmount, pan, noPanRate: ECOM_TDS_NO_PAN_RATE, fyGross: Math.max(0, input.fyGrossSoFar ?? 0), fyUntaxed: input.fyUntaxedSoFar });
+    const settled = withTdsCatchUp(round2(studioAmount - ecomTds.tds), ecomTds, ecomTds.tds);
     return {
         model: "B_PRINCIPAL",
         taxKind: CONTCAVE_STATE_CODE === placeOfSupply ? "CGST_SGST" : "IGST",
@@ -349,20 +387,28 @@ export function principalBreakdown(input: {
         commission: round2(baseValue - studioAmount),
         commissionGst: 0,
         tcs: 0,
-        tds: 0,
-        tdsRate: 0,
-        tdsSection: "Pending CA confirmation",
-        tdsBase: 0,
-        tdsCatchUp: 0,
+        tds: settled.tds,
+        tdsRate: ecomTds.rate,
+        tdsSection: ECOM_TDS_SECTION,
+        tdsBase: settled.tdsBase,
+        tdsCatchUp: settled.tdsCatchUp,
         studioAmount,
-        payout: studioAmount,
+        payout: settled.payout,
         contcaveKeeps: round2(baseValue - studioAmount),
         gstWeRemit: customerGst,
-        panEntityType: null,
-        notes: ["ContCave supplies the customer and remits the 18% GST; the studio's share is its purchase cost. No TDS until the CA confirms the section."],
+        panEntityType: panEntityType(pan),
+        notes: [
+            "ContCave supplies the customer and remits the 18% GST; the studio's share is its purchase cost.",
+            ...(pan ? [] : ["The studio has given no PAN: TDS at 5%."]),
+            ...ecomTds.notes,
+            ...settled.notes,
+        ],
         blockedReason: null,
     };
 }
+
+/** A V2 non-GST payout that took the higher TDS because no PAN was on file; one given before the payout goes out lowers it. */
+export const tookNoPanTds = (b: PayoutBreakdown | null) => b?.model === "B_PRINCIPAL" && b.tdsRate === ECOM_TDS_NO_PAN_RATE;
 
 const PAYOUT_MODELS = new Set<string>(Object.keys(PAYOUT_MODEL_LABELS));
 const BREAKDOWN_AMOUNTS = ["baseValue", "commissionPct", "collected", "customerGst", "commission", "commissionGst", "tcs", "tds", "tdsRate", "payout"] as const;
@@ -393,23 +439,39 @@ function commissionLabel(b: PayoutBreakdown) {
     return b.commissionBase && b.commissionBase !== b.baseValue ? `${label} of Rs. ${b.commissionBase.toFixed(2)}` : label;
 }
 
-/** The deduction lines an owner sees for a GST-studio payout, signed as they affect the payout. */
-export function payoutStatementLines(b: PayoutBreakdown): Array<{ label: string; amount: number }> {
+type StatementLine = { label: string; amount: number };
+
+const tdsLines = (b: PayoutBreakdown): StatementLine[] => [
+    { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -round2(b.tds - b.tdsCatchUp) },
+    ...(b.tdsCatchUp > 0 ? [{ label: TDS_CATCH_UP_LABEL, amount: -b.tdsCatchUp }] : []),
+];
+
+/**
+ * The lines an owner sees for a payout, signed as they affect it. A GST studio is paid the collected amount less
+ * commission, GST on it, TCS and TDS; a non-GST studio (model B) its share of the booking value less TDS, since
+ * ContCave is the seller and pays the customer's GST.
+ */
+export function payoutStatementLines(b: PayoutBreakdown): StatementLine[] {
+    const bookingValue = { label: "Booking value", amount: b.baseValue };
+    if (b.model === "B_PRINCIPAL") {
+        return [bookingValue, { label: "ContCave share", amount: round2((b.studioAmount ?? b.payout + b.tds) - b.baseValue) }, ...tdsLines(b)];
+    }
     return [
-        { label: "Booking value", amount: b.baseValue },
+        bookingValue,
         { label: "GST 18%", amount: b.customerGst },
         { label: commissionLabel(b), amount: -b.commission },
         { label: "GST on commission", amount: -b.commissionGst },
         { label: "TCS 0.5%", amount: -b.tcs },
-        { label: b.tds > 0 ? `TDS ${Number((b.tdsRate * 100).toFixed(2))}%` : "TDS", amount: -round2(b.tds - b.tdsCatchUp) },
-        ...(b.tdsCatchUp > 0 ? [{ label: TDS_CATCH_UP_LABEL, amount: -b.tdsCatchUp }] : []),
+        ...tdsLines(b),
     ];
 }
 
 /** One line for messages that can't hold a table (WhatsApp template parameters allow no line breaks). */
 export function payoutSummaryText(b: PayoutBreakdown): string {
     const rs = (amount: number) => `Rs. ${Math.abs(amount).toFixed(2)}`;
-    const [booking, gst, ...deductions] = payoutStatementLines(b);
-    const less = deductions.map((line) => `${line.label} ${rs(line.amount)}`).join(", ");
-    return `${rs(b.payout)} (${booking.label.toLowerCase()} ${rs(booking.amount)} + ${gst.label} ${rs(gst.amount)}, less ${less})`;
+    const lines = payoutStatementLines(b);
+    const paidIn = b.model === "B_PRINCIPAL" ? 1 : 2;
+    const [booking, ...gst] = lines.slice(0, paidIn);
+    const less = lines.slice(paidIn).map((line) => `${line.label} ${rs(line.amount)}`).join(", ");
+    return `${rs(b.payout)} (${booking.label.toLowerCase()} ${rs(booking.amount)}${gst.map((line) => ` + ${line.label} ${rs(line.amount)}`).join("")}, less ${less})`;
 }

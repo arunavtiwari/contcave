@@ -42,8 +42,3 @@ export function keptValues(payment: { amount: number; refundedAmount?: number | 
 /** The commission credits a payout may add: what the order has left after refunds and the payout's own net, never negative. */
 export const commissionCreditLimit = (txn: { amount: number; refundedAmount?: number | null }, payoutNet: number) =>
   Math.max(0, round2(txn.amount - (txn.refundedAmount ?? 0) - payoutNet));
-
-/** Non-GST studio: ContCave is the seller and buys the studio's share, the kept value less commission (88%, 30% or 80% of the booking value). */
-export function principalPayout(values: ReturnType<typeof keptValues>, rule: CommissionRule) {
-  return Math.max(0, round2(values.keptValue - values.commissionBase * rule.pct));
-}

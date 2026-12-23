@@ -10,10 +10,12 @@ import { v2CustomerParty } from "@/lib/invoice/customerSnapshot";
 import { damageReceiptPdfData, isV2DamagePayment } from "@/lib/invoice/damageReceipt";
 import { formatDocumentNumber } from "@/lib/invoice/documentNumber";
 import { paymentLineLabel } from "@/lib/invoice/documentTypes";
+import { exclusiveTaxBreakup } from "@/lib/invoice/exclusiveTaxBreakup";
 import { getFinancialYear } from "@/lib/invoice/financialYear";
 import { invoiceFlowStamp, isV2 } from "@/lib/invoice/flow";
 import {
   assertPropertyStateCode,
+  contcaveDocumentSeller,
   type DocumentSeller,
   type GstDocumentContext,
   gstDocumentContext,
@@ -22,7 +24,9 @@ import {
   supplierStatement,
 } from "@/lib/invoice/gstDocument";
 import { generateInvoicePDFBlob, type InvoicePDFData, type InvoiceTaxBreakup } from "@/lib/invoice/pdfBlob";
+import { contcaveGstinIn, REVERSE_CHARGE_STATE_CODES, reverseChargeContext, unregisteredSupplier } from "@/lib/invoice/reverseCharge";
 import { allocateDocumentNumber } from "@/lib/invoice/sellerSeries";
+import { isIntraState } from "@/lib/invoice/taxHead";
 import { decryptOwnerGstProfile, ownerGstSelect } from "@/lib/payment-details";
 import { gstOwnerFor } from "@/lib/payout/utils";
 import prisma from "@/lib/prismadb";
@@ -30,6 +34,7 @@ import { readPrivateDocument, toPrivateDocumentRef, uploadPrivateDocument } from
 import { withTransientRetry } from "@/lib/transient-retry";
 import { getValidatedBaseUrl } from "@/lib/utils";
 
+import { payoutVoucherPdfData, reverseChargePayoutOf } from "./payoutVoucher";
 import { generateVoucherPDFBuffer, VoucherPdfData } from "./pdfBlob";
 
 const MAX_RETRY_COUNT = 5;
@@ -57,7 +62,7 @@ function seriesFor(type: PaymentVoucherType) {
 
 const voucherTransactionInclude = {
   user: true,
-  listing: { include: { user: { select: { name: true, phone: true, email: true, paymentDetails: { select: ownerGstSelect } } } } },
+  listing: { include: { user: { select: { id: true, name: true, phone: true, email: true, location: true, paymentDetails: { select: ownerGstSelect } } } } },
   reservation: {
     include: {
       billingDetail: true,
@@ -69,7 +74,8 @@ const voucherTransactionInclude = {
 
 type VoucherTransaction = Prisma.TransactionGetPayload<{ include: typeof voucherTransactionInclude }>;
 
-type V2Voucher = { seller: DocumentSeller; gst: GstDocumentContext; tax: InvoiceTaxBreakup };
+type VoucherTax = { gst: GstDocumentContext; tax: InvoiceTaxBreakup };
+type V2Voucher = VoucherTax & { seller: DocumentSeller };
 
 /**
  * A payment that never became a booking (slot conflict) has no stamped seller, so it is stamped here the way its
@@ -156,10 +162,9 @@ async function renderV2Voucher(data: VoucherPdfData, v2: V2Voucher, transaction:
   return Buffer.from(await (await generateInvoicePDFBlob(pdfData)).arrayBuffer());
 }
 
-function storedVoucherTax(v2: V2Voucher) {
-  const { tax } = v2;
+function storedVoucherTax({ gst, tax }: VoucherTax) {
   return {
-    ...v2.gst.stored,
+    ...gst.stored,
     taxableValue: tax.taxableValue,
     gstAmount: tax.totalTax,
     cgstRate: tax.cgstRate,
@@ -233,6 +238,7 @@ const VOUCHER_TITLES: Record<PaymentVoucherType, string> = {
   RECEIPT_VOUCHER: "payment receipt",
   REFUND_VOUCHER: "refund voucher",
   DAMAGE_RECEIPT: "damage receipt",
+  PAYMENT_VOUCHER: "payment voucher",
 };
 
 function voucherBookingDetails(transaction: VoucherTransaction) {
@@ -467,6 +473,104 @@ export class PaymentVoucherService {
     return await this.retryVoucherEmail(voucher.id);
   }
 
+  /** The payment voucher for a payout to a studio without GST, sent to its owner; null when the payout needs none, or its state has no ContCave GSTIN. */
+  static async sendPayoutVoucherForTransaction(transactionIdInput: string): Promise<PaymentVoucher | null> {
+    const voucher = await this.ensurePayoutVoucher(transactionIdInput);
+    return voucher ? await this.retryVoucherEmail(voucher.id) : null;
+  }
+
+  /** Payouts to studios without GST whose payment voucher was never issued. */
+  static async issueMissingPayoutVouchers(limit = 100) {
+    const payouts = await prisma.transaction.findMany({
+      where: {
+        status: "SUCCESS",
+        gstOwnedBy: "ARKANET",
+        payoutSplitAt: { not: null },
+        payoutAmountToOwner: { gt: 0 },
+        reservation: { is: { invoiceFlow: "V2", listing: { is: { propertyStateCode: { in: REVERSE_CHARGE_STATE_CODES } } } } },
+        OR: [{ purpose: { not: "ADDITIONAL_CHARGE" } }, { additionalCharge: { is: { type: "SERVICE" } } }],
+        paymentVouchers: { none: { voucherType: "PAYMENT_VOUCHER" } },
+      },
+      select: { id: true },
+      orderBy: { payoutSplitAt: "asc" },
+      take: limit,
+    });
+    const results: Array<{ transactionId: string; ok: boolean; error?: string }> = [];
+    for (const { id } of payouts) {
+      try {
+        await this.sendPayoutVoucherForTransaction(id);
+        results.push({ transactionId: id, ok: true });
+      } catch (error) {
+        results.push({ transactionId: id, ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return results;
+  }
+
+  private static async ensurePayoutVoucher(transactionIdInput: string): Promise<PaymentVoucher | null> {
+    const transactionId = assertObjectId(transactionIdInput, "transactionId");
+    const idempotencyKey = voucherKey("PAYMENT_VOUCHER", transactionId);
+    const existing = await prisma.paymentVoucher.findUnique({ where: { idempotencyKey } });
+    if (existing?.voucherUrl && existing.storedAt) return existing;
+
+    const transaction = await prisma.transaction.findUnique({ where: { id: transactionId }, include: voucherTransactionInclude });
+    if (!transaction) throw new Error("Transaction not found");
+    const payout = reverseChargePayoutOf(transaction);
+    const listing = transaction.listing;
+    if (!payout || !listing?.user) return null;
+    const stateCode = assertPropertyStateCode(listing.propertyStateCode);
+    const contcaveGstin = contcaveGstinIn(stateCode);
+    if (!contcaveGstin) return null;
+
+    const owner = listing.user;
+    const contcave = contcaveDocumentSeller();
+    const supplier = unregisteredSupplier(owner, decryptOwnerGstProfile(owner.paymentDetails), listing.locationValue);
+    const gst = reverseChargeContext(supplier, stateCode);
+    const tax = exclusiveTaxBreakup(payout.share, isIntraState(gst.taxHead));
+    const booking = voucherBookingDetails(transaction);
+    const financialYear = getFinancialYear(payout.paidAt);
+
+    const voucher = await createVoucherWithIdempotency({
+      idempotencyKey,
+      create: async (tx) => {
+        const allocated = await allocateDocumentNumber(tx, { kind: "PAYMENT_VOUCHER", seller: contcave, financialYear });
+        return await tx.paymentVoucher.create({
+          data: {
+            ...storedVoucherTax({ gst, tax }),
+            voucherNumber: allocated.documentNumber,
+            userId: owner.id,
+            reservationId: transaction.reservationId,
+            transactionId: transaction.id,
+            amount: payout.share,
+            voucherUrl: "",
+            voucherType: "PAYMENT_VOUCHER",
+            financialYear,
+            issuedAt: payout.paidAt,
+            generatedAt: new Date(),
+            sequence: allocated.sequence,
+            idempotencyKey,
+            status: "GENERATED",
+            metadata: { bookingId: booking.bookingId, reference: payout.reference },
+          },
+        });
+      },
+    });
+    await auditVoucher(voucher, "PAYMENT_VOUCHER_GENERATED", { voucherNumber: voucher.voucherNumber, voucherType: voucher.voucherType });
+    const pdf = await generateInvoicePDFBlob(payoutVoucherPdfData({
+      voucherNumber: voucher.voucherNumber,
+      payout,
+      supplier,
+      contcave: { ...contcave.party, gstin: contcaveGstin },
+      gst: gst.pdf,
+      tax,
+      bookingId: booking.bookingId,
+      studioName: booking.studioName,
+      bookingDate: booking.date,
+      durationLabel: formatBookingTime(booking.startTime, booking.endTime),
+    }));
+    return (await renderAndStore(voucher, Buffer.from(await pdf.arrayBuffer()))).voucher;
+  }
+
   private static async ensureVoucherForTransaction(
     transactionIdInput: string,
     voucherType: PaymentVoucherType,
@@ -643,7 +747,8 @@ export class PaymentVoucherService {
     if (voucher.retryCount >= MAX_RETRY_COUNT) throw new Error("Receipt/refund email retry limit reached");
     if (!voucher.voucherUrl) {
       if (!voucher.transactionId) throw new Error("Receipt/refund PDF is not stored and cannot be regenerated");
-      await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType, undefined, storedRefund(voucher.metadata, voucher.amount) ?? undefined);
+      if (voucher.voucherType === "PAYMENT_VOUCHER") await this.ensurePayoutVoucher(voucher.transactionId);
+      else await this.ensureVoucherForTransaction(voucher.transactionId, voucher.voucherType, undefined, storedRefund(voucher.metadata, voucher.amount) ?? undefined);
       if (voucher.emailSkipped) return await prisma.paymentVoucher.findUniqueOrThrow({ where: { id: voucher.id } });
       return await this.retryVoucherEmail(voucher.id);
     }

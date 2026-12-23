@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { computePayoutBreakdown, payoutStatementLines, principalBreakdown } from "@/lib/payout/breakdown";
-import { CANCELLATION_COMMISSION, commissionCreditLimit, commissionForStatus, isFeeStatus, keptValues, ownerShareOf, principalPayout, STANDARD_COMMISSION } from "@/lib/payout/commission";
+import { computePayoutBreakdown, payoutStatementLines, payoutSummaryText, principalBreakdown, tookNoPanTds } from "@/lib/payout/breakdown";
+import { CANCELLATION_COMMISSION, commissionCreditLimit, commissionForStatus, isFeeStatus, keptValues, ownerShareOf, STANDARD_COMMISSION } from "@/lib/payout/commission";
 
 const COMPANY_GSTIN = "29ABCCA1234F1Z2";
 const PAID = 2832;
@@ -19,7 +19,12 @@ function gstStudioPayout(refundedAmount: number, rule = CANCELLATION_COMMISSION,
   });
 }
 
-const nonGstPayout = (refundedAmount: number, rule = CANCELLATION_COMMISSION) => principalPayout(keptValues({ amount: PAID, refundedAmount }, rule), rule);
+function nonGstStudio(refundedAmount: number, rule = CANCELLATION_COMMISSION, seller: { pan: string | null; fyGrossSoFar?: number; fyUntaxedSoFar?: number } = { pan: "ABCFA1234F" }) {
+  const values = keptValues({ amount: PAID, refundedAmount }, rule);
+  return principalBreakdown({ baseValue: values.keptValue, collected: values.kept, commissionBase: values.commissionBase, commissionPct: rule.pct, propertyStateCode: "29", ...seller });
+}
+
+const nonGstPayout = (refundedAmount: number, rule = CANCELLATION_COMMISSION) => nonGstStudio(refundedAmount, rule).payout;
 
 describe("cancellation payouts on a ₹2,400 booking", () => {
   it("24–72 hours: the GST studio gets 842.40 from the ₹1,416 kept", () => {
@@ -36,26 +41,26 @@ describe("cancellation payouts on a ₹2,400 booking", () => {
     });
   });
 
-  it("24–72 hours: the non-GST studio gets 30% of the booking value, with no deductions yet", () => {
-    expect(nonGstPayout(1416)).toBe(720);
+  it("24–72 hours: the non-GST studio gets 30% of the booking value less 0.1% TDS", () => {
+    expect(nonGstPayout(1416)).toBe(719.28);
   });
 
-  it("under 24 hours or no-show: the GST studio gets 2,251.20 and the non-GST studio 1,920", () => {
+  it("under 24 hours or no-show: the GST studio gets 2,251.20 and the non-GST studio 1,918.08", () => {
     expect(gstStudioPayout(0)).toMatchObject({ collected: 2832, commission: 480, commissionGst: 86.4, tcs: 12, tds: 2.4, payout: 2251.2 });
-    expect(nonGstPayout(0)).toBe(1920);
+    expect(nonGstPayout(0)).toBe(1918.08);
   });
 
   it("keeps the normal 12% on what the customer kept after a goodwill refund", () => {
     expect(gstStudioPayout(0, STANDARD_COMMISSION).payout).toBe(2477.76);
-    expect(nonGstPayout(0, STANDARD_COMMISSION)).toBe(2112);
-    expect(nonGstPayout(1180, STANDARD_COMMISSION)).toBe(1232);
+    expect(nonGstPayout(0, STANDARD_COMMISSION)).toBe(2109.89);
+    expect(nonGstPayout(1180, STANDARD_COMMISSION)).toBe(1230.77);
   });
 
   it("caps a cancellation commission at the kept value, so a large goodwill refund after a no-show pays the studio nothing instead of a negative amount", () => {
     expect(keptValues({ amount: PAID, refundedAmount: 2532 }, CANCELLATION_COMMISSION)).toEqual({ kept: 300, keptValue: 254.24, commissionBase: 1271.2 });
     expect(nonGstPayout(2532)).toBe(0);
     expect(gstStudioPayout(2532)).toMatchObject({ commission: 252.95, commissionGst: 45.53, tcs: 1.27, tds: 0.25, payout: 0 });
-    expect(nonGstPayout(1416)).toBe(720);
+    expect(nonGstPayout(1416)).toBe(719.28);
     expect(commissionForStatus("NO_SHOW")).toBe(CANCELLATION_COMMISSION);
     expect(commissionForStatus("PARTIALLY_REFUNDED")).toBe(CANCELLATION_COMMISSION);
     expect(commissionForStatus("COMPLETED")).toBe(STANDARD_COMMISSION);
@@ -103,20 +108,28 @@ describe("ownerShareOf and isFeeStatus", () => {
 });
 
 describe("principalBreakdown (V2 non-GST studio)", () => {
-  const breakdownFor = (refundedAmount: number, rule = STANDARD_COMMISSION) => {
-    const values = keptValues({ amount: PAID, refundedAmount }, rule);
-    return { values, breakdown: principalBreakdown({ baseValue: values.keptValue, collected: values.kept, commissionBase: values.commissionBase, commissionPct: rule.pct, propertyStateCode: "29" }) };
-  };
+  const individual = "ABCPA1234F";
 
-  it("pays the 88% share with no TDS, the same amount as the online payout", () => {
-    const { values, breakdown } = breakdownFor(0);
-    expect(breakdown).toMatchObject({ model: "B_PRINCIPAL", taxKind: "IGST", collected: 2832, customerGst: 432, studioAmount: 2112, payout: 2112, tds: 0, contcaveKeeps: 288, gstWeRemit: 432 });
-    expect(breakdown.payout).toBe(principalPayout(values, STANDARD_COMMISSION));
+  it("pays the 88% share less 0.1% TDS on that share", () => {
+    const breakdown = nonGstStudio(0, STANDARD_COMMISSION);
+    expect(breakdown).toMatchObject({ model: "B_PRINCIPAL", taxKind: "IGST", collected: 2832, customerGst: 432, studioAmount: 2112, tdsRate: 0.001, tdsBase: 2112, tds: 2.11, payout: 2109.89, contcaveKeeps: 288, gstWeRemit: 432 });
+    expect(payoutStatementLines(breakdown)).toEqual([{ label: "Booking value", amount: 2400 }, { label: "ContCave share", amount: -288 }, { label: "TDS 0.1%", amount: -2.11 }]);
+    expect(payoutSummaryText(breakdown)).toBe("Rs. 2109.89 (booking value Rs. 2400.00, less ContCave share Rs. 288.00, TDS 0.1% Rs. 2.11)");
   });
 
-  it("pays 30% of the booking value on a 24-72 hour cancellation", () => {
-    const { values, breakdown } = breakdownFor(1416, CANCELLATION_COMMISSION);
-    expect(breakdown).toMatchObject({ baseValue: 1200, payout: 720, contcaveKeeps: 480 });
-    expect(breakdown.payout).toBe(principalPayout(values, CANCELLATION_COMMISSION));
+  it("takes TDS on the 30% kept share of a 24-72 hour cancellation", () => {
+    expect(nonGstStudio(1416)).toMatchObject({ baseValue: 1200, studioAmount: 720, tds: 0.72, payout: 719.28, contcaveKeeps: 480 });
+  });
+
+  it("takes none from an individual within the yearly limit, and the whole year's once past it", () => {
+    expect(nonGstStudio(0, STANDARD_COMMISSION, { pan: individual, fyGrossSoFar: 497_888, fyUntaxedSoFar: 497_888 })).toMatchObject({ tds: 0, payout: 2112 });
+    expect(nonGstStudio(0, STANDARD_COMMISSION, { pan: individual, fyGrossSoFar: 497_889, fyUntaxedSoFar: 497_889 })).toMatchObject({ tds: 500, tdsCatchUp: 497.89, tdsBase: 500_001, payout: 1612 });
+  });
+
+  it("takes 5% when the studio has given no PAN, with no yearly limit", () => {
+    const breakdown = nonGstStudio(0, STANDARD_COMMISSION, { pan: null });
+    expect(breakdown).toMatchObject({ tdsRate: 0.05, tds: 105.6, payout: 2006.4 });
+    expect(tookNoPanTds(breakdown)).toBe(true);
+    expect(tookNoPanTds(nonGstStudio(0))).toBe(false);
   });
 });

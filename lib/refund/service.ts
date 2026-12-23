@@ -10,7 +10,7 @@ import { roundMoney as round2 } from "@/lib/money";
 import { PaymentVoucherService } from "@/lib/payment-voucher/service";
 import { isDamageCharge } from "@/lib/payout/fyGross";
 import { payoutNotClaimedWhere } from "@/lib/payout/service";
-import { refreshPayoutAfterRefund, restorePayoutAfterRefusedRefund } from "@/lib/payout/transactionPayout";
+import { refreshUnpaidPayout, restorePayoutAfterRefusedRefund } from "@/lib/payout/transactionPayout";
 import prisma from "@/lib/prismadb";
 import { withTransientRetry } from "@/lib/transient-retry";
 
@@ -116,7 +116,7 @@ const settleRefund = (refund: PaymentRefund) => finishRefund(refund, { status: "
   const payment = await tx.transaction.findUniqueOrThrow({ where: { id: refund.transactionId }, select: { amount: true, refundedAmount: true } });
   const fullyRefunded = (payment.refundedAmount ?? 0) + 0.005 >= payment.amount;
   await tx.transaction.update({ where: { id: refund.transactionId }, data: { description: refund.note, ...(fullyRefunded ? { payoutDueAt: null } : {}) } });
-  if (!fullyRefunded) await refreshPayoutAfterRefund(tx, refund.transactionId);
+  if (!fullyRefunded) await refreshUnpaidPayout(tx, refund.transactionId);
 });
 
 /**

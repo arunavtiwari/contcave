@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computePayoutBreakdown } from "@/lib/payout/breakdown";
+import { computePayoutBreakdown, principalBreakdown } from "@/lib/payout/breakdown";
 import { type FyGrossTransaction, fyTdsPosition, isDamageCharge } from "@/lib/payout/fyGross";
 
 const fyGrossBefore = (...args: Parameters<typeof fyTdsPosition>) => fyTdsPosition(...args).gross;
@@ -65,6 +65,20 @@ describe("how much of the year has borne no TDS", () => {
     it("carries what a small payout couldn't cover, and ignores a later payment's own TDS", () => {
         expect(fyTdsPosition([early, paid("b", "2026-06-01T00:00:00.000Z", 2000, { tds: 100, tdsBase: 100_000 })], current).untaxed).toBe(302_000);
         expect(fyTdsPosition([early, paid("z", "2026-12-20T00:00:00.000Z", 2000, { tds: 2, tdsBase: 2000 })], current).untaxed).toBe(400_000);
+    });
+});
+
+describe("what counts towards the year", () => {
+    const current = txn("c", "2026-12-10T10:00:00.000Z", 2832);
+
+    it("counts a non-GST studio's share, not the whole booking value", () => {
+        expect(fyGrossBefore([txn("a", "2026-05-01T00:00:00.000Z", 2832, { gstOwnedBy: "ARKANET" })], current)).toBe(2112);
+        const breakdown = principalBreakdown({ baseValue: 1200, collected: 1416, commissionBase: 2400, commissionPct: 0.2, propertyStateCode: "29", pan: null });
+        expect(fyTdsPosition([txn("a", "2026-05-01T00:00:00.000Z", 2832, { gstOwnedBy: "ARKANET", metadata: { payoutBreakdown: breakdown } })], current)).toEqual({ gross: 720, untaxed: 0 });
+    });
+
+    it("counts pre-V2 bookings towards the limit but never takes their TDS again", () => {
+        expect(fyTdsPosition([txn("a", "2026-05-01T00:00:00.000Z", 2832, { legacy: true })], current)).toEqual({ gross: 2400, untaxed: 0 });
     });
 });
 

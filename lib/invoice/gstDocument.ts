@@ -114,7 +114,8 @@ export type GstDocumentContext = {
   taxHead: TaxHead;
   pdf: GstDocumentFields;
   stored: {
-    sellerGstin: string;
+    /** None when the studio has no GST registration (reverse charge). */
+    sellerGstin: string | null;
     sellerLegalName: string;
     sellerStateCode: string;
     placeOfSupplyStateCode: string;

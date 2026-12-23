@@ -13,6 +13,8 @@ const SERIES_PREFIX: Record<Exclude<DocumentSeriesKind, "TAX_INVOICE">, string> 
   CREDIT_NOTE: "CN",
   SUPPLEMENTARY_INVOICE: "SI",
   DAMAGE_RECEIPT: "DR",
+  SELF_INVOICE: "RC",
+  PAYMENT_VOUCHER: "PV",
 };
 
 /** Series for one seller and document kind: tax invoices keep today's `CC` / `ST<code>`; every other kind is its prefix plus the seller code. */

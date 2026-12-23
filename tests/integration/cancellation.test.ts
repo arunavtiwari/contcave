@@ -68,7 +68,7 @@ async function booking(name: string, fixture: Fixture) {
       bankName: "QA Bank",
       accountNumber: "1234567890",
       ifscCode: "HDFC0001234",
-      ...(sellerType === "STUDIO" ? { companyName: `QA Cancel Studio Pvt Ltd ${suffix}`, gstin: STUDIO_GSTIN } : {}),
+      ...(sellerType === "STUDIO" ? { companyName: `QA Cancel Studio Pvt Ltd ${suffix}`, gstin: STUDIO_GSTIN } : { pan: "ABCCA1234F" }),
     },
   });
   trackCreated("paymentDetails", paymentDetails.id);
@@ -216,7 +216,7 @@ describe("cancelling confirmed V2 bookings", () => {
     const { startDate } = after.reservation;
     const period = { periodStart: new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1)), periodEnd: new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth() + 1, 0, 18, 29, 59, 999)) };
     await InvoiceService.processMonthlyOwnerInvoices({ ...period, sendEmails: false, ownerIds: [owner.id] });
-    expect(await prisma.invoice.count({ where: { userId: owner.id, documentType: "OWNER_MONTHLY_BILL_OF_SUPPLY" } })).toBe(0);
+    expect(await prisma.invoice.count({ where: { userId: owner.id, documentType: { in: ["OWNER_MONTHLY_BILL_OF_SUPPLY", "OWNER_MONTHLY_SELF_INVOICE"] } } })).toBe(0);
   });
 
   it("customer cancels within 24 hours of booking, 48+ hours before: full refund, studio paid nothing", async () => {
@@ -263,18 +263,18 @@ describe("cancelling confirmed V2 bookings", () => {
     expect(txn.metadata).toMatchObject({ payoutBreakdown: { commission: 480, commissionGst: 86.4, tcs: 6, tds: 1.2 } });
   });
 
-  it("customer cancels 24–72 hours before at a non-GST studio: ContCave invoices the ₹1,416 kept and pays the studio 720", async () => {
+  it("customer cancels 24–72 hours before at a non-GST studio: ContCave invoices the ₹1,416 kept and pays the studio 719.28", async () => {
     const { customer, reservation, base } = await booking("half-nongst", { sellerType: "ARKANET", startsInHours: 30 });
     await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } });
     const after = await documents(reservation.id);
     expect(after.refunds.map((voucher) => voucher.amount)).toEqual([1416]);
     expect(after.invoices).toHaveLength(1);
     expect(after.invoices[0]).toMatchObject({ documentType: "CUSTOMER_ARKANET_TAX_INVOICE", totalAmount: 1416, igstAmount: 216 });
-    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ payoutAmountToOwner: 720, gstOwnedBy: "ARKANET" });
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: base.id } })).toMatchObject({ payoutAmountToOwner: 719.28, gstOwnedBy: "ARKANET" });
   });
 
-  it("customer cancels under 24 hours: no refund, tax invoice for the full amount, payouts 2,251.20 and 1,920", async () => {
-    for (const [sellerType, payout] of [["STUDIO", 2251.2], ["ARKANET", 1920]] as const) {
+  it("customer cancels under 24 hours: no refund, tax invoice for the full amount, payouts 2,251.20 and 1,918.08", async () => {
+    for (const [sellerType, payout] of [["STUDIO", 2251.2], ["ARKANET", 1918.08]] as const) {
       const { customer, reservation, base } = await booking(`late-${sellerType}`, { sellerType, startsInHours: 10 });
       expect((await CancellationService.quote(reservation.id, "CUSTOMER", { id: customer.id, staff: false })).refund).toBe(0);
       await CancellationService.cancel({ reservationId: reservation.id, kind: "CUSTOMER", actor: { id: customer.id, staff: false } });

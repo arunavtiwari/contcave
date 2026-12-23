@@ -19,7 +19,7 @@ export function payoutGstOwner(recorded: RecordedPayout | null, gstProfile: Owne
 
 const percentOf = (part: number, total: number) => Number(((part / total) * 100).toFixed(2));
 
-/** Legacy (pre-V2) bookings only: what the customer kept paying for less commission, plus its GST when the studio owned it; nothing else is deducted. V2 bookings use `principalPayoutFields` or `gstStudioPayoutFields`. */
+/** Legacy (pre-V2) bookings only: what the customer kept paying for less commission, plus its GST when the studio owned it; nothing else is deducted. V2 bookings use `v2PayoutFields`. */
 export function legacyPayoutFields(gstOwner: GstOwner, { amount, refundedAmount }: { amount: number; refundedAmount?: number | null }, commission: CommissionRule = STANDARD_COMMISSION) {
     const kept = amount - (refundedAmount ?? 0);
     const baseAmount = amountBeforeGst(kept);
@@ -34,22 +34,12 @@ export function legacyPayoutFields(gstOwner: GstOwner, { amount, refundedAmount 
     } satisfies Prisma.TransactionUncheckedUpdateInput;
 }
 
-/** V2 non-GST studios: the studio's share of the kept value, nothing deducted (no TDS yet). */
-export function principalPayoutFields(payout: number, keptValue: number, amount: number) {
-    return {
-        payoutAmountToOwner: payout,
-        payoutPercentToOwner: percentOf(payout, amount),
-        gstOwnedBy: "ARKANET",
-        baseAmountBeforeGst: keptValue,
-    } satisfies Prisma.TransactionUncheckedUpdateInput;
-}
-
-/** V2 GST-studio payments: the net payout after commission, GST on commission, TCS and TDS. */
-export function gstStudioPayoutFields(breakdown: PayoutBreakdown, amount: number) {
+/** V2 payments: the breakdown's net payout, for a GST studio (the seller) or a non-GST one (ContCave is the seller). */
+export function v2PayoutFields(breakdown: PayoutBreakdown, amount: number) {
     return {
         payoutAmountToOwner: breakdown.payout,
         payoutPercentToOwner: percentOf(breakdown.payout, amount),
-        gstOwnedBy: "STUDIO",
+        gstOwnedBy: breakdown.model === "B_PRINCIPAL" ? "ARKANET" : "STUDIO",
         baseAmountBeforeGst: breakdown.baseValue,
     } satisfies Prisma.TransactionUncheckedUpdateInput;
 }

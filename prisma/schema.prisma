@@ -93,6 +93,8 @@ enum InvoiceDocumentType {
   CUSTOMER_ARKANET_TAX_INVOICE
   OWNER_MONTHLY_COMMISSION_INVOICE
   OWNER_MONTHLY_BILL_OF_SUPPLY
+  /// V2: ContCave's own invoice for the shares it buys from a studio without GST, taxed under reverse charge (s.31(3)(f), Rule 47A).
+  OWNER_MONTHLY_SELF_INVOICE
   /// V2: a charge paid after the final invoice (Rule 46, s.31).
   SUPPLEMENTARY_INVOICE
   /// V2: money returned after an invoice, against that invoice (s.34, Rule 53).
@@ -122,6 +124,8 @@ enum PaymentVoucherType {
   REFUND_VOUCHER
   /// V2 damage compensation: no GST, not a supply (Circular 178/10/2022 paras 7.1.4–7.1.6).
   DAMAGE_RECEIPT
+  /// V2: a payout to a studio without GST, taxed under reverse charge (s.31(3)(g), Rule 52). Its `userId` is the owner.
+  PAYMENT_VOUCHER
 }
 
 enum PaymentVoucherStatus {
@@ -154,6 +158,8 @@ enum DocumentSeriesKind {
   CREDIT_NOTE
   SUPPLEMENTARY_INVOICE
   DAMAGE_RECEIPT
+  SELF_INVOICE
+  PAYMENT_VOUCHER
 }
 
 /**
@@ -296,12 +302,12 @@ type GstAnnualReturn {
   filedAt       DateTime
 }
 
-/// V2 owner commission documents: commission billed (invoice) or credited (credit note) for one customer payment.
-type CommissionLine {
+/// V2 owner documents: what one customer payment adds to a commission invoice or self-invoice, or takes off with a credit note.
+type OwnerDocumentLine {
   transactionId String @db.ObjectId
   reservationId String @db.ObjectId
   bookingId     String
-  commission    Float
+  amount        Float
 }
 
 /// A location the user chose for browsing studios (GPS or an entered place). Never set from IP.
@@ -712,7 +718,7 @@ model Transaction {
   // -------- GST Handling ----------
   gstOwnedBy          String? @default("STUDIO") // "STUDIO" or "ARKANET"
   baseAmountBeforeGst Float? // Amount before GST (for calculation clarity)
-  sellerPan           String? // V2 GST-studio payments: the seller's PAN, for its financial-year TDS total
+  sellerPan           String? // V2 payments: the studio's PAN, for its financial-year TDS total
   refundedAmount      Float? // Total refunded to the customer from this payment
   pendingRefundId     String? // Automatic refund of a payment that never became a booking, until Cashfree confirms it
 
@@ -869,11 +875,11 @@ model Invoice {
   recipientReversedAt      DateTime?
   /// Credit notes issued after the s.34(2) time limit carry no GST.
   financialCreditNote      Boolean?
-  /// Owner monthly documents: V2 for commission invoices and commission credit notes on V2 bookings; unset for legacy ones.
+  /// Owner monthly documents: V2 for the invoices, self-invoices and credit notes on V2 bookings; unset for legacy ones.
   invoiceFlow              InvoiceFlow?
-  /// V2 owner commission documents: the owner's GSTIN they are billed to (B2B).
+  /// V2 owner documents: the GSTIN they are billed to, the owner's on a commission invoice and ContCave's on a self-invoice.
   recipientGstin           String?
-  commissionLines          CommissionLine[]
+  ownerLines               OwnerDocumentLine[]
   /// Commission credit notes: the commission and its GST the studio is still owed through its next payout (the payout already deducted it).
   payoutCreditDue          Float?
   /// What later payouts have added of `payoutCreditDue`.

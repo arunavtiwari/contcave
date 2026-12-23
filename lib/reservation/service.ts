@@ -87,7 +87,7 @@ const safeReservationInclude = {
         select: { id: true, createdAt: true, documentType: true, transactionIds: true, transaction: { select: { purpose: true } } },
     },
     paymentVouchers: {
-        where: { voucherUrl: { not: "" } },
+        where: { voucherUrl: { not: "" }, voucherType: { not: "PAYMENT_VOUCHER" } },
         select: { id: true, createdAt: true, voucherType: true, transaction: { select: { purpose: true } } },
     },
 } satisfies Prisma.ReservationInclude;

@@ -71,6 +71,6 @@ describe("online payout calculation", () => {
     expect(await transactionPayoutFields(prisma, { reservation: { ...reservation, invoiceFlow: "LEGACY" }, transaction: current, legacyGstOwner }))
       .toEqual({ payoutAmountToOwner: 2544, payoutPercentToOwner: 89.83, gstOwnedBy: "STUDIO", baseAmountBeforeGst: 2400 });
     expect(await transactionPayoutFields(prisma, { reservation: { ...reservation, sellerType: "ARKANET" }, transaction: current, legacyGstOwner }))
-      .toMatchObject({ payoutAmountToOwner: 2112, gstOwnedBy: "ARKANET" });
+      .toMatchObject({ payoutAmountToOwner: 2006.4, gstOwnedBy: "ARKANET", metadata: { payoutBreakdown: { tds: 105.6, tdsRate: 0.05 } } });
   });
 });

@@ -1,4 +1,5 @@
 import { gstStateLabel, isValidGstStateCode } from "@/constants/gstStateCodes";
+import { exclusiveTaxBreakup } from "@/lib/invoice/exclusiveTaxBreakup";
 import { taxHeadFor } from "@/lib/invoice/taxHead";
 import { roundMoney } from "@/lib/money";
 
@@ -36,6 +37,8 @@ export type RegisterDocument = {
     placeOfSupplyStateCode: string | null;
     bookingId: string;
     party: { name: string; gstin: string };
+    /** Issued by the party, ContCave, because the seller has no GST: outside GSTR-1. */
+    reverseCharge: boolean;
     tax: { taxable: number; cgst: number; sgst: number; igst: number } | null;
     total: number;
     /** Money returned to the customer (credit notes, refund vouchers): shown negative. */
@@ -181,7 +184,33 @@ export function advanceSummary(params: {
     return [...rows.values()].sort((a, b) => a.table.localeCompare(b.table) || a.sellerGstin.localeCompare(b.sellerGstin) || a.placeOfSupply.localeCompare(b.placeOfSupply));
 }
 
-/** A supplier's TCS and TDS line: `taxable` is its net taxable supplies for GSTR-8, `gross` its booking value for TDS, `catchUp` the earlier bookings of the year its TDS also covers. */
+/** What a studio without GST was paid or invoiced for one payment on a date; a credit takes a self-invoice down. */
+export type ReverseChargeEntry = { transactionId: string; stateCode: string; kind: "payout" | "selfInvoice" | "credit"; at: Date; amount: number };
+
+/** A payment's share due under reverse charge by a date: the larger of what was paid and what was self-invoiced, since whichever came first set the tax date, less credits. */
+function reverseChargeShare(entries: ReverseChargeEntry[], by: (at: Date) => boolean) {
+    const sum = (kind: ReverseChargeEntry["kind"]) => entries.filter((entry) => entry.kind === kind && by(entry.at)).reduce((total, entry) => total + entry.amount, 0);
+    return Math.max(sum("payout"), sum("selfInvoice")) - sum("credit");
+}
+
+/** GSTR-3B table 3.1(d): the shares whose reverse charge falls due in the month, per studio state, with the GSTIN it is paid under (blank when ContCave has none there). `entries` holds everything on the month's payments up to its end. */
+export function reverseChargeDue(entries: ReverseChargeEntry[], period: { start: Date; end: Date }, gstinIn: (stateCode: string) => string | null) {
+    const byPayment = Map.groupBy(entries, (entry) => entry.transactionId);
+    const taxable = new Map<string, number>();
+    for (const own of byPayment.values()) {
+        const due = reverseChargeShare(own, (at) => at <= period.end) - reverseChargeShare(own, (at) => at < period.start);
+        taxable.set(own[0].stateCode, roundMoney((taxable.get(own[0].stateCode) ?? 0) + due));
+    }
+    return [...taxable]
+        .filter(([, amount]) => amount !== 0)
+        .map(([stateCode, amount]) => {
+            const tax = exclusiveTaxBreakup(amount, true);
+            return { state: stateLabel(stateCode), contcaveGstin: gstinIn(stateCode) ?? "", taxable: amount, cgst: tax.cgstAmount, sgstUtgst: tax.sgstAmount };
+        })
+        .sort((a, b) => a.state.localeCompare(b.state));
+}
+
+/** A supplier's TCS and TDS line: `taxable` is its net taxable supplies for GSTR-8, `gross` what its TDS is worked out on (booking value, or a non-GST studio's share), `catchUp` the earlier bookings of the year its TDS also covers. */
 export type SupplierDeduction = { supplierGstin: string; supplierStateCode: string; pan: string; supplierName: string; taxable: number; tcs: number; gross: number; catchUp: number; tds: number };
 
 type SupplierRef = Pick<SupplierDeduction, "supplierGstin" | "supplierStateCode" | "pan" | "supplierName">;
@@ -195,13 +224,14 @@ const tcsRate = (breakdown: { baseValue: number; tcs: number }) => (breakdown.ba
  * GSTR-8 nets them in the month they are issued (`supplierReturn`).
  */
 export function supplierSupply(payment: SupplierRef & {
-    breakdown: { baseValue: number; tcs: number; tds: number; tdsBase: number };
+    breakdown: { baseValue: number; studioAmount: number | null; tcs: number; tds: number; tdsBase: number };
     kept: boolean;
     laterReturns: number;
 }): SupplierDeduction {
     const { breakdown, kept, laterReturns, ...supplier } = payment;
     const taxable = roundMoney((kept ? breakdown.baseValue : 0) + laterReturns);
-    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: kept ? breakdown.baseValue : 0, catchUp: kept ? Math.max(0, roundMoney(breakdown.tdsBase - breakdown.baseValue)) : 0, tds: kept ? breakdown.tds : 0 };
+    const gross = breakdown.studioAmount ?? breakdown.baseValue;
+    return { ...supplier, taxable, tcs: roundMoney(taxable * tcsRate(breakdown)), gross: kept ? gross : 0, catchUp: kept ? Math.max(0, roundMoney(breakdown.tdsBase - gross)) : 0, tds: kept ? breakdown.tds : 0 };
 }
 
 /** A credit note issued after its supply month: negative taxable value and TCS in the month it is issued; TDS stays as deducted. */
@@ -229,14 +259,14 @@ export function tdsByPan(rows: SupplierDeduction[], owed: Map<string, number> = 
     const grouped = new Map<string, { pan: string; owner: string; gross: number; catchUp: number; tds: number; owed: number }>();
     for (const row of rows) {
         if (row.gross === 0 && row.tds === 0) continue;
-        const key = row.pan || "No PAN";
-        const entry = grouped.get(key) ?? { pan: key, owner: row.supplierName, gross: 0, catchUp: 0, tds: 0, owed: owed.get(key) ?? 0 };
+        const key = row.pan || `No PAN|${row.supplierName}`;
+        const entry = grouped.get(key) ?? { pan: row.pan || "No PAN", owner: row.supplierName, gross: 0, catchUp: 0, tds: 0, owed: owed.get(key) ?? 0 };
         entry.gross = roundMoney(entry.gross + row.gross);
         entry.catchUp = roundMoney(entry.catchUp + row.catchUp);
         entry.tds = roundMoney(entry.tds + row.tds);
         grouped.set(key, entry);
     }
-    return [...grouped.values()].sort((a, b) => a.pan.localeCompare(b.pan));
+    return [...grouped.values()].sort((a, b) => a.pan.localeCompare(b.pan) || a.owner.localeCompare(b.owner));
 }
 
 const taxOf = (tax: NonNullable<RegisterDocument["tax"]>) => roundMoney(tax.cgst + tax.sgst + tax.igst);

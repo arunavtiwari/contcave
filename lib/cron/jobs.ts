@@ -63,6 +63,7 @@ async function retryInvoiceWork() {
     ["cancellations", () => CancellationService.finishCancellations(50)],
     ["issued", () => InvoiceService.issueMissingBookingEndInvoices(100)],
     ["retried", () => InvoiceService.retryPendingInvoiceEmails(100)],
+    ["payoutVouchers", () => PaymentVoucherService.issueMissingPayoutVouchers(100)],
     ["vouchers", () => PaymentVoucherService.retryPendingVoucherEmails(100)],
   ]);
 }

@@ -12,9 +12,11 @@ export async function GET(request: Request, props: { params: Promise<{ voucherId
 
     const document = await prisma.paymentVoucher.findUnique({
       where: { id: voucherId },
-      select: { ...DOCUMENT_PARTIES, voucherNumber: true, voucherUrl: true },
+      select: { ...DOCUMENT_PARTIES, voucherType: true, voucherNumber: true, voucherUrl: true },
     });
-    if (!canReadBookingDocument(currentUser, document) || !document?.voucherUrl) {
+    // A payment voucher shows what the studio was paid, so the booking's customer can't open it.
+    const parties = document?.voucherType === "PAYMENT_VOUCHER" ? { userId: document.userId, reservation: null } : document;
+    if (!canReadBookingDocument(currentUser, parties) || !document?.voucherUrl) {
       return createErrorResponse("Voucher not found", 404);
     }
 

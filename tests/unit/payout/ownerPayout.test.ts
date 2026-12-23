@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { computePayoutBreakdown } from "@/lib/payout/breakdown";
 import { CANCELLATION_COMMISSION } from "@/lib/payout/commission";
-import { gstStudioPayoutFields, legacyPayoutFields, payoutGstOwner } from "@/lib/payout/ownerPayout";
+import { legacyPayoutFields, payoutGstOwner,v2PayoutFields } from "@/lib/payout/ownerPayout";
 
 const registered = { companyName: "Studio LLP", gstin: "07ABCDE1234F1Z2", companyAddress: null };
 
@@ -39,10 +39,10 @@ describe("legacyPayoutFields", () => {
     });
 });
 
-describe("gstStudioPayoutFields", () => {
+describe("v2PayoutFields", () => {
     it("records the net payout and its share of what the customer paid", () => {
         const breakdown = computePayoutBreakdown({ baseValue: 2400, collected: 2832, studioGstin: "29ABCFA1234F1ZW", propertyStateCode: "29" });
-        expect(gstStudioPayoutFields(breakdown, 2832)).toEqual({
+        expect(v2PayoutFields(breakdown, 2832)).toEqual({
             payoutAmountToOwner: 2477.76,
             payoutPercentToOwner: 87.49,
             gstOwnedBy: "STUDIO",
