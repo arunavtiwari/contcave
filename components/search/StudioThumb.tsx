@@ -1,12 +1,15 @@
 import Image from "next/image";
+import type { IconType } from "react-icons";
 import { IoCameraOutline } from "react-icons/io5";
 
 import { cn } from "@/lib/utils";
 
-export default function StudioThumb({ image, className }: { image: string | null; className?: string }) {
+type StudioThumbProps = { image?: string | null; icon?: IconType; className?: string };
+
+export default function StudioThumb({ image, icon: Icon = IoCameraOutline, className }: StudioThumbProps) {
     return (
-        <span className={cn("relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background text-foreground", className)}>
-            {image ? <Image src={image} alt="" fill sizes="56px" className="object-cover" /> : <IoCameraOutline size={18} aria-hidden />}
+        <span className={cn("relative flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg text-foreground", image ? "bg-neutral-200" : "bg-background", className)}>
+            {image ? <Image src={image} alt="" fill sizes="56px" className="object-cover" /> : <Icon size={18} aria-hidden />}
         </span>
     );
 }

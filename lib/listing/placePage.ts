@@ -235,11 +235,10 @@ function linkGroups(entry: CityEntry, category: StudioCategory | undefined, { na
   ].filter((group) => group.links.length > 0);
 }
 
-const heroStudios = (studios: PublishedListing[]) =>
+export const coverStudios = (studios: PublishedListing[]) =>
   studios
     .filter((studio) => studio.imageSrc[0])
-    .sort((a, b) => Number(!isVerified(a)) - Number(!isVerified(b)) || (b.avgReviewRating ?? 0) - (a.avgReviewRating ?? 0))
-    .slice(0, HERO_IMAGES);
+    .sort((a, b) => Number(!isVerified(a)) - Number(!isVerified(b)) || (b.avgReviewRating ?? 0) - (a.avgReviewRating ?? 0));
 
 const placePath = (entry: CityEntry, category?: StudioCategory) =>
   category ? cityCategoryPath(entry.city, category) : cityPath(entry.city);
@@ -260,7 +259,7 @@ function buildPlacePage(places: Places, entry: CityEntry, category?: StudioCateg
     facts: factsOf(stats),
     faqs: placeFaqs(entry, scope, studios, stats),
     links: linkGroups(entry, category, scope, places),
-    heroStudios: heroStudios(studios),
+    heroStudios: coverStudios(studios).slice(0, HERO_IMAGES),
   };
 }
 

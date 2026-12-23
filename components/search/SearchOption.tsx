@@ -15,7 +15,7 @@ export default function SearchOption({ className, ...props }: SearchOptionProps)
     return (
         <CommandItem
             onMouseDown={(event) => event.preventDefault()}
-            className={cn("group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors data-[selected=true]:bg-muted", className)}
+            className={cn("group flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors data-[selected=true]:bg-neutral-200/80", className)}
             {...props}
         />
     );

@@ -27,6 +27,7 @@ export const SEARCH_CONFIG = {
     sessionTtlMs: 90 * DAY_MS,
     reindexDebounceMs: MINUTE_MS,
     suggest: { minChars: 2, limit: 6, debounceMs: 200, perMinute: 240, indexSeconds: 600, prefixExpansions: 3, recentLimit: 5 },
+    start: { types: 6, cities: 4, perMinute: 60 },
     prompt: "Describe your shoot, or search a studio or area",
     promptShort: "Describe your shoot",
     hintIntervalMs: 4000,
@@ -36,6 +37,7 @@ export const SEARCH_CONFIG = {
         "Boho pre-wedding shoot in Gurgaon this weekend",
         "Reels shoot in Lucknow, 4 log, kal 2 ghante",
     ],
+    quickSearches: ["Podcast in Noida", "Product shoot in Lucknow", "Pre-wedding in Gurgaon", "Reels in Delhi"],
     searchDocReviewSnippets: 5,
     searchDocMaxChars: 4000,
 } as const;

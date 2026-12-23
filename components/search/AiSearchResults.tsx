@@ -1,6 +1,6 @@
 "use client";
 
-import { CommandGroup, CommandList } from "cmdk";
+import { CommandList } from "cmdk";
 import { IoAlertCircleOutline, IoHelpCircleOutline, IoInformationCircleOutline, IoSparkles } from "react-icons/io5";
 
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
@@ -8,7 +8,7 @@ import CityQuestion from "@/components/search/CityQuestion";
 import HandoffCallout from "@/components/search/HandoffCallout";
 import QueryChips from "@/components/search/QueryChips";
 import ReasonList from "@/components/search/ReasonList";
-import SearchGroupHeading from "@/components/search/SearchGroupHeading";
+import SearchGroup from "@/components/search/SearchGroup";
 import SearchOption from "@/components/search/SearchOption";
 import StudioThumb from "@/components/search/StudioThumb";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/Alert";
@@ -71,19 +71,19 @@ function ResultRow({ option, reasons, onChoose }: { option: ResultOption; reason
             <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
-                        <p className="truncate text-sm font-medium text-foreground">{view.title}</p>
+                        <p className="truncate text-[15px] font-medium text-foreground">{view.title}</p>
                         <ListingTypeBadge listingType={view.listingType} />
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+                    <p className="truncate text-[13px] text-foreground/70">{subtitle}</p>
                 </div>
                 {(view.estimate || view.availability) && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-foreground/70">
                         {view.estimate && <span className="font-medium text-foreground">{view.estimate}</span>}
                         {view.estimate && view.availability && " · "}
                         {view.availability}
                     </p>
                 )}
-                {view.packageNote && <p className="text-xs text-muted-foreground">{view.packageNote}</p>}
+                {view.packageNote && <p className="text-xs text-foreground/70">{view.packageNote}</p>}
                 <ReasonList items={reasons.slice(0, MAX_REASONS)} />
                 {view.caveats.length > 0 && (
                     <div className="flex flex-wrap gap-1">
@@ -175,12 +175,12 @@ export default function AiSearchResults({ state, options, onChoose, onApply, onR
                             {notice}
                         </p>
                     ))}
-                    <CommandList label="AI search results">
+                    <CommandList label="AI search results" className="[&>div]:space-y-1.5">
                         {GROUP_ORDER.map((group) => {
                             const items = options.filter((option) => option.group === group);
                             if (!items.length && group !== "match") return null;
                             return (
-                                <CommandGroup key={group} heading={<SearchGroupHeading label={groupTitle(group, view, items.length)} />}>
+                                <SearchGroup key={group} label={groupTitle(group, view, items.length)}>
                                     {items.map((option) => (
                                         <ResultRow
                                             key={option.id}
@@ -189,7 +189,7 @@ export default function AiSearchResults({ state, options, onChoose, onApply, onR
                                             onChoose={onChoose}
                                         />
                                     ))}
-                                </CommandGroup>
+                                </SearchGroup>
                             );
                         })}
                     </CommandList>

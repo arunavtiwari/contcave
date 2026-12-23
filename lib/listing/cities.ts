@@ -158,6 +158,11 @@ export const metroIn = ({ metros }: Places, city: string) => {
 export const listingsIn = ({ listings }: Places, place: CityEntry) =>
   listings.filter((listing) => place.locationValues.includes(listing.locationValue));
 
+export function coveredPlaces({ metros, cities }: Places) {
+  const inMetro = new Set(metros.flatMap((metro) => metro.cities ?? []));
+  return [...metros, ...cities.filter((entry) => !inMetro.has(entry.city))];
+}
+
 export const getCityDirectory = async () => (await getPlaces()).cities;
 
 export const getPlaceDirectory = async () => allPlaces(await getPlaces());
@@ -170,11 +175,7 @@ export async function landingPlaceFor(city: string) {
 export async function placeIndex() {
   try {
     const places = await getPlaces();
-    const inMetro = new Set(places.metros.flatMap((metro) => metro.cities ?? []));
-    return {
-      all: allPlaces(places),
-      covered: [...places.metros, ...places.cities.filter((entry) => !inMetro.has(entry.city))],
-    };
+    return { all: allPlaces(places), covered: coveredPlaces(places) };
   } catch (error) {
     console.error("[CityDirectory] Unavailable:", error instanceof Error ? error.message : error);
     return { all: [], covered: [] };

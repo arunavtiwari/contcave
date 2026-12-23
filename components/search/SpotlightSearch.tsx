@@ -1,51 +1,56 @@
 "use client";
 
-import { Command, CommandGroup, CommandInput, CommandList } from "cmdk";
+import { Command, CommandInput, CommandList } from "cmdk";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { IconType } from "react-icons";
 import { BiSearch } from "react-icons/bi";
 import { IoArrowForward, IoSparkles, IoTimeOutline } from "react-icons/io5";
+import { LuMapPin, LuShapes } from "react-icons/lu";
 
 import { logSearchEventAction } from "@/app/actions/searchActions";
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
 import AiSearchResults, { type ResultOption, resultOptions } from "@/components/search/AiSearchResults";
 import RefineBar from "@/components/search/RefineBar";
-import SearchGroupHeading from "@/components/search/SearchGroupHeading";
+import SearchGroup from "@/components/search/SearchGroup";
 import SearchOption from "@/components/search/SearchOption";
+import SearchRow from "@/components/search/SearchRow";
 import StudioThumb from "@/components/search/StudioThumb";
 import Button from "@/components/ui/Button";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import { INPUT_LEADING, INPUT_TRAILING, inputControl, inputVariants } from "@/components/ui/Input";
 import Kbd from "@/components/ui/Kbd";
 import Pill from "@/components/ui/Pill";
+import Skeleton from "@/components/ui/Skeleton";
 import Spinner from "@/components/ui/Spinner";
 import { useAiSearch } from "@/hooks/useAiSearch";
 import useKeyboardInset from "@/hooks/useKeyboardInset";
+import { MD_BREAKPOINT, useMediaQuery } from "@/hooks/useMediaQuery";
+import { useSearchStart } from "@/hooks/useSearchStart";
 import useUIStore from "@/hooks/useUIStore";
 import { trackSearch } from "@/lib/analytics/tracking";
 import { SEARCH_CONFIG } from "@/lib/search/config";
-import type { StudioSuggestion, SuggestResult } from "@/lib/search/types";
+import type { SearchStart, SearchStartItem, StudioSuggestion, SuggestResult } from "@/lib/search/types";
 import { cn } from "@/lib/utils";
 
 const RECENT_KEY = "contcave.recentSearches";
 const EMPTY_RESULT: SuggestResult = { understood: [], studios: [] };
 const KEY_HINTS = [
-    { keys: ["↑", "↓"], label: "Navigate" },
-    { keys: ["↵"], label: "Select" },
+    { keys: ["↑", "↓"], label: "to move" },
+    { keys: ["↵"], label: "to open" },
 ];
-const ICON_TILE = "flex size-10 shrink-0 items-center justify-center rounded-lg";
 
 type SuggestOption =
     | { kind: "search"; id: string; query: string }
-    | { kind: "query"; id: string; query: string; recent: boolean }
+    | { kind: "recent"; id: string; query: string }
+    | { kind: "place"; id: string; place: SearchStartItem; icon: IconType }
     | { kind: "studio"; id: string; studio: StudioSuggestion };
 
 type Option = SuggestOption | ResultOption;
 
 type OptionGroup = {
     key: string;
-    label: string;
-    showLabel: boolean;
+    label?: string;
     options: SuggestOption[];
     action?: { label: string; onClick: () => void };
 };
@@ -76,63 +81,102 @@ const EnterHint = () => (
 );
 
 function Suggestion({ option, understood }: { option: SuggestOption; understood: string[] }) {
+    if (option.kind === "place") {
+        const { place, icon: Icon } = option;
+        return (
+            <SearchRow
+                media={<StudioThumb image={place.image} />}
+                title={<span className="truncate">{place.title}</span>}
+                detail={place.detail}
+                trailing={<Icon size={16} className="shrink-0 text-foreground/70" aria-hidden />}
+            />
+        );
+    }
+
     if (option.kind === "studio") {
         const { studio } = option;
         return (
-            <>
-                <StudioThumb image={studio.image} />
-                <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">{studio.title}</span>
+            <SearchRow
+                media={<StudioThumb image={studio.image} />}
+                title={(
+                    <>
+                        <span className="truncate">{studio.title}</span>
                         <ListingTypeBadge listingType={studio.listingType} />
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">{studio.subtitle}</span>
-                </span>
-                {studio.price && <span className="shrink-0 text-xs font-medium text-foreground">{studio.price}</span>}
-            </>
+                    </>
+                )}
+                detail={studio.subtitle}
+                trailing={studio.price && <span className="shrink-0 text-[13px] font-medium text-foreground">{studio.price}</span>}
+            />
         );
     }
 
     if (option.kind === "search") {
         return (
-            <>
-                <span className={cn(ICON_TILE, "border border-border bg-background text-foreground")}>
-                    <IoSparkles size={16} aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-foreground">
-                        Search <span className="font-medium">“{option.query}”</span> with AI
+            <SearchRow
+                media={<StudioThumb icon={IoSparkles} />}
+                title={<span className="truncate">Search “{option.query}” with AI</span>}
+                detail={understood.length > 0 ? (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                        {understood.map((value) => (
+                            <Pill key={value} size="xs" variant="outline" label={value} className="rounded-full px-2 text-foreground/70 tracking-normal" />
+                        ))}
                     </span>
-                    {understood.length > 0 ? (
-                        <span className="mt-1.5 flex flex-wrap gap-1">
-                            {understood.map((value) => (
-                                <Pill key={value} size="xs" variant="outline" label={value} className="rounded-full px-2 text-foreground/70 tracking-normal" />
-                            ))}
-                        </span>
-                    ) : (
-                        <span className="block truncate text-xs text-muted-foreground">Matches your date, budget, crew and space needs</span>
-                    )}
-                </span>
-                <EnterHint />
-            </>
+                ) : "Matches your date, budget, crew and space needs"}
+                trailing={<EnterHint />}
+            />
         );
     }
 
     return (
-        <>
-            <span className={cn(ICON_TILE, "border border-border bg-background text-foreground")}>
-                {option.recent ? <IoTimeOutline size={18} aria-hidden /> : <BiSearch size={18} aria-hidden />}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm text-foreground">{option.query}</span>
-            <EnterHint />
-        </>
+        <SearchRow
+            media={<StudioThumb icon={IoTimeOutline} />}
+            title={<span className="truncate">{option.query}</span>}
+            trailing={<EnterHint />}
+        />
     );
 }
 
+function StartSkeleton() {
+    return (
+        <div className="rounded-xl bg-muted p-1" aria-hidden>
+            <div className="px-2.5 pb-2 pt-3"><Skeleton className="h-4 w-32 rounded-md" /></div>
+            {Array.from({ length: SEARCH_CONFIG.start.types }, (_, index) => (
+                <div key={index} className="flex min-h-14 items-center gap-3 px-2.5">
+                    <Skeleton className="h-9 w-12 rounded-lg" />
+                    <div className="space-y-2">
+                        <Skeleton className="h-3.5 w-40 rounded-md" />
+                        <Skeleton className="h-3 w-28 rounded-md" />
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function QuickSearches({ onSearch }: { onSearch: (query: string) => void }) {
+    return (
+        <div role="group" aria-label="Suggested searches" className="flex shrink-0 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {SEARCH_CONFIG.quickSearches.map((item) => (
+                <Button
+                    key={item}
+                    label={item}
+                    variant="ghost"
+                    fit
+                    onClick={() => onSearch(item)}
+                    className="h-12 shrink-0 whitespace-nowrap px-3 text-[13px] text-foreground/70 hover:bg-transparent hover:text-foreground"
+                />
+            ))}
+        </div>
+    );
+}
+
+type SpotlightPanelProps = { start: SearchStart | null; startLoading: boolean; close: () => void };
+
 /** The palette's contents. Mounted on each open, so every search starts from a clean slate. */
-function SpotlightPanel({ close }: { close: () => void }) {
+function SpotlightPanel({ start, startLoading, close }: SpotlightPanelProps) {
     const router = useRouter();
     const inputRef = useRef<HTMLInputElement>(null);
+    const isWide = useMediaQuery(MD_BREAKPOINT);
 
     const [query, setQuery] = useState("");
     const [result, setResult] = useState<SuggestResult>(EMPTY_RESULT);
@@ -173,33 +217,30 @@ function SpotlightPanel({ close }: { close: () => void }) {
     }, []);
 
     const groups = useMemo<OptionGroup[]>(() => {
-        if (!hasQuery) {
-            return [
+        const placeOptions = (key: string, items: SearchStartItem[] | undefined, icon: IconType): SuggestOption[] =>
+            (items ?? []).map((place) => ({ kind: "place", id: `${key}-${place.href}`, place, icon }));
+
+        const visible: OptionGroup[] = hasQuery
+            ? [
+                { key: "ai", options: [{ kind: "search", id: "search", query: trimmed }] },
+                {
+                    key: "studios",
+                    label: "Studios",
+                    options: result.studios.map((studio) => ({ kind: "studio", id: `studio-${studio.id}`, studio })),
+                },
+            ]
+            : [
                 {
                     key: "recent",
                     label: "Recent",
-                    showLabel: true,
-                    options: recent.map((item, index) => ({ kind: "query" as const, id: `recent-${index}`, query: item, recent: true })),
+                    options: recent.map((item, index) => ({ kind: "recent", id: `recent-${index}`, query: item })),
                     action: { label: "Clear", onClick: clearRecent },
                 },
-                {
-                    key: "examples",
-                    label: "Try asking",
-                    showLabel: true,
-                    options: SEARCH_CONFIG.examples.map((item, index) => ({ kind: "query" as const, id: `example-${index}`, query: item, recent: false })),
-                },
-            ].filter((group) => group.options.length > 0);
-        }
-        return [
-            { key: "ai", label: "AI search", showLabel: false, options: [{ kind: "search" as const, id: "search", query: trimmed }] },
-            {
-                key: "studios",
-                label: "Studios",
-                showLabel: true,
-                options: result.studios.map((studio) => ({ kind: "studio" as const, id: `studio-${studio.id}`, studio })),
-            },
-        ].filter((group) => group.options.length > 0);
-    }, [hasQuery, recent, clearRecent, result.studios, trimmed]);
+                { key: "types", label: "Popular searches", options: placeOptions("type", start?.types, LuShapes) },
+                { key: "cities", label: "Cities", options: placeOptions("city", start?.cities, LuMapPin) },
+            ];
+        return visible.filter((group) => group.options.length > 0);
+    }, [hasQuery, recent, clearRecent, start, result.studios, trimmed]);
 
     const results = useMemo(() => resultOptions(aiState), [aiState]);
     const options = useMemo<Option[]>(() => (inResults ? results : groups.flatMap((group) => group.options)), [inResults, results, groups]);
@@ -229,6 +270,7 @@ function SpotlightPanel({ close }: { close: () => void }) {
 
     const choose = (option: Option) => {
         if (option.kind === "studio") return navigateTo(option.studio.href);
+        if (option.kind === "place") return navigateTo(option.place.href);
         if (option.kind === "result") {
             if (aiState.status === "done") void logSearchEventAction({ sessionToken: aiState.sessionToken, type: "click", listingId: option.view.id });
             return navigateTo(option.view.href);
@@ -260,40 +302,40 @@ function SpotlightPanel({ close }: { close: () => void }) {
                 // With nothing to pick (an error, say), Enter searches the text as typed.
                 if (event.key === "Enter" && !options.length) runSearch(trimmed);
             }}
-            className="flex h-full w-full flex-col overflow-hidden bg-background transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 sm:mx-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(44rem,80dvh)] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-border"
+            className="flex h-full w-full flex-col overflow-hidden bg-background transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 sm:mx-auto sm:mt-[10vh] sm:h-auto sm:max-h-[min(44rem,80dvh)] sm:max-w-170 sm:rounded-2xl sm:border sm:border-border"
         >
             <DialogTitle className="sr-only">Search studios</DialogTitle>
 
-            <div className="border-b border-border px-1.5">
-                <div className={cn(inputVariants({ size: "lg" }), "h-16 rounded-none border-0 bg-transparent focus-within:ring-0")}>
-                    <div className={INPUT_LEADING}>
-                        <span className="flex size-10 items-center justify-center text-foreground">
-                            {inResults ? <IoSparkles size={18} aria-hidden /> : <BiSearch size={20} aria-hidden />}
-                        </span>
+            <div className="shrink-0 border-b border-border">
+                <div className={cn(inputVariants({ size: "lg" }), "h-13.5 rounded-none border-0 bg-transparent")}>
+                    <div className={cn(INPUT_LEADING, "pl-4 text-foreground")}>
+                        {inResults ? <IoSparkles size={18} aria-hidden /> : <BiSearch size={18} aria-hidden />}
                     </div>
                     <CommandInput
                         ref={inputRef}
                         enterKeyHint="search"
                         inputMode="search"
-                        placeholder={`${SEARCH_CONFIG.prompt}…`}
+                        placeholder={`${isWide ? SEARCH_CONFIG.prompt : SEARCH_CONFIG.promptShort}…`}
                         value={query}
                         maxLength={SEARCH_CONFIG.maxQueryLength}
                         onValueChange={onQueryChange}
-                        className={inputControl("lg", true)}
+                        className={cn(inputControl("lg", true), "pl-3")}
                     />
-                    <div className={INPUT_TRAILING}>
+                    <div className={cn(INPUT_TRAILING, "pr-4")}>
                         <span className="flex items-center gap-3">
                             {busy && <Spinner size="md" />}
                             <Button variant="ghost" fit onClick={close} aria-label="Close search" className="hidden h-auto px-0 pointer-fine:flex">
-                                <Kbd>esc</Kbd>
+                                <Kbd>Esc</Kbd>
                             </Button>
-                            <Button label="Cancel" variant="ghost" fit onClick={close} className="h-auto px-0 pointer-fine:hidden" />
+                            <Button label="Cancel" variant="ghost" fit onClick={close} className="h-11 px-0 pointer-fine:hidden" />
                         </span>
                     </div>
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain">
+            {!inResults && !hasQuery && <QuickSearches onSearch={runSearch} />}
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {aiState.status !== "idle" ? (
                     <AiSearchResults
                         state={aiState}
@@ -303,43 +345,32 @@ function SpotlightPanel({ close }: { close: () => void }) {
                         onRetry={() => void runAi(aiState.request)}
                     />
                 ) : (
-                    <CommandList label="Search suggestions" className="p-2">
+                    <CommandList
+                        label="Search suggestions"
+                        className={cn("px-1.5 pb-1.5 [&>div]:space-y-1.5", hasQuery && "pt-1.5")}
+                    >
                         {groups.map((group) => (
-                            <CommandGroup
-                                key={group.key}
-                                heading={group.showLabel ? <SearchGroupHeading label={group.label} /> : undefined}
-                                className="relative pb-1"
-                            >
-                                {group.action && (
-                                    <span className="absolute right-3 top-3 flex h-4 items-center">
-                                        <Button
-                                            label={group.action.label}
-                                            variant="ghost"
-                                            fit
-                                            onClick={group.action.onClick}
-                                            className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
-                                        />
-                                    </span>
-                                )}
+                            <SearchGroup key={group.key} label={group.label} action={group.action}>
                                 {group.options.map((option) => (
                                     <SearchOption key={option.id} value={option.id} onSelect={() => choose(option)}>
                                         <Suggestion option={option} understood={result.understood} />
                                     </SearchOption>
                                 ))}
-                            </CommandGroup>
+                            </SearchGroup>
                         ))}
+                        {!hasQuery && startLoading && <StartSkeleton />}
                     </CommandList>
                 )}
             </div>
 
             <p className="sr-only" aria-live="polite">{announcement}</p>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-1.5">
                 {resultsView && aiState.status === "done" ? (
                     <RefineBar key={aiState.sessionToken} parsed={resultsView.parsed} onRefine={applyParams} />
                 ) : (
                     <>
-                        <div className="hidden items-center gap-4 text-xs text-muted-foreground pointer-fine:flex">
+                        <div className="hidden items-center gap-4 text-[13px] text-foreground/70 pointer-fine:flex">
                             {KEY_HINTS.map((hint) => (
                                 <span key={hint.label} className="flex items-center gap-1.5">
                                     {hint.keys.map((key) => <Kbd key={key}>{key}</Kbd>)}
@@ -347,7 +378,7 @@ function SpotlightPanel({ close }: { close: () => void }) {
                                 </span>
                             ))}
                         </div>
-                        <Button variant="ghost" fit onClick={() => navigateTo("/studios")} className="ml-auto h-auto gap-1.5 px-0 text-xs text-foreground hover:underline">
+                        <Button variant="ghost" fit onClick={() => navigateTo("/studios")} className="ml-auto h-7 gap-1.5 px-0 text-[13px] text-foreground hover:bg-transparent hover:underline pointer-coarse:h-11">
                             Browse all studios
                             <IoArrowForward aria-hidden />
                         </Button>
@@ -381,6 +412,7 @@ export default function SpotlightSearch() {
     }, [open]);
 
     useKeyboardInset(isOpen);
+    const start = useSearchStart(isOpen);
 
     useEffect(() => {
         if (pathRef.current === pathname) return;
@@ -392,13 +424,12 @@ export default function SpotlightSearch() {
         <Dialog
             open={isOpen}
             onOpenChange={(next) => !next && close()}
-            overlayClassName="bg-foreground/20"
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
             className="inset-x-0 top-(--vv-top,0px) bottom-(--vv-bottom,0px) w-full translate-x-0 translate-y-0 sm:p-6 data-[state=closed]:animate-none data-[state=open]:animate-none"
         >
-            <SpotlightPanel close={close} />
+            <SpotlightPanel start={start.data} startLoading={start.status === "loading"} close={close} />
         </Dialog>
     );
 }

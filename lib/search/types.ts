@@ -137,3 +137,7 @@ export type StudioSuggestion = {
 };
 
 export type SuggestResult = { understood: string[]; studios: StudioSuggestion[] };
+
+export type SearchStartItem = { href: string; title: string; detail: string; image: string | null };
+
+export type SearchStart = { types: SearchStartItem[]; cities: SearchStartItem[] };
