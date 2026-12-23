@@ -44,8 +44,8 @@ export const inputControl = (size: InputSize, hasLeading: boolean) =>
 
 /** The non-interactive slot before the text (an icon or unit). */
 export const INPUT_LEADING = "pl-3.5 flex items-center justify-center pointer-events-none text-muted-foreground text-sm select-none shrink-0";
-/** The same slot as a shaded, full-height block, for fixed text the value continues (a URL). */
-const INPUT_LEADING_SHADED = cn(INPUT_LEADING, "h-full px-2.5 lg:px-3.5 bg-muted border-r border-border text-xs lg:text-sm");
+/** The same slot at the text's own size, for fixed text the value continues with no gap (a URL). */
+const INPUT_LEADING_INLINE = cn(INPUT_LEADING, "text-base sm:text-sm");
 /** The slot after the text (actions). */
 export const INPUT_TRAILING = "pr-3 flex items-center justify-center shrink-0";
 
@@ -60,7 +60,7 @@ export interface InputProps
     error?: string;
     errors?: FieldErrors;
     customLeftContent?: React.ReactNode;
-    shadedLeftContent?: boolean;
+    inlineLeftContent?: boolean;
     customRightContent?: React.ReactNode;
     variant?: "vertical" | "horizontal";
     labelWidth?: string;
@@ -83,7 +83,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         error,
         errors,
         customLeftContent,
-        shadedLeftContent = false,
+        inlineLeftContent = false,
         customRightContent,
         variant = "vertical",
         labelWidth,
@@ -127,7 +127,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     className
                 )}>
                     {customLeftContent && (
-                        <div className={shadedLeftContent ? INPUT_LEADING_SHADED : INPUT_LEADING}>{customLeftContent}</div>
+                        <div className={inlineLeftContent ? INPUT_LEADING_INLINE : INPUT_LEADING}>{customLeftContent}</div>
                     )}
 
                     {formatPrice && (
@@ -142,7 +142,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         aria-invalid={hasError || undefined}
                         type={renderedType}
                         inputMode={inputMode}
-                        className={inputControl(size ?? "sm", Boolean(customLeftContent || formatPrice))}
+                        className={cn(inputControl(size ?? "sm", Boolean(customLeftContent || formatPrice)), inlineLeftContent && "pl-0")}
                         ref={ref}
                         required={required}
                         {...register}
