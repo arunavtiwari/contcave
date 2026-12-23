@@ -5,10 +5,11 @@ import { cva } from "class-variance-authority";
 import { FaBolt } from "react-icons/fa";
 
 import FormField, { fieldDescribedBy } from "@/components/ui/FormField";
+import { useToggleMotion } from "@/hooks/useToggleMotion";
 import { cn } from "@/lib/utils";
 
 const track = cva(
-    "peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-neutral-200 transition-colors outline-none focus-visible:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:content-[''] sm:after:hidden",
+    "peer relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-neutral-200 transition-colors duration-380 ease-[cubic-bezier(.5,0,.2,1)] outline-none focus-visible:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:content-[''] sm:after:hidden",
     {
         variants: {
             size: { default: "h-[26px] w-12 after:-inset-y-[11px] after:inset-x-0", sm: "h-[22px] w-10 after:-inset-y-[13px] after:-inset-x-1" },
@@ -19,7 +20,7 @@ const track = cva(
 );
 
 const thumb = cva(
-    "pointer-events-none flex items-center justify-center rounded-full bg-white transition-transform",
+    "pointer-events-none flex items-center justify-center rounded-full bg-white origin-left data-[state=checked]:origin-right in-[button:enabled:active]:scale-x-122 [transition:translate_228ms_cubic-bezier(.5,0,.2,1),scale_140ms_ease-out]",
     {
         variants: {
             size: {
@@ -68,6 +69,8 @@ export default function Switch({
     labelWidth,
     childWidth,
 }: SwitchProps) {
+    const { moving, markPressed } = useToggleMotion(checked);
+
     return (
         <FormField
             id={id}
@@ -82,13 +85,16 @@ export default function Switch({
             <Radix.Root
                 id={id}
                 checked={checked}
-                onCheckedChange={onChange}
+                onCheckedChange={(next) => {
+                    markPressed();
+                    onChange?.(next);
+                }}
                 disabled={disabled}
                 aria-label={ariaLabel ?? label}
                 aria-describedby={fieldDescribedBy(id, { description, error })}
                 className={cn(track({ size, tone }), className)}
             >
-                <Radix.Thumb className={thumb({ size })}>
+                <Radix.Thumb className={cn(thumb({ size }), moving && (checked ? "animate-switch-on" : "animate-switch-off"))}>
                     {styleVariant === "bolt" && checked && (
                         <FaBolt aria-hidden="true" className={cn("text-warning-text", size === "sm" ? "size-2.5" : "size-3.5")} />
                     )}

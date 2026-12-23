@@ -1,8 +1,8 @@
 "use client";
 
-import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
-
+import LiquidHeart from "@/components/ui/LiquidHeart";
 import useFavorite from "@/hooks/useFavorite";
+import { useToggleMotion } from "@/hooks/useToggleMotion";
 import { SafeUser } from "@/types/user";
 
 type Props = {
@@ -15,6 +15,7 @@ function HeartButton({ listingId, currentUser }: Props) {
     listingId,
     currentUser,
   });
+  const { moving, markPressed } = useToggleMotion(hasFavorite);
 
   return (
     <button
@@ -24,13 +25,13 @@ function HeartButton({ listingId, currentUser }: Props) {
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
+        markPressed();
         toggleFavorite();
       }}
       className="relative -m-2.5 flex size-11 cursor-pointer items-center justify-center rounded-full border border-transparent outline-none transition hover:opacity-80 focus-visible:border-white"
       data-testid="heart-button"
     >
-      <AiOutlineHeart size={28} aria-hidden="true" className="absolute fill-white" />
-      <AiFillHeart size={24} aria-hidden="true" className={hasFavorite ? "relative fill-rose-500" : "relative fill-neutral-500/70"} />
+      <LiquidHeart filled={hasFavorite} moving={moving} className="size-6.5" />
     </button>
   );
 }
