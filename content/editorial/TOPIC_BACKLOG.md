@@ -15,7 +15,6 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 88 | Talking-Head & Thought-Leadership Video Studios for LinkedIn | talking head video studio india | content-creation | brands |
 | 89 | Rooftop & Terrace Studios for Golden-Hour Shoots in Delhi NCR | rooftop studio delhi ncr | studio-guides | creators, brands |
 | 90 | Republic Day & New Year Content Shoots: Booking a Studio in Peak Season | republic day photoshoot studio booking india | booking-tips | creators, brands |
 | 91 | Fire Safety & Compliance Checklist for Studio Hosts | studio fire safety compliance india | host-guides | hosts |
@@ -128,3 +127,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-21 | 85 | audition-tape-studio-india |
 | 2026-12-23 | 86 | live-commerce-studio-setup-india |
 | 2026-12-25 | 87 | asmr-studio-india |
+| 2026-12-28 | 88 | talking-head-video-studio-india |
