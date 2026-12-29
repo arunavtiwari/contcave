@@ -15,12 +15,12 @@ const LOOKBACK_MS = 2 * 24 * 60 * 60_000;
 const MAX_PHOTOS_PER_RUN = 25;
 const CHECKS_AT_ONCE = 10;
 
-/** Photos that studios and profiles show, optionally only from records changed since a date. */
+/** Photos that studios and profiles show, optionally only from records changed since a date. Editing a set doesn't mark its studio as changed. */
 export async function shownPhotoKeys(db: Pick<PrismaClient, "listing" | "user">, changedSince?: Date): Promise<string[]> {
-    const where = changedSince && { updatedAt: { gte: changedSince } };
+    const changed = changedSince && { updatedAt: { gte: changedSince } };
     const [listings, users] = await Promise.all([
-        db.listing.findMany({ where, select: { imageSrc: true, addons: true, equipment: true, sets: { select: { images: true } } } }),
-        db.user.findMany({ where, select: { profileImage: true, image: true } }),
+        db.listing.findMany({ where: changed && { OR: [changed, { sets: { some: changed } }] }, select: { imageSrc: true, addons: true, equipment: true, sets: { select: { images: true } } } }),
+        db.user.findMany({ where: changed, select: { profileImage: true, image: true } }),
     ]);
     const refs = [
         ...listings.flatMap((listing) => Array.from(collectListingMediaRefs(listing))),

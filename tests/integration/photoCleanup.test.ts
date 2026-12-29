@@ -70,8 +70,8 @@ describe("photos whose sizes were never made", () => {
     const picture = await sharp({ create: { width: 40, height: 30, channels: 3, background: "red" } }).jpeg().toBuffer();
     const stored = new Map<string, Uint8Array>();
     const store = (url: string, content: Buffer = picture) => stored.set(new URL(url).pathname.slice(1), content);
-    const [missing, partial, ready, old, damaged, profile] = ["missing", "partial", "ready", "old", "damaged", "profile"].map((name) => photo(name));
-    for (const url of [missing, partial, ready, old, profile]) store(url);
+    const [missing, partial, ready, old, damaged, profile, setOnly] = ["missing", "partial", "ready", "old", "damaged", "profile", "setOnly"].map((name) => photo(name));
+    for (const url of [missing, partial, ready, old, profile, setOnly]) store(url);
     store(damaged, Buffer.from("not a photo"));
     store(`${partial}.w320.webp`);
     for (const width of [320, 640, 1080, 1920]) store(`${ready}.w${width}.webp`);
@@ -83,19 +83,23 @@ describe("photos whose sizes were never made", () => {
       return { ContentLength: content.length, Body: { transformToByteArray: async () => content } };
     });
 
+    const setEdited = objectId();
     await insert("Listing",
       listing({ imageSrc: [ready, missing, damaged], updatedAt: daysAgo(1) }),
+      listing({ _id: oid(setEdited), slug: "set-edited", imageSrc: [ready], updatedAt: daysAgo(30) }),
       listing({ _id: oid(objectId()), slug: "old", imageSrc: [old], updatedAt: daysAgo(30) }),
       listing({ _id: oid(objectId()), slug: "undated", imageSrc: [old] }));
-    await insert("ListingSet", { _id: oid(objectId()), listingId: oid(LISTING), name: "Set", images: [partial], price: 1, position: 0, createdAt: daysAgo(1), updatedAt: daysAgo(1) });
+    const set = (listingId: string, image: string): RawDoc =>
+      ({ _id: oid(objectId()), listingId: oid(listingId), name: "Set", images: [image], price: 1, position: 0, createdAt: daysAgo(1), updatedAt: daysAgo(1) });
+    await insert("ListingSet", set(LISTING, partial), set(setEdited, setOnly));
     await insert("User", { ...user(objectId()), profileImage: profile, createdAt: daysAgo(1), updatedAt: daysAgo(1) });
 
     const results = await createMissingPhotoSizes();
     const key = (url: string) => new URL(url).pathname.slice(1);
     expect(new Set(results.map(({ id, status }) => `${status} ${id}`))).toEqual(new Set([
-      `created ${key(missing)}`, `created ${key(partial)}`, `created ${key(profile)}`, `skipped ${key(damaged)}`,
+      `created ${key(missing)}`, `created ${key(partial)}`, `created ${key(profile)}`, `created ${key(setOnly)}`, `skipped ${key(damaged)}`,
     ]));
-    expect([missing, partial, profile, old].map((url) => [...stored.keys()].filter((name) => name.startsWith(`${key(url)}.w`)).length)).toEqual([4, 4, 4, 0]);
+    expect([missing, partial, profile, setOnly, old].map((url) => [...stored.keys()].filter((name) => name.startsWith(`${key(url)}.w`)).length)).toEqual([4, 4, 4, 4, 0]);
     for (const [name, content] of before) if (!name.endsWith(".webp")) expect(stored.get(name)).toBe(content);
     expect((await createMissingPhotoSizes()).filter(({ status }) => status === "created")).toEqual([]);
   });
