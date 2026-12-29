@@ -69,6 +69,19 @@ describe("photo sizes", () => {
     expect(written(key).every(({ ContentType, CacheControl }) => ContentType === "image/webp" && CacheControl.includes("immutable"))).toBe(true);
   });
 
+  it("downloads a photo again when the connection drops midway, and gives up after 3 tries", async () => {
+    const key = storePhoto(await photo(400, 40).toBuffer());
+    const dropped = { Body: { transformToByteArray: async () => { throw new Error("aborted"); } } };
+    send.mockResolvedValueOnce(dropped).mockResolvedValueOnce(dropped);
+    await createPhotoSizes(key);
+    expect(written(key)).toHaveLength(4);
+
+    const lost = storePhoto(await photo(400, 40).toBuffer());
+    send.mockResolvedValueOnce(dropped).mockResolvedValueOnce(dropped).mockResolvedValueOnce(dropped);
+    await expect(createPhotoSizes(lost)).rejects.toThrow("aborted");
+    expect(written(lost)).toEqual([]);
+  });
+
   it("never enlarges a small photo", async () => {
     const key = storePhoto(await photo(800, 40).toBuffer());
     await createPhotoSizes(key);

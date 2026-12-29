@@ -18,16 +18,23 @@ const MAX_PIXELS = 100_000_000;
 /** AVIF can only be unpacked whole, which takes far more memory than the other formats. */
 const MAX_AVIF_PIXELS = 50_000_000;
 const LARGE_PHOTO_PIXELS = 25_000_000;
+const READ_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 60_000;
 const DAILY_RETRIES = { key: "photo-sizes-retry", limit: 50, windowMs: 24 * 60 * 60_000 };
 
-async function readPhoto(bucket: string, key: string): Promise<Uint8Array> {
+/** The storage client retries failed requests, but not a connection that drops while the photo is downloading. */
+async function readPhoto(bucket: string, key: string, attempt = 1): Promise<Uint8Array> {
     const { Body, ContentLength } = await r2.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     if (!Body) throw new Error("Photo body is unavailable");
     if (ContentLength !== undefined && ContentLength > MAX_STORED_BYTES) {
         throw new UserFacingError("File exceeds the upload size limit", 413);
     }
-    return Body.transformToByteArray();
+    try {
+        return await Body.transformToByteArray();
+    } catch (error) {
+        if (attempt === READ_ATTEMPTS) throw error;
+        return readPhoto(bucket, key, attempt + 1);
+    }
 }
 
 let previous: Promise<unknown> = Promise.resolve();
