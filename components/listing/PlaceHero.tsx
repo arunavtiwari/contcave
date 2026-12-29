@@ -1,7 +1,6 @@
-import Image from "next/image";
-
 import Button from "@/components/ui/Button";
 import SectionHeader from "@/components/ui/SectionHeader";
+import StoredImage from "@/components/ui/StoredImage";
 import { FEED_ANCHOR } from "@/lib/listing/feedPages";
 import type { PlacePage } from "@/lib/listing/placePage";
 import { kindOf } from "@/lib/listing/seo";
@@ -54,7 +53,7 @@ export default function PlaceHero({ page, pageLabel, showFaq }: Props) {
         <div className="hidden h-110 grid-cols-6 grid-rows-2 gap-3 lg:grid">
           {heroStudios.map((studio, index) => (
             <div key={studio.id} className={cn("relative overflow-hidden rounded-3xl bg-muted", tiles[index])}>
-              <Image
+              <StoredImage
                 src={studio.imageSrc[0]}
                 alt={`${studio.title}, ${kindOf(studio)} in ${studio.locationValue}`}
                 fill

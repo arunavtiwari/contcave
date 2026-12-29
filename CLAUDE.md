@@ -94,6 +94,8 @@ All Cashfree API functions live in `lib/cashfree/cashfree.ts`:
 
 Images/files are stored in Cloudflare R2, accessed via the AWS S3 SDK (`lib/storage/r2.ts`). Presigned URLs are generated server-side for uploads. Public CDN is at `assets.contcave.com`.
 
+Every uploaded photo also gets the fixed sizes in `lib/storage/photoSizes.ts` (`<original>.w640.webp`), created by `/api/upload/photo-sizes` right after the upload and deleted with the original. Show uploaded photos with `StoredImage` from `components/ui`, which falls back to the original when a size is missing; use `next/image` only for site assets. Changing a width means creating that size for every stored photo first.
+
 ## UI components
 
 Every interactive control comes from `components/ui`. Check there before building any UI, and extend a shared component rather than copying it.

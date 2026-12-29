@@ -14,6 +14,7 @@ import { isObjectId } from "@/lib/db/objectId";
 import { UserFacingError } from "@/lib/errors";
 import { NOT_ARCHIVED } from "@/lib/listing/archived";
 import { studioChanged } from "@/lib/listing/changes";
+import { deleteListingDraft } from "@/lib/listing/drafts";
 import { listingLocationIssues, listingLocationValue, resolveListingLocation } from "@/lib/listing/location";
 import { type ListingShareLink, listingShareLink } from "@/lib/listing/preview";
 import { assertDefaultAmenitiesExist, ListingService } from "@/lib/listing/service";
@@ -444,6 +445,7 @@ export const createListingAction = createAction(
         };
 
         const listing = await ListingService.createListing(user.id, enforcedData, user.role === "ADMIN");
+        await deleteListingDraft(user.id, listing.id).catch((error) => console.error("[LISTING_DRAFT] Not deleted after creating the listing:", error));
         revalidatePath("/properties");
         revalidatePath("/dashboard/properties");
         return listing;

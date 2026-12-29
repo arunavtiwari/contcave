@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { type ReactNode, useState } from "react";
 import { FiChevronLeft } from "react-icons/fi";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineVideoCamera } from "react-icons/hi";
@@ -12,6 +11,7 @@ import Button from "@/components/ui/Button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, useCarousel } from "@/components/ui/Carousel";
 import Dialog, { DialogTitle } from "@/components/ui/Dialog";
 import MediaButton from "@/components/ui/MediaButton";
+import StoredImage from "@/components/ui/StoredImage";
 import { useInAppBack } from "@/hooks/useInAppBack";
 import type { BreadcrumbItem } from "@/lib/seo";
 import { cn } from "@/lib/utils";
@@ -80,7 +80,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
 
   const renderImageWithSkeleton = (src: string, index: number) => (
     <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
-      <Image
+      <StoredImage
         src={src}
         alt={photoAlt(index)}
         fill
@@ -124,7 +124,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
         {imageSrc.map((url, index) => (
           <CarouselItem key={index} className="relative h-full">
             <Button variant="ghost" aria-label={`Open photo ${index + 1}`} className={cn(PHOTO_BUTTON, "h-full", skeletonClasses(index))} onClick={() => handleImageClick(index)}>
-              <Image
+              <StoredImage
                 src={url}
                 alt={photoAlt(index)}
                 fill
@@ -160,7 +160,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
           <div className="relative hidden lg:grid lg:grid-cols-2 gap-1 mt-4 overflow-hidden rounded-2xl">
             <Button variant="ghost" aria-label="Open photo 1" className={cn(PHOTO_BUTTON, "h-113.75", skeletonClasses(0))} onClick={() => handleImageClick(0)}>
               {imageSrc[0] && (
-                <Image
+                <StoredImage
                   src={imageSrc[0]}
                   alt={photoAlt(0)}
                   fill
@@ -179,7 +179,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
               {imageSrc[3] && renderImageWithSkeleton(imageSrc[3], 3)}
               {imageSrc[4] && (
                 <div className={`relative w-full h-full overflow-hidden ${skeletonClasses(4)}`}>
-                  <Image
+                  <StoredImage
                     src={imageSrc[4]}
                     alt={photoAlt(4)}
                     fill
@@ -249,7 +249,7 @@ function ListingHead({ title, locationValue, kind, imageSrc, videoSrc, breadcrum
                   <CarouselItem key={index} className="h-full">
                     <div className="h-screen w-full flex items-center justify-center select-none cursor-grab active:cursor-grabbing">
                       <div className="relative h-[80vh] w-full">
-                        <Image
+                        <StoredImage
                           src={url}
                           alt={photoAlt(index)}
                           fill

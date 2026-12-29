@@ -1,13 +1,13 @@
 'use client';
 
 import { AnimatePresence,motion } from 'framer-motion';
-import Image from 'next/image';
 import React, { useEffect, useState } from 'react';
 import { IconType } from 'react-icons';
 import { FiImage } from 'react-icons/fi';
 
 import Checkbox from "@/components/ui/Checkbox";
 import Input from "@/components/ui/Input";
+import StoredImage from "@/components/ui/StoredImage";
 import { cn } from '@/lib/utils';
 import { Addon } from "@/types/addon";
 
@@ -78,7 +78,7 @@ const ImageCheckbox = ({
     if (imageUrl && imageUrl.trim() !== '') {
       return (
         <div className="relative w-14 h-14 overflow-hidden rounded-xl bg-muted/30 shrink-0 border border-border/40">
-          <Image
+          <StoredImage
             src={imageUrl}
             alt={label || "image"}
             fill

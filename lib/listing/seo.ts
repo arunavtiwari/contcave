@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { minimumBookingMinutes } from "@/lib/booking/dayAvailability";
-import cloudflareImageLoader from "@/lib/cloudflare-image-loader";
+import { cloudflareShareImage } from "@/lib/cloudflare-image-loader";
 import { citySlug } from "@/lib/listing/cityPaths";
 import { locationState } from "@/lib/listing/utils";
 import { truncateText } from "@/lib/richText";
@@ -156,7 +156,7 @@ function listingDescription(listing: FullListing) {
 function socialImage(src: string | undefined, alt: string): SocialImage {
   if (!src) return brandSocialImage(alt);
   if (!src.startsWith(ASSET_ORIGIN)) return { url: absoluteUrl(src), alt };
-  return { url: cloudflareImageLoader({ src, width: 1080, quality: 75 }), alt };
+  return { url: cloudflareShareImage(src), alt };
 }
 
 export function buildListingMetadata(listing: FullListing): Metadata {

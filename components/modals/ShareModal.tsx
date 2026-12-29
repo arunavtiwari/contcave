@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
 import type { IconType } from "react-icons";
 import { FaFacebookF, FaLinkedinIn, FaWhatsapp, FaXTwitter } from "react-icons/fa6";
@@ -9,6 +8,7 @@ import { toast } from "sonner";
 
 import Modal from "@/components/modals/Modal";
 import Button from "@/components/ui/Button";
+import StoredImage from "@/components/ui/StoredImage";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -127,7 +127,7 @@ export default function ShareModal({ isOpen, onClose, url, title, location, imag
       <div className="flex items-center gap-3.5 rounded-2xl border border-border/80 bg-muted/30 p-3">
         {image && (
           <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted border border-border/50">
-            <Image src={image} alt={title} fill sizes="56px" className="object-cover" />
+            <StoredImage src={image} alt={title} fill sizes="56px" className="object-cover" />
           </div>
         )}
         <div className="min-w-0 flex-1">

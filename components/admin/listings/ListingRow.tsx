@@ -1,10 +1,10 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { AdminListingReviewSummary } from "@/app/actions/listingActions";
 import KycPill from "@/components/admin/listings/KycPill";
 import { type ListingView, NAME_COLUMN_WIDTH } from "@/components/admin/listings/listingsView";
 import Pill from "@/components/ui/Pill";
+import StoredImage from "@/components/ui/StoredImage";
 import { TableCell, TableRow } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
 import { listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
@@ -24,7 +24,7 @@ function NameCell({ listing, children }: { listing: AdminListingReviewSummary; c
         <TableCell>
             <div className={cn("flex items-center gap-3", NAME_COLUMN_WIDTH)}>
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
-                    <Image
+                    <StoredImage
                         src={listing.imageSrc[0] || "/assets/listing-image-default.png"}
                         alt={listing.title}
                         fill

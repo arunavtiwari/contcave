@@ -2,6 +2,9 @@ import type { NextConfig } from 'next'
 
 import { HTML_ONLY_CRAWLER_UA_RE } from './lib/crawlers'
 import { buildCSP, SECURITY_HEADERS } from './lib/http/securityHeaders'
+import { PHOTO_WIDTHS } from './lib/storage/photoSizes'
+
+const [THUMBNAIL_WIDTH, ...SCREEN_WIDTHS] = PHOTO_WIDTHS
 
 const nextConfig: NextConfig = {
     env: {
@@ -13,8 +16,8 @@ const nextConfig: NextConfig = {
     images: {
         loader: 'custom',
         loaderFile: './lib/cloudflare-image-loader.ts',
-        deviceSizes: [640, 1080, 1920],
-        imageSizes: [96, 256, 384]
+        deviceSizes: SCREEN_WIDTHS,
+        imageSizes: [THUMBNAIL_WIDTH]
     },
     compress: true,
     poweredByHeader: false,

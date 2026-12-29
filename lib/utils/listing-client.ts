@@ -25,7 +25,7 @@ export const formatPrice = (price: number | string | undefined, reservation?: Sa
  * Gets location label based on available data.
  */
 export const getLocationLabel = (
-    data: ListingCardData | undefined,
+    data: Pick<ListingCardData, "locationValue" | "area" | "city"> | undefined,
     getByValue: (value: string) => { label: string } | undefined
 ): string => {
     if (data?.locationValue) return getByValue(data.locationValue)?.label || "Unknown Location";
@@ -36,7 +36,7 @@ export const getLocationLabel = (
 /**
  * Normalizes title based on available data.
  */
-export const getDisplayTitle = (data: ListingCardData | undefined): string => {
+export const getDisplayTitle = (data: Pick<ListingCardData, "title" | "name"> | undefined): string => {
     return data?.title || data?.name || "Untitled Space";
 };
 

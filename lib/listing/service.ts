@@ -358,7 +358,8 @@ export class ListingService {
         try {
             return await this.persistNewListing(userId, validated, allowCurated);
         } catch (error) {
-            await this.discardUnreferencedMedia(userId, validated.id, validated as ListingMediaSource);
+            // Photos and videos stay: the host's form still shows them and tries again with the same files.
+            await this.discardUnreferencedMedia(userId, validated.id, { verifications: validated.verifications });
             throw error;
         }
     }

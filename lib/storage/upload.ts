@@ -1,5 +1,6 @@
 import { compressImageForUpload } from "@/lib/storage/compressImage";
 import { discardUploadedMedia } from "@/lib/storage/discard";
+import { isResizablePhoto, UNREADABLE_PHOTO_STATUS } from "@/lib/storage/photoSizes";
 
 type UploadOptions = { access?: "public" | "private" };
 
@@ -21,7 +22,7 @@ function existingMediaUrl(value: string): string {
     return url.toString();
 }
 
-async function fileFromLocalUrl(value: string): Promise<File> {
+export async function fileFromLocalUrl(value: string): Promise<File> {
     try {
         const blob = await (await fetch(value)).blob();
         return new File([blob], `upload.${blob.type.split("/")[1] || "jpeg"}`, { type: blob.type });
@@ -54,6 +55,26 @@ async function requestUploadSession(file: File, folder: string | undefined, acce
     };
 }
 
+/** False when the file isn't a readable photo. A function stopped midway can't schedule its own retry, so the browser asks once more. */
+async function createSizes(photoUrl: string, retry = true): Promise<boolean> {
+    let status: number | undefined;
+    try {
+        const response = await fetch("/api/upload/photo-sizes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: photoUrl }),
+            keepalive: true,
+        });
+        status = response.status;
+        if (response.ok || status === UNREADABLE_PHOTO_STATUS) return response.ok;
+        throw new Error(`Creating photo sizes failed with status ${status}`);
+    } catch (error) {
+        if (retry && (status === undefined || status >= 500)) return createSizes(photoUrl, false);
+        console.warn("[STORAGE_UPLOAD] The photo is saved, but its sizes are not ready yet:", error);
+        return true;
+    }
+}
+
 async function uploadFile(original: File, folder: string | undefined, access: "public" | "private"): Promise<string> {
     const file = access === "private" ? original : await compressImageForUpload(original);
     if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new Error("Cannot upload an empty or invalid file");
@@ -71,6 +92,11 @@ async function uploadFile(original: File, folder: string | undefined, access: "p
         throw new Error(`Failed to upload ${file.name} to storage. Please check network connectivity or storage CORS configuration.`);
     }
     if (!response.ok) throw new Error("Failed to upload file to storage");
+
+    if (access === "public" && isResizablePhoto(session.storedRef) && !(await createSizes(session.storedRef))) {
+        await discardUploadedMedia([session.storedRef]);
+        throw new Error("This photo couldn't be read. Please try another file");
+    }
     return session.storedRef;
 }
 

@@ -22,5 +22,5 @@ export default function RentModal(props: RentModalProps) {
 
   if (isOpen && !hasOpened) setHasOpened(true);
 
-  return hasOpened ? <RentWizard {...props} /> : null;
+  return hasOpened ? <RentWizard key={props.currentUser?.id} {...props} /> : null;
 }

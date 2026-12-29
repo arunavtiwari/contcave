@@ -6,22 +6,25 @@ import { toast } from "sonner";
 
 import { loadPropertiesPageAction } from "@/app/actions/dashboardListActions";
 import { deleteListingAction, updateListingAction } from "@/app/actions/listingActions";
+import DraftListingCard from "@/components/listing/DraftListingCard";
 import ListingCard from "@/components/listing/ListingCard";
 import Modal from "@/components/modals/Modal";
 import InfiniteListFooter from "@/components/ui/InfiniteListFooter";
 import { useInfiniteList } from "@/hooks/useInfiniteList";
 import { type ListPage, pageLoader } from "@/lib/infiniteList";
 import type { FullListing } from "@/types/listing";
+import type { ListingDraftSummary } from "@/types/listingDraft";
 import { SafeUser } from "@/types/user";
 
 type Props = {
   firstPage: ListPage<FullListing>;
+  draft: ListingDraftSummary | null;
   currentUser?: SafeUser | null;
 };
 
 const loadPropertiesPage = pageLoader(loadPropertiesPageAction);
 
-function PropertiesClient({ firstPage, currentUser }: Props) {
+function PropertiesClient({ firstPage, draft, currentUser }: Props) {
   const router = useRouter();
   const properties = useInfiniteList({ initial: firstPage, loadPage: loadPropertiesPage, followInitial: true });
   const [isPending, startTransition] = useTransition();
@@ -78,6 +81,7 @@ function PropertiesClient({ firstPage, currentUser }: Props) {
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 max-md:gap-6">
+        {draft && <DraftListingCard draft={draft} />}
         {properties.list.items.map((listing) => (
           <ListingCard
             key={listing.id}

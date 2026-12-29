@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
 import { IoInformationCircleOutline } from "react-icons/io5";
@@ -11,6 +10,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import Checkbox from "@/components/ui/Checkbox";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
+import StoredImage from "@/components/ui/StoredImage";
 import { isRichTextEmpty } from "@/lib/richText";
 import { formatINR } from "@/lib/utils";
 import { Package } from "@/types/package";
@@ -130,7 +130,7 @@ export default function SetSelector({
                                             className="absolute inset-0 z-5"
                                         />
                                         {set.images.length > 0 ? (
-                                            <Image src={set.images[0]} alt={set.name} fill sizes="220px" className="object-cover transition group-hover:scale-105" />
+                                            <StoredImage src={set.images[0]} alt={set.name} fill sizes="220px" className="object-cover transition group-hover:scale-105" />
                                         ) : (
                                             <div className="w-full h-full bg-muted flex items-center justify-center">
                                                 <span className="text-xs text-muted-foreground">No image</span>

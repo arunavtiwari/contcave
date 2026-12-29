@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { FiCopy, FiEdit, FiExternalLink, FiMapPin } from "react-icons/fi";
 import { toast } from "sonner";
 
@@ -12,6 +11,7 @@ import Button from "@/components/ui/Button";
 import { DetailSection } from "@/components/ui/DetailList";
 import Pill from "@/components/ui/Pill";
 import SafeHtml from "@/components/ui/SafeHtml";
+import StoredImage from "@/components/ui/StoredImage";
 import { adminEditListingHref } from "@/constants/adminNav";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
 import { listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
@@ -80,7 +80,7 @@ export default function ListingReviewModal({
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_0.9fr]">
                         <div className="space-y-4">
                             <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-muted">
-                                <Image
+                                <StoredImage
                                     src={listing.imageSrc[0] || "/assets/listing-image-default.png"}
                                     alt={listing.title}
                                     fill
@@ -91,7 +91,7 @@ export default function ListingReviewModal({
                             <div className="grid grid-cols-4 gap-2">
                                 {listing.imageSrc.slice(1, 5).map((image) => (
                                     <div key={image} className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
-                                        <Image src={image} alt="" fill sizes="160px" className="object-cover" />
+                                        <StoredImage src={image} alt="" fill sizes="160px" className="object-cover" />
                                     </div>
                                 ))}
                             </div>
@@ -208,7 +208,7 @@ export default function ListingReviewModal({
                                     <div key={set.id} className="overflow-hidden rounded-xl border border-border bg-background">
                                         <div className="relative aspect-video w-full bg-muted">
                                             {set.images.length > 0 ? (
-                                                <Image src={set.images[0]} alt={set.name} fill className="object-cover" sizes="(max-width: 640px) 100vw, 33vw" />
+                                                <StoredImage src={set.images[0]} alt={set.name} fill className="object-cover" sizes="(max-width: 640px) 100vw, 33vw" />
                                             ) : (
                                                 <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No image</div>
                                             )}

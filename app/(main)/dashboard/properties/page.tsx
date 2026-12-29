@@ -8,6 +8,7 @@ import ListYourSpaceButton from "@/components/listing/ListYourSpaceButton";
 import EmptyState from "@/components/ui/EmptyState";
 import Heading from "@/components/ui/Heading";
 import { getPropertiesPage } from "@/lib/dashboard/lists";
+import { getListingDraftSummary } from "@/lib/listing/drafts";
 
 export const metadata: Metadata = {
   title: "My Properties",
@@ -32,9 +33,9 @@ async function PropertiesContent() {
     return <EmptyState title="Unauthorized" subtitle="Please login" />;
   }
 
-  const firstPage = await getPropertiesPage(currentUser.id);
+  const [firstPage, draft] = await Promise.all([getPropertiesPage(currentUser.id), getListingDraftSummary(currentUser.id)]);
 
-  if (firstPage.items.length === 0) {
+  if (firstPage.items.length === 0 && !draft) {
     return (
       <EmptyState
         title="No properties found"
@@ -44,7 +45,7 @@ async function PropertiesContent() {
     );
   }
 
-  return <PropertiesClient firstPage={firstPage} currentUser={currentUser} />;
+  return <PropertiesClient firstPage={firstPage} draft={draft} currentUser={currentUser} />;
 }
 
 export default PropertiesPage;

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import React from "react";
 import { IoMdClose } from "react-icons/io";
 
@@ -8,6 +7,7 @@ import ImageUpload from "@/components/inputs/ImageUpload";
 import FormField from "@/components/ui/FormField";
 import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
+import StoredImage from "@/components/ui/StoredImage";
 
 interface ImagesStepProps {
   imageSrc: string[];
@@ -40,7 +40,7 @@ const ImagesStep: React.FC<ImagesStepProps> = ({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
               {imageSrc.map((src, index) => (
                 <div key={index} className="relative group w-full aspect-square">
-                  <Image fill sizes="(max-width: 768px) 50vw, 250px" src={src} alt={`Upload ${index + 1}`} className="object-cover rounded-xl border border-border" />
+                  <StoredImage fill sizes="(max-width: 768px) 50vw, 250px" src={src} alt={`Upload ${index + 1}`} className="object-cover rounded-xl border border-border" />
                   <MediaButton icon={IoMdClose} tone="dark" size="xs" reveal aria-label="Remove photo"
                     onClick={() => {
                       const newImages = [...imageSrc];

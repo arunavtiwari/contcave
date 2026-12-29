@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import React from "react";
 import { FaUserCircle } from "react-icons/fa";
 
+import StoredImage from "@/components/ui/StoredImage";
 import { cn } from "@/lib/utils";
 
 interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -23,7 +23,7 @@ function Avatar({ src, size = 30, className, ...props }: AvatarProps) {
       {...props}
     >
       {imageSrc ? (
-        <Image
+        <StoredImage
           className="object-cover"
           fill
           sizes={`${size}px`}

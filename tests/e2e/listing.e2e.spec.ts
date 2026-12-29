@@ -1,6 +1,6 @@
 import { createActiveListingFixture, createUserFixture, prisma, waitForListingByTitle } from "../support/db";
 import { expect, test } from "./support/test";
-import { createListingViaRentModal, gotoApp, loginViaUi } from "./support/ui";
+import { createListingViaRentModal, gotoApp, loginViaUi, openRentModal } from "./support/ui";
 
 test("an owner lists a studio for review through the rent modal", async ({ page }, testInfo) => {
   const { account } = await createUserFixture({ role: "OWNER", verified: true, suffix: `rent-r${testInfo.retry}` });
@@ -43,4 +43,22 @@ test("an owner edits their studio's name, price, capacity and packages", async (
   expect(saved).toMatchObject({ title: updatedTitle, price: 1750, maximumPax: 18, addons: listing.addons });
   expect(saved.packages).toHaveLength(1);
   expect(saved.packages[0]).toMatchObject({ title: "QA Edit Package", offeredPrice: 3900 });
+});
+
+test("an unfinished listing waits on My properties and continues where it was left", async ({ page }, testInfo) => {
+  const { account } = await createUserFixture({ role: "OWNER", verified: true, suffix: `draft-r${testInfo.retry}` });
+  await loginViaUi(page, account);
+
+  await openRentModal(page);
+  await page.getByRole("button", { name: /shoot studio/i }).click();
+  await page.getByTestId("rent-modal-primary-action").click();
+  await expect(page.getByTestId("rent-modal-step-location")).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+
+  await gotoApp(page, "/dashboard/properties");
+  const draft = page.getByTestId("draft-listing");
+  await expect(draft).toContainText("Draft");
+  await draft.getByRole("button", { name: "Continue listing" }).click();
+  await expect(page.getByTestId("rent-modal-step-location")).toBeVisible();
+  await expect(page.getByText(/continuing your saved draft/i)).toBeVisible();
 });

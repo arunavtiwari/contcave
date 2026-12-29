@@ -28,6 +28,12 @@ describe("scheduleQstashJob", () => {
     expect(publishedId(0)).toBe(publishedId(2));
   });
 
+  it("retries photo sizes less, so uploads can't use up the quota bookings need", async () => {
+    await scheduleQstashJob({ job: "create-photo-sizes", photoKey: "users/u/a.jpg" }, runAt);
+    await scheduleQstashJob({ job: "auto-complete", reservationId: "r1" }, runAt);
+    expect(publishJSON.mock.calls.map(([message]) => message.retries)).toEqual([1, 5]);
+  });
+
   it("collapses the same reservation job at the same time", async () => {
     await scheduleQstashJob({ job: "auto-complete", reservationId: "r1" }, runAt);
     expect(publishedId(0)).toBe(`contcave-auto-complete-r1-${runAt.getTime() / 1000}`);

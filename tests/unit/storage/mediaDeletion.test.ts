@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { scheduleQstashJob, send, collectRefsInUseAnywhere } = vi.hoisted(() => ({
+const { scheduleQstashJob, send, findRefsInUse } = vi.hoisted(() => ({
   scheduleQstashJob: vi.fn(),
   send: vi.fn(),
-  collectRefsInUseAnywhere: vi.fn(),
+  findRefsInUse: vi.fn(),
 }));
 
 vi.mock("@/lib/cron/qstash", () => ({ scheduleQstashJob }));
@@ -12,10 +12,7 @@ vi.mock("@/lib/storage/privateDocuments", () => ({
   getPrivateDocumentBucket: () => "private-bucket",
   privateDocumentKey: (ref: string) => (ref.startsWith("r2-private://") ? ref.slice("r2-private://".length) : null),
 }));
-vi.mock("@/lib/storage/referencedMedia", () => ({
-  collectUserMediaRefs: async () => new Set<string>(),
-  collectRefsInUseAnywhere,
-}));
+vi.mock("@/lib/storage/referencedMedia", () => ({ findRefsInUse }));
 
 const { dispatchMediaDeletion, executeMediaDeletion, normalizeMediaRefs } = await import("@/lib/storage/mediaDeletion");
 
@@ -29,7 +26,7 @@ describe("media deletion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     send.mockResolvedValue({});
-    collectRefsInUseAnywhere.mockResolvedValue(new Set());
+    findRefsInUse.mockResolvedValue(new Set());
   });
 
   it("never accepts invoices or other people's files", () => {
@@ -51,14 +48,14 @@ describe("media deletion", () => {
   });
 
   it("keeps files that are still in use", async () => {
-    collectRefsInUseAnywhere.mockResolvedValue(new Set([ownFile]));
-    expect(await executeMediaDeletion({ refs: [ownFile], ownerId: OWNER })).toEqual({ deleted: 0, failed: 0 });
+    findRefsInUse.mockResolvedValue(new Set([ownFile]));
+    expect(await executeMediaDeletion({ refs: [ownFile], ownerId: OWNER })).toEqual({ deleted: 0, failed: 0, removed: [] });
     expect(send).not.toHaveBeenCalled();
   });
 
   it("counts files storage refused to delete as failed", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     send.mockResolvedValue({ Errors: [{ Key: "x", Code: "InternalError" }] });
-    expect(await executeMediaDeletion({ refs: [ownFile], ownerId: OWNER })).toEqual({ deleted: 0, failed: 1 });
+    expect(await executeMediaDeletion({ refs: [ownFile], ownerId: OWNER })).toEqual({ deleted: 0, failed: 1, removed: [] });
   });
 });

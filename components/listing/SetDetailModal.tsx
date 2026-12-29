@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { IoCheckmark, IoCheckmarkCircle, IoChevronBack, IoChevronForward, IoClose } from "react-icons/io5";
 
@@ -11,6 +10,7 @@ import Heading from "@/components/ui/Heading";
 import MediaButton from "@/components/ui/MediaButton";
 import Pill from "@/components/ui/Pill";
 import SafeHtml from "@/components/ui/SafeHtml";
+import StoredImage from "@/components/ui/StoredImage";
 import { isRichTextEmpty } from "@/lib/richText";
 import { ListingSet } from "@/types/set";
 
@@ -69,7 +69,7 @@ export default function SetDetailModal({
                                 {set.images.map((img, idx) => (
                                     <CarouselItem key={idx} className="h-full">
                                         <div className="relative w-full h-full">
-                                            <Image
+                                            <StoredImage
                                                 src={img}
                                                 alt={`${set.name} image ${idx + 1}`}
                                                 fill

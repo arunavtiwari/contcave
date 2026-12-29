@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { usePathname, useRouter } from "next/navigation";
 import React, {
   useCallback,
   useEffect,
@@ -20,13 +21,14 @@ import { SignatureMeta, TermsRef } from "@/components/inputs/TermsAndConditions"
 import Modal from "@/components/modals/Modal";
 import Heading from "@/components/ui/Heading";
 import LoadingOverlay from "@/components/ui/LoadingOverlay";
+import Spinner from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/Toast";
 import { OPENING_HOURS_MAX_END, OPENING_HOURS_MIN_START, TIME_SLOTS } from "@/constants/timeSlots";
 import useUIStore from "@/hooks/useUIStore";
 import { trackListingSubmitted } from "@/lib/analytics/tracking";
 import type { EquipmentItem } from "@/lib/listing/equipment";
 import { listingLocationIssues, listingLocationValue } from "@/lib/listing/location";
-import { collectUploadedMediaRefs, uploadListingMedia } from "@/lib/listing/mediaUpload";
+import { mapMediaRefs, mediaRefsOf, type PendingUpload, pendingUploads, uploadListingMedia } from "@/lib/listing/mediaUpload";
 import { discardUploadedMedia } from "@/lib/storage/discard";
 import {
   listingSchema,
@@ -43,20 +45,32 @@ import AmenitiesStep from "./AmenitiesStep";
 import CategoryStep from "./CategoryStep";
 import CustomTermsStep from "./CustomTermsStep";
 import DescriptionStep from "./DescriptionStep";
+import DraftNotice from "./DraftNotice";
+import { isBlankForm } from "./draftValues";
+import FailedUploads from "./FailedUploads";
 import ImagesStep from "./ImagesStep";
-import { buildListingPayload, createObjectId, rentFormDefaults, type RentModalFormValues, toStoredVerificationPayload, uploadVerificationDocuments } from "./listingPayload";
+import { buildListingPayload, rentFormDefaults, type RentModalFormValues, toStoredVerificationPayload, uploadVerificationDocuments } from "./listingPayload";
 import ListingTypeStep from "./ListingTypeStep";
 import LocationStep from "./LocationStep";
 import OtherDetailsStep from "./OtherDetailsStep";
 import PackagesStep from "./PackagesStep";
 import RentSuccessModal from "./RentSuccessModal";
 import SetsStep from "./SetsStep";
-import { getActiveSteps, STEP_TEST_IDS, STEPS } from "./steps";
+import { getActiveSteps, resumeStep, STEP_KEYS, STEPS } from "./steps";
 import TermsStep from "./TermsStep";
+import useListingDraft, { type RestoredDraft } from "./useListingDraft";
+import useMediaUploads from "./useMediaUploads";
 import VerificationStep from "./VerificationStep";
 import VideoStep from "./VideoStep";
 
 const LIST_SPACE_TITLE = "List your space";
+
+const draftNoticeFor = ({ hasLostMedia = false, needsDocuments = false } = {}) =>
+  [
+    "Continuing your saved draft.",
+    hasLostMedia && "Some photos or videos couldn't be kept, please add them again.",
+    needsDocuments && "Please add your documents and signature again.",
+  ].filter(Boolean).join(" ");
 
 type StepDefinition = {
   id: STEPS;
@@ -78,14 +92,19 @@ export default function RentWizard({
   predefinedAddons = [],
 }: RentModalProps) {
   const uiStore = useUIStore();
+  const router = useRouter();
+  const pathname = usePathname();
   const needsVerification = !!currentUser && currentUser.role !== "ADMIN" && !currentUser.is_verified;
 
   const canCurate = currentUser?.role === "ADMIN";
 
-  const [step, setStep] = useState(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
-  const [isLoading, setIsLoading] = useState(false);
+  const firstStep = canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY;
+
+  const [step, setStep] = useState(firstStep);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [createdCurated, setCreatedCurated] = useState(false);
+  const [draftNotice, setDraftNotice] = useState("");
 
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -106,6 +125,7 @@ export default function RentWizard({
     reset,
     trigger,
     getFieldState,
+    getValues,
   } = useForm<RentModalFormValues>({
     resolver: zodResolver(listingSchema) as unknown as Resolver<RentModalFormValues>,
     mode: "onTouched",
@@ -170,8 +190,53 @@ export default function RentWizard({
     if (!canCurate) {
       setValue("listingType", "STANDARD");
     }
-    setStep(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
+    setStep(firstStep);
   }
+
+  const restoreDraft = useCallback(({ values, step: savedStep, hasLostMedia }: RestoredDraft) => {
+    const followsPrice = Number(values.extraHourPrice) === Number(values.price);
+    reset({ ...values, extraHourPrice: followsPrice ? null : values.extraHourPrice }, { keepDefaultValues: true });
+
+    const steps = getActiveSteps(Boolean(values.hasSets), values.listingType, canCurate);
+    setStep(resumeStep(steps, savedStep, values.imageSrc.length > 0));
+    setDraftNotice(draftNoticeFor({ hasLostMedia, needsDocuments: savedStep === STEP_KEYS[STEPS.VERIFICATION] || savedStep === STEP_KEYS[STEPS.TERMS] }));
+  }, [reset, canCurate]);
+
+  const { isReady, listingId, addUpload, saveNow, forgetDraft, deleteDraft } = useListingDraft({
+    userId: currentUser?.id,
+    step,
+    watch,
+    getValues,
+    onRestore: restoreDraft,
+  });
+
+  const replaceMedia = useCallback((map: (ref: string) => string | null) => {
+    const media = mapMediaRefs(getValues(), map);
+    for (const field of ["imageSrc", "videoSrc", "sets", "addons"] as const) {
+      setValue(field, media[field], { shouldDirty: true });
+    }
+  }, [getValues, setValue]);
+
+  const handleUploaded = useCallback((source: string, url: string) => {
+    if (!mediaRefsOf(getValues()).includes(source)) {
+      void discardUploadedMedia([url]);
+      return false;
+    }
+    addUpload(url);
+    replaceMedia((ref) => (ref === source ? url : ref));
+    return true;
+  }, [addUpload, getValues, replaceMedia]);
+
+  const { failed, uploading, uploadNew, uploadAll, retry } = useMediaUploads(handleUploaded);
+
+  useEffect(() => {
+    if (isReady) uploadNew(pendingUploads(listingId, { imageSrc, videoSrc, sets, addons: selectedAddons }));
+  }, [isReady, listingId, imageSrc, videoSrc, sets, selectedAddons, uploadNew]);
+
+  const formMedia = new Set(mediaRefsOf({ imageSrc, videoSrc, sets, addons: selectedAddons }));
+  const failedInForm = failed.filter(({ source }) => formMedia.has(source));
+
+  const removeFailedUpload = ({ source }: PendingUpload) => replaceMedia((ref) => (ref === source ? null : ref));
 
   const [categoryError, setCategoryError] = useState<string>("");
   const [cityError, setCityError] = useState<string>("");
@@ -202,6 +267,7 @@ export default function RentWizard({
   const currentStepIndex = activeSteps.indexOf(step);
 
   const goToNextStep = useCallback(() => {
+    setDraftNotice("");
     const nextStep = activeSteps[currentStepIndex + 1];
     if (nextStep !== undefined) {
       setStep(nextStep);
@@ -209,6 +275,7 @@ export default function RentWizard({
   }, [activeSteps, currentStepIndex]);
 
   const goToPreviousStep = useCallback(() => {
+    setDraftNotice("");
     const previousStep = activeSteps[currentStepIndex - 1];
     if (previousStep !== undefined) {
       setStep(previousStep);
@@ -498,7 +565,7 @@ export default function RentWizard({
             setCityError={setCityError}
             addressError={addressError}
             setAddressError={setAddressError}
-            isLoading={isLoading}
+            isLoading={isSubmitting}
             setAddressResolving={setAddressResolving}
           />
         ),
@@ -532,7 +599,7 @@ export default function RentWizard({
           <DescriptionStep
             register={register}
             errors={errors}
-            isLoading={isLoading}
+            isLoading={isSubmitting}
             watch={watch}
             setValue={setValue as never}
             listingType={listingType}
@@ -717,7 +784,7 @@ export default function RentWizard({
       hasSets,
       imageError,
       imageSrc,
-      isLoading,
+      isSubmitting,
       listingDetails,
       listingType,
       packages,
@@ -773,20 +840,30 @@ export default function RentWizard({
     goToNextStep();
   };
 
-  const resetFormStates = useCallback(() => {
-    setShowSuccessModal(false);
-    setIsLoading(false);
-    setIsSubmitting(false);
+  const refreshProperties = () => {
+    if (pathname === "/dashboard/properties") router.refresh();
+  };
 
+  const resetForm = () => {
+    resetStepErrors();
+    setDraftNotice("");
     reset(rentFormDefaults());
-    setStep(canCurate ? STEPS.LISTING_TYPE : STEPS.CATEGORY);
-  }, [reset, canCurate]);
+    setStep(firstStep);
+  };
 
-  useEffect(() => {
-    if (!uiStore.modals.rent && !isSubmitting && !showSuccessModal) {
-      resetFormStates();
-    }
-  }, [uiStore.modals.rent, isSubmitting, showSuccessModal, resetFormStates]);
+  const startOver = async () => {
+    if (!(await deleteDraft())) return;
+    resetForm();
+    refreshProperties();
+  };
+
+  const closeForm = async () => {
+    uiStore.onClose("rent");
+    if (!isReady || isBlankForm(getValues())) return;
+    setDraftNotice(draftNoticeFor());
+    await saveNow();
+    refreshProperties();
+  };
 
   const onSubmit: SubmitHandler<RentModalFormValues> = async (data) => {
     const isListingCurated = data.listingType === "CURATED";
@@ -806,33 +883,24 @@ export default function RentWizard({
       return toast.error(locationIssue);
     }
 
-    const remoteImages = (data.imageSrc || []);
-
-    setIsLoading(true);
     setIsSubmitting(true);
 
-    const generatePdf = termsRef.current?.generateAndUploadPdf ?? null;
-
-    uiStore.onClose("rent");
-
-    const uploadedMediaRefs: string[] = [];
+    const privateRefs: string[] = [];
 
     try {
-      const listingId = createObjectId();
-
-      const mediaResults = await uploadListingMedia(listingId, {
-        imageSrc: remoteImages,
+      const media = {
+        imageSrc: data.imageSrc,
         videoSrc: data.videoSrc,
         sets: data.hasSets ? data.sets : [],
         addons: data.addons,
-      });
+      };
+      const storedUrl = await uploadAll(pendingUploads(listingId, media));
+      if (!storedUrl) {
+        bodyRef.current?.scrollTo({ top: 0 });
+        return;
+      }
 
-      uploadedMediaRefs.push(...collectUploadedMediaRefs(mediaResults, {
-        imageSrc: remoteImages,
-        videoSrc: data.videoSrc,
-        sets: data.hasSets ? data.sets : [],
-        addons: data.addons,
-      }));
+      const mediaResults = await uploadListingMedia(listingId, mapMediaRefs(media, storedUrl));
 
       if (mediaResults.imageSrc.length === 0) {
         throw new Error("Please upload at least one image");
@@ -842,7 +910,7 @@ export default function RentWizard({
       const uploadedVerificationDocs = await uploadVerificationDocuments(
         listingId,
         data.verifications,
-        (refs) => uploadedMediaRefs.push(...refs)
+        (refs) => privateRefs.push(...refs)
       );
 
       const finalVerifications: Record<string, unknown> = {
@@ -850,9 +918,9 @@ export default function RentWizard({
         documents: uploadedVerificationDocs.length > 0 ? uploadedVerificationDocs : storedVerifications?.documents || [],
       };
       if (data.agreementSignature && data.terms) {
-        if (!generatePdf) throw new Error("Signed agreement generator is unavailable");
-        const meta = await generatePdf(listingId);
-        uploadedMediaRefs.push(meta.storageRef);
+        if (!termsRef.current) throw new Error("Signed agreement generator is unavailable");
+        const meta = await termsRef.current.generateAndUploadPdf(listingId);
+        privateRefs.push(meta.storageRef);
         finalVerifications.agreementPdf = meta;
       }
 
@@ -870,15 +938,18 @@ export default function RentWizard({
       }
 
       if (!isCurated) trackListingSubmitted({ listingId: createdListingId });
+      uiStore.onClose("rent");
+      setCreatedCurated(isCurated);
       setShowSuccessModal(true);
+      forgetDraft();
+      resetForm();
+      refreshProperties();
       toast.success(isCurated ? "Curated space created successfully!" : "Listing created successfully!");
     } catch (error: unknown) {
-      await discardUploadedMedia(uploadedMediaRefs);
+      await discardUploadedMedia(privateRefs);
       const errorMessage = error instanceof Error ? error.message : "Something went wrong while creating the listing.";
       toast.error(errorMessage);
-      uiStore.onOpen("rent");
     } finally {
-      setIsLoading(false);
       setIsSubmitting(false);
     }
   };
@@ -894,13 +965,12 @@ export default function RentWizard({
     ? ((currentStepIndex + 1) / activeSteps.length) * 100
     : 0;
 
-  const bodyContent = currentStepDefinition.render();
 
   return (
     <>
       <Modal
-        disabled={isLoading}
-        actionDisabled={addressResolving}
+        disabled={isSubmitting}
+        actionDisabled={addressResolving || !isReady}
         isOpen={uiStore.modals.rent}
         testId="rent-modal"
         title={isCurated ? "List curated space" : currentStepDefinition.modalTitle}
@@ -921,9 +991,9 @@ export default function RentWizard({
         }}
         secondaryActionLabel={secondActionLabel}
         secondaryActionAction={currentStepIndex <= 0 ? undefined : onBack}
-        onCloseAction={() => uiStore.onClose("rent")}
+        onCloseAction={closeForm}
 
-        body={
+        body={isReady ? (
           <>
             <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
               <span>Step {currentStepIndex + 1} of {activeSteps.length}</span>
@@ -934,11 +1004,17 @@ export default function RentWizard({
                 />
               </div>
             </div>
-            <div data-testid={`rent-modal-step-${STEP_TEST_IDS[step]}`}>
-              {bodyContent}
+            {draftNotice && <DraftNotice message={draftNotice} onStartOver={startOver} />}
+            <FailedUploads items={failedInForm} retrying={uploading} onRetry={retry} onRemove={removeFailedUpload} />
+            <div key={listingId} data-testid={`rent-modal-step-${STEP_KEYS[step]}`}>
+              {currentStepDefinition.render()}
             </div>
           </>
-        }
+        ) : (
+          <div role="status" aria-label="Loading your draft" className="flex h-full items-center justify-center">
+            <Spinner size="lg" />
+          </div>
+        )}
 
         bodyRef={bodyRef}
         customWidth="md:w-5/6 lg:w-4/6 xl:w-3/6"
@@ -953,7 +1029,7 @@ export default function RentWizard({
         isOpen={showSuccessModal}
         onCloseAction={() => setShowSuccessModal(false)}
         needsVerification={needsVerification}
-        isCurated={isCurated}
+        isCurated={createdCurated}
       />
     </>
   );

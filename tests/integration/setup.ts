@@ -23,5 +23,6 @@ afterAll(clearRunState);
 
 for (const flag of DISABLED_EFFECTS) process.env[flag] = "true";
 process.env.QSTASH_DEV = "false";
-delete process.env.QSTASH_TOKEN;
+// Blank, not deleted: Prisma fills missing settings from .env, which would load the real token.
+process.env.QSTASH_TOKEN = "";
 blockCashfreeHttp();

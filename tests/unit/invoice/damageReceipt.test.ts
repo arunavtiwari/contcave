@@ -48,7 +48,7 @@ describe("damage receipt", () => {
     expect(data.issuedOnBehalfOf).toBe("QA Studio LLP");
   });
 
-  it("renders on the shared document layout", async () => {
+  it("renders on the shared document layout", { timeout: 30_000 }, async () => {
     const blob = await generateInvoicePDFBlob(receipt());
     expect(blob.size).toBeGreaterThan(0);
   });

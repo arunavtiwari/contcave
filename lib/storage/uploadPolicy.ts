@@ -10,6 +10,7 @@ const VIDEO_MAX_BYTES = 250_000_000;
 const DOCUMENT_MAX_BYTES = 10_000_000;
 
 export const MAX_UPLOAD_BYTES = VIDEO_MAX_BYTES;
+export const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const UPLOAD_TYPES = new Map<string, { extensions: string[]; maxBytes: number }>([
     ["image/jpeg", { extensions: ["jpg", "jpeg"], maxBytes: IMAGE_MAX_BYTES }],
@@ -70,6 +71,6 @@ export function planUpload(userId: string, input: unknown): UploadPlan {
         contentType,
         fileSize,
         isPrivate,
-        cacheControl: isPrivate ? "private, no-store" : "public, max-age=31536000, immutable",
+        cacheControl: isPrivate ? "private, no-store" : PUBLIC_CACHE_CONTROL,
     };
 }

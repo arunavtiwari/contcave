@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { FiArrowRight } from "react-icons/fi";
 
 import { DetailLabel } from "@/components/ui/DetailList";
+import StoredImage from "@/components/ui/StoredImage";
 import type { BlogStudios } from "@/lib/blogStudios";
 
 export default function PostStudios({ studios, city }: BlogStudios) {
@@ -34,7 +34,7 @@ export default function PostStudios({ studios, city }: BlogStudios) {
             >
               {studio.image ? (
                 <div className="relative aspect-4/3 w-full overflow-hidden">
-                  <Image
+                  <StoredImage
                     src={studio.image}
                     alt={studio.title}
                     fill

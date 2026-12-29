@@ -1,9 +1,9 @@
-import Image from "next/image";
 import { FiEdit2, FiEye } from "react-icons/fi";
 
 import type { AdminOwnerRow } from "@/app/actions/adminOwnerActions";
 import Pill from "@/components/ui/Pill";
 import RowActions from "@/components/ui/RowActions";
+import StoredImage from "@/components/ui/StoredImage";
 import { TableCell, TableCellText, TableRow } from "@/components/ui/Table";
 import Tooltip from "@/components/ui/Tooltip";
 import { cn, formatINR, formatShortDate } from "@/lib/utils";
@@ -38,7 +38,7 @@ export default function OwnerRow({ owner, onView, onEdit }: Props) {
           leading={
             <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-xs font-semibold text-foreground">
               {owner.profileImage ? (
-                <Image
+                <StoredImage
                   src={owner.profileImage}
                   alt={owner.name}
                   fill

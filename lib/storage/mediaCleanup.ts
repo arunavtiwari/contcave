@@ -3,6 +3,7 @@ import "server-only";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 
 import { isObjectId } from "@/lib/db/objectId";
+import { allPhotoSizesOf, isResizablePhoto } from "@/lib/storage/photoSizes";
 import { getPrivateDocumentBucket, privateDocumentKey } from "@/lib/storage/privateDocuments";
 import { isTrustedR2PublicUrl } from "@/lib/storage/publicUrl";
 import { r2 } from "@/lib/storage/r2";
@@ -14,7 +15,7 @@ const STATUTORY_DOCUMENT_KEY = /^users\/[^/]+\/(?:billing|invoices)\//i;
 
 export type MediaDeletionOutcome = { deleted: number; failed: number };
 
-function publicMediaKey(value: unknown): string | null {
+export function publicMediaKey(value: unknown): string | null {
     if (typeof value !== "string" || !isTrustedR2PublicUrl(value)) return null;
     try {
         const key = decodeURIComponent(new URL(value).pathname.replace(/^\/+/, ""));
@@ -33,7 +34,7 @@ function privateMediaKey(value: unknown): string | null {
     }
 }
 
-function storageKeyForRef(value: unknown): { key: string; access: "public" | "private" } | null {
+export function storageKeyForRef(value: unknown): { key: string; access: "public" | "private" } | null {
     const privateKey = privateMediaKey(value);
     if (privateKey) return { key: privateKey, access: "private" };
     const publicKey = publicMediaKey(value);
@@ -49,6 +50,15 @@ function isOwnedKey(key: string, ownerIds: Iterable<string>, sourceId?: string):
 export function isOwnedMediaRef(ref: unknown, ownerId: string, sourceId?: string): boolean {
     const resolved = storageKeyForRef(ref);
     return resolved !== null && !STATUTORY_DOCUMENT_KEY.test(resolved.key) && isOwnedKey(resolved.key, [ownerId], sourceId);
+}
+
+export function ownedPhotoKey(url: string, ownerId: string): string | null {
+    const key = publicMediaKey(url);
+    return key && isResizablePhoto(key) && isOwnedKey(key, [ownerId]) ? key : null;
+}
+
+function withPhotoSizes(keys: Iterable<string>): string[] {
+    return Array.from(keys).flatMap((key) => (isResizablePhoto(key) ? [key, ...allPhotoSizesOf(key)] : [key]));
 }
 
 function resolvePrivateBucket(): string | undefined {
@@ -114,7 +124,7 @@ export async function deleteStoredMedia(
         }
 
         const [publicOutcome, privateOutcome] = await Promise.all([
-            deleteKeys(process.env.CLOUDFLARE_R2_BUCKET_NAME, Array.from(keys.public), "public"),
+            deleteKeys(process.env.CLOUDFLARE_R2_BUCKET_NAME, withPhotoSizes(keys.public), "public"),
             deleteKeys(resolvePrivateBucket(), Array.from(keys.private), "private"),
         ]);
         return {

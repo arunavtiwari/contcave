@@ -5,5 +5,7 @@
   { "scheduleId": "contcave-payout-splits", "cron": "30 18 * * *", "job": "payout-splits" },
   { "scheduleId": "contcave-invoice-retry", "cron": "50 * * * *", "job": "invoice-retry" },
   { "scheduleId": "contcave-month-end-invoices", "cron": "25 18 * * *", "job": "month-end-invoices" },
-  { "scheduleId": "contcave-search-index-refresh", "cron": "15 */6 * * *", "job": "search-index-refresh" }
+  { "scheduleId": "contcave-search-index-refresh", "cron": "15 */6 * * *", "job": "search-index-refresh" },
+  { "scheduleId": "contcave-listing-draft-cleanup", "cron": "40 20 * * 0", "job": "listing-draft-cleanup" },
+  { "scheduleId": "contcave-missing-photo-sizes", "cron": "10 21 * * *", "job": "missing-photo-sizes" }
 ]

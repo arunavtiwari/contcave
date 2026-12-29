@@ -5,6 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { isObjectId } from "@/lib/db/objectId";
 import { isE2eEffectDisabled } from "@/lib/e2e-guards";
 import { getPreviousMonthPeriod, InvoiceService } from "@/lib/invoice/service";
+import { cleanUpAbandonedDrafts } from "@/lib/listing/drafts";
 import { sendBookingReminderForReservation, sendBookingReminders } from "@/lib/maintenance/bookingReminders";
 import { runDueSplits } from "@/lib/maintenance/payoutSplits";
 import { autoCompleteEndedReservations, expireAdditionalCharges, expireExtensionRequests, sendExtensionNudges } from "@/lib/maintenance/postBooking";
@@ -16,7 +17,10 @@ import { CancellationService } from "@/lib/reservation/cancellation";
 import { ReservationService } from "@/lib/reservation/service";
 import { ReviewReminderService } from "@/lib/review/reminders";
 import { refreshSearchDocs } from "@/lib/search/searchDoc";
+import { createPhotoSizes } from "@/lib/storage/createPhotoSizes";
 import { executeMediaDeletion } from "@/lib/storage/mediaDeletion";
+import { createMissingPhotoSizes } from "@/lib/storage/missingPhotoSizes";
+import { isResizablePhoto } from "@/lib/storage/photoSizes";
 
 import { runEveryStep } from "./steps";
 
@@ -35,15 +39,21 @@ function requireId(payload: JobPayload, field: string): string {
   return value;
 }
 
+function requirePhotoKey(payload: JobPayload): string {
+  const { photoKey } = payload;
+  if (typeof photoKey !== "string" || !isResizablePhoto(photoKey)) throw new InvalidJobPayloadError("A valid photoKey is required");
+  return photoKey;
+}
+
 async function deleteMedia(payload: JobPayload) {
   const refs = Array.isArray(payload.refs) ? payload.refs : [];
   const ownerId = typeof payload.ownerId === "string" ? payload.ownerId : "";
   const sourceId = typeof payload.sourceId === "string" ? payload.sourceId : undefined;
-  if (!ownerId || refs.length === 0) return { deleted: 0, failed: 0 };
+  if (!ownerId || refs.length === 0) return [];
 
-  const outcome = await executeMediaDeletion({ refs, ownerId, sourceId });
-  if (outcome.failed > 0) throw new Error(`${outcome.failed} media file(s) could not be deleted`);
-  return outcome;
+  const { failed, removed } = await executeMediaDeletion({ refs, ownerId, sourceId });
+  if (failed > 0) throw new Error(`${failed} media file(s) could not be deleted`);
+  return removed.map((ref) => ({ id: ref, status: "deleted" }));
 }
 
 async function issueMonthEndInvoices() {
@@ -86,6 +96,7 @@ const SINGLE_RECORD_JOBS = new Map<string, JobHandler>([
   ["auto-complete", (payload) => autoCompleteEndedReservations(1, requireId(payload, "reservationId"))],
   ["booking-reminder", (payload) => sendBookingReminderForReservation(requireId(payload, "reservationId"))],
   ["review-reminder", (payload) => ReviewReminderService.sendForReservation(requireId(payload, "reservationId"))],
+  ["create-photo-sizes", (payload) => createPhotoSizes(requirePhotoKey(payload))],
   ["search-index-listing", (payload) => refreshSearchDocs([requireId(payload, "listingId")])],
 ]);
 
@@ -98,6 +109,8 @@ const SWEEP_JOBS = new Map<string, JobHandler>([
   ["month-end-invoices", issueMonthEndInvoices],
   ["delete-media", deleteMedia],
   ["search-index-refresh", () => refreshSearchDocs()],
+  ["listing-draft-cleanup", () => cleanUpAbandonedDrafts()],
+  ["missing-photo-sizes", () => createMissingPhotoSizes()],
 ]);
 
 const areSweepsDisabled = () =>

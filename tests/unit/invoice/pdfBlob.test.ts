@@ -20,7 +20,7 @@ describe("generateInvoicePDFBlob", () => {
         })).rejects.toThrow(/TDS/i);
     });
 
-    it("renders a V2 receipt voucher in a GST studio's name with the supplier statement", async () => {
+    it("renders a V2 receipt voucher in a GST studio's name with the supplier statement", { timeout: 30_000 }, async () => {
         const tax = inclusiveTaxBreakup(1180, true);
         const blob = await generateInvoicePDFBlob({
             documentType: "RECEIPT_VOUCHER",

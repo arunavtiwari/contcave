@@ -76,7 +76,7 @@ describe("object storage", () => {
     const publicUrl = `https://assets.example.test/${plan.key}`;
     expect(await deleteStoredMedia([publicUrl], ["b".repeat(24)])).toEqual({ deleted: 0, failed: 0 });
     expect(stored.has(path)).toBe(true);
-    expect(await deleteStoredMedia([publicUrl], [OWNER])).toEqual({ deleted: 1, failed: 0 });
+    expect(await deleteStoredMedia([publicUrl], [OWNER])).toEqual({ deleted: 5, failed: 0 });
     expect(stored.has(path)).toBe(false);
   });
 

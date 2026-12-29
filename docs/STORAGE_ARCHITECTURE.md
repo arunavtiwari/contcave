@@ -96,6 +96,20 @@ listings/{listingId}/compliance/verification/general
 profiles
 ```
 
+### Photo sizes
+
+After a public photo is stored, the browser calls `app/api/upload/photo-sizes/route.ts`, which saves WebP copies next to the original (`lib/storage/photoSizes.ts` holds the widths):
+
+```text
+{assetId}.jpg
+{assetId}.jpg.w320.webp
+{assetId}.jpg.w640.webp
+{assetId}.jpg.w1080.webp
+{assetId}.jpg.w1920.webp
+```
+
+Records keep only the original's URL; the sizes are derived from it and are deleted with it. If the sizes can't be created, the upload still succeeds, the site shows the original, and the `create-photo-sizes` QStash job tries again. The daily `missing-photo-sizes` job makes any that are still missing for studios and profiles changed in the last 2 days, at most 25 photos a run. A file that can't be read as a photo is refused and removed. A server works on one photo at a time, so photos uploaded together stay inside a function's 2 GB of memory. The image loader links to these files directly, so page photos don't use Cloudflare image transformations. Share previews still use one transformation per studio, because some apps can't preview WebP.
+
 ### Server-generated PDFs
 
 Generated PDFs are written directly to R2 from the server:
@@ -112,6 +126,18 @@ users/{userId}/billing/vouchers/{financialYear}/{voucherType}/{voucherId}/{vouch
 2. Listing isolation: listing-owned assets are grouped under `users/{ownerId}/listings/{listingId}`.
 3. Erasure support: a deleted user's files are found from the references their records hold, never by listing the bucket.
 4. Listing cleanup: only files a listing no longer references are removed, each by name, after checking no other record uses them.
+
+## Deleting files
+
+Deletes in R2 are permanent, so every one goes through `executeMediaDeletion` (`lib/storage/mediaDeletion.ts`). Just before deleting, `findRefsInUse` reads the raw records of the owner, the listing and the booking a file belongs to, and keeps the file if it's mentioned anywhere in them. It doesn't rely on field names or shapes, because MongoDB doesn't enforce the schema. If any read fails, nothing is deleted.
+
+The weekly `listing-draft-cleanup` job (`cleanUpAbandonedDrafts` in `lib/listing/drafts.ts`) works in steps:
+
+1. A draft untouched for 90 days is marked. Opening or saving it cancels the mark.
+2. A run at least 30 days later deletes the draft if nothing changed.
+3. Its files are deleted a day after that, with the check above.
+
+A draft with a missing or odd date, file list or revision is left alone. If more than 20 drafts or 500 files are due in one run, the run deletes nothing and shows as failed in the admin job logs.
 
 ## Bucket CORS Configuration (Mandatory)
 

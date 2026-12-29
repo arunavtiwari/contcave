@@ -8,7 +8,7 @@ export const isQstashDevMode = () =>
   process.env.NODE_ENV !== "production" && (process.env.QSTASH_DEV === "true" || process.env.QSTASH_DEV === "1");
 
 export type QstashJobPayload = {
-  job: "pending-approval-expiry" | "extension-expiry" | "additional-charge-expiry" | "auto-complete" | "booking-reminder" | "review-reminder" | "delete-media" | "search-index-listing";
+  job: "pending-approval-expiry" | "extension-expiry" | "additional-charge-expiry" | "auto-complete" | "booking-reminder" | "review-reminder" | "delete-media" | "create-photo-sizes" | "search-index-listing";
   reservationId?: string;
   listingId?: string;
   extensionId?: string;
@@ -16,15 +16,19 @@ export type QstashJobPayload = {
   refs?: string[];
   ownerId?: string;
   sourceId?: string;
+  photoKey?: string;
 };
 
+const DEFAULT_RETRIES = 5;
+
+/** Every attempt uses the daily message quota that bookings and payouts share, so optional work retries less. */
+const RETRIES: Partial<Record<QstashJobPayload["job"], number>> = { "create-photo-sizes": 1 };
+
+const shortHash = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
+
 function jobEntityId(payload: QstashJobPayload): string {
-  if (payload.job === "delete-media") {
-    return createHash("sha256")
-      .update(JSON.stringify([payload.ownerId, payload.sourceId, payload.refs]))
-      .digest("hex")
-      .slice(0, 32);
-  }
+  if (payload.job === "delete-media") return shortHash([payload.ownerId, payload.sourceId, payload.refs]);
+  if (payload.job === "create-photo-sizes") return shortHash([payload.photoKey]);
   return payload.reservationId || payload.extensionId || payload.chargeId || payload.listingId || "global";
 }
 
@@ -65,7 +69,7 @@ export async function scheduleQstashJob(payload: QstashJobPayload, runAt: Date) 
       url: destination,
       body: payload,
       delay,
-      retries: 5,
+      retries: RETRIES[payload.job] ?? DEFAULT_RETRIES,
       timeout: 30,
       deduplicationId,
     });

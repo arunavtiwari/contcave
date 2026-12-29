@@ -17,7 +17,7 @@ export enum STEPS {
   ACCESS,
 }
 
-export const STEP_TEST_IDS: Record<STEPS, string> = {
+export const STEP_KEYS: Record<STEPS, string> = {
   [STEPS.LISTING_TYPE]: "listing-type",
   [STEPS.CATEGORY]: "category",
   [STEPS.LOCATION]: "location",
@@ -69,4 +69,10 @@ export const getActiveSteps = (hasSets: boolean, listingType: "STANDARD" | "CURA
     STEPS.VERIFICATION,
     STEPS.TERMS,
   ];
+};
+
+/** The saved step, or an earlier one when it depends on files the draft no longer has. */
+export const resumeStep = (steps: STEPS[], savedStep: string, hasPhotos: boolean) => {
+  const limits = [...(hasPhotos ? [] : [STEPS.IMAGES]), STEPS.VERIFICATION].map((step) => steps.indexOf(step)).filter((index) => index >= 0);
+  return steps[Math.min(Math.max(0, steps.findIndex((step) => STEP_KEYS[step] === savedStep)), ...limits)];
 };

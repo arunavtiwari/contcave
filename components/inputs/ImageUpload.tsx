@@ -26,8 +26,7 @@ type Props = {
   multiple?: boolean;
 };
 
-// Selections stay local as object URLs and only reach R2 when the surrounding
-// form saves, so an abandoned form never leaves an orphaned object behind.
+// Hands selections to the surrounding form as object URLs; the form decides when they're uploaded.
 function ImageUpload({
   onChange,
   values,

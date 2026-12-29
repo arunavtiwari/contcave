@@ -1,35 +1,9 @@
 import "server-only";
 
-import { collectListingMediaRefs } from "@/lib/listing/media";
+import { rawIdIn, rawRecords } from "@/lib/db/rawQuery";
+import { readRawId } from "@/lib/listing/feedQuery";
 import prisma from "@/lib/prismadb";
-
-// Every media reference a user's saved records still point at. Anything not in
-// here is safe to delete from storage.
-export async function collectUserMediaRefs(userId: string): Promise<Set<string>> {
-    const [listings, sets, user] = await Promise.all([
-        prisma.listing.findMany({
-            where: { userId },
-            select: { imageSrc: true, videoSrc: true, addons: true, equipment: true, verifications: true },
-        }),
-        prisma.listingSet.findMany({
-            where: { listing: { is: { userId } } },
-            select: { images: true },
-        }),
-        prisma.user.findUnique({
-            where: { id: userId },
-            select: { profileImage: true, image: true },
-        }),
-    ]);
-
-    const refs = collectListingMediaRefs({
-        imageSrc: [user?.profileImage, user?.image].filter(Boolean),
-        sets,
-    });
-    listings.forEach((listing) => {
-        collectListingMediaRefs(listing).forEach((ref) => refs.add(ref));
-    });
-    return refs;
-}
+import { storageKeyForRef } from "@/lib/storage/mediaCleanup";
 
 const DAMAGE_PROOF_PATH = /\/reservations\/([a-f\d]{24})\/damage-proof\//gi;
 const LISTING_PATH = /\/listings\/([a-f\d]{24})\//gi;
@@ -37,52 +11,47 @@ const LISTING_PATH = /\/listings\/([a-f\d]{24})\//gi;
 const idsInPaths = (refs: string[], pattern: RegExp) =>
     Array.from(new Set(refs.flatMap((ref) => Array.from(ref.matchAll(pattern), (match) => match[1]))));
 
+function isMentioned(ref: string, records: string): boolean {
+    const key = storageKeyForRef(ref)?.key;
+    return !key || [ref, key, encodeURI(key)].some((form) => records.includes(form));
+}
+
 /**
- * Which of these refs are still used anywhere, by any user. A listing can hold files uploaded
- * by someone else (an admin editing an owner's studio stores them under the admin's folder), so
- * the owner-only check above isn't enough on its own before deleting.
+ * Which of these files any record still mentions. MongoDB doesn't enforce the schema, so this reads
+ * whole raw records and looks for the file anywhere in them: a missing, renamed or oddly shaped field
+ * can never make a used file look unused. Throws when it can't be sure, and callers then delete nothing.
+ *
+ * A listing can hold files uploaded by someone else (an admin editing a studio stores them under the
+ * admin's folder), so it also checks every listing and booking named in the files' paths.
  */
-export async function collectRefsInUseAnywhere(refs: string[]): Promise<Set<string>> {
-    const inUse = new Set<string>();
-    if (refs.length === 0) return inUse;
+export async function findRefsInUse(refs: string[], ownerId: string): Promise<Set<string>> {
+    if (refs.length === 0) return new Set();
+    const pathListingIds = idsInPaths(refs, LISTING_PATH);
+    const anyRef = { $in: refs };
 
-    // Add-on images live in a JSON field Mongo can't search with hasSome, so also load every
-    // listing named in the refs' storage paths and check their media in full.
-    const listingIdsInPaths = idsInPaths(refs, LISTING_PATH);
-    const claimReservationIds = idsInPaths(refs, DAMAGE_PROOF_PATH);
+    const listings = rawRecords(await prisma.listing.findRaw({
+        filter: { $or: [{ userId: rawIdIn([ownerId]) }, { _id: rawIdIn(pathListingIds) }, { imageSrc: anyRef }, { videoSrc: anyRef }] },
+    }));
+    const ownListingIds = listings.map((listing) => {
+        const id = readRawId(listing as Parameters<typeof readRawId>[0]);
+        if (!id) throw new Error("A listing without a readable id was found");
+        return id;
+    });
+    const listingIds = rawIdIn(Array.from(new Set([...pathListingIds, ...ownListingIds])));
 
-    const [byGallery, bySets, byPath, byProfile, byDamageClaim] = await Promise.all([
-        prisma.listing.findMany({
-            where: { OR: [{ imageSrc: { hasSome: refs } }, { videoSrc: { in: refs } }] },
-            select: { imageSrc: true, videoSrc: true },
+    const [owner, ...others] = (await Promise.all([
+        prisma.user.findRaw({ filter: { _id: rawIdIn([ownerId]) } }),
+        prisma.user.findRaw({ filter: { $or: [{ profileImage: anyRef }, { image: anyRef }] }, options: { projection: { profileImage: 1, image: 1 } } }),
+        prisma.listingSet.findRaw({ filter: { $or: [{ listingId: listingIds }, { images: anyRef }] } }),
+        prisma.listingDraft.findRaw({ filter: { $or: [{ _id: rawIdIn([ownerId]) }, { listingId: rawIdIn(pathListingIds) }] } }),
+        prisma.reservation.findRaw({
+            filter: { listingId: rawIdIn(pathListingIds) },
+            options: { projection: { selectedAddons: 1, pricingSnapshot: 1, billingSnapshot: 1 } },
         }),
-        prisma.listingSet.findMany({ where: { images: { hasSome: refs } }, select: { images: true } }),
-        listingIdsInPaths.length
-            ? prisma.listing.findMany({
-                where: { id: { in: listingIdsInPaths } },
-                select: { imageSrc: true, videoSrc: true, addons: true, equipment: true, verifications: true, sets: { select: { images: true } } },
-            })
-            : Promise.resolve([]),
-        prisma.user.findMany({
-            where: { OR: [{ profileImage: { in: refs } }, { image: { in: refs } }] },
-            select: { profileImage: true, image: true },
-        }),
-        claimReservationIds.length
-            ? prisma.additionalCharge.findMany({
-                where: { reservationId: { in: claimReservationIds } },
-                select: { proofDocumentRef: true },
-            })
-            : Promise.resolve([]),
-    ]);
+        prisma.additionalCharge.findRaw({ filter: { reservationId: rawIdIn(idsInPaths(refs, DAMAGE_PROOF_PATH)) } }),
+    ])).map(rawRecords);
+    if (owner.length === 0) throw new Error("The files' owner wasn't found");
 
-    const referenced = new Set<string>();
-    byGallery.forEach((listing) => collectListingMediaRefs(listing).forEach((ref) => referenced.add(ref)));
-    collectListingMediaRefs({ sets: bySets }).forEach((ref) => referenced.add(ref));
-    byPath.forEach((listing) => collectListingMediaRefs(listing).forEach((ref) => referenced.add(ref)));
-    byProfile.forEach((user) => [user.profileImage, user.image].forEach((ref) => ref && referenced.add(ref)));
-
-    byDamageClaim.forEach((charge) => charge.proofDocumentRef && referenced.add(charge.proofDocumentRef));
-
-    refs.forEach((ref) => referenced.has(ref) && inUse.add(ref));
-    return inUse;
+    const records = JSON.stringify([listings, owner, others]);
+    return new Set(refs.filter((ref) => isMentioned(ref, records)));
 }

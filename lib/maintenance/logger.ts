@@ -37,6 +37,9 @@ const SUMMARIES = new Map<string, (count: number) => string>([
   ["payout-splits", (count) => `Processed ${count} payout split(s) via Cashfree`],
   ["invoice-retry", (count) => `Retried ${count} pending invoice email(s)`],
   ["month-end-invoices", (count) => `Generated ${count} month-end owner invoice(s)`],
+  ["listing-draft-cleanup", (count) => `Marked or deleted ${count} abandoned listing draft(s)`],
+  ["missing-photo-sizes", (count) => `Created missing sizes for ${count} photo(s)`],
+  ["delete-media", (count) => `Deleted ${count} file(s) nothing uses`],
   ["post-booking-fast", (count) => `Executed fast maintenance: modified ${count} item(s)`],
 ]);
 

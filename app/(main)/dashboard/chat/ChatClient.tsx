@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FC, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
@@ -13,6 +12,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Heading from "@/components/ui/Heading";
 import Input from "@/components/ui/Input";
 import Sheet, { SheetTitle } from "@/components/ui/Sheet";
+import StoredImage from "@/components/ui/StoredImage";
 import Tooltip from "@/components/ui/Tooltip";
 import useKeyboardInset from "@/hooks/useKeyboardInset";
 import { markAsRead, sendChatMessage } from "@/lib/chat/actions";
@@ -132,7 +132,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
   const bookingDetails = (
     <>
       {propertyImage ? (
-        <Image
+        <StoredImage
           src={propertyImage}
           alt={listingTitle}
           width={340}
@@ -168,7 +168,7 @@ const ChatClient: FC<ChatClientProps> = ({ initialBooking, profile, reservationI
           aria-haspopup="dialog"
         >
           {propertyImage && (
-            <Image src={propertyImage} alt="" width={40} height={40} sizes="40px" className="size-10 shrink-0 rounded-full object-cover" />
+            <StoredImage src={propertyImage} alt="" width={40} height={40} sizes="40px" className="size-10 shrink-0 rounded-full object-cover" />
           )}
           <span className="truncate text-base font-semibold text-foreground">{initialBooking.counterpartName}</span>
         </Button>

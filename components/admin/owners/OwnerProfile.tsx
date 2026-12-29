@@ -1,9 +1,9 @@
-import Image from "next/image";
 import { FiBriefcase, FiCalendar, FiCheck, FiExternalLink, FiHome, FiShield, FiX } from "react-icons/fi";
 
 import type { AdminOwnerDetail } from "@/components/admin/owners/useOwnerDetail";
 import { DetailItem, DetailSection } from "@/components/ui/DetailList";
 import Pill from "@/components/ui/Pill";
+import StoredImage from "@/components/ui/StoredImage";
 import { usePublicSiteUrl } from "@/hooks/usePublicSiteUrl";
 import { listingStatusLabel, listingStatusVariant } from "@/lib/admin/listingStatus";
 import { formatINR, formatISTDate, formatStatus } from "@/lib/utils";
@@ -33,7 +33,7 @@ export default function OwnerProfile({ owner }: { owner: AdminOwnerDetail }) {
         <div className="flex items-center gap-3">
           <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted font-semibold text-foreground">
             {owner.profileImage ? (
-              <Image
+              <StoredImage
                 src={owner.profileImage}
                 alt={owner.name}
                 fill

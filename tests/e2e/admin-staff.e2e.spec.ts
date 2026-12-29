@@ -76,8 +76,11 @@ test("an admin adds a finance user and removes their staff access", async ({ pag
   await page.getByRole("searchbox", { name: "Search users" }).fill(invitee.email);
   await page.getByRole("searchbox", { name: "Search users" }).press("Enter");
   const row = page.getByTestId("user-row").filter({ hasText: invitee.email });
-  await row.getByRole("button", { name: `Actions for ${invitee.name}` }).click();
-  await page.getByRole("menuitem", { name: "Remove finance access" }).click();
+  // Search results that arrive after the click close the menu, so open it again.
+  await expect(async () => {
+    await row.getByRole("button", { name: `Actions for ${invitee.name}` }).click({ timeout: 5_000 });
+    await page.getByRole("menuitem", { name: "Remove finance access" }).click({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect.poll(() => roleOf(invited.id)).toBe("CUSTOMER");
 });

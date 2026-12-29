@@ -19,18 +19,18 @@ import {
     useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import Image from "next/image";
 import React, { useId, useState } from "react";
 import { IoMdClose } from "react-icons/io";
 
 import MediaButton from "@/components/ui/MediaButton";
+import StoredImage from "@/components/ui/StoredImage";
 import { isVideoUrl } from "@/lib/utils";
 
 function MediaPreview({ url, alt }: { url: string; alt: string }) {
     return isVideoUrl(url) ? (
         <video src={url} className="h-full w-full object-cover pointer-events-none" muted playsInline aria-label={alt} />
     ) : (
-        <Image src={url} alt={alt} fill sizes="128px" className="object-cover pointer-events-none" unoptimized={url.startsWith("blob:")} />
+        <StoredImage src={url} alt={alt} fill sizes="128px" className="object-cover pointer-events-none" unoptimized={url.startsWith("blob:")} />
     );
 }
 

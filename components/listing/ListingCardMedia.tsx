@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AiFillStar } from "react-icons/ai";
 import { FiMapPin } from "react-icons/fi";
@@ -11,6 +10,7 @@ import HeartButton from "@/components/listing/HeartButton";
 import ListingTypeBadge from "@/components/listing/ListingTypeBadge";
 import MediaButton from "@/components/ui/MediaButton";
 import Pill from "@/components/ui/Pill";
+import StoredImage from "@/components/ui/StoredImage";
 import { cn, formatStatus } from "@/lib/utils";
 import { SafeUser } from "@/types/user";
 
@@ -41,6 +41,8 @@ interface ListingCardMediaProps {
     imageSizes?: string;
     swipePhotos?: boolean;
 }
+
+export const CARD_IMAGE_SIZES = "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 2rem)";
 
 const POSITIVE_STATUSES = new Set(["CONFIRMED", "CHECKED_IN", "COMPLETED"]);
 
@@ -77,7 +79,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
     ratingValue,
     reviewCount,
     linkTarget,
-    imageSizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+    imageSizes = CARD_IMAGE_SIZES,
     swipePhotos = true,
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -171,7 +173,7 @@ const ListingCardMedia: React.FC<ListingCardMediaProps> = ({
                     )}
                 >
                     {mountedIndexes.filter((index) => index < images.length).map((index) => (
-                        <Image
+                        <StoredImage
                             key={index}
                             fill
                             sizes={imageSizes}

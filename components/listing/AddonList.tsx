@@ -1,10 +1,10 @@
-import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiImage } from "react-icons/fi";
 
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/Carousel";
 import Heading from "@/components/ui/Heading";
 import QuantityStepper from "@/components/ui/QuantityStepper";
+import StoredImage from "@/components/ui/StoredImage";
 import Tooltip from "@/components/ui/Tooltip";
 import { addonImage } from "@/lib/listing/defaultAddons";
 import { Addon } from "@/types/addon";
@@ -42,7 +42,7 @@ const AddonItem: React.FC<AddonItemProps> = ({ addon, qty, onQtyChange }) => {
     <div className="flex gap-4 items-center bg-muted/30 rounded-lg p-2 border border-border/10">
       {resolvedImg ? (
         <div className="relative h-16 w-16 shrink-0 rounded-lg overflow-hidden bg-muted">
-          <Image
+          <StoredImage
             src={resolvedImg}
             alt={addon.name}
             fill

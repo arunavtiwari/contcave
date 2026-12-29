@@ -54,7 +54,7 @@ describe("Spot switch", () => {
     });
 
     it("stays off without an Anthropic key whatever the switch says", async () => {
-        delete process.env.ANTHROPIC_API_KEY;
+        process.env.ANTHROPIC_API_KEY = "";
         expect(await spotEnabled()).toBe(false);
         process.env.ANTHROPIC_API_KEY = previousKey || "qa-test-key-not-used-for-calls";
     });

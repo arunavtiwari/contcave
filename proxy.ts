@@ -15,6 +15,7 @@ const ROUTES_WITH_DEDICATED_REQUEST_GUARDS = new Set([
     '/api/notifications/token',
     '/api/payments/cashfree/process',
     '/api/payments/cashfree/webhook',
+    '/api/upload/photo-sizes',
     '/api/upload/presign',
     '/api/user/verify/aadhaar',
     '/api/whatsapp/webhook',

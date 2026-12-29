@@ -143,12 +143,16 @@ async function fillRichText(page: Page, testId: string, value: string) {
   await page.keyboard.insertText(value);
 }
 
-export async function createListingViaRentModal(page: Page, title: string) {
+export async function openRentModal(page: Page) {
   await seedCookieConsent(page);
   await gotoApp(page, "/");
   await openUserMenu(page);
   await page.getByRole("menuitem", { name: "List your space" }).click();
   await expect(page.getByTestId("rent-modal")).toBeVisible();
+}
+
+export async function createListingViaRentModal(page: Page, title: string) {
+  await openRentModal(page);
   await chooseStandardListingTypeIfPresent(page);
   await waitForRentStep(page, "category");
 
