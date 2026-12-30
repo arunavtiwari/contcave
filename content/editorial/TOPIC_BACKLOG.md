@@ -15,11 +15,16 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 89 | Rooftop & Terrace Studios for Golden-Hour Shoots in Delhi NCR | rooftop studio delhi ncr | studio-guides | creators, brands |
 | 90 | Republic Day & New Year Content Shoots: Booking a Studio in Peak Season | republic day photoshoot studio booking india | booking-tips | creators, brands |
 | 91 | Fire Safety & Compliance Checklist for Studio Hosts | studio fire safety compliance india | host-guides | hosts |
 | 92 | Always-On Content Retainers: Booking a Studio for Monthly Brand Output | studio retainer for brand content india | booking-tips | brands |
 | 93 | Media Junket & Press Interview Studios for Film and Product Launches | media junket studio delhi ncr | studio-guides | brands |
+| 94 | Wedding Season Studio Demand: A Host's Guide to Managing Peak Bookings | wedding season studio booking india | host-guides | hosts |
+| 95 | Camera & Lighting Equipment Rental vs Studio-Provided Gear in India | equipment rental vs studio gear india | content-creation | creators |
+| 96 | Product Launch & Corporate Event Studios in Delhi NCR | event studio for product launch delhi ncr | studio-guides | brands |
+| 97 | In-House Studio vs Renting: What Brand Teams Should Weigh in India | in-house studio vs rental studio brands india | creator-economy | brands |
+| 98 | Shooting Through Delhi NCR Winter Haze: Indoor vs Outdoor Studio Choices | studio shoot delhi winter haze | studio-guides | creators |
+| 99 | Valentine's Day & Couple Content Shoots: Booking a Studio in Advance | valentines day photoshoot studio booking india | booking-tips | creators, brands |
 
 ## Published
 
@@ -128,3 +133,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-23 | 86 | live-commerce-studio-setup-india |
 | 2026-12-25 | 87 | asmr-studio-india |
 | 2026-12-28 | 88 | talking-head-video-studio-india |
+| 2026-12-30 | 89 | rooftop-studio-delhi-ncr |
