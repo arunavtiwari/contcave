@@ -15,7 +15,6 @@ append a fresh batch at the bottom, keeping this file's format.
 
 | # | Working title | Primary keyword | Category | Audience |
 |---|---|---|---|---|
-| 90 | Republic Day & New Year Content Shoots: Booking a Studio in Peak Season | republic day photoshoot studio booking india | booking-tips | creators, brands |
 | 91 | Fire Safety & Compliance Checklist for Studio Hosts | studio fire safety compliance india | host-guides | hosts |
 | 92 | Always-On Content Retainers: Booking a Studio for Monthly Brand Output | studio retainer for brand content india | booking-tips | brands |
 | 93 | Media Junket & Press Interview Studios for Film and Product Launches | media junket studio delhi ncr | studio-guides | brands |
@@ -134,3 +133,4 @@ Existing posts (pre-backlog) live in `content/posts/`:
 | 2026-12-25 | 87 | asmr-studio-india |
 | 2026-12-28 | 88 | talking-head-video-studio-india |
 | 2026-12-30 | 89 | rooftop-studio-delhi-ncr |
+| 2027-01-01 | 90 | republic-day-photoshoot-studio-booking-india |
