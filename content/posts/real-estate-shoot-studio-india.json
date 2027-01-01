@@ -1,0 +1,286 @@
+{
+  "id": "real-estate-shoot-studio-india",
+  "title": "Real Estate Shoot Studio India: Indoor Virtual Tour Guide",
+  "categories": [
+    {
+      "id": "studio-guides",
+      "title": "Studio Guides",
+      "breadcrumbs": [
+        {
+          "doc": "home",
+          "label": "Home",
+          "id": "bc-home"
+        },
+        {
+          "doc": "blogs",
+          "label": "Blogs",
+          "id": "bc-blogs"
+        },
+        {
+          "doc": "category",
+          "label": "Studio Guides",
+          "id": "bc-studio-guides"
+        }
+      ],
+      "createdAt": "2026-12-07T00:00:00Z",
+      "updatedAt": "2026-12-07T00:00:00Z"
+    }
+  ],
+  "publishedAt": "2026-12-07T04:00:00Z",
+  "authors": [
+    "ContCave Editorial"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "Builders and real estate marketing teams increasingly shoot show-flat and walkthrough content indoors on staged studio sets rather than on an unfinished site, and this guide walks through why, what to look for, and how to budget the day."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "Real Estate Shoot Studio India: Indoor Virtual Tour Guide"
+    },
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "If you market real estate in India, you've probably run into the same scheduling wall: the actual flat isn't ready, the site is dusty and half-painted, or the one finished show unit is booked solid with site visits all week. A real estate shoot studio in India solves this by giving you a staged, finished-looking interior indoors — a living room, kitchen, or bedroom set — where you can shoot virtual tours, walkthrough videos, and listing photography on your own schedule, independent of construction timelines or weather."
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "This matters more than it used to. Under-construction projects now sell largely on renders and walkthrough video long before a physical show flat exists, and even completed projects need fresh video for every new phase, every festive campaign, and every listing refresh. Shooting that content indoors on a controlled set, instead of waiting on-site, is quietly becoming the default for marketing teams who need repeatable, bookable production."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "Why Shoot Indoors Instead of On the Actual Site"
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "An unfinished site works against video production in ways that aren't obvious until you're standing in it with a camera. Natural light through unfinished windows is inconsistent through the day, dust and construction debris need constant cleanup between takes, and site access is often restricted to specific hours when labour isn't working. A studio set removes all three constraints at once."
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "The bigger reason, though, is repeatability. A builder marketing a project with three unit typologies — say a 2BHK, 3BHK, and a penthouse — doesn't need three separate physical show flats to shoot a virtual tour for each. A modular studio set with swappable furniture, wall panels, and dressing can be restyled between slots to represent different configurations in a single day, which is far cheaper than dressing and shooting three real units on three different dates."
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "A studio-shot walkthrough can be restyled and reshot for a different unit typology within the same booking slot — something an actual, furniture-fixed show flat can't do."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "What to Look For in a Real Estate Shoot Studio"
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "Not every creative studio is set up for this kind of shoot. Before you book, check for a few specifics:"
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "A living-room or open-plan set with neutral, replaceable decor rather than a fixed theme that won't match your project's finishes.",
+        "At least one kitchen or utility corner, since kitchen shots are consistently among the most-viewed frames in Indian property listings.",
+        "Ceiling height and window placement that let you light a convincing \"day\" and \"evening\" look without rebuilding the set.",
+        "Enough floor space to fit a gimbal or slider pass for walkthrough-style camera movement, not just a static tripod frame.",
+        "Power points rated for continuous LED or tungsten lighting rigs, since a real estate shoot typically runs lights for several hours straight."
+      ]
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "Lighting and Camera Setup for Walkthrough Content"
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "Most virtual tour and walkthrough footage shot for Indian listings follows the same basic logic: keep the colour temperature consistent across every room in the edit, and avoid mixing daylight-balanced and warm tungsten sources in the same frame. Many crews now shoot with every practical light in the set switched on, supplemented by one or two softboxes bounced off the ceiling, so skin tones and surfaces read evenly whether the final cut is a 360° tour or a straight walkthrough video."
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "For the camera pass itself, a slow, level gimbal or slider move through each \"room\" reads better than a static wide shot, especially for reels-length cuts. If the brief includes a true 360° virtual tour, budget separate time for tripod-mounted panoramic captures at each stop, since that workflow is slower per setup than a single continuous walkthrough."
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "Planning a Multi-Unit Shoot Day"
+    },
+    {
+      "id": "p-8",
+      "blockType": "paragraph",
+      "content": "For builders and brands shooting more than one configuration, the studio day works best when it's planned like a production schedule rather than a single booking. A typical approach:"
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Lock the shot list and typology order before the shoot — restyle time between typologies eats into your booked hours if it isn't planned.",
+        "Group all wide walkthrough passes for one typology before switching to detail/close-up coverage, so lighting doesn't need to be reset twice.",
+        "Keep a styling buffer of roughly 30–45 minutes between typologies for furniture and dressing changes.",
+        "Confirm in advance whether the studio's set pieces (sofas, dining sets, decor) are included in the rate or billed as add-ons."
+      ]
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "Budgeting a Real Estate Shoot Studio Booking"
+    },
+    {
+      "id": "p-9",
+      "blockType": "paragraph",
+      "content": "As a broad, conservative range across Delhi NCR, a staged interior set suited to real estate walkthroughs typically runs somewhere between ₹1,500 and ₹4,000 per hour, depending on how fully dressed the set is and whether lighting equipment is bundled in. A half-day booking (4–5 hours) is usually enough for a single typology's full walkthrough and photography coverage; multi-typology shoots generally need a full day."
+    },
+    {
+      "id": "p-10",
+      "blockType": "paragraph",
+      "content": "This studio rate covers the space and set only — it doesn't include your crew, editing, or any 3D/VR walkthrough production layered on afterward, which Indian production houses typically quote separately. Always confirm with the host whether furniture, props, and basic lighting gear are part of the hourly rate or charged as add-ons, since this is the single biggest swing factor between listings that look similarly priced on paper."
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "FAQs: Real Estate Shoot Studios in India"
+    },
+    {
+      "id": "h-8",
+      "blockType": "heading",
+      "content": "Can a studio set really replace shooting in the actual flat?"
+    },
+    {
+      "id": "p-11",
+      "blockType": "paragraph",
+      "content": "For marketing content like virtual tours, walkthroughs, and listing video, yes — especially for under-construction projects where no finished unit exists yet. For buyer site visits and final possession documentation, you'll still need the real unit; the studio set is for the content that sells the project before and during construction, not for the final handover."
+    },
+    {
+      "id": "h-9",
+      "blockType": "heading",
+      "content": "How long does a typical real estate shoot take?"
+    },
+    {
+      "id": "p-12",
+      "blockType": "paragraph",
+      "content": "A single typology, covering both a walkthrough video and a set of listing photographs, usually takes 3–5 hours including lighting setup. Add 30–45 minutes per additional typology if you're restyling the same set rather than booking a studio with multiple pre-built rooms."
+    },
+    {
+      "id": "h-10",
+      "blockType": "heading",
+      "content": "Do I need a 360° camera, or is a regular video camera enough?"
+    },
+    {
+      "id": "p-13",
+      "blockType": "paragraph",
+      "content": "It depends on the deliverable. A straight walkthrough or reels-style video only needs a standard camera on a gimbal or slider. A true interactive virtual tour needs a dedicated 360° camera and a slower, tripod-based capture process at each stop — factor that into your booked hours if both are on the brief."
+    },
+    {
+      "id": "h-11",
+      "blockType": "heading",
+      "content": "What should be included in the studio's hourly rate?"
+    },
+    {
+      "id": "p-14",
+      "blockType": "paragraph",
+      "content": "At minimum, the space and the base set should be included. Furniture, props, and lighting gear are sometimes bundled and sometimes billed separately, so this is worth confirming with the host before you book rather than assuming it's included."
+    },
+    {
+      "id": "h-12",
+      "blockType": "heading",
+      "content": "Is it cheaper to shoot multiple unit typologies in one studio day?"
+    },
+    {
+      "id": "p-15",
+      "blockType": "paragraph",
+      "content": "Generally yes, since you avoid paying for a separate booking, setup, and lighting rebuild for each typology. The trade-off is the restyling time between typologies, which is why planning the shot list and typology order in advance matters more for a multi-unit day than for a single-unit shoot."
+    },
+    {
+      "id": "h-13",
+      "blockType": "heading",
+      "content": "Why Book with ContCave"
+    },
+    {
+      "id": "p-16",
+      "blockType": "paragraph",
+      "content": "ContCave lists creative studios across Delhi NCR with transparent hourly pricing shown upfront, so real estate marketing teams can compare set types, floor space, and included furniture across listings before booking — instead of chasing multiple hosts for quotes. Booking is instant once you've picked a slot, which matters for multi-typology shoot days where you need the same set available across several consecutive hours."
+    },
+    {
+      "id": "h-14",
+      "blockType": "heading",
+      "content": "Final Takeaways"
+    },
+    {
+      "id": "p-17",
+      "blockType": "paragraph",
+      "content": "A real estate shoot studio gives builders and property marketing teams a repeatable, weather-independent way to produce virtual tours and walkthrough content without waiting on an actual finished unit. Getting it right comes down to picking a set that matches your project's finishes, planning the shoot like a schedule rather than a single booking, and confirming the real cost before you commit."
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "Check that the set includes a living space and a kitchen corner, since these are the most-viewed frames in Indian property listings.",
+        "Plan your typology order and restyling buffer before the shoot, not during it.",
+        "Keep lighting colour temperature consistent across every \"room\" in the set.",
+        "Confirm whether furniture, props, and lighting gear are included in the hourly rate.",
+        "Book a half-day slot for a single typology and a full day for multi-typology shoots."
+      ]
+    }
+  ],
+  "slug": "real-estate-shoot-studio-india",
+  "meta": {
+    "title": "Real Estate Shoot Studio India: Indoor Virtual Tour Guide",
+    "description": "Planning a real estate shoot studio in India for virtual tours and walkthroughs? Compare set types, costs, and gear on ContCave before booking."
+  },
+  "_status": "published",
+  "createdAt": "2026-12-07T04:00:00Z",
+  "updatedAt": "2026-12-07T04:00:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-cc-edit",
+      "name": "ContCave Editorial"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "real estate shoot studio india",
+    "real estate studio rental india",
+    "property video shoot studio",
+    "virtual tour studio india",
+    "indoor real estate shoot",
+    "show flat shoot studio",
+    "model apartment shoot studio",
+    "interior set studio india",
+    "builder video shoot studio",
+    "real estate walkthrough video india",
+    "property marketing shoot delhi",
+    "real estate studio rental delhi ncr",
+    "real estate studio rental gurugram",
+    "real estate studio rental noida",
+    "property shoot studio near me",
+    "real estate video studio cost india",
+    "virtual tour shoot cost india",
+    "book real estate shoot studio",
+    "hourly real estate studio rental",
+    "real estate content studio 2026",
+    "studio for property brands",
+    "studio for real estate marketers",
+    "real estate shoot studio for builders",
+    "interior design shoot studio india",
+    "staged living room set studio",
+    "kitchen set studio rental india",
+    "real estate content for d2c brands",
+    "ContCave"
+  ]
+}

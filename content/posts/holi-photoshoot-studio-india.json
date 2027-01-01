@@ -1,0 +1,300 @@
+{
+  "id": "holi-photoshoot-studio-india",
+  "title": "Holi Photoshoot Studio in India: Colour-Safe Shoot Planning Guide",
+  "categories": [
+    {
+      "id": "booking-tips",
+      "title": "Booking Tips",
+      "breadcrumbs": [
+        {
+          "doc": "home",
+          "label": "Home",
+          "id": "bc-home"
+        },
+        {
+          "doc": "blogs",
+          "label": "Blogs",
+          "id": "bc-blogs"
+        },
+        {
+          "doc": "category",
+          "label": "Booking Tips",
+          "id": "bc-booking-tips"
+        }
+      ],
+      "createdAt": "2026-12-14T00:00:00Z",
+      "updatedAt": "2026-12-14T00:00:00Z"
+    }
+  ],
+  "publishedAt": "2026-12-14T04:00:00Z",
+  "authors": [
+    "ContCave Editorial"
+  ],
+  "hero": {
+    "type": "text",
+    "richText": [
+      {
+        "children": [
+          {
+            "text": "A practical guide to booking a holi photoshoot studio in India without ruining gear, backdrops, or your security deposit."
+          }
+        ]
+      }
+    ],
+    "links": []
+  },
+  "layout": [
+    {
+      "id": "h-1",
+      "blockType": "heading",
+      "content": "Holi Photoshoot Studio in India: Colour-Safe Shoot Planning Guide"
+    },
+    {
+      "id": "p-1",
+      "blockType": "paragraph",
+      "content": "Every March, creators and brands across India start searching for a holi photoshoot studio that can handle coloured powder without wrecking the space, the gear, or the shoot schedule. A controlled studio gives you reliable light and a backdrop that will not change with the weather, but Holi content has one problem outdoor shoots do not: colour gets everywhere, fast, and most studios have rules about what kind of powder they will allow inside. Booking the right space, with the right colour, and enough buffer time, is what separates a shoot that looks great on camera from one that ends in a damage-deposit dispute."
+    },
+    {
+      "id": "h-2",
+      "blockType": "heading",
+      "content": "Why Book a Studio Instead of Shooting Outdoors"
+    },
+    {
+      "id": "p-2",
+      "blockType": "paragraph",
+      "content": "Outdoor Holi shoots look spontaneous, but they come with problems a studio solves outright: harsh midday sun, uneven crowds in the background, and zero control over when the light goes flat. A studio gives you a plain backdrop, consistent lighting through the day, and privacy for brand shoots that cannot have strangers wandering into frame. For creators planning a solo reel or a couple shoot, and for brands shooting product or fashion content with a Holi theme, a studio also means the shoot can happen any day in the lead-up to the festival, not only on Holi itself when everyone is out playing colour and studios get booked out fastest."
+    },
+    {
+      "id": "h-3",
+      "blockType": "heading",
+      "content": "Choosing Skin-Safe, Studio-Safe Colour"
+    },
+    {
+      "id": "p-3",
+      "blockType": "paragraph",
+      "content": "Most studios that allow Holi shoots require organic or herbal gulal rather than synthetic powder, both for the models' skin and because synthetic colour stains surfaces permanently. Before you book, ask the host directly: is coloured powder allowed at all, is there a colour type restriction, and is there an extra cleaning charge built into the rate. Some hosts only permit powder in a designated zone with a protective floor sheet, which is worth asking about if your shot list needs colour thrown mid-air for slow-motion shots."
+    },
+    {
+      "id": "list-1",
+      "blockType": "list",
+      "items": [
+        "Confirm organic/herbal colour is required, and buy it from a known seller a few days ahead so it is not left over from a previous year.",
+        "Ask if wet colour (gulal mixed with water) is allowed, since it behaves very differently from dry powder on camera and on surfaces.",
+        "Do a small patch test of the colour on a model's skin before the shoot day if anyone has sensitive skin."
+      ]
+    },
+    {
+      "id": "h-4",
+      "blockType": "heading",
+      "content": "Protecting Gear, Backdrops and the Studio Space"
+    },
+    {
+      "id": "p-4",
+      "blockType": "paragraph",
+      "content": "Coloured powder finds its way into lens barrels, softbox vents, and backdrop stands if nobody plans for it. Treat this like any shoot with a mess risk: cover what you are not actively using, and keep a clean zone a few feet back from where colour is being thrown."
+    },
+    {
+      "id": "quote-1",
+      "blockType": "quote",
+      "content": "Rule of thumb: budget one extra hour beyond your shoot time purely for setup covering and post-shoot cleanup — Holi shoots take longer to wrap than they do to shoot."
+    },
+    {
+      "id": "list-2",
+      "blockType": "list",
+      "items": [
+        "Cover light stands, cables, and any gear you are not holding with plastic sheeting or an old bedsheet.",
+        "Shoot colour-throw sequences against a backdrop you can wipe or replace cheaply, not the studio's main cyclorama wall, unless the host confirms it is fine.",
+        "Keep one camera body or phone dedicated to close-range colour shots, and shoot the rest with a longer lens from a safe distance.",
+        "Bring your own wet wipes and a change of clothes for the crew, not just the talent."
+      ]
+    },
+    {
+      "id": "h-5",
+      "blockType": "heading",
+      "content": "Booking Enough Time for Setup, Shoot and Cleanup"
+    },
+    {
+      "id": "p-5",
+      "blockType": "paragraph",
+      "content": "A Holi content day has three phases that each eat into the clock: laying down protective sheeting, the actual colour-throw segment (which is usually shorter than people expect, since good colour shots come from a handful of well-lit throws, not an hour of continuous mess), and cleanup that the next booking will hold you to. Underbooking is the single most common mistake creators make with festival-themed shoots."
+    },
+    {
+      "id": "list-3",
+      "blockType": "list",
+      "items": [
+        "Book at least 3-4 hours for a single-location Holi shoot: roughly 45 minutes setup, 60-90 minutes of actual shooting, and the rest for breaks, outfit changes, and cleanup.",
+        "If your shot list includes multiple outfit or colour-palette changes, add 30 minutes per change for touch-ups.",
+        "Ask the host what their cleanup turnaround expectation is, and whether a late checkout is possible if the shoot overruns."
+      ]
+    },
+    {
+      "id": "h-6",
+      "blockType": "heading",
+      "content": "Lighting and Camera Settings for Vibrant Colour"
+    },
+    {
+      "id": "p-6",
+      "blockType": "paragraph",
+      "content": "Coloured powder photographs best with a strong backlight or side light that catches particles as they're thrown, rather than flat front lighting that just lights the model. A fast shutter speed (1/1000s or faster) freezes powder mid-air; a slightly slower one introduces motion blur that can look intentional if you plan for it rather than fight it. Studios with adjustable strobes or continuous LED panels both work, but confirm with the host whether their lighting kit can be angled for backlight shots, since some fixed-rig studios are built mainly for flat beauty lighting."
+    },
+    {
+      "id": "list-4",
+      "blockType": "list",
+      "items": [
+        "Ask for backlight or rim-light capability specifically when you call to confirm the booking, not just \"good lighting.\"",
+        "Shoot a test throw before the real take to check exposure, since powder density changes how much light reaches the lens.",
+        "For video, a higher frame rate (60fps or above) gives you usable slow motion of the colour throw without a dedicated high-speed camera."
+      ]
+    },
+    {
+      "id": "h-7",
+      "blockType": "heading",
+      "content": "Content Ideas: Solo Creators, Couples and Brand Shoots"
+    },
+    {
+      "id": "p-7",
+      "blockType": "paragraph",
+      "content": "Solo creators tend to get the most mileage from simple, repeatable setups: a colour throw against a plain wall, a close-up of hands with powder, and a short dance or spin sequence for reels. Couple shoots work well with a two-person colour throw shot from both sides. Brands running a seasonal campaign often want a cleaner, more controlled look — a product held against a soft colour-powder backdrop, or a model with a tasteful colour smudge rather than a full throw, so the product stays the focus."
+    },
+    {
+      "id": "list-5",
+      "blockType": "list",
+      "items": [
+        "Solo creators: plan 3-4 distinct setups (wall throw, close-up hands, motion/dance, a calm \"after\" shot) to cover a full reel in one booking.",
+        "Brands: shoot the product-focused frames first, before powder is everywhere, then move to the more chaotic lifestyle shots last.",
+        "Carry a shot list on paper or your phone — Holi shoots move fast once colour is out, and you will not want to be scrolling notes with powder-covered hands."
+      ]
+    },
+    {
+      "id": "h-8",
+      "blockType": "heading",
+      "content": "FAQs: Holi Photoshoot Studio Bookings"
+    },
+    {
+      "id": "h-9",
+      "blockType": "heading",
+      "content": "Can I throw coloured powder inside a rented studio?"
+    },
+    {
+      "id": "p-8",
+      "blockType": "paragraph",
+      "content": "Only if the host allows it, and most do with conditions — typically organic or herbal colour only, in a marked zone, with an additional cleaning fee. Always confirm this before booking rather than assuming, since some studios ban powder entirely to protect flooring and equipment."
+    },
+    {
+      "id": "h-10",
+      "blockType": "heading",
+      "content": "Is organic or herbal colour actually safer for a shoot?"
+    },
+    {
+      "id": "p-9",
+      "blockType": "paragraph",
+      "content": "Herbal gulal is generally gentler on skin and easier to clean off surfaces than synthetic dyes, which is why most studios that permit Holi shoots require it. It still stains some fabrics and porous surfaces, so protective sheeting is worth using even with organic colour."
+    },
+    {
+      "id": "h-11",
+      "blockType": "heading",
+      "content": "How much extra time should I book for a Holi-themed shoot?"
+    },
+    {
+      "id": "p-10",
+      "blockType": "paragraph",
+      "content": "Plan for 3-4 hours total rather than the 1-2 hours a standard portrait session might need. The shoot itself is usually quick; setup (covering gear and backdrops) and cleanup afterward take up most of the extra time."
+    },
+    {
+      "id": "h-12",
+      "blockType": "heading",
+      "content": "Will a Holi shoot affect my security deposit?"
+    },
+    {
+      "id": "p-11",
+      "blockType": "paragraph",
+      "content": "It can, if powder stains a backdrop or surface the host did not expect to be exposed to colour. Ask upfront what counts as damage versus normal use for a colour shoot, and get it confirmed in the booking chat so there is no dispute afterward."
+    },
+    {
+      "id": "h-13",
+      "blockType": "heading",
+      "content": "Can brands use a studio Holi shoot for paid ad content?"
+    },
+    {
+      "id": "p-12",
+      "blockType": "paragraph",
+      "content": "Yes — studios generally do not restrict how footage is used once the booking is paid for, but check the host's policy on commercial versus personal use before booking if your shoot is for a brand campaign, since some hosts price commercial shoots differently."
+    },
+    {
+      "id": "h-14",
+      "blockType": "heading",
+      "content": "Why Book with ContCave"
+    },
+    {
+      "id": "p-13",
+      "blockType": "paragraph",
+      "content": "ContCave lets you compare studios by hourly price, amenities, and host-stated rules — including whether a space permits coloured powder — before you commit, instead of calling around individually. Pricing is transparent per hour on every listing, so you can budget the extra cleanup time a Holi shoot needs without surprise charges, and booking itself is instant once you have picked a studio and slot."
+    },
+    {
+      "id": "h-15",
+      "blockType": "heading",
+      "content": "Final Takeaways"
+    },
+    {
+      "id": "p-14",
+      "blockType": "paragraph",
+      "content": "A Holi content shoot is one of the few bookings where the colour itself is the biggest planning variable, not the backdrop or the lighting. Confirm the studio's powder policy, use organic colour, protect gear before anything else, and book more time than you think you need."
+    },
+    {
+      "id": "list-6",
+      "blockType": "list",
+      "items": [
+        "Confirm the studio's exact policy on coloured powder before booking, including colour type and cleanup fees.",
+        "Buy fresh organic or herbal gulal and patch-test it on skin a day or two ahead.",
+        "Cover gear and non-essential backdrop areas before the first colour throw.",
+        "Book 3-4 hours total, not just the shoot time, to cover setup and cleanup.",
+        "Shoot product or brand-focused frames first, then move to messier lifestyle shots last."
+      ]
+    }
+  ],
+  "slug": "holi-photoshoot-studio-india",
+  "meta": {
+    "title": "Holi Photoshoot Studio in India: Colour-Safe Shoot Planning Guide",
+    "description": "Planning a holi photoshoot studio in India shoot? Learn colour-safe setups, cleanup rules and booking tips. Compare studios and book on ContCave."
+  },
+  "_status": "published",
+  "createdAt": "2026-12-14T04:00:00Z",
+  "updatedAt": "2026-12-14T04:00:00Z",
+  "enablePremiumContent": false,
+  "populatedAuthors": [
+    {
+      "id": "author-cc-edit",
+      "name": "ContCave Editorial"
+    }
+  ],
+  "premiumContent": [],
+  "tags": [
+    "holi photoshoot studio india",
+    "holi photoshoot studio",
+    "holi shoot studio delhi ncr",
+    "colour safe photoshoot studio",
+    "holi content shoot india",
+    "holi photoshoot ideas",
+    "holi studio booking",
+    "studio for holi shoot near me",
+    "holi photoshoot delhi",
+    "holi photoshoot gurugram",
+    "holi photoshoot noida",
+    "holi shoot for reels",
+    "holi shoot for youtube",
+    "holi photoshoot cost",
+    "holi studio rental price",
+    "book holi photoshoot studio",
+    "holi shoot for brands",
+    "holi content for creators",
+    "festival photoshoot studio india",
+    "powder photoshoot studio",
+    "organic colour photoshoot",
+    "holi shoot 2026",
+    "studio with cleanup for holi",
+    "indoor holi shoot ideas",
+    "holi photoshoot for couples",
+    "holi photoshoot for influencers",
+    "ContCave"
+  ]
+}
